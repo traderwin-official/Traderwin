@@ -28,7 +28,7 @@ function event(type, extra = {}) {
   return { type, at: "2026-11-29T18:00:01.000Z", ...extra };
 }
 
-test("creates a DEMO-only, non-executable order lifecycle record", () => {
+test("creates a non-executable DEMO order lifecycle record", () => {
   const record = makeRecord();
   assert.equal(record.status, "PREPARED");
   assert.equal(record.filledVolume, 0);
