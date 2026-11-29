@@ -137,6 +137,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   const adapter = createMt5BridgeAdapter({
     baseUrl: "https://mt5-bridge.example.test", apiToken: token, now: () => Date.now(),
     fetchImpl: (url, options) => fetch(url.replace("https://mt5-bridge.example.test", baseUrl), options)
+  });
   const normalized = await adapter.loadSnapshot({
     userId: "integration-user", accountMode: "DEMO", broker: "MT5", accountRef
   });
