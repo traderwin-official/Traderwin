@@ -8,8 +8,8 @@ const tables = [
 ];
 const rpcs = [
   "claim_traderwin_scalping_worker","release_traderwin_scalping_worker",
-  "open_demo_scalping_paper_trade_with_lease","mark_demo_scalping_paper_trade_with_lease",
-  "manage_demo_scalping_paper_exit_with_lease"
+  "open_demo_scalping_paper_trade_batch_with_lease","get_demo_scalping_entry_batch_with_lease",
+  "mark_demo_scalping_paper_trade_with_lease","close_demo_scalping_paper_trade_with_lease"
 ];
 const schema = { paths: Object.fromEntries([
   ...tables.map(name => ["/"+name, {}]),
@@ -49,7 +49,7 @@ test("runtime readiness fails closed when worker migrations are missing", async 
   });
   assert.equal(result.ready,false);
   assert.ok(result.failures.some(reason => reason.includes("scalping_worker_leases")));
-  assert.ok(result.failures.some(reason => reason.includes("open_demo_scalping_paper_trade_with_lease")));
+  assert.ok(result.failures.some(reason => reason.includes("open_demo_scalping_paper_trade_batch_with_lease")));
 });
 
 test("runtime readiness fails closed when there are no explicitly approved instruments", async () => {
