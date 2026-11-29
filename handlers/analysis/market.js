@@ -136,6 +136,7 @@ export default async function handler(req, res) {
         riskReward: tradePlan.status === "INDICATIVE_ONLY" ? tradePlan.riskReward1 : null,
         minimumRiskReward: 1.5,
         entryTriggerConfirmed: mtfAgrees && ["BUY", "SELL"].includes(String(candidate.direction || "").toUpperCase()),
+        multiTimeframeStatus: mtfStatus,
         newsStatus: combinedNewsStatus,
         highImpactNewsWindow: combinedNewsStatus === "BLACKOUT",
         independentReferenceRequired: instrument === "XAUUSD",
