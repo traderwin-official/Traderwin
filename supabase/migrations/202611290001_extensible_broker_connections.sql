@@ -70,4 +70,29 @@ comment on column public.broker_connections.server_name is
 comment on column public.broker_connections.capabilities is
   'Server-verified non-secret capabilities such as supported order types and instruments.';
 
+-- Emergency-stop identity uses the same normalized adapter code. This does not
+-- create a new execution adapter; it only lets existing fail-safe controls be
+-- keyed to a future, explicitly registered broker connection.
+do $
+declare
+  v_constraint record;
+  v_attnum smallint;
+begin
+  if to_regclass('public.bot_emergency_controls') is not null then
+    select attnum into v_attnum from pg_attribute
+     where attrelid = 'public.bot_emergency_controls'::regclass
+       and attname = 'broker' and not attisdropped;
+    for v_constraint in
+      select c.conname from pg_constraint c
+       where c.conrelid = 'public.bot_emergency_controls'::regclass
+         and c.contype = 'c' and v_attnum = any(c.conkey)
+    loop
+      execute format('alter table public.bot_emergency_controls drop constraint %I',v_constraint.conname);
+    end loop;
+    alter table public.bot_emergency_controls
+      add constraint bot_emergency_controls_broker_code_check
+      check (broker ~ '^[A-Z][A-Z0-9_]{1,31});
+  end if;
+end $;
+
 commit;
