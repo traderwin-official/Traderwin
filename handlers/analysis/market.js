@@ -11,6 +11,7 @@ import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
+import { buildAnalystWaitDiagnostics } from "../../lib/analyst-wait-diagnostics.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -166,6 +167,13 @@ export default async function handler(req, res) {
       goldReferenceStatus: goldReferenceComparison?.status || "NOT_APPLICABLE",
       goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null
     };
+    const waitDiagnostics = buildAnalystWaitDiagnostics({
+      marketIntelligence,
+      multiTimeframeStatus: mtfStatus,
+      marketData,
+      newsRisk,
+      calendarRisk
+    });
     const researchSummary = buildAnalystResearchSummary({
       instrument: market.instrument,
       timeframe: market.timeframe,
@@ -178,6 +186,7 @@ export default async function handler(req, res) {
       calendarRisk,
       goldReference,
       goldReferenceComparison,
+      waitDiagnostics,
       analysedAt
     });
     const aiAnalysis = await generateAiMarketCommentary({
@@ -209,6 +218,7 @@ export default async function handler(req, res) {
       goldReferenceComparison,
       marketData,
       researchSummary,
+      waitDiagnostics,
       aiAnalysis,
       execution: "NONE",
       executionAuthorized: false,
