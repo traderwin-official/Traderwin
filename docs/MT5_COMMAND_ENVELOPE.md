@@ -1,0 +1,39 @@
+# MT5 command envelope and queue boundary
+
+## Implemented in this branch
+
+`lib/mt5-command-envelope.js` defines the shared `SHARED_MT5_V1` authenticated envelope for both MT5 DEMO and REAL account tracks.
+
+- The only supported command action in this module is `PREPARE`. It is a signed, non-executable intent—not a broker order.
+- Envelopes bind protocol version, command ID, idempotency key, account mode, account reference, exact numeric login, exact broker server, account-scoped sequence, creation/expiry timestamps and payload.
+- Canonical JSON hashing and HMAC-SHA256 signatures protect the exact payload. Verification uses constant-time signature comparison.
+- Expiry is capped at 120 seconds. Expired, future-dated, malformed, tampered, cross-account and cross-mode envelopes fail closed.
+- A duplicate command/idempotency key is acceptable only when the account binding and payload digest are identical.
+- DEMO and REAL use the same envelope format. REAL remains `REAL_LOCKED`; this module does not grant submission rights.
+
+## Deliberate current limitation
+
+This module does **not** implement a durable queue, command polling endpoint, EA command receiver, or broker submission. It provides the signed immutable envelope and validation boundary that a later durable queue must persist before delivery. Do not treat in-memory state, an HTTP acknowledgement, or successful signature verification as evidence of a broker order.
+
+## Required durable queue before execution
+
+The production queue must be persisted transactionally in the database before an EA can claim a command. At minimum it needs:
+
+- Unique command ID and unique idempotency key scoped to account mode and account reference.
+- Monotonic account-scoped sequence allocation under a database lock.
+- Immutable signed payload and digest; state transitions stored as append-only audit events.
+- Atomic claim with a short lease, attempt counter and worker/terminal identity.
+- At-least-once delivery with EA-side durable deduplication before any broker request.
+- Lease recovery that always reconciles by client order ID against broker orders, deals and positions before considering any retry.
+- `UNKNOWN` as a first-class state after timeout; never blind-resubmit.
+- Explicit per-account credentials held only server-side and never shared between DEMO and REAL.
+
+The queue schema and command-serving endpoints must be reviewed and tested before the read-only telemetry bridge is extended. The EA must remain telemetry-only until MetaEditor compilation, account binding, replay tests, broker-specific preflight and DEMO end-to-end acceptance are complete.
+
+## Release gates
+
+1. Shared protocol conformance tests pass for both DEMO and REAL fixtures.
+2. DEMO queue, terminal identity, EA restart/reconciliation and broker lifecycle pass on a designated MT5 DEMO account.
+3. REAL preparation and signature tests pass while every REAL submit/modify/close path remains blocked.
+4. A separate REAL security review, isolated credentials, per-account risk limits and explicit authorization are completed before any REAL release.
+5. DEMO acceptance never auto-promotes REAL. Both tracks remain in the same implementation; REAL requires release configuration and authorization, not a second codebase.
