@@ -18,7 +18,7 @@ create table if not exists public.mt5_execution_commands (
   sequence bigint not null check (sequence > 0),
   idempotency_key text not null check (length(btrim(idempotency_key)) between 1 and 200),
   payload_digest text not null check (payload_digest ~ '^[0-9a-f]{64}$'),
-  payload_signature text not null check (payload_signature ~ '^[0-9a-f]{64}
+  payload_signature text not null check (payload_signature ~ '^[0-9a-f]{64}$'),
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
   status text not null default 'PREPARED'
     check (status in ('PREPARED','QUEUED','CLAIMED','SUBMITTING','UNKNOWN',
@@ -155,7 +155,7 @@ begin
      or p_payload_digest is null
      or p_payload_digest !~ '^[0-9a-f]{64}$'
      or p_payload_signature is null
-     or p_payload_signature !~ '^[0-9a-f]{64}
+     or p_payload_signature !~ '^[0-9a-f]{64}$'
      or p_payload is null or jsonb_typeof(p_payload) <> 'object'
      or p_expires_at is null
      or p_expires_at <= now()
