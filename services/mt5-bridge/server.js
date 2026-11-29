@@ -174,7 +174,7 @@ async function handler(req, res) {
     try { body = await readJson(req); }
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
-        body.accountMode !== "DEMO" || !validText(body.timestamp) ||
+        body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
         !Number.isFinite(Date.parse(body.timestamp)) || !validText(body.accountCurrency) ||
         !finite(body.balance) || !finite(body.equity) || !finite(body.freeMargin) ||
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
