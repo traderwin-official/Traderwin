@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**"]
   push:
-    branches: [main, upgrade/full-platform-build, integration/young-tiger-platform, "feature/**"]
+    branches: [main, upgrade/full-platform-build, integration/young-tiger-platform, "feature/**", "fix/**"]
 permissions:
   contents: read
 jobs:
