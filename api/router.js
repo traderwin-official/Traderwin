@@ -38,6 +38,7 @@ import h34 from "../handlers/bots/demo/scalping-feed.js";
 import h35 from "../handlers/bots/demo/scalping-preferences.js";
 import h36 from "../handlers/demo/identity-sync.js";
 import h37 from "../handlers/real/authorization.js";
+import h38 from "../handlers/account/preferences.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -64,6 +65,7 @@ const ROUTES = {
   "/api/demo/sessions": h16,
   "/api/demo/identity-sync": h36,
   "/api/real/authorization": h37,
+  "/api/account/preferences": h38,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
