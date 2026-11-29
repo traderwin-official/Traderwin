@@ -36,6 +36,25 @@ begin
   if v_row.status <> 'PREPARED' or v_row.execution_authorized is not false then
     raise exception 'DEMO command was not persisted as non-executable PREPARED';
   end if;
+  if not exists (select 1 from public.mt5_execution_command_events
+      where command_id = v_demo_id and event_type = 'PREPARED'
+        and account_mode = 'DEMO' and payload_digest = v_digest) then
+    raise exception 'DEMO PREPARED audit event was not written atomically';
+  end if;
+  begin
+    update public.mt5_execution_commands set payload = payload || '{"tampered":true}'::jsonb
+     where command_id = v_demo_id;
+    raise exception 'Immutable MT5 command envelope was updated';
+  exception when others then
+    if sqlerrm not like '%immutable%' then raise; end if;
+  end;
+  begin
+    update public.mt5_execution_command_events set event_data = '{"tampered":true}'::jsonb
+     where command_id = v_demo_id;
+    raise exception 'Append-only MT5 audit event was updated';
+  exception when others then
+    if sqlerrm not like '%immutable%' then raise; end if;
+  end;
 
   v_duplicate := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
@@ -120,7 +139,9 @@ begin
     raise exception 'REAL command was not isolated as non-executable PREPARED';
   end if;
 
-  if not exists (select 1 from public.mt5_execution_commands
+  if not exists (select 1 from public.mt5_execution_command_events
+      where command_id = v_real_id and account_mode='REAL' and event_type='PREPARED')
+     or not exists (select 1 from public.mt5_execution_commands
       where account_mode='DEMO' and account_ref='mt5-demo-account-1')
      or not exists (select 1 from public.mt5_execution_commands
       where account_mode='REAL' and account_ref='mt5-real-account-1')
@@ -136,7 +157,9 @@ reset role;
 
 do $$
 begin
-  if has_table_privilege('anon','public.mt5_execution_commands','SELECT')
+  if has_table_privilege('anon','public.mt5_execution_command_events','SELECT')
+     or has_table_privilege('authenticated','public.mt5_execution_command_events','SELECT')
+     or has_table_privilege('anon','public.mt5_execution_commands','SELECT')
      or has_table_privilege('authenticated','public.mt5_execution_commands','SELECT')
      or has_table_privilege('anon','public.mt5_execution_commands','INSERT')
      or has_table_privilege('authenticated','public.mt5_execution_commands','INSERT') then
