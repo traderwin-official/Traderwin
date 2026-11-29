@@ -55,7 +55,6 @@ form.addEventListener("submit",async event=>{
  if(!Number.isFinite(risk)||risk<0.1||risk>2||!Number.isFinite(daily)||daily<0.5||daily>10){message.textContent="Risk per trade must be 0.1–2%. Daily loss must be 0.5–10%.";return}
  if(mode==="REAL"&&!document.getElementById("ack").checked){message.textContent="Please acknowledge the real-trading risk before selecting REAL mode.";return}
  save.disabled=true;save.textContent="Saving...";
- const values={account_mode:mode,real_risk_acknowledged_at:mode==="REAL"?new Date().toISOString():null,max_risk_per_trade_pct:risk,max_daily_loss_pct:daily};
  const {data:sessionData,error:sessionError}=await client.auth.getSession();
  if(sessionError||!sessionData.session?.access_token){save.disabled=false;save.textContent="Save account preference";message.textContent="Your login session expired. Sign in again.";return}
  let response,payload;
