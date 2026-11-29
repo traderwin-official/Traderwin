@@ -79,7 +79,9 @@ function accountIsCurrent() {
     Date.now() - Date.parse(state.heartbeat.timestamp) >= 0 &&
     Date.now() - Date.parse(state.heartbeat.timestamp) <= MAX_HEARTBEAT_AGE_MS &&
     Date.now() - Date.parse(state.snapshot.timestamp) >= 0 &&
-    Date.now() - Date.parse(state.snapshot.timestamp) <= MAX_QUOTE_AGE_MS;
+    Date.now() - Date.parse(state.snapshot.timestamp) <= MAX_QUOTE_AGE_MS &&
+    Array.isArray(state.snapshot.symbols) &&
+    state.snapshot.symbols.some(item => symbolSnapshot(item.symbol) !== null);
 }
 function tradeModeName(value) {
   return ({ 0: "DISABLED", 1: "LONG_ONLY", 2: "SHORT_ONLY", 3: "CLOSE_ONLY", 4: "FULL" })[value] || "DISABLED";
