@@ -6,6 +6,7 @@ const TOKEN = process.env.MT5_BRIDGE_API_TOKEN || "";
 const ACCOUNT_REF = process.env.MT5_EXPECTED_ACCOUNT_REF || "";
 const EXPECTED_LOGIN = String(process.env.MT5_EXPECTED_LOGIN || "");
 const EXPECTED_SERVER = process.env.MT5_EXPECTED_SERVER || "";
+const EXPECTED_COMPANY = process.env.MT5_EXPECTED_COMPANY || "";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
@@ -77,6 +78,7 @@ function accountIsCurrent() {
     state.snapshot.accountMode === "DEMO" &&
     String(state.heartbeat.login) === EXPECTED_LOGIN &&
     state.heartbeat.server === EXPECTED_SERVER &&
+    (!EXPECTED_COMPANY || (typeof state.heartbeat.company === "string" && state.heartbeat.company.trim().toLowerCase() === EXPECTED_COMPANY.trim().toLowerCase())) &&
     String(state.snapshot.login) === EXPECTED_LOGIN &&
     state.snapshot.server === EXPECTED_SERVER &&
     Date.now() - Date.parse(state.heartbeat.timestamp) >= 0 &&
@@ -166,7 +168,9 @@ async function handler(req, res) {
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN ||
         !validText(body.timestamp) || !Number.isFinite(Date.parse(body.timestamp)) ||
-        body.broker !== "MT5" || body.server !== EXPECTED_SERVER || typeof body.terminalConnected !== "boolean" ||
+        body.broker !== "MT5" || body.server !== EXPECTED_SERVER ||
+        (EXPECTED_COMPANY && (!validText(body.company) || body.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
+        typeof body.terminalConnected !== "boolean" ||
         typeof body.brokerConnected !== "boolean") {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
     }
@@ -188,6 +192,7 @@ async function handler(req, res) {
         state.heartbeat.accountMode !== "DEMO" ||
         String(state.heartbeat.login) !== EXPECTED_LOGIN ||
         state.heartbeat.server !== EXPECTED_SERVER ||
+        (EXPECTED_COMPANY && (!validText(state.heartbeat.company) || state.heartbeat.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
         Date.now() - Date.parse(state.heartbeat.timestamp) < 0 ||
         Date.now() - Date.parse(state.heartbeat.timestamp) > MAX_HEARTBEAT_AGE_MS ||
         Date.now() - Date.parse(body.timestamp) < 0 ||
@@ -260,8 +265,8 @@ async function handler(req, res) {
 }
 
 if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
-    !validText(EXPECTED_SERVER) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
-  throw new Error("MT5 telemetry bridge requires API token, account reference, expected DEMO login/server and valid bot magic number.");
+    !validText(EXPECTED_SERVER) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
+  throw new Error("MT5 telemetry bridge requires API token, account reference, expected DEMO login/server, optional expected broker company and valid bot magic number.");
 }
 
 const server = http.createServer((req, res) => {
