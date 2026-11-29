@@ -211,3 +211,22 @@ test("evidence audit reports missing categories, rejected sources and freshness"
   assert.ok(result.reasons.includes("UNVERIFIED_EVIDENCE_SOURCE"));
   assert.ok(result.reasons.includes("STALE_OR_INVALID_EVIDENCE"));
 });
+
+
+test("higher-timeframe conflict and missing higher-timeframe data have distinct WAIT explanations", () => {
+  const conflict = evaluateMarketConfluence({
+    instrument:"XAUUSD",timeframe:"M5",evidence,market,
+    risk:{...risk,multiTimeframeStatus:"CONFLICT"},now
+  });
+  assert.equal(conflict.direction,"WAIT");
+  assert.ok(conflict.reasons.includes("HIGHER_TIMEFRAME_TREND_CONFLICT"));
+  assert.equal(conflict.waitExplanation.primaryCategory,"CONFLICTING_DIRECTION");
+
+  const unavailable = evaluateMarketConfluence({
+    instrument:"XAUUSD",timeframe:"M5",evidence,market,
+    risk:{...risk,multiTimeframeStatus:"HIGHER_TIMEFRAME_UNAVAILABLE"},now
+  });
+  assert.equal(unavailable.direction,"WAIT");
+  assert.ok(unavailable.reasons.includes("MULTI_TIMEFRAME_CONFIRMATION_UNAVAILABLE"));
+  assert.equal(unavailable.waitExplanation.primaryCategory,"MISSING_EVIDENCE");
+});
