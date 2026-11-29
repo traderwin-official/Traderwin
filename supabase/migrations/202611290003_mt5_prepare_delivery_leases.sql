@@ -268,4 +268,4 @@ grant execute on function public.traderwin_ack_mt5_prepare_delivery(uuid,text,te
 comment on table public.mt5_execution_command_deliveries is
   'Service-only at-least-once leases for signed non-executable MT5 PREPARE envelopes. Acknowledgement means terminal-local storage only, never broker execution.';
 comment on table public.mt5_execution_command_delivery_events is
-  'Append-only audit events for PREPARE delivery leases and terminal-local acknowledgement.';      or p_lease_id is null or p_payload_digest is null or p_payload_digest !~ '^[0-9a-f]{64}$' then
+  'Append-only audit events for PREPARE delivery leases and terminal-local acknowledgement.';
