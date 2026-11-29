@@ -98,7 +98,7 @@ function portfolioPayload(accountRef) {
   const hb = state.heartbeat;
   const snap = state.snapshot;
   const accountCurrency = snap.accountCurrency;
-  const positions = (Array.isArray(snap.positions) ? snap.positions : []).map(p => {
+  const marketDataFresh = Array.isArray(snap.symbols) && snap.symbols.some(item => symbolSnapshot(item.symbol) !== null);\n  const positions = (Array.isArray(snap.positions) ? snap.positions : []).map(p => {
     const isUsd = accountCurrency === "USD" && p.profitCurrency === "USD";
     return {
       ticket: p.ticket,
@@ -118,7 +118,7 @@ function portfolioPayload(accountRef) {
   return {
     accountRef: ACCOUNT_REF,
     accountMode: "DEMO",
-    connected: hb.terminalConnected === true && hb.brokerConnected === true,
+    connected: hb.terminalConnected === true && hb.brokerConnected === true && marketDataFresh,
     quoteSource: "MT5_TERMINAL",
     asOf: snap.timestamp,
     maxQuoteAgeMs: MAX_QUOTE_AGE_MS,
@@ -130,7 +130,7 @@ function portfolioPayload(accountRef) {
     accountCurrency,
     positions,
     emergency: {
-      marketDataConnected: hb.terminalConnected === true,
+      marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
       killSwitchActive: true,
       brokerHeartbeatAsOf: hb.timestamp,
