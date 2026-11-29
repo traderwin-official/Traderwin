@@ -156,6 +156,8 @@ export default async function handler(req, res) {
     const marketData = {
       quoteStatus: quoteFresh ? "FRESH" : "UNAVAILABLE_OR_UNVERIFIED",
       quoteAsOf: quote?.quoteAsOf || null,
+      candleStatus: market.latestCandleAsOf ? "AVAILABLE" : "UNVERIFIED",
+      candleAsOf: market.latestCandleAsOf || null,
       approvalStatus: approval.status || "BLOCKED",
       spreadBps,
       multiTimeframeStatus: mtfStatus,

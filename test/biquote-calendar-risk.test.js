@@ -143,3 +143,11 @@ test("valid provider response is evaluated and cached", async () => {
   assert.equal(second.status, "BLACKOUT");
   assert.equal(calls, 1);
 });
+
+
+test("calendar result carries checkedAt and exact requested coverage window", () => {
+  const result = evaluateBiQuoteCalendarRisk({ events: [], instrument: "XAUUSD", now });
+  assert.equal(result.checkedAt, new Date(now).toISOString());
+  assert.equal(result.requestedWindow.from, new Date(now - 60_000).toISOString());
+  assert.equal(result.requestedWindow.to, new Date(now + 24 * 60 * 60_000).toISOString());
+});
