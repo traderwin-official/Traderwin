@@ -12,6 +12,7 @@ import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
 import { buildAnalystWaitDiagnostics } from "../../lib/analyst-wait-diagnostics.js";
+import { assessAnalystEntryTrigger } from "../../lib/analyst-entry-trigger.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -69,6 +70,7 @@ export default async function handler(req, res) {
       trendTimeframe: higherTimeframe || timeframe,
       instrument
     });
+    const entryTrigger = assessAnalystEntryTrigger(candidate);
     const higherResult = trendMarket ? analyseCandles(trendMarket.candles) : null;
     const mtfAgrees = Boolean(higherResult &&
       ["BUY", "SELL"].includes(candidate.direction) &&
@@ -135,7 +137,7 @@ export default async function handler(req, res) {
           ? configuredMaxSpreadBps : null,
         riskReward: tradePlan.status === "INDICATIVE_ONLY" ? tradePlan.riskReward1 : null,
         minimumRiskReward: 1.5,
-        entryTriggerConfirmed: mtfAgrees && ["BUY", "SELL"].includes(String(candidate.direction || "").toUpperCase()),
+        entryTriggerConfirmed: mtfAgrees && entryTrigger.confirmed,
         multiTimeframeStatus: mtfStatus,
         newsStatus: combinedNewsStatus,
         highImpactNewsWindow: combinedNewsStatus === "BLACKOUT",
@@ -148,6 +150,7 @@ export default async function handler(req, res) {
     const gatedResult = {
       ...result,
       tradePlan,
+      entryTrigger,
       direction: marketIntelligence.direction,
       candidateDirection: result.direction,
       candidateConfidence: result.confidence,
@@ -167,7 +170,10 @@ export default async function handler(req, res) {
       higherTimeframeDirection: higherResult?.direction || null,
       tradePlanStatus: tradePlan.status,
       goldReferenceStatus: goldReferenceComparison?.status || "NOT_APPLICABLE",
-      goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null
+      goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null,
+      entryTriggerStatus: entryTrigger.confirmed && mtfAgrees ? "CONFIRMED" : "NOT_CONFIRMED",
+      entryTriggerType: entryTrigger.type,
+      entryTriggerReason: entryTrigger.reason
     };
     const waitDiagnostics = buildAnalystWaitDiagnostics({
       marketIntelligence,
@@ -220,6 +226,7 @@ export default async function handler(req, res) {
       goldReference,
       goldReferenceComparison,
       marketData,
+      entryTrigger,
       researchSummary,
       waitDiagnostics,
       aiAnalysis,
