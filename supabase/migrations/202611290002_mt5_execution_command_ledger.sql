@@ -102,6 +102,7 @@ declare
   v_last_command_sequence bigint;
 begin
   if p_command_id is null
+     or p_account_mode is null
      or p_account_mode not in ('DEMO','REAL')
      or p_account_ref is null
      or length(btrim(p_account_ref)) not between 1 and 160
