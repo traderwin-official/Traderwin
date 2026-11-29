@@ -52,8 +52,7 @@ The migration is additive and must be reviewed/applied separately. It has not be
 
 ## Read-only Deriv REAL valuation
 
-The authenticated Deriv REAL account snapshot is available through
-`GET /api/deriv/real-account-snapshot`. It re-verifies the selected active REAL
+The dashboard exposes a **Refresh read-only valuation** action for a selected Deriv REAL account. The authenticated endpoint is `GET /api/deriv/real-account-snapshot?account_id=...`; it is scoped to the exact registered account ID. It re-verifies the selected active REAL
 account with Deriv, requests an account-specific OTP, and connects only to
 Deriv's documented REAL WebSocket endpoint. It obtains balance, open portfolio,
 and per-contract valuations through the authenticated account session. It
