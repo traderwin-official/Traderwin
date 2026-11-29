@@ -89,7 +89,7 @@ test("sends idempotent close request to the correct MT5 account and ticket", asy
 
 test("rejects REAL snapshots and stale or future-dated DEMO quotes", async () => {
   const adapter = makeAdapter();
-  await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountMode: "REAL" }), /DEMO-only/);
+  await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountMode: "REAL" }), /REAL account monitoring requires enabled/);
   await assert.rejects(() => makeAdapter({ ...portfolio, asOf: new Date(990_000).toISOString() }).loadSnapshot(scope), /stale/);
   await assert.rejects(() => makeAdapter({ ...portfolio, asOf: new Date(1_000_001).toISOString() }).loadSnapshot(scope), /stale/);
 });
@@ -105,7 +105,7 @@ test("MT5 DEMO closing is disabled unless explicitly enabled and can never close
   await assert.rejects(() => enabled.closePosition({
     broker: "MT5", brokerPositionId: "12345", accountRef: "acct-7",
     accountMode: "REAL", source: "MANUAL"
-  }, { idempotencyKey: "real-close", reason: "TEST" }), /DEMO position/);
+  }, { idempotencyKey: "real-close", reason: "TEST" }), /REAL close requires enabled server configuration/);
 });
 
 test("server environment config is optional but rejects partial MT5 credentials", () => {
@@ -132,7 +132,7 @@ test("server environment config is optional but rejects partial MT5 credentials"
 
 test("one MT5 terminal bridge can serve explicitly identified broker-specific MT5 adapters", async () => {
   const brokerScope = { ...scope, broker: "EXNESS_MT5" };
-  const adapter = makeAdapter(portfolio, () => {}, { brokerCode: "EXNESS_MT5" });
+  const adapter = makeAdapter({ ...portfolio, broker: "EXNESS_MT5" }, () => {}, { brokerCode: "EXNESS_MT5" });
   const snapshot = await adapter.loadSnapshot(brokerScope);
   assert.equal(adapter.broker, "EXNESS_MT5");
   assert.equal(snapshot.positions[0].broker, "EXNESS_MT5");
@@ -207,6 +207,7 @@ test("applies only an exact verified broker/server symbol mapping", async () => 
   }]);
   const mappedPortfolio = {
     ...portfolio,
+    broker: "EXNESS_MT5",
     positions: [{ ...portfolio.positions[0], symbol: "XAUUSDm", canonicalSymbol: "XAUUSD" }]
   };
   const adapter = makeAdapter(mappedPortfolio, () => {}, {
