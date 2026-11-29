@@ -75,7 +75,7 @@ function accountIsCurrent() {
     state.snapshot.accountRef === ACCOUNT_REF &&
     state.heartbeat.accountMode === "DEMO" &&
     state.snapshot.accountMode === "DEMO" &&
-    String(state.heartbeat.login) === EXPECTED_LOGIN &&
+    String(state.heartbeat.login) === EXPECTED_LOGIN &&\n    state.heartbeat.server === EXPECTED_SERVER &&\n    String(state.snapshot.login) === EXPECTED_LOGIN &&\n    state.snapshot.server === EXPECTED_SERVER &&
     Date.now() - Date.parse(state.heartbeat.timestamp) >= 0 &&
     Date.now() - Date.parse(state.heartbeat.timestamp) <= MAX_HEARTBEAT_AGE_MS &&
     Date.now() - Date.parse(state.snapshot.timestamp) >= 0 &&
@@ -177,7 +177,7 @@ async function handler(req, res) {
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
-        !Number.isFinite(Date.parse(body.timestamp)) || !validText(body.accountCurrency) ||
+        !Number.isFinite(Date.parse(body.timestamp)) || body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
         !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
         !finite(body.freeMargin) || body.freeMargin < 0 ||
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
