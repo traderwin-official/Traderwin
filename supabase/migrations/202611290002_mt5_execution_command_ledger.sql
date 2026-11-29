@@ -187,8 +187,13 @@ begin
     raise exception 'MT5 command payload identity does not match ledger columns';
   end if;
 
+  -- Serialize all preparation attempts for this account before checking
+  -- its terminal identity; per-idempotency locks alone permit a first-bind race.
   perform pg_advisory_xact_lock(hashtextextended(
-    p_account_mode || ':' || p_account_ref || ':' || p_idempotency_key, 0
+    'mt5-account:' || p_account_mode || ':' || p_account_ref, 0
+  ));
+  perform pg_advisory_xact_lock(hashtextextended(
+    'mt5-idempotency:' || p_account_mode || ':' || p_account_ref || ':' || p_idempotency_key, 0
   ));
 
   select * into v_existing
