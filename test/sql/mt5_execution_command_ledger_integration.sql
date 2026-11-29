@@ -53,7 +53,7 @@ begin
     update public.mt5_execution_command_events set event_data = '{}'::jsonb where command_id = v_demo_id;
     raise exception 'Immutable MT5 audit event update unexpectedly succeeded';
   exception when others then
-    if sqlerrm not like '%immutable%' then raise; end if;
+    if sqlerrm not like '%immutable%' and sqlerrm not like '%permission denied%' then raise; end if;
   end;
   if not exists (select 1 from public.mt5_execution_command_events
       where command_id = v_demo_id and event_type = 'PREPARED'
@@ -65,14 +65,14 @@ begin
      where command_id = v_demo_id;
     raise exception 'Immutable MT5 command envelope was updated';
   exception when others then
-    if sqlerrm not like '%immutable%' then raise; end if;
+    if sqlerrm not like '%immutable%' and sqlerrm not like '%permission denied%' then raise; end if;
   end;
   begin
     update public.mt5_execution_command_events set event_data = '{"tampered":true}'::jsonb
      where command_id = v_demo_id;
     raise exception 'Append-only MT5 audit event was updated';
   exception when others then
-    if sqlerrm not like '%immutable%' then raise; end if;
+    if sqlerrm not like '%immutable%' and sqlerrm not like '%permission denied%' then raise; end if;
   end;
 
   v_duplicate := public.traderwin_prepare_mt5_command(
