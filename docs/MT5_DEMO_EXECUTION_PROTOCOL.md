@@ -1,11 +1,13 @@
-# MT5 DEMO execution protocol — design and acceptance gates
+# Shared MT5 DEMO + REAL execution protocol — design and acceptance gates
 
-**Status: design only. No order-capable endpoint or EA execution code is enabled.** This document defines the next implementation boundary. The existing bridge remains telemetry-only and its kill switch remains active.
+**Status: shared design only. No order-capable endpoint or EA execution code is enabled.** DEMO and REAL use the same protocol, command envelope, queue, EA, lifecycle, reconciliation and monitoring implementation. DEMO is the first acceptance environment; REAL is a separately locked release profile, not a second build. The existing bridge remains telemetry-only and its kill switch remains active.
 
 ## Goals and non-goals
 
 - MT5 is the primary broker integration. The terminal is the authority for account identity, symbol rules, executable prices, margin, fills, positions and trade-server results.
-- First execution target is one explicitly configured MT5 DEMO account. The website DEMO remains paper-only and is a separate product mode.
+- The shared MT5 terminal protocol supports both `DEMO` and `REAL` account modes. The first broker execution target is one explicitly configured MT5 DEMO account. The website DEMO remains paper-only and is a separate product mode.
+- The same EA binary and server protocol must support both modes through explicit account-mode policy and strict account binding. Do not fork the codebase or require a second REAL implementation after DEMO acceptance.
+- REAL preparation, identity validation, telemetry, command serialization and lifecycle tests are included in the shared build now. REAL submission, modification and close remain hard-disabled until a separate release review and explicit per-account authorization.
 - Support up to 15 independently managed DEMO scalping positions, subject to account, broker, strategy and risk limits. Fifteen is a ceiling, never a target or entitlement.
 - Each scalping position has one full-position stop loss and one final take profit. No TP1/TP2/TP3 partial-close logic is used by the scalping strategy.
 - This protocol does not authorize REAL trading, enable the Railway worker, provision a host, or deploy anything.
@@ -14,15 +16,15 @@
 
 1. Strategy/website services may propose a candidate and risk budget. They cannot call MT5 terminal APIs or possess terminal passwords.
 2. The authenticated bridge owns the account-bound command queue and the durable command/audit ledger.
-3. The MT5 EA is the only component allowed to submit a broker request. It independently revalidates the currently logged-in DEMO account, exact broker server, terminal/broker connection, symbol, quote, trade permissions, volume rules, margin and risk.
+3. The MT5 EA is the only component allowed to submit a broker request. It independently revalidates the currently logged-in account, matching the command's explicit DEMO or REAL mode, exact broker server, terminal/broker connection, symbol, quote, trade permissions, volume rules, margin and risk.
 4. The broker trade server is authoritative for accepted orders, fills, deals, protective stops and closes. HTTP acceptance is never proof of execution.
-5. Every command and result is scoped to the configured account reference, exact numeric login, exact server string and DEMO mode. Any mismatch fails closed.
+5. Every command and result is scoped to the configured account reference, exact numeric login, exact server string and the declared account mode. A DEMO command can never reach a REAL terminal, and a REAL command can never reach a DEMO terminal. Any mismatch fails closed.
 
 ## Command envelope
 
 Every command is created server-side and contains:
 
-- `protocolVersion`, immutable `commandId`, `idempotencyKey`, `accountRef`, `accountMode=DEMO`, exact `login` and `server`.
+- `protocolVersion`, immutable `commandId`, `idempotencyKey`, `accountRef`, `accountMode=DEMO or REAL`, exact `login` and `server`.
 - `createdAt`, short `expiresAt`, monotonically increasing account-scoped `sequence`, `strategy`, `candidateId` and `completedCandleId`.
 - Exact broker `symbol`, side, order type, requested volume, permitted deviation, SL and final TP.
 - Risk budget, calculated worst-case stop risk, maximum spread, maximum quote age, maximum slippage, maximum positions and portfolio risk ceiling.
@@ -71,7 +73,7 @@ Immediately before submission, the EA must:
 - Liquidity-sweep plus immediate displacement continuation is a candidate pattern, not a reason to bypass market-intelligence, spread, quote, risk or account gates.
 - Unknown news/calendar coverage, missing independent directional evidence, stale feeds, uncertain account identity or unavailable risk data means WAIT/BLOCK, not a guessed CLEAR.
 - Kill switch blocks all new entries. Existing positions retain broker-side SL/TP; close/modify management is separately permissioned and must be broker-confirmed.
-- REAL account mode is rejected at every API and EA boundary. There is no REAL command type in this protocol.
+- REAL uses the same command type and lifecycle schema, but the mode policy currently permits PREPARE only. SUBMIT, MODIFY and CLOSE are rejected for REAL at every boundary. REAL commands require a distinct account reference, login, server, credentials, risk ledger and authorization; they can never be routed to the DEMO terminal.
 
 ## API shape to implement later
 
@@ -103,7 +105,7 @@ These routes are proposed only. They must not be added as success-shaped stubs o
 4. Connect only a dedicated MT5 DEMO terminal; verify login/server/symbol identity.
 5. Run all negative and lifecycle tests above with zero REAL access.
 6. Require a separate explicit user approval before enabling DEMO order submission or starting any worker/host.
-7. REAL execution remains disabled and requires a distinct review and explicit per-account authorization.
+7. REAL execution remains disabled in the shared implementation. After DEMO acceptance, the remaining REAL work is a separate security/risk review, independent REAL account enrollment and credential isolation, per-account explicit authorization, and a controlled REAL release switch—not a protocol rewrite or second EA build.
 
 ## One shared DEMO + REAL implementation track
 
@@ -118,3 +120,14 @@ Implementation order is deliberately parallel at the architecture level:
 5. REAL remains blocked until that separate release is approved. No caller-supplied flag, account-mode change, or website setting may unlock it.
 
 The shared protocol does not mean shared trading state: never reuse a DEMO command, idempotency key, login, terminal secret, position, balance, risk budget or authorization for REAL. Account-mode mismatch is a hard rejection at every boundary.
+
+
+## Shared implementation rule: no DEMO-to-REAL rebuild
+
+The shared implementation must be mode-parametric from the first commit:
+
+- Both modes use the same versioned command schema, signing/canonicalization rules, durable queue, idempotency keys, terminal polling, event ledger, reconciliation logic, EA parser and per-position manager.
+- Account mode is an immutable part of every command, signature, idempotency scope, database key and audit event. Account references, logins, broker servers, secrets and risk ledgers are never shared across modes.
+- Tests must run the same protocol conformance suite against DEMO and REAL fixtures. REAL fixture tests validate identity, schema, serialization, rejection and isolation only; they must not submit a broker request.
+- DEMO acceptance therefore validates the common transport and execution implementation. REAL activation later adds only the separate security approval, credentials, account-specific limits and explicit release authorization. If a broker-specific REAL constraint differs, represent it as configuration and validation—not a forked EA.
+- No automatic promotion from DEMO success to REAL. Passing DEMO is necessary but never sufficient to unlock REAL.
