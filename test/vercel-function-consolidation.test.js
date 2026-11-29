@@ -13,8 +13,8 @@ test("router registers every legacy and scalping API route", async () => {
   const imports = [...source.matchAll(/^import (h\d+) from ["']\.\.\/handlers\/([^"']+)["'];$/gm)];
   const routeBlock = source.match(/const ROUTES = \{([\s\S]*?)\n\};/)?.[1] || "";
   const routes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
-  assert.equal(imports.length, 39, "all API handlers must be imported once");
-  assert.equal(routes.length, 39, "all API handlers must have one public route");
+  assert.equal(imports.length, 40, "all API handlers must be imported once");
+  assert.equal(routes.length, 40, "all API handlers must have one public route");
   assert.deepEqual(routes.map(match => match[2]).sort(), imports.map(match => match[1]).sort());
   const handlerFiles = (await readdir(new URL("../handlers/", import.meta.url), {recursive:true}))
     .filter(path => path.endsWith(".js")).map(path => "handlers/" + path).sort();
@@ -27,7 +27,8 @@ test("router registers every legacy and scalping API route", async () => {
     "/api/admin/instruments",
     "/api/cron/demo-auto-worker",
     "/api/real/authorization",
-    "/api/account/preferences"
+    "/api/account/preferences",
+    "/api/deriv/select-real-account"
   ]) assert.ok(routes.some(match => match[1] === route), "missing route " + route);
 });
 
