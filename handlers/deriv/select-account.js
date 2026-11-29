@@ -66,7 +66,6 @@ export default async function handler(req, res) {
       .from("deriv_connections")
       .update({
         deriv_account_id: accountId,
-        demo_account_id: accountId,
         updated_at: new Date().toISOString()
       })
       .eq("user_id", auth.user.id);
