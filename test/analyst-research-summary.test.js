@@ -91,3 +91,25 @@ test("deduplicates date-only events that appear in both blackout and upcoming ca
   assert.equal(summary.fundamental.upcomingAndBlackoutEvents.length, 1);
   assert.equal(summary.fundamental.upcomingAndBlackoutEvents[0].timing, "BLACKOUT_WINDOW");
 });
+
+
+test("source audit preserves provider status, timestamps, age and incomplete-feed limitations", () => {
+  const analysedAt = "2026-11-26T12:01:00.000Z";
+  const summary = buildAnalystResearchSummary({
+    instrument: "EURUSD", analysedAt,
+    marketData: { quoteStatus: "FRESH", quoteAsOf: "2026-11-26T12:00:30.000Z" },
+    newsContext: { source: "GDELT_DOC_API", status: "HEADLINES_AVAILABLE", observedAt: "2026-11-26T12:00:00.000Z",
+      limitations: ["No headlines does not mean no event."] },
+    newsRisk: { provider: "GDELT_DOC_2_0", status: "UNKNOWN", checkedAt: "2026-11-26T12:00:10.000Z" },
+    calendarRisk: { provider: "BIQUOTE", status: "UNKNOWN", checkedAt: "2026-11-26T12:00:20.000Z",
+      requestedWindow: { from: "2026-11-26T11:59:00.000Z", to: "2026-11-27T12:00:00.000Z" } }
+  });
+  const quote = summary.sourceAudit.find(item => item.id === "deriv_quote");
+  assert.equal(quote.ageMs, 30_000);
+  assert.equal(quote.freshness, "FRESH");
+  const calendar = summary.sourceAudit.find(item => item.id === "biquote_calendar");
+  assert.equal(calendar.status, "UNKNOWN");
+  assert.equal(calendar.requestedWindow.to, "2026-11-27T12:00:00.000Z");
+  assert.ok(calendar.limitations[0].includes("completeness watermark"));
+  assert.equal(summary.execution.authorized, false);
+});
