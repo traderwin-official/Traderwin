@@ -15,6 +15,7 @@ test("MT5 command ledger is durable, account-scoped and non-executable", async (
   assert.match(sql, /for update;/i);
   assert.match(sql, /pg_advisory_xact_lock/i);
   assert.match(sql, /must increase monotonically/i);
+  assert.match(sql, /already bound to a different login or broker server/i);
   assert.match(sql, /revoke all on public\.mt5_execution_commands from public, anon, authenticated/i);
   assert.match(sql, /grant execute on function public\.traderwin_prepare_mt5_command[\s\S]*?to service_role/i);
   assert.doesNotMatch(sql, /create or replace function public\.traderwin_claim_mt5_execution_commands/i);
@@ -28,6 +29,7 @@ test("MT5 command ledger integration covers duplicate delivery, digest conflicts
   assert.match(sql, /'REAL','mt5-real-account-1'/);
   assert.match(sql, /execution_authorized is not false/);
   assert.match(sql, /MT5 command ledger is exposed to browser roles/);
+  assert.match(sql, /MT5 account reference was rebound to a different login/);
 });
 
 test("MT5 preparation ledger records append-only audit evidence and freezes command envelopes", async () => {
