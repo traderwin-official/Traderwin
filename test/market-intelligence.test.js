@@ -67,9 +67,6 @@ test("stale or future evidence is rejected", () => {
   assert.equal(result.direction,"WAIT");
   assert.equal(result.acceptedEvidence.length,0);
   assert.ok(result.reasons.includes("STALE_OR_INVALID_EVIDENCE"));
-  assert.equal(result.waitExplanation.evidenceAudit.rejectedEvidence.staleOrInvalidTimestamp, 1);
-  assert.equal(result.waitExplanation.evidenceAudit.rejectedEvidence.untrusted, 1);
-  assert.equal(result.waitExplanation.evidenceAudit.missingCategories[0], "liquidity");
 });
 
 test("spread, news blackout and weak reward-risk block a trade", () => {
@@ -216,6 +213,9 @@ test("evidence audit reports missing categories, rejected sources and freshness"
   assert.ok(result.audit.freshness.oldestAgeMs >= result.audit.freshness.newestAgeMs);
   assert.ok(result.reasons.includes("UNVERIFIED_EVIDENCE_SOURCE"));
   assert.ok(result.reasons.includes("STALE_OR_INVALID_EVIDENCE"));
+  assert.equal(result.waitExplanation.evidenceAudit.rejectedEvidence.staleOrInvalidTimestamp, 1);
+  assert.equal(result.waitExplanation.evidenceAudit.rejectedEvidence.untrusted, 1);
+  assert.equal(result.waitExplanation.evidenceAudit.missingCategories[0], "liquidity");
 });
 
 
