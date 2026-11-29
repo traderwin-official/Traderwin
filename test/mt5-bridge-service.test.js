@@ -93,6 +93,26 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(acceptedHeartbeat.status, 202);
 
   const now = Date.now();
+  const wrongSnapshotServer = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Different-Broker-Server",
+    timestamp: new Date(now).toISOString(), accountCurrency: "USD",
+    balance: 10000, equity: 10000, freeMargin: 10000, positions: [], symbols: []
+  };
+  const rejectedWrongServerSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(wrongSnapshotServer)
+  });
+  assert.equal(rejectedWrongServerSnapshot.status, 403);
+
+  const wrongSnapshotLogin = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321", server: "Broker-Demo",
+    timestamp: new Date(now).toISOString(), accountCurrency: "USD",
+    balance: 10000, equity: 10000, freeMargin: 10000, positions: [], symbols: []
+  };
+  const rejectedWrongLoginSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(wrongSnapshotLogin)
+  });
+  assert.equal(rejectedWrongLoginSnapshot.status, 403);
+
   const snapshot = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Broker-Demo",
     timestamp: new Date(now).toISOString(),
