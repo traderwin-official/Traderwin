@@ -442,3 +442,81 @@ grant execute on function public.traderwin_reserve_mt5_command_sequence(text,tex
 grant execute on function public.traderwin_prepare_mt5_command(
   uuid,text,text,bigint,text,bigint,text,text,text,jsonb,timestamptz
 ) to service_role;
+
+
+-- Append-only audit evidence for each prepared command. There is deliberately
+-- no update path or terminal claim/submit RPC in this release.
+create table if not exists public.mt5_execution_command_events (
+  event_id bigint generated always as identity primary key,
+  command_id uuid not null references public.mt5_execution_commands(command_id) on delete restrict,
+  account_mode text not null check (account_mode in ('DEMO','REAL')),
+  account_ref text not null check (length(btrim(account_ref)) between 1 and 160),
+  event_type text not null check (event_type in ('COMMAND_PREPARED')),
+  command_status text not null check (command_status = 'PREPARED'),
+  payload_digest text not null check (payload_digest ~ '^[0-9a-f]{64}$'),
+  event_payload jsonb not null check (jsonb_typeof(event_payload) = 'object'),
+  created_at timestamptz not null default now(),
+  unique (command_id, event_type)
+);
+
+alter table public.mt5_execution_command_events enable row level security;
+revoke all on public.mt5_execution_command_events from public, anon, authenticated;
+grant select on public.mt5_execution_command_events to service_role;
+
+create or replace function public.traderwin_reject_mt5_ledger_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  raise exception 'MT5 command ledger rows are immutable; append audit evidence instead';
+end;
+$$;
+
+create or replace function public.traderwin_record_mt5_command_prepared()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  insert into public.mt5_execution_command_events (
+    command_id, account_mode, account_ref, event_type, command_status,
+    payload_digest, event_payload
+  ) values (
+    new.command_id, new.account_mode, new.account_ref, 'COMMAND_PREPARED',
+    new.status, new.payload_digest,
+    jsonb_build_object(
+      'sequence', new.sequence,
+      'idempotencyKey', new.idempotency_key,
+      'executionAuthorized', new.execution_authorized,
+      'expiresAt', new.expires_at
+    )
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists mt5_execution_commands_immutable on public.mt5_execution_commands;
+create trigger mt5_execution_commands_immutable
+  before update or delete on public.mt5_execution_commands
+  for each row execute function public.traderwin_reject_mt5_ledger_mutation();
+
+drop trigger if exists mt5_execution_command_events_immutable on public.mt5_execution_command_events;
+create trigger mt5_execution_command_events_immutable
+  before update or delete on public.mt5_execution_command_events
+  for each row execute function public.traderwin_reject_mt5_ledger_mutation();
+
+drop trigger if exists mt5_execution_commands_record_prepared on public.mt5_execution_commands;
+create trigger mt5_execution_commands_record_prepared
+  after insert on public.mt5_execution_commands
+  for each row execute function public.traderwin_record_mt5_command_prepared();
+
+revoke all on function public.traderwin_reject_mt5_ledger_mutation()
+  from public, anon, authenticated;
+revoke all on function public.traderwin_record_mt5_command_prepared()
+  from public, anon, authenticated;
+
+comment on table public.mt5_execution_command_events is
+  'Append-only service-only audit events for prepared MT5 commands. Each command insert records its PREPARED evidence automatically.';
