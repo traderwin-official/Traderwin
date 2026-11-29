@@ -117,3 +117,18 @@ node scripts/run-scalping-walk-forward.js ./xauusd-m1.csv XAUUSD 0.30 0.05 0.00 
 The report separates training metrics from later out-of-sample metrics. The
 holdout has its own warm-up and no positions or indicator state carry over the
 split. Keep the holdout untouched when adjusting strategy parameters.
+## Website-to-isolated-DEMO identity bridge
+
+The website keeps production Supabase Auth as the sign-in authority. DEMO paper sessions, pending entries, positions, preferences, emergency entry latches, marks and history use the separate isolated DEMO project.
+
+For the Vercel Preview deployment only, set these server-side variables on the traderwin-naq2 project, scoped to branch fix/scalping-readiness-rpcs-20261129:
+
+- DEMO_SUPABASE_URL=https://mexyezwhojjjzojvdfzl.supabase.co
+- DEMO_SUPABASE_EXPECTED_PROJECT_REF=mexyezwhojjjzojvdfzl
+- DEMO_SUPABASE_SERVICE_ROLE_KEY — add as an encrypted/secret value; never use a NEXT_PUBLIC_ name.
+
+The website bridge validates the URL against the expected isolated project ref and explicitly rejects the production project ref. It mirrors only the user's account mode and risk limits, plus a single verified active DEMO account ID, active-account status and token expiry. The isolated deriv_connections.encrypted_access_token field contains a non-credential metadata marker solely to satisfy the legacy schema; no Deriv access token, REAL account ID, email, password or Auth session is copied. The worker only reads the verified DEMO account metadata and public market data.
+
+The Railway worker uses the same isolated project URL and service-role key as SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, with SUPABASE_EXPECTED_PROJECT_REF=mexyezwhojjjzojvdfzl. Keep the Railway service offline until the identity bridge is configured, the readiness check passes, and the Railway trial/billing status has been reviewed.
+
+Account-mode changes go through /api/demo/identity-sync. Switching away from DEMO first blocks the isolated paper-entry latch and disables scalping consent; synchronization never clears an existing emergency stop. Switching back to DEMO still requires the owner to clear the stop explicitly before entries can resume.
