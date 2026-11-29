@@ -37,3 +37,23 @@ These are naming examples, not currently provisioned broker connections. The bro
 The additive migration `202611290001_extensible_broker_connections.sql` expands broker connection metadata and allows normalized provider codes. It does not create a terminal bridge, API client, quote feed or order executor. The adapter registry accepts explicitly registered adapter implementations only. For MT5 accounts, `createMt5BridgeAdapterRegistry` can construct multiple broker-scoped bridge instances from server-side configuration, sharing a transport implementation while keeping each broker code and account scope separate.
 
 All new integrations start DEMO/read-only. REAL account selection, monitoring and order execution remain separately gated. A successful connection must never itself enable REAL trading. Production database migrations and deployment require explicit owner approval.
+
+
+## Instrument mapping and MT4 contract
+
+`createBrokerInstrumentMapper` resolves an instrument only when the normalized
+broker code, exact broker server and canonical instrument all match a verified
+mapping. Each mapping requires broker symbol, contract size, base/quote
+currencies, digits, tick size, minimum volume and volume step. No fuzzy alias
+fallback is allowed: `GOLD`, `XAUUSDm` and `frxXAUUSD` remain distinct
+until an account-specific mapping proves their equivalence. The MT5 adapter
+can consume this mapper and retains the broker's raw symbol alongside the
+canonical symbol and verified metadata.
+
+The MT4 contract in `lib/mt4-bridge-contract.js` validates DEMO account
+identity, fresh quote and heartbeat timestamps, kill-switch state, position
+identity and verified USD P&L. It also validates account-scoped, idempotent
+DEMO close requests. It is currently a validation boundary only; no MT4
+terminal host, protocol client, broker login or order path is provisioned.
+See `docs/MT4_BRIDGE_CONTRACT.md` for the expected bridge payload and
+end-to-end acceptance gates.
