@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 import { calculatePaperPnl } from "../../../lib/demo-risk.js";
 import { getDerivPublicQuote } from "../../../lib/deriv-public-quote.js";
 import { getDerivQuoteToUsd } from "../../../lib/usd-conversion.js";
@@ -26,10 +27,12 @@ export default async function handler(req, res) {
     const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
+    const demoDb = createIsolatedDemoClient();
     const { data: auth, error: authError } = await db.auth.getUser(authorization.slice(7).trim());
     if (authError || !auth.user) return res.status(401).json({ error: "Your login session is invalid." });
+    await syncDemoWorkerIdentity({ sourceDb: db, demoDb, userId: auth.user.id });
 
-    const { data: trades, error } = await db.from("demo_paper_trades")
+    const { data: trades, error } = await demoDb.from("demo_paper_trades")
       .select("id,session_id,instrument,side,entry_price,stop_loss,take_profit,tp1_price,tp2_price,tp3_price,tp1_percent,tp2_percent,tp3_percent,tp1_done,tp2_done,tp3_done,remaining_quantity,status,trade_origin,opened_at,realized_pnl_usd")
       .eq("user_id", auth.user.id)
       .eq("status", "OPEN")
