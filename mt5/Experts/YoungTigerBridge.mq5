@@ -209,7 +209,7 @@ void PublishSnapshot()
 
    bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
    string snapshot = StringFormat(
-      "{\\"protocolVersion\\":1,\\"accountRef\\":\\"%s\\","
+      "{\\"protocolVersion\\":1,\\"accountRef\\":\\"%s\\",\\"login\\":\\"%I64d\\","
       "\\"accountMode\\":\\"DEMO\\",\\"timestamp\\":\\"%s\\","
       "\\"balance\\":%.2f,\\"equity\\":%.2f,\\"margin\\":%.2f,"
       "\\"freeMargin\\":%.2f,\\"marginLevel\\":%.2f,\\"leverage\\":%d,"
