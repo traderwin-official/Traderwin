@@ -38,7 +38,7 @@ test("validates exact broker symbol specifications and rejects mismatches", () =
   assert.throws(() => validateMt5SymbolSpec(spec, "XAUUSD"), /different broker symbol/);
   assert.throws(() => validateMt5SymbolSpec({ ...spec, volumeStep: 0 }, spec.symbol), /incomplete/);
   assert.throws(() => validateMt5SymbolSpec({ ...spec, tradeMode: "CLOSE_ONLY" }, spec.symbol), /incomplete/);
-  assert.throws(() => validateMt5SymbolSpec({ ...spec, tradeTickSize: 0.005 }, spec.symbol), /inconsistent/);
+  assert.throws(() => validateMt5SymbolSpec({ ...spec, tradeTickSize: 0.003 }, spec.symbol), /inconsistent/);
 });
 
 test("rounds requested volume down to broker step without increasing exposure", () => {
