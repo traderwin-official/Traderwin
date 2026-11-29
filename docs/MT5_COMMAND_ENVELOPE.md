@@ -5,6 +5,7 @@
 `lib/mt5-command-envelope.js` defines the shared `SHARED_MT5_V1` authenticated envelope for both MT5 DEMO and REAL account tracks.
 
 - The only supported command action in this module is `PREPARE`. It is a signed, non-executable intent—not a broker order.
+- The database migration persists the PREPARE envelope and a matching `PREPARED` audit event in one transaction. Both command rows and audit events reject UPDATE/DELETE; future lifecycle transitions require a separately reviewed append-only event API.
 - Envelopes bind protocol version, command ID, idempotency key, account mode, account reference, exact numeric login, exact broker server, account-scoped sequence, creation/expiry timestamps and payload.
 - Canonical JSON hashing and HMAC-SHA256 signatures protect the exact payload. Verification uses constant-time signature comparison.
 - Expiry is capped at 120 seconds. Expired, future-dated, malformed, tampered, cross-account and cross-mode envelopes fail closed.
@@ -13,7 +14,7 @@
 
 ## Deliberate current limitation
 
-This module does **not** implement a durable queue, command polling endpoint, EA command receiver, or broker submission. It provides the signed immutable envelope and validation boundary that a later durable queue must persist before delivery. Do not treat in-memory state, an HTTP acknowledgement, or successful signature verification as evidence of a broker order.
+The database now provides a durable, account-scoped preparation ledger with monotonic sequence allocation, idempotency checks and append-only PREPARED audit evidence. It is **not yet a deliverable queue**: there is no atomic claim/lease, command polling endpoint, EA command receiver, lifecycle transition API, or broker submission. The signed envelope and PREPARE ledger are the safe foundation that a later queue must extend. Do not treat in-memory state, an HTTP acknowledgement, or successful signature verification as evidence of a broker order.
 
 ## Required durable queue before execution
 
