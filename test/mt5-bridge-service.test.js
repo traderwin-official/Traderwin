@@ -44,8 +44,10 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       MT5_EXPECTED_SERVER: "Broker-Demo",
       MT5_BOT_MAGIC_NUMBER: "62026001"
     },
-    stdio: "ignore"
+    stdio: ["ignore", "ignore", "pipe"]
   });
+  child.bridgeStderr = "";
+  child.stderr.on("data", chunk => { child.bridgeStderr += chunk.toString(); });
   t.after(() => {
     if (child.exitCode === null) child.kill("SIGTERM");
   });
