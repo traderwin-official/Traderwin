@@ -12,7 +12,9 @@ test("explains WAIT with source gaps and actionable evidence checks", () => {
       audit: {
         requiredCategories: ["technical", "multi_timeframe", "price_action", "liquidity"],
         missingCategories: ["multi_timeframe", "price_action", "liquidity"],
-        minimumIndependentSources: 3
+        minimumIndependentSources: 3,
+        rejectedEvidence: {staleOrInvalidTimestamp:2,untrusted:1},
+        freshness: {newestAgeMs:1000,oldestAgeMs:90000,maxAgeMs:120000}
       }
     },
     multiTimeframeStatus: "CONFLICT",
@@ -28,6 +30,8 @@ test("explains WAIT with source gaps and actionable evidence checks", () => {
   assert.equal(result.evidence.independentSourceCount, 1);
   assert.deepEqual(result.evidence.missingCategories, ["multi_timeframe", "price_action", "liquidity"]);
   assert.ok(result.reasons.some(item => item.code === "MULTI_TIMEFRAME_NOT_ALIGNED"));
+  assert.equal(result.evidence.rejectedEvidence.staleOrInvalidTimestamp, 2);
+  assert.equal(result.evidence.freshness.oldestAgeMs, 90000);
 });
 
 test("a gate pass remains research-only and requires a separate risk review", () => {
