@@ -96,14 +96,14 @@ const realPayload = {
 
 test("supports REAL portfolio monitoring only with short-lived, account-bound authorization", () => {
   assert.equal(validateMt4PortfolioPayload(realPayload, realScope, {
-    now: 1_100_000, realAuthorization
+    now: 1_001_000, realAuthorization
   }).ok, true);
   assert.equal(validateMt4PortfolioPayload(realPayload, realScope, {
     now: 1_100_000
   }).reason, "REAL_ACCOUNT_NOT_AUTHORIZED");
   assert.equal(validateMt4PortfolioPayload(realPayload, {
     ...realScope, accountRef: "different-live-account"
-  }, { now: 1_100_000, realAuthorization }).ok, false);
+  }, { now: 1_001_000, realAuthorization }).ok, false);
   assert.equal(validateMt4PortfolioPayload({
     ...realPayload,
     positions: [{ ...realPayload.positions[0], liveValuationVerified: false }]
@@ -127,7 +127,7 @@ test("REAL close requires account-bound authorization and explicit live action c
   };
   const args = {
     broker: "FXPRO_MT4", accountRef: "live-42", idempotencyKey: "live:fxpro:9876",
-    reason: "RISK_GUARD", realAuthorization, scope: realScope, now: 1_100_000
+    reason: "RISK_GUARD", realAuthorization, scope: realScope, now: 1_001_000
   };
   assert.equal(validateMt4CloseRequest(position, args).reason,
     "REAL_CLOSE_REQUIRES_EXPLICIT_LIVE_CONFIRMATION");
