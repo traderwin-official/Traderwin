@@ -495,6 +495,12 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
     <label for="derivDemoAccountSelect">Verified DEMO account</label>
     <select id="derivDemoAccountSelect" style="width:100%;margin-top:6px"><option value="">Load verified DEMO accounts</option></select>
     <button id="saveDerivDemoAccount" type="button" style="margin-top:8px">Save DEMO Account</button>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid #334155">
+     <label for="derivRealAccountSelect">Verified REAL account (separate from DEMO)</label>
+     <select id="derivRealAccountSelect" style="width:100%;margin-top:6px"><option value="">Load verified REAL accounts</option></select>
+     <button id="saveDerivRealAccount" type="button" style="margin-top:8px">Register REAL Account</button>
+     <p class="muted" id="derivRealAccountMessage" aria-live="polite">Registration verifies account ownership only. Live trading remains locked until valuation and safety checks pass.</p>
+    </div>
     <p class="muted" id="derivAccountPickerMessage" aria-live="polite"></p>
    </div>
    <p class="muted">Authorization is separate from bot activation. Choose a verified DEMO account before starting a session. Connecting alone never places trades; REAL accounts remain locked.</p>
@@ -1003,6 +1009,9 @@ calculateRisk();
   const derivAccountPicker=document.getElementById("derivAccountPicker");
   const derivDemoAccountSelect=document.getElementById("derivDemoAccountSelect");
   const saveDerivDemoAccount=document.getElementById("saveDerivDemoAccount");
+  const derivRealAccountSelect=document.getElementById("derivRealAccountSelect");
+  const saveDerivRealAccount=document.getElementById("saveDerivRealAccount");
+  const derivRealAccountMessage=document.getElementById("derivRealAccountMessage");
   const derivAccountPickerMessage=document.getElementById("derivAccountPickerMessage");
 
   async function refreshDerivAccounts(accessToken){
@@ -1012,9 +1021,22 @@ calculateRisk();
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok) throw new Error(result.error||"Could not load verified Deriv accounts.");
-   const demos=(Array.isArray(result.accounts)?result.accounts:[]).filter(a=>
+   const allAccounts=Array.isArray(result.accounts)?result.accounts:[];
+   const demos=allAccounts.filter(a=>
     a&&String(a.account_type||"").toLowerCase()==="demo"&&String(a.status||"active").toLowerCase()==="active"
    );
+   const reals=allAccounts.filter(a=>
+    a&&String(a.account_type||"").toLowerCase()==="real"&&String(a.status||"active").toLowerCase()==="active"
+   );
+   derivRealAccountSelect.replaceChildren(new Option(
+    reals.length?"Choose a verified REAL account":"No verified active REAL account found",""
+   ));
+   reals.forEach(a=>derivRealAccountSelect.add(new Option(
+    "REAL · "+a.account_id+(a.currency?" · "+a.currency:""),a.account_id
+   )));
+   derivRealAccountMessage.textContent=reals.length
+    ? "Deriv returned "+reals.length+" active REAL account(s). Registering one records verification only; live execution stays locked."
+    : "No active REAL account was returned by Deriv for this connection.";
    derivDemoAccountSelect.replaceChildren();
    if(!demos.length){
     derivDemoAccountSelect.add(new Option("No verified active DEMO account found",""));
@@ -1049,6 +1071,30 @@ calculateRisk();
     await refreshDerivStatus();
    }catch(error){derivAccountPickerMessage.textContent=error.message||"Could not save the selected DEMO account.";}
    finally{saveDerivDemoAccount.disabled=false;}
+  });
+
+  saveDerivRealAccount.addEventListener("click",async()=>{
+   const accountId=derivRealAccountSelect.value;
+   if(!accountId){derivRealAccountMessage.textContent="Choose a verified REAL account first.";return;}
+   if(!window.confirm("Register this verified Deriv REAL account with Young Tiger FX? This records the account connection only and does not enable live orders."))return;
+   saveDerivRealAccount.disabled=true;
+   derivRealAccountMessage.textContent="Rechecking account ownership directly with Deriv...";
+   try{
+    const {data:session,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!session.session)throw new Error("Please sign in again.");
+    const response=await fetch("/api/deriv/select-real-account",{
+     method:"POST",
+     headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.session.access_token},
+     credentials:"same-origin",cache:"no-store",
+     body:JSON.stringify({account_id:accountId})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Could not register the REAL account.");
+    derivRealAccountMessage.textContent=result.message||"REAL account verified and registered. Live orders remain locked.";
+    await loadVerifiedRealAccounts();
+   }catch(error){
+    derivRealAccountMessage.textContent=error.message||"Could not verify the REAL account.";
+   }finally{saveDerivRealAccount.disabled=false;}
   });
 
   const disconnectButton=document.createElement("button");
