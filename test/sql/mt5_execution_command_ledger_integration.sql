@@ -38,8 +38,8 @@ begin
   end if;
   if not exists (
     select 1 from public.mt5_execution_command_events
-    where command_id = v_demo_id and event_type = 'COMMAND_PREPARED'
-      and command_status = 'PREPARED' and payload_digest = v_row.payload_digest
+    where command_id = v_demo_id and event_type = 'PREPARED'
+      and payload_digest = v_row.payload_digest
   ) then
     raise exception 'MT5 preparation did not append its audit event';
   end if;
@@ -50,7 +50,7 @@ begin
     if sqlerrm not like '%immutable%' then raise; end if;
   end;
   begin
-    update public.mt5_execution_command_events set command_status = 'PREPARED' where command_id = v_demo_id;
+    update public.mt5_execution_command_events set event_data = '{}'::jsonb where command_id = v_demo_id;
     raise exception 'Immutable MT5 audit event update unexpectedly succeeded';
   exception when others then
     if sqlerrm not like '%immutable%' then raise; end if;
