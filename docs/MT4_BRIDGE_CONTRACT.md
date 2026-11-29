@@ -74,3 +74,20 @@ requests with the same idempotency key must not create duplicate close actions.
 8. Independent review of logs, secret handling and failure behavior.
 
 Both DEMO and REAL account modes are represented. REAL monitoring and execution remain disabled by default and can only proceed through separate verified authorization and owner-controlled rollout gates. A broker brand or adapter code must never bypass the account-mode gate.
+
+
+## Server-side MT4 bridge client and registry
+
+`createMt4BridgeAdapter` is the server-side HTTPS client for a separately
+hosted MT4 terminal bridge. It validates account-scoped snapshots through the
+MT4 contract before returning positions, enforces freshness and USD valuation,
+and sends idempotent close requests only when the corresponding mode-specific
+server switches permit them. DEMO closes, REAL reads and REAL closes each have
+independent opt-in switches and default to disabled.
+
+`createMt4BridgeAdapterRegistryFromEnv` accepts a comma-separated
+`MT4_BRIDGE_BROKER_CODES` allowlist, such as `FXPRO_MT4`, with per-broker
+`<CODE>_BRIDGE_URL` and `<CODE>_BRIDGE_API_TOKEN` secrets. Missing credentials
+fail the registry closed. This supplies the application-side transport client;
+it does not deploy or configure a Windows terminal, broker login, bridge host,
+or broker-specific account.
