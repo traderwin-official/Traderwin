@@ -160,9 +160,8 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(staleHealth.connected, false);
   const stalePortfolio = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers: auth }
-  ).then(r => r.json());
-  assert.equal(stalePortfolio.connected, false);
-  assert.equal(stalePortfolio.emergency.marketDataConnected, false);
+  );
+  assert.equal(stalePortfolio.status, 503);
 
   const realSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
     method: "POST", headers: jsonHeaders,
