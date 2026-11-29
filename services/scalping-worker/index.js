@@ -15,7 +15,8 @@ import { runInstrumentEntryAnalysis } from "./lib/scalping-entry-lock.js";
 import { claimScalpingEntryAttempt, completeScalpingEntryAttempt } from "../../lib/scalping-entry-attempts.js";
 import { getGdeltNewsRiskStatus } from "./lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "./lib/biquote-calendar-risk.js";
-import { getXausGoldReference, compareGoldReference } from "./lib/xaus-gold-reference.js";
+import { getXausGoldReference } from "./lib/xaus-gold-reference.js";
+import { getStandardBullionGoldReference, compareGoldReferenceConsensus } from "./lib/standard-bullion-gold-reference.js";
 import { isVerifiedActiveDerivDemoConnection } from "../../lib/deriv-demo-connection.js";
 import { assertIsolatedSupabaseProject } from "../../lib/supabase-project-guard.js";
 
@@ -254,10 +255,11 @@ async function publishTick(wanted,tick){
   const configuredMaxSpreadBps=Number(process.env.SCALPING_MAX_SPREAD_BPS);
   // Fetch all independent external vetoes concurrently so XAUUSD does not
   // wait for news/calendar checks before starting its independent gold reference.
-  const [gdeltRisk,calendarRisk,goldReference]=await Promise.all([
+  const [gdeltRisk,calendarRisk,xausReference,standardBullionReference]=await Promise.all([
    getGdeltNewsRiskStatus({instrument:wanted.instrument}),
    getBiQuoteCalendarRiskStatus({instrument:wanted.instrument}),
-   wanted.instrument==="XAUUSD"?getXausGoldReference():Promise.resolve(null)
+   wanted.instrument==="XAUUSD"?getXausGoldReference():Promise.resolve(null),
+   wanted.instrument==="XAUUSD"?getStandardBullionGoldReference():Promise.resolve(null)
   ]);
   const newsRisk={
    status:gdeltRisk.status==="BLACKOUT"||calendarRisk.status==="BLACKOUT"?"BLACKOUT":"UNKNOWN",
@@ -267,15 +269,15 @@ async function publishTick(wanted,tick){
   state.newsRisk=newsRisk;
   if(wanted.instrument==="XAUUSD"){
    const referenceLimit=Number(process.env.SCALPING_XAUUSD_MAX_REFERENCE_DEVIATION_BPS||50);
-   const goldGuard=compareGoldReference({brokerMid:mid,reference:goldReference,maxDeviationBps:referenceLimit});
-   state.goldReference={...goldReference,guard:goldGuard};
+   const goldGuard=compareGoldReferenceConsensus({brokerMid:mid,xaus:xausReference,standardBullion:standardBullionReference,maxDeviationBps:referenceLimit});
+   state.goldReference={xaus:xausReference,standardBullion:standardBullionReference,guard:goldGuard};
    if(goldGuard.status!=="PASS"){
     state.lastMarketIntelligence={decision:"NO_TRADE",direction:"WAIT",executionAuthorized:false,goldReference:goldGuard,evaluatedAt:new Date().toISOString()};
     state.lastEntryReason=("GOLD_REFERENCE_WAIT:"+goldGuard.reason).slice(0,180);
     await saveSignal(wanted,{
      ...result,
      reason:state.lastEntryReason,
-     indicators:{...result.indicators,goldReference:goldGuard,newsRisk}
+     indicators:{...result.indicators,goldReference:state.goldReference,newsRisk}
     },h.m1.at(-1).epoch,payload,{allowExecution:false});
     return;
    }
