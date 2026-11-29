@@ -272,6 +272,11 @@ async function publishTick(wanted,tick){
    if(goldGuard.status!=="PASS"){
     state.lastMarketIntelligence={decision:"NO_TRADE",direction:"WAIT",executionAuthorized:false,goldReference:goldGuard,evaluatedAt:new Date().toISOString()};
     state.lastEntryReason=("GOLD_REFERENCE_WAIT:"+goldGuard.reason).slice(0,180);
+    await saveSignal(wanted,{
+     ...result,
+     reason:state.lastEntryReason,
+     indicators:{...result.indicators,goldReference:goldGuard,newsRisk}
+    },h.m1.at(-1).epoch,payload,{allowExecution:false});
     return;
    }
   }
@@ -290,10 +295,11 @@ async function publishTick(wanted,tick){
   state.lastMarketIntelligence={...gate,evaluatedAt:new Date().toISOString()};
   if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"||gate.direction!==result.direction){
    state.lastEntryReason=("MARKET_INTELLIGENCE_WAIT:"+gate.reasons.slice(0,8).join(",")).slice(0,240);
-   await saveSignal(wanted,{...result,reason:state.lastEntryReason,indicators:{...result.indicators,marketIntelligence:gate}},h.m1.at(-1).epoch,payload,{allowExecution:false});
+   await saveSignal(wanted,{...result,reason:state.lastEntryReason,indicators:{...result.indicators,marketIntelligence:gate,newsRisk,goldReference:state.goldReference||null}},h.m1.at(-1).epoch,payload,{allowExecution:false});
    return;
   }
   state.lastEntryReason=null;
+  result.indicators={...result.indicators,marketIntelligence:gate,newsRisk,goldReference:state.goldReference||null};
  }
  if(result.direction==="BUY"||result.direction==="SELL")await saveSignal(wanted,result,h.m1.at(-1).epoch,payload);
  }});
