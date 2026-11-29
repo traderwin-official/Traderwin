@@ -175,14 +175,17 @@ async function handler(req, res) {
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
         !Number.isFinite(Date.parse(body.timestamp)) || !validText(body.accountCurrency) ||
-        !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||\n        !finite(body.freeMargin) || body.freeMargin < 0 ||
+        !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
+        !finite(body.freeMargin) || body.freeMargin < 0 ||
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
         !state.heartbeat || String(state.heartbeat.login) !== EXPECTED_LOGIN) {
       return send(res, 403, { error: "MT5_DEMO_SNAPSHOT_INVALID_OR_UNVERIFIED" });
     }
     const positionsValid = body.positions.every(p =>
       validText(p.ticket) && validText(p.symbol) && ["BUY", "SELL"].includes(p.direction) &&
-      positive(p.volume) && positive(p.entryPrice) &&\n      finite(p.stopLoss) && p.stopLoss >= 0 && finite(p.takeProfit) && p.takeProfit >= 0 &&\n      finite(p.profitAccountCurrency) && validText(p.profitCurrency) &&
+      positive(p.volume) && positive(p.entryPrice) &&
+      finite(p.stopLoss) && p.stopLoss >= 0 && finite(p.takeProfit) && p.takeProfit >= 0 &&
+      finite(p.profitAccountCurrency) && validText(p.profitCurrency) &&
       Number.isSafeInteger(Number(p.magic))
     );
     const symbolsValid = body.symbols.every(s =>
@@ -190,7 +193,10 @@ async function handler(req, res) {
       Number.isSafeInteger(s.quoteTimeMsc) && Number.isInteger(s.digits) && s.digits >= 0 && s.digits <= 8 && positive(s.point) &&
       positive(s.tradeTickSize) && positive(s.tradeTickValue) &&
       positive(s.contractSize) && positive(s.volumeMin) && positive(s.volumeMax) &&
-      positive(s.volumeStep) && s.volumeMax >= s.volumeMin && s.volumeStep <= s.volumeMax &&\n      Number.isInteger(s.stopsLevelPoints) && s.stopsLevelPoints >= 0 &&\n      Number.isInteger(s.freezeLevelPoints) && s.freezeLevelPoints >= 0 &&\n      Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4
+      positive(s.volumeStep) && s.volumeMax >= s.volumeMin && s.volumeStep <= s.volumeMax &&
+      Number.isInteger(s.stopsLevelPoints) && s.stopsLevelPoints >= 0 &&
+      Number.isInteger(s.freezeLevelPoints) && s.freezeLevelPoints >= 0 &&
+      Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4
     );
     if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
     state.snapshot = body;
