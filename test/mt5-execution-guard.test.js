@@ -52,7 +52,7 @@ test("requires fresh, exact-symbol, tradeable bid and ask quotes", () => {
   const valid = validateMt5ExecutableQuote(quote, {
     symbol: spec.symbol, maxAgeMs: 1500, now: () => nowMs
   });
-  assert.equal(valid.spread, 0.2);
+  assert.ok(Math.abs(valid.spread - 0.2) < 1e-9);
   assert.throws(() => validateMt5ExecutableQuote({ ...quote, symbol: "XAUUSD" }, {
     symbol: spec.symbol, now: () => nowMs
   }), /unavailable, stale/);
