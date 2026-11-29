@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import net from "node:net";
+
+const token = "mt5-bridge-test-token-with-sufficient-length";
+const accountRef = "mt5-demo-primary";
+const login = "12345678";
+
+async function freePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => server.listen(0, "127.0.0.1", resolve).once("error", reject));
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+async function waitForServer(baseUrl, child) {
+  for (let i = 0; i < 80; i++) {
+    if (child.exitCode !== null) throw new Error("MT5 bridge child exited before becoming ready.");
+    try {
+      const response = await fetch(baseUrl + "/v1/health", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (response.status === 200) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error("MT5 bridge did not become ready.");
+}
+
+test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker snapshots only", async t => {
+  const port = await freePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      MT5_BRIDGE_API_TOKEN: token,
+      MT5_EXPECTED_ACCOUNT_REF: accountRef,
+      MT5_EXPECTED_LOGIN: login,
+      MT5_BOT_MAGIC_NUMBER: "62026001"
+    },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  await waitForServer(baseUrl, child);
+
+  const auth = { Authorization: "Bearer " + token };
+  const jsonHeaders = { ...auth, "Content-Type": "application/json" };
+  const unauthorized = await fetch(baseUrl + "/v1/health");
+  assert.equal(unauthorized.status, 401);
+
+  const wrongLogin = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321",
+      broker: "MT5", terminalConnected: true, brokerConnected: true,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(wrongLogin.status, 403);
+
+  const heartbeat = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+    broker: "MT5", terminalConnected: true, brokerConnected: true,
+    terminalTradeAllowed: true, mqlTradeAllowed: true,
+    accountTradeAllowed: true, expertTradeAllowed: true,
+    killSwitchActive: true, timestamp: new Date().toISOString()
+  };
+  const acceptedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(heartbeat)
+  });
+  assert.equal(acceptedHeartbeat.status, 202);
+
+  const now = Date.now();
+  const snapshot = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+    timestamp: new Date(now).toISOString(),
+    accountCurrency: "USD",
+    balance: 10000, equity: 10020, margin: 10,
+    freeMargin: 10010, marginLevel: 100200, leverage: 500,
+    positions: [{
+      ticket: "9001", symbol: "XAUUSD.a", direction: "BUY",
+      volume: 0.02, entryPrice: 2350, stopLoss: 2348,
+      takeProfit: 2355, profitAccountCurrency: 4.5,
+      profitCurrency: "USD", magic: 62026001
+    }],
+    symbols: [{
+      symbol: "XAUUSD.a", digits: 2, point: 0.01,
+      tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+      volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+      stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: 4,
+      currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD",
+      bid: 2350, ask: 2350.2, quoteTimeMsc: now, tradeAllowed: true
+    }]
+  };
+  const acceptedSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(snapshot)
+  });
+  assert.equal(acceptedSnapshot.status, 202);
+
+  const health = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
+  assert.equal(health.mode, "DEMO_TELEMETRY_ONLY");
+  assert.equal(health.orderSubmissionEnabled, false);
+  assert.equal(health.connected, true);
+
+  const portfolioResponse = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers: auth }
+  );
+  assert.equal(portfolioResponse.status, 200);
+  const portfolio = await portfolioResponse.json();
+  assert.equal(portfolio.accountMode, "DEMO");
+  assert.equal(portfolio.positions[0].source, "BOT");
+  assert.equal(portfolio.positions[0].valuationStatus, "VERIFIED");
+  assert.equal(portfolio.emergency.killSwitchActive, true);
+
+  const spec = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/specification",
+    { headers: auth }
+  ).then(r => r.json());
+  assert.equal(spec.symbol, "XAUUSD.a");
+  assert.equal(spec.tradeMode, "FULL");
+  const quote = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/quote",
+    { headers: auth }
+  ).then(r => r.json());
+  assert.equal(quote.bid, 2350);
+  assert.equal(quote.ask, 2350.2);
+  assert.equal(quote.tradeAllowed, true);
+
+  const realSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...snapshot, accountMode: "REAL" })
+  });
+  assert.equal(realSnapshot.status, 403);
+
+  const otherAccount = await fetch(
+    baseUrl + "/v1/accounts/someone-else/portfolio", { headers: auth }
+  );
+  assert.equal(otherAccount.status, 503);
+});
+
+test("MT5 telemetry bridge never exposes an order-submission endpoint", async t => {
+  const port = await freePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env, PORT: String(port),
+      MT5_BRIDGE_API_TOKEN: token,
+      MT5_EXPECTED_ACCOUNT_REF: accountRef,
+      MT5_EXPECTED_LOGIN: login
+    },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  await waitForServer(baseUrl, child);
+  const response = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/orders", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ side: "BUY", volume: 0.01 })
+  });
+  assert.equal(response.status, 404);
+});
