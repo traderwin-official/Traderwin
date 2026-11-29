@@ -23,6 +23,8 @@ The production queue must be persisted transactionally in the database before an
 
 - Unique command ID and unique idempotency key scoped to account mode and account reference.
 - Monotonic account-scoped sequence allocation under a database lock.
+- Account-level advisory locking serializes first terminal binding, preventing concurrent requests from binding one account reference to different logins or broker servers.
+- The persisted signature must match the signature embedded in the signed envelope; a mismatch is rejected before idempotency handling.
 - Immutable signed payload and digest; state transitions stored as append-only audit events.
 - Atomic claim with a short lease, attempt counter and worker/terminal identity.
 - At-least-once delivery with EA-side durable deduplication before any broker request.
