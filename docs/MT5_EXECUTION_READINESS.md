@@ -64,7 +64,7 @@ Require idempotency, account and mode revalidation, expected symbol/side/volume/
 - Use the broker's own quote and exact symbol specification for execution. Independent XAUS/Standard Bullion prices remain reference-integrity checks only; they are not executable prices.
 - Use the ask for BUY entry and bid for SELL entry. Evaluate spread in broker points and ticks, not generic pips.
 - Normalize volume downward to the broker's volume step. Never round up and increase risk. Reject below-minimum and above-maximum volumes.
-- Recalculate monetary risk using the broker's contract/tick value and account-currency conversion. If conversion or tick-value metadata is not verified, block the order.
+- Recalculate monetary risk using the broker's tick size and tick value (per lot, in the terminal account currency). The current risk-sized preflight is USD-account-only, rounds volume down to the broker step, and applies a configurable 0–50% risk buffer (10% default). Non-USD accounts are blocked until a timestamped, independently verified conversion path exists. This is a conservative estimate, not a guarantee against slippage, gaps, commission or execution loss.
 - Attach one full-position SL and one final TP to each scalping position. Do not use TP1/TP2/TP3 partial exits for the scalping strategy.
 - Every position is tracked and reconciled independently. A batch request may create up to the configured 15 DEMO positions only after each child order passes account, margin, spread, price, risk and position-cap checks. A batch is not permission to exceed broker/account limits.
 - A timeout is an UNKNOWN order state, not a rejection. Reconcile by idempotency/client order ID before any retry.
@@ -151,3 +151,8 @@ The repository also contains `lib/mt5-order-lifecycle.js`, a pure DEMO-only stat
 - Recovery policy is `SUBMIT_ONCE` only for a never-submitted `PREPARED` record, `RECONCILE_BY_CLIENT_ORDER_ID` for every nonterminal submitted state, and `NO_ACTION` for terminal states.
 
 This module is deliberately not connected to an order endpoint, durable ledger or terminal command poller. It does not send, retry, cancel, modify or close orders. The MT5 bridge remains telemetry-only and its kill switch remains active. A durable, account-scoped ledger and a separately reviewed terminal command protocol are still required before any DEMO order execution can be enabled.
+
+
+### Broker tick-value risk sizing (preflight only)
+
+`calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size/value, entry quote and stop distance to size volume against a hard USD risk budget. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
