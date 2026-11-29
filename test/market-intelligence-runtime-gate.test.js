@@ -96,10 +96,11 @@ test("stale and unverified additional evidence cannot clear the gate", () => {
 });
 
 test("the analyst route and DEMO scalping worker both invoke the runtime gate", async () => {
-  const [analyst, worker, docker] = await Promise.all([
+  const [analyst, worker, docker, dashboard] = await Promise.all([
     readFile(new URL("../handlers/analysis/market.js", import.meta.url), "utf8"),
     readFile(new URL("../services/scalping-worker/index.js", import.meta.url), "utf8"),
-    readFile(new URL("../services/scalping-worker/Dockerfile", import.meta.url), "utf8")
+    readFile(new URL("../services/scalping-worker/Dockerfile", import.meta.url), "utf8"),
+    readFile(new URL("../index.html", import.meta.url), "utf8")
   ]);
   assert.match(analyst, /evaluateMarketCandidate/);
   assert.match(analyst, /marketIntelligence/);
