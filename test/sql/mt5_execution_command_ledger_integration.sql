@@ -18,16 +18,16 @@ declare
   v_digest text;
 begin
   v_demo_sequence := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
+  v_digest := repeat('a',64);
   v_payload := jsonb_build_object(
-    'commandId', v_demo_id::text,
-    'accountMode', 'DEMO',
-    'accountRef', 'mt5-demo-account-1',
-    'login', '123456',
-    'server', 'Broker-Demo',
-    'sequence', v_demo_sequence::text,
-    'idempotencyKey', 'demo-idempotency-1'
+    'protocolVersion', 'SHARED_MT5_V1', 'action', 'PREPARE',
+    'commandId', v_demo_id::text, 'accountMode', 'DEMO',
+    'accountRef', 'mt5-demo-account-1', 'login', '123456',
+    'server', 'Broker-Demo', 'sequence', v_demo_sequence::text,
+    'idempotencyKey', 'demo-idempotency-1', 'payloadDigest', v_digest,
+    'payload', jsonb_build_object('broker','MT5','accountMode','DEMO',
+      'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
-  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
   v_row := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
     v_demo_sequence, 'demo-idempotency-1', v_digest,
@@ -46,8 +46,9 @@ begin
     raise exception 'Duplicate idempotency request did not return the original command';
   end if;
 
+  v_digest := repeat('b',64);
   v_conflict_payload := jsonb_set(v_payload, '{commandId}', to_jsonb(v_conflict_id::text), true);
-  v_digest := encode(digest(convert_to(v_conflict_payload::text, 'UTF8'), 'sha256'), 'hex');
+  v_conflict_payload := jsonb_set(v_conflict_payload, '{payloadDigest}', to_jsonb(v_digest), true);
   begin
     perform public.traderwin_prepare_mt5_command(
       v_conflict_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
@@ -61,26 +62,32 @@ begin
 
   v_demo_sequence_2 := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
   v_demo_sequence_3 := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
+  v_digest := repeat('c',64);
   v_payload := jsonb_build_object(
+    'protocolVersion','SHARED_MT5_V1','action','PREPARE',
     'commandId', v_ordered_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence_3::text,
-    'idempotencyKey', 'demo-sequence-3'
+    'idempotencyKey', 'demo-sequence-3','payloadDigest',v_digest,
+    'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
+      'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
-  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
   perform public.traderwin_prepare_mt5_command(
     v_ordered_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
     v_demo_sequence_3, 'demo-sequence-3', v_digest,
     repeat('s',64), v_payload, now() + interval '2 minutes'
   );
 
+  v_digest := repeat('d',64);
   v_payload := jsonb_build_object(
+    'protocolVersion','SHARED_MT5_V1','action','PREPARE',
     'commandId', v_late_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence_2::text,
-    'idempotencyKey', 'demo-sequence-2-late'
+    'idempotencyKey', 'demo-sequence-2-late','payloadDigest',v_digest,
+    'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
+      'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
-  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
   begin
     perform public.traderwin_prepare_mt5_command(
       v_late_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
@@ -93,16 +100,16 @@ begin
   end;
 
   v_real_sequence := public.traderwin_reserve_mt5_command_sequence('REAL','mt5-real-account-1');
+  v_digest := repeat('e',64);
   v_payload := jsonb_build_object(
-    'commandId', v_real_id::text,
-    'accountMode', 'REAL',
-    'accountRef', 'mt5-real-account-1',
-    'login', '987654',
-    'server', 'Broker-Live',
-    'sequence', v_real_sequence::text,
-    'idempotencyKey', 'real-preparation-only-1'
+    'protocolVersion','SHARED_MT5_V1','action','PREPARE',
+    'commandId', v_real_id::text, 'accountMode', 'REAL',
+    'accountRef', 'mt5-real-account-1', 'login', '987654',
+    'server', 'Broker-Live', 'sequence', v_real_sequence::text,
+    'idempotencyKey', 'real-preparation-only-1','payloadDigest',v_digest,
+    'payload',jsonb_build_object('broker','MT5','accountMode','REAL',
+      'accountRef','mt5-real-account-1','executionAuthorized',false)
   );
-  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
   v_row := public.traderwin_prepare_mt5_command(
     v_real_id, 'REAL', 'mt5-real-account-1', 987654, 'Broker-Live',
     v_real_sequence, 'real-preparation-only-1', v_digest,
