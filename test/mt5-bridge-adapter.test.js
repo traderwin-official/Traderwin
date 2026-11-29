@@ -192,3 +192,38 @@ test("rejects missing, malformed or stale MT5 emergency heartbeat state", async 
   };
   await assert.rejects(() => makeAdapter(future).loadSnapshot(scope), /emergency state or broker heartbeat/);
 });
+
+
+test("applies only an exact verified broker/server symbol mapping", async () => {
+  const { createBrokerInstrumentMapper } = await import("../lib/broker-instrument-mapping.js");
+  const instrumentMapper = createBrokerInstrumentMapper([{
+    broker: "EXNESS_MT5", server: "Exness-MT5Trial",
+    canonicalSymbol: "XAUUSD", brokerSymbol: "XAUUSDm", verified: true,
+    metadata: {
+      contractSize: 100, baseCurrency: "XAU", quoteCurrency: "USD",
+      digits: 2, tickSize: 0.01, minVolume: 0.01, volumeStep: 0.01
+    }
+  }]);
+  const mappedPortfolio = {
+    ...portfolio,
+    positions: [{ ...portfolio.positions[0], symbol: "XAUUSDm", canonicalSymbol: "XAUUSD" }]
+  };
+  const adapter = makeAdapter(mappedPortfolio, () => {}, {
+    brokerCode: "EXNESS_MT5", instrumentMapper, serverName: "Exness-MT5Trial"
+  });
+  const result = await adapter.loadSnapshot({ ...scope, broker: "EXNESS_MT5" });
+  assert.equal(result.positions[0].symbol, "XAUUSD");
+  assert.equal(result.positions[0].brokerSymbol, "XAUUSDm");
+  assert.equal(result.positions[0].instrumentMetadata.contractSize, 100);
+
+  const wrongSymbol = makeAdapter({
+    ...mappedPortfolio,
+    positions: [{ ...mappedPortfolio.positions[0], symbol: "GOLD" }]
+  }, () => {}, {
+    brokerCode: "EXNESS_MT5", instrumentMapper, serverName: "Exness-MT5Trial"
+  });
+  await assert.rejects(
+    () => wrongSymbol.loadSnapshot({ ...scope, broker: "EXNESS_MT5" }),
+    /no exact verified broker\/server instrument mapping/
+  );
+});
