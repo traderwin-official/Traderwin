@@ -7,7 +7,7 @@ const secret = "unit-test-secret-for-the-account-bound-mt5-ledger-adapter";
 const now = "2026-11-29T19:00:00.000Z";
 const terminal = {accountMode:"DEMO",accountRef:"mt5-demo-1",login:123456,server:"Broker-Demo"};
 const envelope = () => createMt5PrepareEnvelope({
-  commandId:"ytfx-cmd-demo-adapter-1",idempotencyKey:"ytfx:demo:adapter:1",
+  commandId:"6f6f2d2a-6d21-4a65-9f7d-2f9b9d7d0003",idempotencyKey:"ytfx:demo:adapter:1",
   accountMode:"DEMO",accountRef:"mt5-demo-1",login:123456,server:"Broker-Demo",
   sequence:7,createdAt:now,expiresAt:"2026-11-29T19:01:00.000Z",
   payload:{broker:"MT5",accountMode:"DEMO",accountRef:"mt5-demo-1",executionAuthorized:false},
