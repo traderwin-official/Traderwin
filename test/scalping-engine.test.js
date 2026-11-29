@@ -263,3 +263,23 @@ test("scalping engine does not promote a swept level without displacement",()=>{
  rows[rows.length-1]={...rows.at(-1),open:referenceLow+0.06,low:referenceLow+0.05,high:referenceLow+0.10,close:referenceLow+0.09};
  assert.equal(detectSweepContinuation(rows,0.1,0.002),null);
 });
+
+
+test("scalping engine accepts immediate bearish sweep-and-displacement without consolidation",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price,delta=i%3===0?0.03:-0.05;price+=delta;
+  rows.push({epoch:Math.floor(now/60000-60*60+i*60),open,high:Math.max(open,price)+0.02,low:Math.min(open,price)-0.02,close:price});
+ }
+ const referenceHigh=Math.max(...rows.slice(-15,-3).map(c=>c.high));
+ rows[rows.length-2]={...rows.at(-2),open:referenceHigh-0.12,high:referenceHigh+0.08,low:referenceHigh-0.16,close:referenceHigh-0.04};
+ rows[rows.length-1]={...rows.at(-1),open:referenceHigh-0.06,high:referenceHigh-0.05,low:referenceHigh-0.28,close:referenceHigh-0.26};
+ const quote=rows.at(-1).close-0.001;
+ const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.001,ask:quote+0.001,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,tick:t,now});
+ assert.equal(result.direction,"SELL");
+ assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION");
+ assert.equal(result.indicators.sweepContinuation.sweep,"BEARISH");
+ assert.ok(result.stopLoss>result.entry);
+ assert.ok(result.takeProfit<result.entry);
+});
