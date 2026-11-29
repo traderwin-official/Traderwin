@@ -37,7 +37,7 @@ test("validates exact broker symbol specifications and rejects mismatches", () =
   assert.equal(validateMt5SymbolSpec(spec, "XAUUSD.a").symbol, "XAUUSD.a");
   assert.throws(() => validateMt5SymbolSpec(spec, "XAUUSD"), /different broker symbol/);
   assert.throws(() => validateMt5SymbolSpec({ ...spec, volumeStep: 0 }, spec.symbol), /incomplete/);
-  assert.throws(() => validateMt5SymbolSpec({ ...spec, tradeMode: "CLOSE_ONLY" }, spec.symbol), /incomplete/);
+  assert.throws(() => validateMt5SymbolSpec({ ...spec, tradeMode: "UNKNOWN" }, spec.symbol), /incomplete/);
   assert.throws(() => validateMt5SymbolSpec({ ...spec, tradeTickSize: 0.003 }, spec.symbol), /inconsistent/);
 });
 
@@ -122,6 +122,11 @@ test("blocks wide spreads, invalid stop distances and unsupported trade modes", 
   assert.throws(() => buildMt5MarketOrderIntent({
     side: "SELL", requestedVolume: 0.1, stopLoss: 2350.7, takeProfit: 2349.5,
     symbolSpec: { ...spec, tradeMode: "LONG_ONLY" }, quote,
+    maxSpreadPoints: 25, now: () => nowMs
+  }), /does not permit this entry direction/);
+  assert.throws(() => buildMt5MarketOrderIntent({
+    side: "BUY", requestedVolume: 0.1, stopLoss: 2349.5, takeProfit: 2351,
+    symbolSpec: { ...spec, tradeMode: "CLOSE_ONLY" }, quote,
     maxSpreadPoints: 25, now: () => nowMs
   }), /does not permit this entry direction/);
 });
