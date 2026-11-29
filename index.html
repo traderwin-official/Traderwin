@@ -801,7 +801,9 @@ smartButton.addEventListener("click",async()=>{
    ?" · Higher-timeframe trend "+(ind.higherTimeframeTrend||ind.h1Trend||"n/a")+" · Psychological level "+fmt(ind.psychologicalLevel)+" · Liquidity "+(ind.liquiditySweep||"none")+" · Rejection "+(ind.rejection||"none")+" · Structure "+(ind.structureConfirmation||"none")+fib
    :"";
   const gate=result.marketIntelligence||{};
-  const gateText=" · Higher timeframe "+(mtf.higherTimeframe||"unavailable")+" "+(mtf.higherTimeframeDirection||"n/a")+" ("+(mtf.status||"unknown")+") · Quality gate "+(gate.decision||"unknown")+" · Reasons "+((gate.reasons||[]).join(", ")||"none");
+  const waitExplanation=gate.waitExplanation||result.decisionExplanation||{};
+  const waitText=waitExplanation.status==="WAIT"?" · Decision explanation: "+(waitExplanation.summary||"WAIT; reason unavailable")+" · Why: "+(waitExplanation.blockers||[]).slice(0,5).map(item=>(item.explanation||item.code)+(item.nextAction?" Next: "+item.nextAction:"")).join(" | "):"";
+  const gateText=" · Higher timeframe "+(mtf.higherTimeframe||"unavailable")+" "+(mtf.higherTimeframeDirection||"n/a")+" ("+(mtf.status||"unknown")+") · Quality gate "+(gate.decision||"unknown")+" · Reasons "+((gate.reasons||[]).join(", ")||"none")+waitText;
   const news=result.newsContext||{};
   const newsRisk=result.newsRisk||{};
   const calendar=result.calendarRisk||{};
