@@ -248,8 +248,6 @@ begin
 end;
 $$;
 
-revoke all on function public.traderwin_reject_mt5_ledger_mutation()
-  from public, anon, authenticated;
 revoke all on function public.traderwin_reserve_mt5_command_sequence(text,text)
   from public, anon, authenticated;
 revoke all on function public.traderwin_prepare_mt5_command(
