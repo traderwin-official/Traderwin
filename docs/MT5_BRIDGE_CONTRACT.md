@@ -6,7 +6,7 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 
 ## Implemented in Traderwin
 
-- A server-only HTTPS client in `lib/mt5-bridge-adapter.js`, with optional server-environment configuration through `MT5_BRIDGE_URL` and `MT5_BRIDGE_API_TOKEN`.
+- A server-only HTTPS client in `lib/mt5-bridge-adapter.js`, with optional server-environment configuration through `MT5_BRIDGE_URL`, `MT5_BRIDGE_API_TOKEN` and optional `MT5_BRIDGE_BROKER_CODE`.
 - Account/mode identity checks before accepting portfolio data.
 - Strictly verified USD-normalized P&L; unknown conversion blocks protection.
 - Position source classification (`BOT` / `MANUAL`) supplied by the trusted bridge.
