@@ -75,7 +75,10 @@ function accountIsCurrent() {
     state.snapshot.accountRef === ACCOUNT_REF &&
     state.heartbeat.accountMode === "DEMO" &&
     state.snapshot.accountMode === "DEMO" &&
-    String(state.heartbeat.login) === EXPECTED_LOGIN &&\n    state.heartbeat.server === EXPECTED_SERVER &&\n    String(state.snapshot.login) === EXPECTED_LOGIN &&\n    state.snapshot.server === EXPECTED_SERVER &&
+    String(state.heartbeat.login) === EXPECTED_LOGIN &&
+    state.heartbeat.server === EXPECTED_SERVER &&
+    String(state.snapshot.login) === EXPECTED_LOGIN &&
+    state.snapshot.server === EXPECTED_SERVER &&
     Date.now() - Date.parse(state.heartbeat.timestamp) >= 0 &&
     Date.now() - Date.parse(state.heartbeat.timestamp) <= MAX_HEARTBEAT_AGE_MS &&
     Date.now() - Date.parse(state.snapshot.timestamp) >= 0 &&
