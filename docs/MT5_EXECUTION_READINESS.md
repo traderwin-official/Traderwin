@@ -100,7 +100,8 @@ Set these secrets only on the bridge host; do not commit them:
 
 - `MT5_BRIDGE_API_TOKEN`: unique random bearer token with at least 24 characters.
 - `MT5_EXPECTED_ACCOUNT_REF`: internal account reference.
-- `MT5_EXPECTED_LOGIN`: exact numeric MT5 DEMO login. The bridge checks this against the EA heartbeat and every snapshot.\n- `MT5_EXPECTED_SERVER`: exact MT5 broker server name shown in the terminal; mismatches are rejected.
+- `MT5_EXPECTED_LOGIN`: exact numeric MT5 DEMO login. The bridge checks this against the EA heartbeat and every snapshot.
+- `MT5_EXPECTED_SERVER`: exact MT5 broker server name shown in the terminal; mismatches are rejected.
 - `MT5_BOT_MAGIC_NUMBER`: magic number reserved for Young Tiger bot trades (default `62026001`).
 - `PORT`: service port (default `8080`).
 
