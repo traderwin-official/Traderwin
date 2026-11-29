@@ -55,13 +55,25 @@ form.addEventListener("submit",async event=>{
  if(!Number.isFinite(risk)||risk<0.1||risk>2||!Number.isFinite(daily)||daily<0.5||daily>10){message.textContent="Risk per trade must be 0.1–2%. Daily loss must be 0.5–10%.";return}
  if(mode==="REAL"&&!document.getElementById("ack").checked){message.textContent="Please acknowledge the real-trading risk before selecting REAL mode.";return}
  save.disabled=true;save.textContent="Saving...";
- const values={account_mode:mode,real_risk_acknowledged_at:mode==="REAL"?new Date().toISOString():null,max_risk_per_trade_pct:risk,max_daily_loss_pct:daily};
- const result=existingProfile?await client.from("trader_profiles").update(values).eq("user_id",currentUser.id):await client.from("trader_profiles").insert({user_id:currentUser.id,...values});
- save.disabled=false;save.textContent="Save account preference";
- if(result.error){message.textContent="Could not save your preference: "+result.error.message;return}
- existingProfile=true;
- message.textContent=mode==="REAL"?"REAL mode selected and saved. Live trading is STILL LOCKED. No broker was connected and no order can be placed from this selection.":"DEMO mode selected and saved. Bot automation remains OFF until separately configured.";
- setTimeout(()=>location.replace("/"),1200);
+ try{
+  const {data:sessionData,error:sessionError}=await client.auth.getSession();
+  if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+  const response=await fetch("/api/account/preferences",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+   credentials:"same-origin",cache:"no-store",
+   body:JSON.stringify({accountMode:mode,maxRiskPerTradePct:risk,maxDailyLossPct:daily,acknowledgeRealRisk:mode==="REAL"&&document.getElementById("ack").checked})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Could not save your preference.");
+  existingProfile=true;
+  message.textContent=result.note||"Account preference saved.";
+  setTimeout(()=>location.replace("/"),1200);
+ }catch(error){
+  message.textContent=error.message||"Could not save your preference.";
+ }finally{
+  save.disabled=false;save.textContent="Save account preference";
+ }
 });
 init();
 </script></body></html>
