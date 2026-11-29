@@ -28,7 +28,7 @@ Every command is created server-side and contains:
 - `createdAt`, short `expiresAt`, monotonically increasing account-scoped `sequence`, `strategy`, `candidateId` and `completedCandleId`.
 - Exact broker `symbol`, side, order type, requested volume, permitted deviation, SL and final TP.
 - Risk budget, calculated worst-case stop risk, maximum spread, maximum quote age, maximum slippage, maximum positions and portfolio risk ceiling.
-- A canonical payload digest and authenticated signature. The terminal verifies the signature using a per-account DEMO secret; secrets are never committed or returned to browser code.
+- A canonical payload digest and authenticated signature. The terminal verifies the signature using a per-account secret for that exact account mode; secrets are never committed or returned to browser code.
 
 The command is immutable after signing. Any change to price, volume, SL/TP, account, expiry or risk limits creates a new command ID and signature. Reject unknown protocol versions, malformed fields, duplicate IDs with different payload digests, invalid signatures, expired commands, sequence replay and commands for another account.
 
