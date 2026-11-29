@@ -1,0 +1,103 @@
+\set ON_ERROR_STOP on
+set role service_role;
+do $$
+declare
+  v_demo_sequence bigint;
+  v_real_sequence bigint;
+  v_demo_id uuid := gen_random_uuid();
+  v_real_id uuid := gen_random_uuid();
+  v_payload jsonb;
+  v_row public.mt5_execution_commands%rowtype;
+  v_duplicate public.mt5_execution_commands%rowtype;
+begin
+  v_demo_sequence := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
+  v_payload := jsonb_build_object(
+    'commandId', v_demo_id::text,
+    'accountMode', 'DEMO',
+    'accountRef', 'mt5-demo-account-1',
+    'login', '123456',
+    'server', 'Broker-Demo',
+    'sequence', v_demo_sequence::text,
+    'idempotencyKey', 'demo-idempotency-1'
+  );
+  v_row := public.traderwin_prepare_mt5_command(
+    v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+    v_demo_sequence, 'demo-idempotency-1', repeat('a',64),
+    repeat('s',64), v_payload, now() + interval '2 minutes'
+  );
+  if v_row.status <> 'PREPARED' or v_row.execution_authorized is not false then
+    raise exception 'DEMO command was not persisted as non-executable PREPARED';
+  end if;
+
+  v_duplicate := public.traderwin_prepare_mt5_command(
+    v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+    v_demo_sequence, 'demo-idempotency-1', repeat('a',64),
+    repeat('s',64), v_payload, now() + interval '2 minutes'
+  );
+  if v_duplicate.command_id <> v_demo_id then
+    raise exception 'Duplicate idempotency request did not return the original command';
+  end if;
+
+  begin
+    perform public.traderwin_prepare_mt5_command(
+      gen_random_uuid(), 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+      v_demo_sequence, 'demo-idempotency-1', repeat('b',64),
+      repeat('s',64), v_payload, now() + interval '2 minutes'
+    );
+    raise exception 'Conflicting idempotency payload was accepted';
+  exception when others then
+    if sqlerrm not like '%different payload digest%' then raise; end if;
+  end;
+
+  v_real_sequence := public.traderwin_reserve_mt5_command_sequence('REAL','mt5-real-account-1');
+  v_payload := jsonb_build_object(
+    'commandId', v_real_id::text,
+    'accountMode', 'REAL',
+    'accountRef', 'mt5-real-account-1',
+    'login', '987654',
+    'server', 'Broker-Live',
+    'sequence', v_real_sequence::text,
+    'idempotencyKey', 'real-preparation-only-1'
+  );
+  v_row := public.traderwin_prepare_mt5_command(
+    v_real_id, 'REAL', 'mt5-real-account-1', 987654, 'Broker-Live',
+    v_real_sequence, 'real-preparation-only-1', repeat('c',64),
+    repeat('r',64), v_payload, now() + interval '2 minutes'
+  );
+  if v_row.account_mode <> 'REAL' or v_row.execution_authorized is not false
+     or v_row.status <> 'PREPARED' then
+    raise exception 'REAL command was not isolated as non-executable PREPARED';
+  end if;
+
+  if exists (
+    select 1 from public.mt5_execution_commands
+    where account_mode = 'DEMO' and account_ref = 'mt5-demo-account-1'
+      and account_mode = 'REAL'
+  ) then
+    raise exception 'DEMO/REAL command isolation failed';
+  end if;
+end
+$$;
+reset role;
+
+do $$
+begin
+  if has_table_privilege('anon','public.mt5_execution_commands','SELECT')
+     or has_table_privilege('authenticated','public.mt5_execution_commands','SELECT')
+     or has_table_privilege('anon','public.mt5_execution_commands','INSERT')
+     or has_table_privilege('authenticated','public.mt5_execution_commands','INSERT') then
+    raise exception 'MT5 command ledger is exposed to browser roles';
+  end if;
+  if not has_table_privilege('service_role','public.mt5_execution_commands','SELECT') then
+    raise exception 'Service role cannot inspect MT5 command ledger';
+  end if;
+  if has_function_privilege('anon','public.traderwin_prepare_mt5_command(uuid,text,text,bigint,text,bigint,text,text,text,jsonb,timestamp with time zone)','EXECUTE')
+     or has_function_privilege('authenticated','public.traderwin_prepare_mt5_command(uuid,text,text,bigint,text,bigint,text,text,text,jsonb,timestamp with time zone)','EXECUTE')
+     or not has_function_privilege('service_role','public.traderwin_prepare_mt5_command(uuid,text,text,bigint,text,bigint,text,text,text,jsonb,timestamp with time zone)','EXECUTE') then
+    raise exception 'MT5 prepare RPC grants are not service-role-only';
+  end if;
+  if to_regprocedure('public.traderwin_claim_mt5_execution_commands(text,text,bigint,text)') is not null then
+    raise exception 'MT5 terminal claim/poll RPC must remain absent until release review';
+  end if;
+end
+$$;
