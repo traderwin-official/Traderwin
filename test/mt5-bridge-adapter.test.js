@@ -129,6 +129,31 @@ test("server environment config is optional but rejects partial MT5 credentials"
   assert.equal(closeEnabled.broker, "MT5");
 });
 
+test("one MT5 terminal bridge can serve explicitly identified broker-specific MT5 adapters", async () => {
+  const brokerScope = { ...scope, broker: "EXNESS_MT5" };
+  const adapter = makeAdapter(portfolio, () => {}, { brokerCode: "EXNESS_MT5" });
+  const snapshot = await adapter.loadSnapshot(brokerScope);
+  assert.equal(adapter.broker, "EXNESS_MT5");
+  assert.equal(snapshot.positions[0].broker, "EXNESS_MT5");
+  await assert.rejects(() => adapter.loadSnapshot(scope), /does not match/);
+  await assert.rejects(() => createMt5BridgeAdapter({
+    baseUrl: "https://bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    brokerCode: "FXPRO_MT4"
+  }), TypeError);
+});
+
+test("MT5 bridge environment can select a normalized broker adapter code", () => {
+  const adapter = createMt5BridgeAdapterFromEnv({
+    env: {
+      MT5_BRIDGE_URL: "https://bridge.example.test",
+      MT5_BRIDGE_API_TOKEN: "server-side-test-token-long-enough",
+      MT5_BRIDGE_BROKER_CODE: "JUSTMARKETS_MT5"
+    }
+  });
+  assert.equal(adapter.broker, "JUSTMARKETS_MT5");
+});
+
 test("caps bridge-reported heartbeat tolerance at the server-configured maximum", async () => {
   const permissiveBridge = {
     ...portfolio,
