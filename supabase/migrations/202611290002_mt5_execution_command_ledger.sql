@@ -65,11 +65,11 @@ begin
     raise exception 'Invalid MT5 account mode or account reference';
   end if;
 
-  insert into public.mt5_execution_account_sequences
+  insert into public.mt5_execution_account_sequences as current_sequence
     (account_mode, account_ref, last_sequence)
   values (p_account_mode, p_account_ref, 1)
   on conflict (account_mode, account_ref)
-  do update set last_sequence = public.mt5_execution_account_sequences.last_sequence + 1,
+  do update set last_sequence = current_sequence.last_sequence + 1,
                 updated_at = now()
   returning last_sequence into v_sequence;
 
