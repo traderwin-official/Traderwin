@@ -145,3 +145,58 @@ test("rejects invalid sides, non-tick-aligned stops and missing spread policy", 
     symbolSpec: spec, quote, maxSpreadPoints: -1, now: () => nowMs
   }), /maximum spread/);
 });
+
+
+test("sizes MT5 volume from broker tick value while keeping buffered risk below USD budget", () => {
+  const risk = calculateMt5RiskSizedVolume({
+    riskBudgetAccountCurrency: 10,
+    accountCurrency: "USD",
+    symbolSpec: spec,
+    entryPrice: quote.ask,
+    stopLoss: 2349.50,
+    riskBufferPct: 10
+  });
+  assert.equal(risk.volume, 0.12);
+  assert.ok(risk.estimatedLossAccountCurrency <= 10);
+  assert.ok(risk.bufferedLossAccountCurrency <= 10);
+  assert.equal(risk.stopDistanceTicks, 70);
+});
+
+test("blocks MT5 risk sizing when account currency or stop inputs are unverified", () => {
+  assert.throws(() => calculateMt5RiskSizedVolume({
+    riskBudgetAccountCurrency: 10, accountCurrency: "KES",
+    symbolSpec: spec, entryPrice: quote.ask, stopLoss: 2349.5
+  }), /requires a USD account/);
+  assert.throws(() => calculateMt5RiskSizedVolume({
+    riskBudgetAccountCurrency: 0, accountCurrency: "USD",
+    symbolSpec: spec, entryPrice: quote.ask, stopLoss: 2349.5
+  }), /risk budget/);
+  assert.throws(() => calculateMt5RiskSizedVolume({
+    riskBudgetAccountCurrency: 0.5, accountCurrency: "USD",
+    symbolSpec: spec, entryPrice: quote.ask, stopLoss: 2349.5
+  }), /below the broker minimum/);
+  assert.throws(() => calculateMt5RiskSizedVolume({
+    riskBudgetAccountCurrency: 10, accountCurrency: "USD",
+    symbolSpec: spec, entryPrice: quote.ask, stopLoss: 2349.505
+  }), /tick-aligned/);
+});
+
+test("builds a non-executable risk-sized MT5 market intent with one full-position stop and target", () => {
+  const intent = buildMt5RiskSizedMarketOrderIntent({
+    side: "BUY",
+    riskBudgetAccountCurrency: 10,
+    accountCurrency: "USD",
+    stopLoss: 2349.5,
+    takeProfit: 2351,
+    symbolSpec: spec,
+    quote,
+    riskBufferPct: 10,
+    maxSpreadPoints: 25,
+    now: () => nowMs
+  });
+  assert.equal(intent.volume, 0.12);
+  assert.equal(intent.requestedPrice, quote.ask);
+  assert.ok(intent.bufferedLossAccountCurrency <= intent.riskBudgetAccountCurrency);
+  assert.equal(intent.executionAuthorized, false);
+  assert.equal(intent.requiresBrokerRevalidation, true);
+});
