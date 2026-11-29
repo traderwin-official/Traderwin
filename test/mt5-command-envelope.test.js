@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createMt5PrepareEnvelope,
+  verifyMt5PrepareEnvelope,
+  assertMt5CommandIdempotency
+} from "../lib/mt5-command-envelope.js";
+
+const secret = "test-only-account-scoped-secret-which-is-not-a-production-credential";
+const now = "2026-11-29T19:00:00.000Z";
+const base = {
+  commandId: "ytfx-cmd-demo-0001",
+  idempotencyKey: "ytfx:DEMO:mt5:0001",
+  accountMode: "DEMO",
+  accountRef: "mt5-demo-1",
+  login: 123456,
+  server: "Broker-Demo",
+  sequence: 1,
+  createdAt: now,
+  expiresAt: "2026-11-29T19:01:00.000Z",
+  payload: {
+    broker: "MT5", accountMode: "DEMO", accountRef: "mt5-demo-1",
+    symbol: "XAUUSD.a", side: "BUY", volume: 0.01,
+    executionAuthorized: false
+  },
+  secret
+};
+const terminal = {
+  accountMode: "DEMO", accountRef: "mt5-demo-1",
+  login: 123456, server: "Broker-Demo"
+};
+
+test("creates and verifies a signed, short-lived PREPARE envelope", () => {
+  const envelope = createMt5PrepareEnvelope(base);
+  assert.equal(envelope.action, "PREPARE");
+  assert.equal(envelope.protocolVersion, "SHARED_MT5_V1");
+  assert.equal(envelope.accountMode, "DEMO");
+  assert.equal(verifyMt5PrepareEnvelope(envelope, { secret, terminal, now }).valid, true);
+  assert.equal(Object.isFrozen(envelope), true);
+});
+
+test("uses the same signed envelope protocol for REAL while the policy remains locked", () => {
+  const real = createMt5PrepareEnvelope({
+    ...base,
+    commandId: "ytfx-cmd-real-0001",
+    idempotencyKey: "ytfx:REAL:mt5:0001",
+    accountMode: "REAL",
+    accountRef: "mt5-real-1",
+    login: 987654,
+    server: "Broker-Live",
+    payload: {
+      ...base.payload, accountMode: "REAL", accountRef: "mt5-real-1"
+    }
+  });
+  const realTerminal = {
+    accountMode: "REAL", accountRef: "mt5-real-1",
+    login: 987654, server: "Broker-Live"
+  };
+  assert.equal(verifyMt5PrepareEnvelope(real, { secret, terminal: realTerminal, now }).valid, true);
+  assert.throws(() => verifyMt5PrepareEnvelope(real, {
+    secret, terminal: { ...realTerminal, accountMode: "DEMO" }, now
+  }), /mismatch/);
+});
+
+test("rejects account cross-routing and altered signed payloads", () => {
+  const envelope = createMt5PrepareEnvelope(base);
+  assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
+    secret, terminal: { ...terminal, login: 654321 }, now
+  }), /mismatch/);
+  assert.throws(() => verifyMt5PrepareEnvelope({
+    ...envelope, payload: { ...envelope.payload, volume: 0.02 }
+  }, { secret, terminal, now }), /digest mismatch|signature is invalid/);
+});
+
+test("rejects invalid signatures, expiry, excessive TTL and executable payloads", () => {
+  const envelope = createMt5PrepareEnvelope(base);
+  assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
+    secret: "different-secret", terminal, now
+  }), /signature is invalid/);
+  assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
+    secret, terminal, now: "2026-11-29T19:01:00.000Z"
+  }), /not currently valid/);
+  assert.throws(() => createMt5PrepareEnvelope({
+    ...base, expiresAt: "2026-11-29T19:03:00.001Z"
+  }), /no more than 120 seconds/);
+  assert.throws(() => createMt5PrepareEnvelope({
+    ...base, payload: { ...base.payload, executionAuthorized: true }
+  }), /non-executable/);
+});
+
+test("rejects unsupported actions and malformed sequence numbers", () => {
+  const envelope = createMt5PrepareEnvelope(base);
+  assert.throws(() => verifyMt5PrepareEnvelope({
+    ...envelope, action: "SUBMIT"
+  }, { secret, terminal, now }), /Unsupported or executable/);
+  assert.throws(() => createMt5PrepareEnvelope({ ...base, sequence: 0 }), /complete account-bound/);
+});
+
+test("idempotency accepts an exact replay but rejects a changed payload digest", () => {
+  const envelope = createMt5PrepareEnvelope(base);
+  assert.equal(assertMt5CommandIdempotency(envelope, envelope), true);
+  assert.throws(() => assertMt5CommandIdempotency(envelope, {
+    ...envelope, payloadDigest: "f".repeat(64)
+  }), /reused with a different command/);
+});
