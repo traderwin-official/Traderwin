@@ -21,7 +21,7 @@ test("reserves a monotonic account-scoped sequence for DEMO and REAL", async () 
   assert.equal(await reserveMt5CommandSequence({db,accountMode:"REAL",accountRef:"mt5-real-1"}),7);
   assert.equal(calls[0].args.p_account_mode,"DEMO");
   assert.equal(calls[1].args.p_account_mode,"REAL");
-  assert.throws(()=>reserveMt5CommandSequence({db,accountMode:"PAPER",accountRef:"x"}),/DEMO or REAL/);
+  await assert.rejects(()=>reserveMt5CommandSequence({db,accountMode:"PAPER",accountRef:"x"}),/DEMO or REAL/);
 });
 
 test("persists only an exact signed PREPARE envelope and validates the returned row", async () => {
