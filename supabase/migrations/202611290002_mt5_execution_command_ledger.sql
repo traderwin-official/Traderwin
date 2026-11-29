@@ -122,6 +122,10 @@ begin
     raise exception 'Invalid or expired MT5 command envelope';
   end if;
 
+  if encode(digest(convert_to(p_payload::text, 'UTF8'), 'sha256'), 'hex') is distinct from p_payload_digest then
+    raise exception 'MT5 command payload digest does not match canonical JSON payload';
+  end if;
+
   if p_payload->>'commandId' is distinct from p_command_id::text
      or p_payload->>'accountMode' is distinct from p_account_mode
      or p_payload->>'accountRef' is distinct from p_account_ref
