@@ -104,3 +104,17 @@ These routes are proposed only. They must not be added as success-shaped stubs o
 5. Run all negative and lifecycle tests above with zero REAL access.
 6. Require a separate explicit user approval before enabling DEMO order submission or starting any worker/host.
 7. REAL execution remains disabled and requires a distinct review and explicit per-account authorization.
+
+## One shared DEMO + REAL implementation track
+
+The platform must not finish DEMO and then restart MT5 engineering from zero for REAL. Both modes are designed on the same versioned protocol, command envelope, durable ledger, terminal identity model, EA parser, broker reconciliation model, position lifecycle, audit events and test harness. The account mode is immutable on every command and is bound to the exact account reference, numeric login and broker server. DEMO and REAL records, credentials, queues, positions and risk state must remain isolated by account and mode.
+
+Implementation order is deliberately parallel at the architecture level:
+
+1. Build the shared mode-aware schema and command protocol once, including DEMO and REAL fixtures and account-isolation tests.
+2. Keep the current release policy fail-closed: both modes may create non-executable PREPARE records, but neither may submit, modify or close broker orders yet. The current policy module (lib/mt5-account-mode-policy.js) exposes the same SHARED_MT5_V1 protocol track for both modes and hard-blocks all execution actions.
+3. Complete and validate DEMO terminal integration first using the shared protocol, including MetaEditor compilation, broker DEMO tests and restart/reconciliation tests.
+4. After DEMO acceptance, REAL should require only a separate release review, REAL account binding/credentials, independent risk limits and explicit per-account authorization—not a second protocol, queue, EA or lifecycle rewrite.
+5. REAL remains blocked until that separate release is approved. No caller-supplied flag, account-mode change, or website setting may unlock it.
+
+The shared protocol does not mean shared trading state: never reuse a DEMO command, idempotency key, login, terminal secret, position, balance, risk budget or authorization for REAL. Account-mode mismatch is a hard rejection at every boundary.
