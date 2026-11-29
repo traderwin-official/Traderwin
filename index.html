@@ -576,9 +576,11 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <label for="realBrokerAccount">Verified REAL broker account</label>
    <select id="realBrokerAccount"><option value="">Loading verified REAL accounts...</option></select>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+    <button type="button" id="refreshRealValuation" class="secondary">Refresh read-only valuation</button>
     <button type="button" id="authorizeRealTrading">Request 15-minute authorization</button>
     <button type="button" id="revokeRealTrading" class="secondary">Revoke authorization</button>
    </div>
+   <p class="muted" id="realValuationStatus" role="status" aria-live="polite">REAL valuation has not been refreshed yet. This check is read-only.</p>
    <p class="status" id="realAuthorizationStatus" role="status" aria-live="polite">REAL execution remains locked unless every server-side release check passes.</p>
   </div>
 </section>
@@ -1188,6 +1190,8 @@ calculateRisk();
   // endpoint rechecks every prerequisite; browser values are never trusted.
   const realBrokerAccount=document.getElementById("realBrokerAccount");
   const authorizeRealTrading=document.getElementById("authorizeRealTrading");
+  const refreshRealValuation=document.getElementById("refreshRealValuation");
+  const realValuationStatus=document.getElementById("realValuationStatus");
   const revokeRealTrading=document.getElementById("revokeRealTrading");
   const realAuthorizationStatus=document.getElementById("realAuthorizationStatus");
   let verifiedRealAccounts=[];
@@ -1253,6 +1257,31 @@ calculateRisk();
     realAuthorizationStatus.textContent=error.message||"Could not check REAL authorization.";
    }
   }
+
+  refreshRealValuation.addEventListener("click",async()=>{
+   const account=selectedVerifiedRealAccount();
+   if(!account){realValuationStatus.textContent="Choose a verified REAL account first.";return;}
+   if(account.provider!=="DERIV"){realValuationStatus.textContent="Read-only valuation refresh is currently available for Deriv accounts. Other broker adapters require their own verified bridge.";return;}
+   refreshRealValuation.disabled=true;
+   realValuationStatus.textContent="Opening the authenticated Deriv REAL session and verifying balance and open positions...";
+   try{
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+    const query=new URLSearchParams({account_id:account.external_account_id});
+    const response=await fetch("/api/deriv/real-account-snapshot?"+query.toString(),{
+     method:"GET",headers:{"Authorization":"Bearer "+sessionData.session.access_token},
+     credentials:"same-origin",cache:"no-store"
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Could not verify the REAL account valuation.");
+    const a=result.account||{};
+    realValuationStatus.textContent="Read-only REAL snapshot verified · "+a.currency+" "+Number(a.balance).toFixed(2)+" balance · "+Number(a.open_contract_count||0)+" open positions · USD valuation "+(a.usd_valuation_verified?"verified":"not verified")+". "+(result.note||"");
+    await loadVerifiedRealAccounts();
+    realBrokerAccount.value=String(verifiedRealAccounts.findIndex(x=>x.provider===account.provider&&x.external_account_id===account.external_account_id));
+    await refreshRealAuthorizationStatus();
+   }catch(error){realValuationStatus.textContent=error.message||"Could not refresh REAL valuation.";}
+   finally{refreshRealValuation.disabled=false;}
+  });
 
   authorizeRealTrading.addEventListener("click",async()=>{
    const account=selectedVerifiedRealAccount();
