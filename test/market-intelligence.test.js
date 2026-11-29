@@ -187,3 +187,27 @@ test("independent gold reference is not required for non-gold instruments", () =
   assert.equal(result.direction, "BUY");
   assert.ok(!result.reasons.includes("INDEPENDENT_REFERENCE_NOT_VERIFIED"));
 });
+
+test("evidence audit reports missing categories, rejected sources and freshness", () => {
+  const stale = attestMarketEvidence({
+    category:"sentiment",direction:"BUY",source:"stale-sentiment",confidence:80,
+    instrument:"XAUUSD",timeframe:"M5",asOf:new Date(now-600000).toISOString()
+  });
+  const duplicate = attestMarketEvidence({...evidence[0],source:"TA-ENGINE"});
+  const untrusted = {...evidence[1],source:"untrusted-mtf"};
+  const result = evaluateMarketConfluence({
+    instrument:"XAUUSD",timeframe:"M5",
+    evidence:[...evidence,stale,duplicate,untrusted],
+    market,risk,now
+  });
+  assert.equal(result.direction,"WAIT");
+  assert.equal(result.audit.independentSourceCount,6);
+  assert.deepEqual(result.audit.missingCategories,[]);
+  assert.equal(result.audit.rejectedEvidence.duplicate,1);
+  assert.equal(result.audit.rejectedEvidence.staleOrInvalidTimestamp,1);
+  assert.equal(result.audit.rejectedEvidence.untrusted,1);
+  assert.equal(result.audit.freshness.maxAgeMs,120000);
+  assert.ok(result.audit.freshness.oldestAgeMs >= result.audit.freshness.newestAgeMs);
+  assert.ok(result.reasons.includes("UNVERIFIED_EVIDENCE_SOURCE"));
+  assert.ok(result.reasons.includes("STALE_OR_INVALID_EVIDENCE"));
+});
