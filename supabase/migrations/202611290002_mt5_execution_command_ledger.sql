@@ -159,7 +159,7 @@ begin
      or p_payload is null or jsonb_typeof(p_payload) <> 'object'
      or p_expires_at is null
      or p_expires_at <= now()
-     or p_expires_at > now() + interval '5 minutes' then
+     or p_expires_at > now() + interval '2 minutes' then
     raise exception 'Invalid or expired MT5 command envelope';
   end if;
 
