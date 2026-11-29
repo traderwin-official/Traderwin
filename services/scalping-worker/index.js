@@ -12,6 +12,7 @@ import { acceptMonotonicMarketTick } from "../../lib/scalping-tick-order.js";
 import { detectMarketDataGap } from "../../lib/scalping-market-data-gap.js";
 import { recordMarketDataGapReview, resolveMarketDataGapReview } from "../../lib/scalping-gap-review.js";
 import { runInstrumentEntryAnalysis } from "./lib/scalping-entry-lock.js";
+import { claimScalpingEntryAttempt, completeScalpingEntryAttempt } from "../../lib/scalping-entry-attempts.js";
 import { getGdeltNewsRiskStatus } from "./lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "./lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "./lib/xaus-gold-reference.js";
@@ -179,9 +180,8 @@ async function saveSignal(wanted,result,candleEpoch,tick){
  }
  if(!leaseOwned||stopping)return;
  const entryAttemptAt=Date.now();
- const ready=wanted.sessions.filter(x=>x.entryEnabled&&entryAttemptAt-(lastEntryAttempt.get(x.session.id)||0)>=1000);
+ const ready=wanted.sessions.filter(x=>x.entryEnabled&&claimScalpingEntryAttempt({sessionId:x.session.id,instrument:wanted.instrument,candleEpoch,direction:result.direction,attempts:lastEntryAttempt,now:entryAttemptAt,retryAfterMs:5000}));
  if(!ready.length)return;
- for(const item of ready)lastEntryAttempt.set(item.session.id,entryAttemptAt);
  let conversion;
  try{conversion=await getDerivQuoteToUsd(wanted.instrument,tick);}
  catch(e){state.lastEntryReason=String(e?.message||e).slice(0,180);logError(e);return;}
@@ -189,6 +189,7 @@ async function saveSignal(wanted,result,candleEpoch,tick){
  await Promise.all(ready.map(async item=>{
   try{
    const opened=await openScalpingPaperPosition({db,leaseToken,session:item.session,preference:item.preference,signal:{...result,instrument:wanted.instrument},tick,candleEpoch,quoteToUsd:conversion.rate,now:Date.now()});
+   completeScalpingEntryAttempt({sessionId:item.session.id,attempts:lastEntryAttempt,completed:true});
    if(opened?.ok===true){
     const tradeIds=Array.isArray(opened.trade_ids)?opened.trade_ids:(opened.trade_id?[opened.trade_id]:[]);
     state.paperEntries+=Number(opened.opened_count)||tradeIds.length||1;
@@ -201,7 +202,7 @@ async function saveSignal(wanted,result,candleEpoch,tick){
      else for(const trade of trades||[])if(trade.status==="OPEN")quarantineTradeForRefresh({tradeId:trade.id,activeTrades,pendingRefresh:tradeRefreshPending,snapshotGeneration:tradeRefreshGeneration,onRemoved:id=>lastMarked.delete(id)});
     }
    }else state.lastEntryReason=opened?.reason||"SCALPING_ENTRY_NOT_ACCEPTED";
-  }catch(e){state.lastEntryReason=String(e?.message||e).slice(0,180);logError(e);}
+  }catch(e){completeScalpingEntryAttempt({sessionId:item.session.id,attempts:lastEntryAttempt,completed:false});state.lastEntryReason=String(e?.message||e).slice(0,180);logError(e);}
  }));
 }
 
