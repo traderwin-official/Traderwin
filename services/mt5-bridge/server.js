@@ -160,7 +160,7 @@ async function handler(req, res) {
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN ||
         !validText(body.timestamp) || !Number.isFinite(Date.parse(body.timestamp)) ||
-        body.broker !== "MT5" || typeof body.terminalConnected !== "boolean" ||
+        body.broker !== "MT5" || body.server !== EXPECTED_SERVER || typeof body.terminalConnected !== "boolean" ||
         typeof body.brokerConnected !== "boolean") {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
     }
