@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 
 test("Vercel API stays within the Hobby function limit using one entry point", async () => {
   const entries = await readdir(new URL("../api/", import.meta.url));
@@ -36,4 +36,25 @@ test("Vercel rewrite sends every API path and preserves the route suffix for dis
     source: "/api/:path*",
     destination: "/api/router?__vercel_route=:path*"
   }]);
+});
+
+
+test("every relative import in deployed handler files resolves from its own directory", async () => {
+  const handlerRoot = new URL("../handlers/", import.meta.url);
+  const files = (await readdir(handlerRoot, { recursive: true }))
+    .filter(path => path.endsWith(".js"));
+  const missing = [];
+  for (const file of files) {
+    const fileUrl = new URL(file, handlerRoot);
+    const source = await readFile(fileUrl, "utf8");
+    for (const match of source.matchAll(/(?:import|export)\\s+(?:[^"']*?\\s+from\\s+)?["'](\\.{1,2}\\/[^"']+)["']/g)) {
+      const specifier = match[1];
+      try {
+        await access(new URL(specifier, fileUrl));
+      } catch {
+        missing.push(file + " -> " + specifier);
+      }
+    }
+  }
+  assert.deepEqual(missing, [], "all handler-relative imports must resolve before Vercel starts the shared API router");
 });
