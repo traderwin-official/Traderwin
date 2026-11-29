@@ -190,8 +190,6 @@ export default async function handler(req, res) {
         {
           user_id: session.userId,
           deriv_account_id: demoAccountId,
-          demo_account_id: demoAccountId,
-          real_account_id: realAccountId,
           token_expires_at: tokenExpiresAt,
           encrypted_access_token: encryptedToken,
           token_type: typeof tokenData.token_type === "string" ? tokenData.token_type : "Bearer",
