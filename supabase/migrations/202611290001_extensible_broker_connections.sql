@@ -42,6 +42,7 @@ begin
       from pg_constraint c
      where c.conrelid = 'public.broker_connections'::regclass
        and c.contype = 'c'
+       and array_length(c.conkey, 1) = 1
        and v_attnum = any(c.conkey)
   loop
     execute format('alter table public.broker_connections drop constraint %I',v_constraint.conname);
@@ -94,7 +95,9 @@ begin
     for v_constraint in
       select c.conname from pg_constraint c
        where c.conrelid = 'public.bot_emergency_controls'::regclass
-         and c.contype = 'c' and v_attnum = any(c.conkey)
+         and c.contype = 'c'
+         and array_length(c.conkey, 1) = 1
+         and v_attnum = any(c.conkey)
     loop
       execute format('alter table public.bot_emergency_controls drop constraint %I',v_constraint.conname);
     end loop;
