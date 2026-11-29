@@ -34,7 +34,7 @@ export default async function handler(req,res){
   if(currentError)return res.status(503).json({error:"Could not load your scalping preference."});
   if(action==="STATUS")return res.status(200).json({ok:true,enabled:current?.enabled===true,paperExecutionEnabled:current?.paper_execution_enabled===true,accountMode:profile.account_mode,entryModeEligible:profile.account_mode==="DEMO",execution:"WEBSITE_PAPER_ONLY",instrument:session.instrument,sessionStatus:session.status,limits:current?{riskPerTradePct:Number(current.max_risk_per_trade_pct),dailyLossPct:Number(current.max_daily_loss_pct),maxOpenPositions:Number(current.max_open_positions)}:null});
   if(action==="DISABLE"||action==="DISABLE_PAPER_EXECUTION"){
-   if(current){const {error}=await db.from("demo_scalping_preferences").update(action==="DISABLE"?{enabled:false,paper_execution_enabled:false,updated_at:new Date().toISOString()}:{paper_execution_enabled:false,updated_at:new Date().toISOString()}).eq("session_id",session.id).eq("user_id",userId);if(error)return res.status(503).json({error:"Could not disable scalping."});}
+   if(current){const {error}=await demoDb.from("demo_scalping_preferences").update(action==="DISABLE"?{enabled:false,paper_execution_enabled:false,updated_at:new Date().toISOString()}:{paper_execution_enabled:false,updated_at:new Date().toISOString()}).eq("session_id",session.id).eq("user_id",userId);if(error)return res.status(503).json({error:"Could not disable scalping."});}
    return res.status(200).json({ok:true,enabled:action==="DISABLE"?false:current?.enabled===true,paperExecutionEnabled:false,accountMode:profile.account_mode,execution:"WEBSITE_PAPER_ONLY",message:action==="DISABLE"?"DEMO scalping feed and automatic paper entries are disabled. Existing open paper positions remain managed to their exits.":"Automatic DEMO paper entries are paused. The read-only scalping feed may remain enabled; existing open paper positions remain managed to their exits."});
   }
   if(action==="ENABLE_PAPER_EXECUTION"&&current?.enabled!==true)return res.status(409).json({error:"Enable the DEMO scalping feed first; this separate switch controls automatic paper entries."});
@@ -58,12 +58,12 @@ export default async function handler(req,res){
    .eq("status","APPROVED").eq("is_active",true).limit(2);
   if(approvalError)return res.status(503).json({error:"Could not verify the instrument approval."});
   if(!approval||approval.length!==1||!approval[0].provider_symbol)return res.status(403).json({error:"This instrument is not currently approved for the DEMO scalping feed."});
-  const {error:sessionLimitError}=await db.from("demo_paper_sessions")
+  const {error:sessionLimitError}=await demoDb.from("demo_paper_sessions")
    .update({max_open_positions:15,updated_at:new Date().toISOString()})
    .eq("id",session.id).eq("user_id",userId);
   if(sessionLimitError)return res.status(503).json({error:"Could not safely raise the DEMO session position cap."});
   const now=new Date().toISOString();
-  const {error:saveError}=await db.from("demo_scalping_preferences").upsert({
+  const {error:saveError}=await demoDb.from("demo_scalping_preferences").upsert({
    session_id:session.id,user_id:userId,enabled:true,paper_execution_enabled:action==="ENABLE_PAPER_EXECUTION"?true:current?.paper_execution_enabled===true,account_mode:"DEMO",execution:"WEBSITE_PAPER_ONLY",
    max_risk_per_trade_pct:risk,max_daily_loss_pct:daily,max_open_positions:15,updated_at:now
   },{onConflict:"session_id"});
