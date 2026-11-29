@@ -14,13 +14,11 @@ test("scalping worker Docker image copies every direct relative runtime import",
   const missing = [];
   for (const specifier of imports) {
     if (!specifier.startsWith(".")) continue;
-    const sourcePath = path.normalize(path.join(path.dirname(workerPath), specifier));
-    assert.ok(fs.existsSync(sourcePath), \`Worker import does not exist: \${specifier}\`);
-    const destination = specifier.startsWith("../../lib/")
-      ? \`/lib/\${path.basename(specifier)}\`
-      : \`./lib/\${path.basename(specifier)}\`;
-    const source = \`lib/\${path.basename(specifier)}\`;
-    const copyLine = \`COPY \${source} \${destination}\`;
+    const filename = path.basename(specifier);
+    const sourcePath = path.join(root, "lib", filename);
+    assert.ok(fs.existsSync(sourcePath), \`Worker dependency does not exist: \${specifier}\`);
+    const destination = specifier.startsWith("../../lib/") ? \`/lib/\${filename}\` : \`./lib/\${filename}\`;
+    const copyLine = \`COPY lib/\${filename} \${destination}\`;
     if (!dockerfile.split(/\r?\n/).includes(copyLine)) missing.push(copyLine);
   }
   assert.deepEqual(missing, [], "Docker image is missing runtime module copies");
