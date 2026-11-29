@@ -240,3 +240,11 @@ test("legacy foundation migrations use valid PostgreSQL dollar-quoted DO blocks"
  assert.doesNotMatch(foundation,/do \$\s*declare/i);
  assert.doesNotMatch(compatibility,/do \$\s*declare/i);
 });
+
+
+test("market-intelligence WAIT candidates are persisted for audit without opening a batch",async()=>{
+ const source=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
+ const blocked=source.slice(source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"'),source.indexOf('state.lastEntryReason=null;',source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"')));
+ assert.match(blocked,/saveSignal\(wanted,[\s\S]*?allowExecution:false/);
+ assert.match(source,/if\(!allowExecution\|\|!leaseOwned\|\|stopping\)return/);
+});
