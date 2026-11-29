@@ -1,6 +1,7 @@
 
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../lib/isolated-demo-client.js";
 import { normalizeVerifiedDerivAccounts, selectUnambiguousAccountId } from "../../lib/deriv-accounts.js";
 import { encryptToken } from "../../lib/encryption.js";
 import { getDerivDisconnectScalpingPatch } from "../../lib/deriv-disconnect.js";
@@ -167,11 +168,13 @@ export default async function handler(req, res) {
       }
     );
 
+    const demoDb = createIsolatedDemoClient();
+
     // Every fresh OAuth authorization is a reconnect boundary. Revoke the
     // previous session's feed and automatic-entry consent before saving the
     // new token, so expired/replaced credentials cannot silently resume a bot.
     stage = "reset_scalping_consent";
-    const { error: preferenceResetError } = await supabase
+    const { error: preferenceResetError } = await demoDb
       .from("demo_scalping_preferences")
       .update(getDerivDisconnectScalpingPatch())
       .eq("user_id", session.userId);
@@ -207,6 +210,7 @@ export default async function handler(req, res) {
       return finish("error");
     }
 
+    await syncDemoWorkerIdentity({ sourceDb: supabase, demoDb, userId: session.userId });
     return finish("connected");
 
   } catch (error) {
