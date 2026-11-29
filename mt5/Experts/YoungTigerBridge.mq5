@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.00"
+#property version   "1.01"
 #property description "Young Tiger FX MT5 DEMO telemetry bridge. Does not place or modify trades."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
@@ -98,13 +98,15 @@ string BuildSymbolSnapshots()
       if(!first) json += ",";
       first = false;
       json += StringFormat(
-         "{\"symbol\":\"%s\",\"digits\":%d,\"point\":%.10f,"
-         "\"tradeTickSize\":%.10f,\"tradeTickValue\":%.10f,"
-         "\"contractSize\":%.10f,\"volumeMin\":%.8f,"
-         "\"volumeMax\":%.8f,\"volumeStep\":%.8f,"
-         "\"stopsLevelPoints\":%d,\"freezeLevelPoints\":%d,"
-         "\"tradeMode\":%d,\"bid\":%.10f,\"ask\":%.10f,"
-         "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s}",
+         "{\\"symbol\\":\\"%s\\",\\"digits\\":%d,\\"point\\":%.10f,"
+         "\\"tradeTickSize\\":%.10f,\\"tradeTickValue\\":%.10f,"
+         "\\"contractSize\\":%.10f,\\"volumeMin\\":%.8f,"
+         "\\"volumeMax\\":%.8f,\\"volumeStep\\":%.8f,"
+         "\\"stopsLevelPoints\\":%d,\\"freezeLevelPoints\\":%d,"
+         "\\"tradeMode\\":%d,\\"currencyBase\\":\\"%s\\","
+         "\\"currencyProfit\\":\\"%s\\",\\"currencyMargin\\":\\"%s\\","
+         "\\"bid\\":%.10f,\\"ask\\":%.10f,"
+         "\\"quoteTimeMsc\\":%I64d,\\"tradeAllowed\\":%s}",
          JsonEscape(symbol), (int)digits,
          SymbolInfoDouble(symbol, SYMBOL_POINT),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE),
@@ -115,7 +117,9 @@ string BuildSymbolSnapshots()
          SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP),
          (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_STOPS_LEVEL),
          (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_FREEZE_LEVEL),
-         (int)trade_mode, JsonEscape(currency_base), JsonEscape(currency_profit), JsonEscape(currency_margin),\n         tick.bid, tick.ask, tick.time_msc,
+         (int)trade_mode, JsonEscape(currency_base),
+         JsonEscape(currency_profit), JsonEscape(currency_margin),
+         tick.bid, tick.ask, tick.time_msc,
          (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false")
       );
    }
@@ -138,18 +142,17 @@ string BuildPositionSnapshots()
       ENUM_POSITION_TYPE type = (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
       string direction = (type == POSITION_TYPE_BUY ? "BUY" : "SELL");
       long magic = PositionGetInteger(POSITION_MAGIC);
-      string comment = PositionGetString(POSITION_COMMENT);
-      string source = (magic != 0 || StringFind(comment, "YOUNG_TIGER") >= 0)
+      string source = (InpBotMagicNumber > 0 && magic == InpBotMagicNumber)
                       ? "BOT" : "MANUAL";
       if(!first) json += ",";
       first = false;
       json += StringFormat(
-         "{\"ticket\":\"%I64u\",\"symbol\":\"%s\","
-         "\"direction\":\"%s\",\"volume\":%.8f,"
-         "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
-         "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
-         "\"magic\":%I64d,\"sourceHint\":\"%s\","
-         "\"accountRef\":\"%s\",\"accountMode\":\"DEMO\"}",
+         "{\\"ticket\\":\\"%I64u\\",\\"symbol\\":\\"%s\\","
+         "\\"direction\\":\\"%s\\",\\"volume\\":%.8f,"
+         "\\"entryPrice\\":%.10f,\\"stopLoss\\":%.10f,\\"takeProfit\\":%.10f,"
+         "\\"profitAccountCurrency\\":%.2f,\\"profitCurrency\\":\\"%s\\","
+         "\\"magic\\":%I64d,\\"sourceHint\\":\\"%s\\","
+         "\\"accountRef\\":\\"%s\\",\\"accountMode\\":\\"DEMO\\"}",
          ticket, JsonEscape(symbol), direction,
          PositionGetDouble(POSITION_VOLUME),
          PositionGetDouble(POSITION_PRICE_OPEN),
@@ -181,15 +184,15 @@ void PublishSnapshot()
 
    string timestamp = IsoUtcNow();
    string heartbeat = StringFormat(
-      "{\"protocolVersion\":1,\"accountRef\":\"%s\","
-      "\"accountMode\":\"DEMO\",\"terminalConnected\":%s,"
-      "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
-      "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
-      "\"expertTradeAllowed\":%s,\"killSwitchActive\":false,"
-      "\"broker\":\"MT5\",\"login\":\"%I64d\","
-      "\"server\":\"%s\",\"company\":\"%s\","
-      "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
-      "\"eaExecutionMode\":\"TELEMETRY_ONLY\"}",
+      "{\\"protocolVersion\\":1,\\"accountRef\\":\\"%s\\","
+      "\\"accountMode\\":\\"DEMO\\",\\"terminalConnected\\":%s,"
+      "\\"brokerConnected\\":%s,\\"terminalTradeAllowed\\":%s,"
+      "\\"mqlTradeAllowed\\":%s,\\"accountTradeAllowed\\":%s,"
+      "\\"expertTradeAllowed\\":%s,\\"killSwitchActive\\":true,"
+      "\\"broker\\":\\"MT5\\",\\"login\\":\\"%I64d\\","
+      "\\"server\\":\\"%s\\",\\"company\\":\\"%s\\","
+      "\\"accountCurrency\\":\\"%s\\",\\"timestamp\\":\\"%s\\","
+      "\\"eaExecutionMode\\":\\"TELEMETRY_ONLY\\"}",
       JsonEscape(InpAccountRef),
       terminal_connected ? "true" : "false",
       terminal_connected ? "true" : "false",
@@ -204,13 +207,14 @@ void PublishSnapshot()
       timestamp
    );
 
+   bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
    string snapshot = StringFormat(
-      "{\"protocolVersion\":1,\"accountRef\":\"%s\","
-      "\"accountMode\":\"DEMO\",\"timestamp\":\"%s\","
-      "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
-      "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
-      "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s}",
-      JsonEscape(InpAccountRef), timestamp,
+      "{\\"protocolVersion\\":1,\\"accountRef\\":\\"%s\\","
+      "\\"accountMode\\":\\"DEMO\\",\\"timestamp\\":\\"%s\\","
+      "\\"balance\\":%.2f,\\"equity\\":%.2f,\\"margin\\":%.2f,"
+      "\\"freeMargin\\":%.2f,\\"marginLevel\\":%.2f,\\"leverage\\":%d,"
+      "\\"accountCurrency\\":\\"%s\\",\\"positions\\":%s,\\"symbols\\":%s}",
+      JsonEscape(InpAccountRef), IsoUtcNow(),
       AccountInfoDouble(ACCOUNT_BALANCE),
       AccountInfoDouble(ACCOUNT_EQUITY),
       AccountInfoDouble(ACCOUNT_MARGIN),
@@ -220,8 +224,6 @@ void PublishSnapshot()
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
       BuildPositionSnapshots(), BuildSymbolSnapshots()
    );
-
-   bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
    bool snapshot_ok = SendJson("/v1/terminal/snapshot", snapshot);
    if(!heartbeat_ok || !snapshot_ok)
       Print("Young Tiger MT5 bridge telemetry issue: ", g_last_error);
