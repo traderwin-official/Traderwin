@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import { readFile } from "node:fs/promises";
 
 const token = "mt5-bridge-test-token-with-sufficient-length";
 const accountRef = "mt5-demo-primary";
@@ -167,4 +168,19 @@ test("MT5 telemetry bridge never exposes an order-submission endpoint", async t 
     body: JSON.stringify({ side: "BUY", volume: 0.01 })
   });
   assert.equal(response.status, 404);
+});
+
+test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution calls", async () => {
+  const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
+  assert.match(source, /ACCOUNT_TRADE_MODE_DEMO/);
+  assert.match(source, /WebRequest\("POST"/);
+  assert.match(source, /\/v1\/terminal\/heartbeat/);
+  assert.match(source, /\/v1\/terminal\/snapshot/);
+  assert.match(source, /TELEMETRY_ONLY/);
+  assert.match(source, /InpBotMagicNumber/);
+  assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
+  assert.doesNotMatch(source, /\bCTrade\b/);
+  assert.doesNotMatch(source, /\bPositionClose\s*\(/);
+  assert.doesNotMatch(source, /\bPositionModify\s*\(/);
+  assert.doesNotMatch(source, /\bOrderModify\s*\(/);
 });
