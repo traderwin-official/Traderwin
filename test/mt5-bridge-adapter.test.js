@@ -264,3 +264,41 @@ test("MT5 market intent preflight blocks REAL mode and stale broker quotes", asy
   );
   await assert.rejects(() => adapter.prepareMarketOrder(scope, order), /unavailable, stale/);
 });
+
+
+test("MT5 adapter exposes USD risk-budget sizing from broker tick value without submitting", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a", digits: 2, point: 0.01,
+    tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+    volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+    stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL",
+    currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD"
+  };
+  const quote = {
+    symbol: "XAUUSD.a", bid: 2350, ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(), tradeAllowed: true
+  };
+  const requests = [];
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return {
+        ok: true, status: 200,
+        json: async () => url.endsWith("/specification") ? symbolSpec : quote
+      };
+    }
+  });
+  const intent = await adapter.prepareMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    riskBudgetAccountCurrency: 10, accountCurrency: "USD",
+    stopLoss: 2349.5, takeProfit: 2351, riskBufferPct: 10
+  });
+  assert.equal(intent.volume, 0.12);
+  assert.ok(intent.bufferedLossAccountCurrency <= 10);
+  assert.equal(intent.executionAuthorized, false);
+  assert.ok(requests.every(item => item.options.method === "GET"));
+});
