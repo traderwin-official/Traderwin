@@ -48,3 +48,22 @@ An active 15-minute authorization is not an order instruction and does not submi
 This is authorization infrastructure, not a live broker connection. It does not provision an MT4/MT5 terminal, broker credentials, broker API/FIX access, symbol mappings, or order execution. Do not set the release flag or environment gate until the broker-specific DEMO lifecycle, account reconciliation, risk controls, and REAL acceptance process have passed and the owner has approved the rollout.
 
 The migration is additive and must be reviewed/applied separately. It has not been applied to production by this change.
+
+
+## Read-only Deriv REAL valuation
+
+The authenticated Deriv REAL account snapshot is available through
+`GET /api/deriv/real-account-snapshot`. It re-verifies the selected active REAL
+account with Deriv, requests an account-specific OTP, and connects only to
+Deriv's documented REAL WebSocket endpoint. It obtains balance, open portfolio,
+and per-contract valuations through the authenticated account session. It
+checks account identity, same-currency consistency, timestamps, and open
+contract IDs before returning the snapshot.
+
+This is a read-only verification step. It records
+`realPortfolioReadVerified` and only sets `liveValuationVerified` /
+`verifiedUsdValuation` when the account and all open positions are denominated
+in USD. Non-USD accounts remain blocked until a trusted, timestamped conversion
+source is implemented. `liveOrdersEnabled` remains false regardless of the
+snapshot result. This endpoint does not create a REAL trading authorization or
+submit, close, or modify orders.
