@@ -59,7 +59,7 @@ as $$
 declare
   v_sequence bigint;
 begin
-  if p_account_mode not in ('DEMO','REAL')
+  if p_account_mode is null or p_account_mode not in ('DEMO','REAL')
      or p_account_ref is null
      or length(btrim(p_account_ref)) not between 1 and 160 then
     raise exception 'Invalid MT5 account mode or account reference';
@@ -99,6 +99,7 @@ declare
   v_existing public.mt5_execution_commands%rowtype;
   v_command public.mt5_execution_commands%rowtype;
   v_last_sequence bigint;
+  v_last_command_sequence bigint;
 begin
   if p_command_id is null
      or p_account_mode not in ('DEMO','REAL')
@@ -158,6 +159,13 @@ begin
 
   if v_last_sequence is null or p_sequence > v_last_sequence then
     raise exception 'MT5 command sequence was not reserved for this account';
+  end if;
+
+  select coalesce(max(sequence), 0) into v_last_command_sequence
+    from public.mt5_execution_commands
+   where account_mode = p_account_mode and account_ref = p_account_ref;
+  if p_sequence <= v_last_command_sequence then
+    raise exception 'MT5 command sequence must increase monotonically for this account';
   end if;
 
   insert into public.mt5_execution_commands (
