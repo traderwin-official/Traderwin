@@ -1115,8 +1115,11 @@ calculateRisk();
     });
     const result=await response.json().catch(()=>({}));
     if(!response.ok) throw new Error(result.error||"Status unavailable");
-    if(result.connected){
-     derivStatus.textContent="Deriv connected · verified DEMO account "+String(result.demoAccountId||"").replace(/.(?=.{4})/g,"•")+" · token expires "+(result.tokenExpiresAt?new Date(result.tokenExpiresAt).toLocaleDateString():"unknown")+". "+(result.realAccountAvailable?"A REAL account exists but remains locked.":"No active REAL account detected.")+" Token storage is encrypted server-side.";
+    if(result.oauthConnected){
+     const demoSummary=result.demoAccountVerified
+      ?"verified DEMO account "+String(result.demoAccountId||"").replace(/.(?=.{4})/g,"•")
+      :"no verified DEMO account selected";
+     derivStatus.textContent="Deriv OAuth connected · "+demoSummary+" · token expires "+(result.tokenExpiresAt?new Date(result.tokenExpiresAt).toLocaleDateString():"unknown")+". "+(result.realAccountAvailable?"An active REAL account is available for separate verification; live orders remain locked.":"No active REAL account detected.")+" Token storage is encrypted server-side.";
      connectButton.disabled=true;connectButton.textContent="Deriv Connected";disconnectButton.style.display="inline-block";
      await refreshDerivAccounts(session.session.access_token);
     }else{
