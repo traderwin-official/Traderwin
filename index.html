@@ -804,7 +804,7 @@ smartButton.addEventListener("click",async()=>{
   const waitExplanation=gate.waitExplanation||result.decisionExplanation||{};
   const waitText=waitExplanation.status==="WAIT"?" · Decision explanation: "+(waitExplanation.summary||"WAIT; reason unavailable")+" · Why: "+(waitExplanation.blockers||[]).slice(0,5).map(item=>(item.explanation||item.code)+(item.nextAction?" Next: "+item.nextAction:"")).join(" | "):"";
   const diagnostics=result.waitDiagnostics||{};
-  const diagnosticText=diagnostics.status?" · Evidence audit: "+(diagnostics.evidence?.acceptedCount??0)+" accepted items from "+(diagnostics.evidence?.independentSourceCount??0)+" independent sources · Missing categories: "+((diagnostics.evidence?.missingCategories||[]).join(", ")||"none"):"";
+  const diagnosticText=diagnostics.status?" · Evidence audit: "+(diagnostics.evidence?.acceptedCount??0)+" accepted items from "+(diagnostics.evidence?.independentSourceCount??0)+" independent sources · Stale/rejected: "+(diagnostics.evidence?.rejectedEvidence?.staleOrInvalidTimestamp??0)+" stale, "+(diagnostics.evidence?.rejectedEvidence?.untrusted??0)+" unverified · Missing categories: "+((diagnostics.evidence?.missingCategories||[]).join(", ")||"none"):"";
   const gateText=" · Higher timeframe "+(mtf.higherTimeframe||"unavailable")+" "+(mtf.higherTimeframeDirection||"n/a")+" ("+(mtf.status||"unknown")+") · Quality gate "+(gate.decision||"unknown")+" · Reasons "+((gate.reasons||[]).join(", ")||"none")+waitText+diagnosticText;
   const news=result.newsContext||{};
   const newsRisk=result.newsRisk||{};
