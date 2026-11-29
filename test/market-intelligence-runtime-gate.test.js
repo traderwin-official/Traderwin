@@ -35,6 +35,9 @@ test("one verified Deriv candidate remains WAIT without independent evidence and
   assert.ok(result.reasons.includes("MISSING_LIQUIDITY_CONFIRMATION"));
   assert.ok(result.reasons.includes("NEWS_STATUS_NOT_VERIFIED"));
   assert.equal(result.executionAuthorized, false);
+  assert.equal(result.waitExplanation.status, "WAIT");
+  assert.equal(result.waitExplanation.primaryCategory, "MISSING_EVIDENCE");
+  assert.match(result.waitExplanation.summary, /^WAIT —/);
 });
 
 test("trusted independent evidence may pass analysis but never authorizes execution", () => {
@@ -100,6 +103,8 @@ test("the analyst route and DEMO scalping worker both invoke the runtime gate", 
   ]);
   assert.match(analyst, /evaluateMarketCandidate/);
   assert.match(analyst, /marketIntelligence/);
+  assert.match(analyst, /decisionExplanation: marketIntelligence\.waitExplanation/);
+  assert.match(analyst, /waitExplanation\?\.summary/);
   assert.match(analyst, /getGdeltNewsRiskStatus\(\{ instrument \}\)/);
   assert.match(analyst, /getBiQuoteCalendarRiskStatus/);
   assert.match(analyst, /combinedNewsStatus/);
