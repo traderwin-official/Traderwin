@@ -82,7 +82,7 @@ export default async function handler(req, res) {
         .select("id,service_code,status,starts_at,ends_at")
         .eq("user_id", userId).eq("service_code", "REAL_TRADING").maybeSingle(),
       db.from("broker_connections")
-        .select("provider,external_account_id,account_mode,connection_status,verified_at,last_verified_at")
+        .select("provider,external_account_id,account_mode,connection_status,verified_at,last_verified_at,account_currency,capabilities")
         .eq("user_id", userId).eq("provider", broker)
         .eq("external_account_id", accountRef).eq("account_mode", "REAL").maybeSingle()
     ]);
