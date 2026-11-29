@@ -9,6 +9,8 @@ declare
   v_payload jsonb;
   v_row public.mt5_execution_commands%rowtype;
   v_duplicate public.mt5_execution_commands%rowtype;
+  v_conflict_payload jsonb;
+  v_conflict_id uuid := gen_random_uuid();
 begin
   v_demo_sequence := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
   v_payload := jsonb_build_object(
@@ -38,11 +40,12 @@ begin
     raise exception 'Duplicate idempotency request did not return the original command';
   end if;
 
+  v_conflict_payload := jsonb_set(v_payload, '{commandId}', to_jsonb(v_conflict_id::text), true);
   begin
     perform public.traderwin_prepare_mt5_command(
-      gen_random_uuid(), 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+      v_conflict_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
       v_demo_sequence, 'demo-idempotency-1', repeat('b',64),
-      repeat('s',64), v_payload, now() + interval '2 minutes'
+      repeat('s',64), v_conflict_payload, now() + interval '2 minutes'
     );
     raise exception 'Conflicting idempotency payload was accepted';
   exception when others then
@@ -69,11 +72,14 @@ begin
     raise exception 'REAL command was not isolated as non-executable PREPARED';
   end if;
 
-  if exists (
-    select 1 from public.mt5_execution_commands
-    where account_mode = 'DEMO' and account_ref = 'mt5-demo-account-1'
-      and account_mode = 'REAL'
-  ) then
+  if not exists (select 1 from public.mt5_execution_commands
+      where account_mode='DEMO' and account_ref='mt5-demo-account-1')
+     or not exists (select 1 from public.mt5_execution_commands
+      where account_mode='REAL' and account_ref='mt5-real-account-1')
+     or exists (select 1 from public.mt5_execution_commands
+      where account_mode='DEMO' and account_ref='mt5-real-account-1')
+     or exists (select 1 from public.mt5_execution_commands
+      where account_mode='REAL' and account_ref='mt5-demo-account-1') then
     raise exception 'DEMO/REAL command isolation failed';
   end if;
 end
