@@ -22,7 +22,7 @@ create table if not exists public.mt5_execution_command_deliveries (
     or
     (state = 'ACKNOWLEDGED' and lease_id is not null and terminal_id is not null
       and lease_expires_at is not null and acknowledged_at is not null
-      and acknowledged_digest is not null and acknowledged_digest ~ '^[0-9a-f]{64}  )
+      and acknowledged_digest is not null and acknowledged_digest ~ '^[0-9a-f]{64}$')
 );
 
 create index if not exists mt5_execution_command_deliveries_ready_idx
