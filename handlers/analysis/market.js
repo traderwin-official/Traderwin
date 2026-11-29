@@ -225,7 +225,7 @@ export default async function handler(req, res) {
       execution: "NONE",
       executionAuthorized: false,
       message: marketIntelligence.direction === "WAIT"
-        ? `WAIT: ${marketIntelligence.waitExplanation?.summary || "the quality gate is not satisfied"} No order was opened, modified or closed.`
+        ? `${marketIntelligence.waitExplanation?.summary || "WAIT — the quality gate is not satisfied."} No order was opened, modified or closed.`
         : "Analysis passed the market-intelligence quality gate but still requires separate risk and broker authorization. No order was opened, modified or closed."
     });
   } catch (error) {
