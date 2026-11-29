@@ -24,9 +24,9 @@ test("MT5 PREPARE delivery migration provides account-bound at-least-once leases
     "revoke all on function public.traderwin_ack_mt5_prepare_delivery",
     "to service_role;"
   ]) assert.ok(sql.includes(fragment), `Missing MT5 delivery lease contract: ${fragment}`);
-  assert.equal((sql.match(/create table if not exists public\\.mt5_execution_command_deliveries/g) || []).length, 1);
-  assert.equal((sql.match(/create or replace function public\\.traderwin_claim_mt5_prepare_commands/g) || []).length, 1);
-  assert.equal((sql.match(/create or replace function public\\.traderwin_ack_mt5_prepare_delivery/g) || []).length, 1);
+  assert.equal(sql.split("create table if not exists public.mt5_execution_command_deliveries").length - 1, 1);
+  assert.equal(sql.split("create or replace function public.traderwin_claim_mt5_prepare_commands").length - 1, 1);
+  assert.equal(sql.split("create or replace function public.traderwin_ack_mt5_prepare_delivery").length - 1, 1);
   assert.ok(!/submit_mt5_order|modify_mt5_order|close_mt5_order/i.test(sql), "PREPARE delivery migration must not add broker execution APIs");
 });
 
