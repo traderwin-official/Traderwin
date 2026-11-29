@@ -18,7 +18,7 @@ async function freePort() {
 
 async function waitForServer(baseUrl, child) {
   for (let i = 0; i < 80; i++) {
-    if (child.exitCode !== null) throw new Error("MT5 bridge child exited before becoming ready.");
+    if (child.exitCode !== null) throw new Error("MT5 bridge child exited before becoming ready: " + (child.bridgeStderr || "no stderr captured"));
     try {
       const response = await fetch(baseUrl + "/v1/health", {
         headers: { Authorization: "Bearer " + token }
