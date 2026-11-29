@@ -255,6 +255,7 @@ test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution cal
   assert.match(source, /\/v1\/terminal\/snapshot/);
   assert.match(source, /TELEMETRY_ONLY/);
   assert.match(source, /InpBotMagicNumber/);
+  assert.match(source, /AccountInfoString\\(ACCOUNT_COMPANY\\)/);
   assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
   assert.doesNotMatch(source, /\bCTrade\b/);
   assert.doesNotMatch(source, /\bPositionClose\s*\(/);
