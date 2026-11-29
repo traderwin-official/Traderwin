@@ -7,7 +7,7 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 ## Implemented in Traderwin
 
 - A server-only HTTPS client in `lib/mt5-bridge-adapter.js`, with optional server-environment configuration through `MT5_BRIDGE_URL` and `MT5_BRIDGE_API_TOKEN`.
-- Account/mode identity checks before accepting portfolio data.
+- Account/mode identity checks before accepting portfolio data, with optional exact broker-company pinning through `MT5_EXPECTED_COMPANY`.
 - Strictly verified USD-normalized P&L; unknown conversion blocks protection.
 - Position source classification (`BOT` / `MANUAL`) supplied by the trusted bridge.
 - Idempotency key on close requests.
@@ -19,6 +19,19 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 - The repository adapter now rejects REAL scopes, future-dated or stale snapshots, invalid quote-age declarations, unverified USD P&L, and malformed position identity/instrument data.
 - Bridge close requests are disabled by default and require an explicit DEMO-only configuration flag; the adapter rejects REAL close requests even when that flag is enabled.
 - Broker heartbeat state must include explicit connection/kill-switch booleans and a fresh timestamp. The server adapter independently caps accepted heartbeat age at 5 seconds, even if the bridge reports a more permissive limit.
+
+## Exness MT5 DEMO onboarding
+
+The bridge can be pinned to an Exness terminal without hard-coding one Exness server name (demo server names can vary by account/region):
+
+- Set `MT5_EXPECTED_COMPANY=Exness Technologies Ltd` (case-insensitive exact match against the terminal's `ACCOUNT_COMPANY` heartbeat field).
+- Set `MT5_EXPECTED_SERVER` to the exact server string shown in the Exness MT5 terminal for the specific DEMO account. Do not use a guessed or generic server alias.
+- Set `MT5_EXPECTED_LOGIN` to that DEMO account's numeric login and assign a unique `MT5_EXPECTED_ACCOUNT_REF`.
+- The EA already reports the terminal company and exact server; the bridge rejects a different company, server, login, account reference or account mode. Company pinning is optional for other MT5 brokers, but should be enabled for Exness.
+- Exness symbol names and contract rules are read from that connected terminal; do not assume the gold symbol is exactly `XAUUSD` or strip a broker suffix. Select the exact symbol reported by Market Watch.
+- Log in to Exness inside the user's own MT5 terminal. Traderwin must never collect or store the Exness master/investor password. Only non-secret account identity values (login, exact server/company and account reference) are needed for the bridge configuration.
+
+This onboarding currently establishes verified DEMO telemetry only. The EA and service still have no order placement, modification or close endpoint. Successful Exness identification is not proof of trade execution readiness and does not unlock REAL.
 
 ## Current implementation status
 
