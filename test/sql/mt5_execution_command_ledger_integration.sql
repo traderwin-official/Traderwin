@@ -5,6 +5,8 @@ declare
   v_demo_sequence bigint;
   v_demo_sequence_2 bigint;
   v_demo_sequence_3 bigint;
+  v_rebind_sequence bigint;
+  v_rebind_id uuid := gen_random_uuid();
   v_real_sequence bigint;
   v_demo_id uuid := gen_random_uuid();
   v_real_id uuid := gen_random_uuid();
@@ -96,6 +98,29 @@ begin
     raise exception 'Conflicting idempotency payload was accepted';
   exception when others then
     if sqlerrm not like '%different payload digest%' then raise; end if;
+  end;
+
+  -- A known account reference cannot be rebound to a different terminal login.
+  v_rebind_sequence := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
+  v_digest := repeat('f',64);
+  v_conflict_payload := jsonb_build_object(
+    'protocolVersion','SHARED_MT5_V1','action','PREPARE',
+    'commandId',v_rebind_id::text,'accountMode','DEMO',
+    'accountRef','mt5-demo-account-1','login','999999',
+    'server','Broker-Demo','sequence',v_rebind_sequence::text,
+    'idempotencyKey','demo-account-rebind','payloadDigest',v_digest,'signature',repeat('f',64),
+    'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
+      'accountRef','mt5-demo-account-1','executionAuthorized',false)
+  );
+  begin
+    perform public.traderwin_prepare_mt5_command(
+      v_rebind_id,'DEMO','mt5-demo-account-1',999999,'Broker-Demo',
+      v_rebind_sequence,'demo-account-rebind',v_digest,repeat('f',64),
+      v_conflict_payload,now() + interval '2 minutes'
+    );
+    raise exception 'MT5 account reference was rebound to a different login';
+  exception when others then
+    if sqlerrm not like '%already bound to a different login%' then raise; end if;
   end;
 
   v_demo_sequence_2 := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
