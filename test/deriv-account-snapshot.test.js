@@ -57,6 +57,11 @@ test("combines only fresh same-account same-currency DEMO account snapshots",()=
  const result=buildDerivAccountSnapshot({balance:b,portfolio:p,valuations:[valuation],expectedAccountId:accountId,now});
  assert.equal(result.ok,true);
  assert.equal(result.accountMode,"DEMO");
+ const realResult=buildDerivAccountSnapshot({balance:b,portfolio:p,valuations:[valuation],expectedAccountId:accountId,accountMode:"REAL",now});
+ assert.equal(realResult.ok,true);
+ assert.equal(realResult.accountMode,"REAL");
+ assert.equal(realResult.realExecutionAuthorized,false);
+ assert.equal(buildDerivAccountSnapshot({balance:b,portfolio:p,valuations:[valuation],expectedAccountId:accountId,accountMode:"LIVE",now}).ok,false);
  assert.equal(result.realExecutionAuthorized,false);
  assert.equal(buildDerivAccountSnapshot({balance:{...b,ok:false},portfolio:p,valuations:[valuation],expectedAccountId:accountId,now}).ok,false);
  assert.equal(buildDerivAccountSnapshot({balance:b,portfolio:p,valuations:[{...valuation,buyPrice:11}],expectedAccountId:accountId,now}).reason,"OPEN_CONTRACT_VALUATION_MISMATCH");
