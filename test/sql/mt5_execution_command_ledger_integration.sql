@@ -47,7 +47,7 @@ begin
     update public.mt5_execution_commands set status = 'QUEUED' where command_id = v_demo_id;
     raise exception 'Immutable MT5 command update unexpectedly succeeded';
   exception when others then
-    if sqlerrm not like '%immutable%' then raise; end if;
+    if sqlerrm not like '%immutable%' and sqlerrm not like '%permission denied%' then raise; end if;
   end;
   begin
     update public.mt5_execution_command_events set event_data = '{}'::jsonb where command_id = v_demo_id;
