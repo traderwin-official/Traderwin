@@ -86,7 +86,7 @@ export default async function handler(req,res){
   try{
    quote=await getDerivPublicQuote(symbol);
    if(!freshQuote(quote,symbol))return res.status(503).json({error:"A fresh verified quote for this instrument is unavailable."});
-   approval=await loadApprovedInstrument(db,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
+   approval=await loadApprovedInstrument(demoDb,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
    if(!approval.approved)return res.status(403).json({error:"This instrument is not currently approved for DEMO entries.",reason:approval.reason});
    conversion=await getDerivQuoteToUsd(symbol,quote);
   }catch(e){return res.status(503).json({error:e.message||"Verified market quote or USD conversion unavailable."});}
@@ -108,7 +108,7 @@ export default async function handler(req,res){
   try{
    quote=await getDerivPublicQuote(symbol);
    if(!freshQuote(quote,symbol))return res.status(503).json({error:"Final verified quote is stale or unavailable."});
-   approval=await loadApprovedInstrument(db,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
+   approval=await loadApprovedInstrument(demoDb,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
    if(!approval.approved)return res.status(403).json({error:"Instrument approval changed; pending setup blocked.",reason:approval.reason});
    conversion=await getDerivQuoteToUsd(symbol,quote);
    await checkEmergency();
