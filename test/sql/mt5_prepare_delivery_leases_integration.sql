@@ -178,10 +178,10 @@ begin
     raise exception 'REAL MT5 terminal-local PREPARE acknowledgement failed';
   end if;
 end;
-$;
+$$;
 reset role;
 
-do $
+do $$
 declare
   v_browser_access boolean;
   v_service_access boolean;
@@ -207,4 +207,4 @@ begin
     raise exception 'Service role cannot use the MT5 PREPARE delivery queue';
   end if;
 end;
-$;
+$$;
