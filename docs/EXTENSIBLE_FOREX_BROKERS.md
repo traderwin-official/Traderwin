@@ -22,7 +22,7 @@ These are naming examples, not currently provisioned broker connections. The bro
 3. Treat FIX as a distinct transport with its own session lifecycle, credentials, sequence handling, order state and reconciliation. Do not route FIX accounts through an MT4/MT5 adapter.
 4. Never accept a brand name, user-entered server label or adapter code as proof of account ownership. The server must authenticate the account and verify the returned account identity.
 
-## Required DEMO acceptance checks per broker/server
+## Required DEMO and REAL acceptance checks per broker/server
 
 - Authenticated account identity and account mode are verified server-side.
 - Quotes are fresh, timestamped and sourced from the connected account's supported feed.
@@ -36,7 +36,7 @@ These are naming examples, not currently provisioned broker connections. The bro
 
 The additive migration `202611290001_extensible_broker_connections.sql` expands broker connection metadata and allows normalized provider codes. It does not create a terminal bridge, API client, quote feed or order executor. The adapter registry accepts explicitly registered adapter implementations only. For MT5 accounts, `createMt5BridgeAdapterRegistry` can construct multiple broker-scoped bridge instances from server-side configuration, sharing a transport implementation while keeping each broker code and account scope separate.
 
-All new integrations start DEMO/read-only. REAL account selection, monitoring and order execution remain separately gated. A successful connection must never itself enable REAL trading. Production database migrations and deployment require explicit owner approval.
+All new integrations support both DEMO and REAL as distinct account modes, but begin in DEMO/read-only. REAL monitoring requires short-lived server-side user authorization bound to the exact user, broker and account. REAL closes additionally require explicit live-action confirmation, fresh authorization, and a clear kill switch. REAL execution remains separately gated by subscription, broker verification, risk controls, testing and owner approval. A successful connection must never itself enable REAL trading. Production database migrations and deployment require explicit owner approval.
 
 
 ## Instrument mapping and MT4 contract
@@ -50,10 +50,11 @@ until an account-specific mapping proves their equivalence. The MT5 adapter
 can consume this mapper and retains the broker's raw symbol alongside the
 canonical symbol and verified metadata.
 
-The MT4 contract in `lib/mt4-bridge-contract.js` validates DEMO account
-identity, fresh quote and heartbeat timestamps, kill-switch state, position
-identity and verified USD P&L. It also validates account-scoped, idempotent
-DEMO close requests. It is currently a validation boundary only; no MT4
+The MT4 contract in `lib/mt4-bridge-contract.js` validates both DEMO and REAL
+account identity, fresh quote and heartbeat timestamps, kill-switch state,
+position identity and verified USD P&L. REAL monitoring and close validation
+require short-lived server-side authorization; live closes also require explicit
+confirmation. It is currently a validation boundary only; no MT4
 terminal host, protocol client, broker login or order path is provisioned.
 See `docs/MT4_BRIDGE_CONTRACT.md` for the expected bridge payload and
 end-to-end acceptance gates.
