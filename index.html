@@ -1187,6 +1187,7 @@ calculateRisk();
   }
 
   function selectedVerifiedRealAccount(){
+   if(realBrokerAccount.value==="")return null;
    const index=Number(realBrokerAccount.value);
    return Number.isInteger(index)&&index>=0?verifiedRealAccounts[index]||null:null;
   }
