@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyseScalping, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
+import {analyseScalping, detectSweepContinuation, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
 const now=Date.now();
 function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
@@ -230,4 +230,36 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
  const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
  assert.equal(result.direction,"WAIT");
  assert.equal(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+});
+
+
+test("scalping engine accepts immediate bullish sweep-and-displacement without consolidation",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price,delta=i%3===0?-0.03:0.05;price+=delta;
+  rows.push({epoch:Math.floor(now/60000-60*60+i*60),open,high:Math.max(open,price)+0.02,low:Math.min(open,price)-0.02,close:price});
+ }
+ const referenceLow=Math.min(...rows.slice(-15,-3).map(c=>c.low));
+ rows[rows.length-2]={...rows.at(-2),open:referenceLow+0.12,low:referenceLow-0.08,high:referenceLow+0.16,close:referenceLow+0.04};
+ rows[rows.length-1]={...rows.at(-1),open:referenceLow+0.06,low:referenceLow+0.05,high:referenceLow+0.28,close:referenceLow+0.26};
+ const quote=rows.at(-1).close+0.001;
+ const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.001,ask:quote+0.001,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,tick:t,now});
+ assert.equal(result.direction,"BUY");
+ assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION");
+ assert.equal(result.indicators.sweepContinuation.sweep,"BULLISH");
+ assert.ok(result.stopLoss<result.entry);
+ assert.ok(result.takeProfit>result.entry);
+});
+
+test("scalping engine does not promote a swept level without displacement",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price,delta=i%3===0?-0.03:0.05;price+=delta;
+  rows.push({epoch:Math.floor(now/60000-60*60+i*60),open,high:Math.max(open,price)+0.02,low:Math.min(open,price)-0.02,close:price});
+ }
+ const referenceLow=Math.min(...rows.slice(-15,-3).map(c=>c.low));
+ rows[rows.length-2]={...rows.at(-2),open:referenceLow+0.12,low:referenceLow-0.08,high:referenceLow+0.16,close:referenceLow+0.04};
+ rows[rows.length-1]={...rows.at(-1),open:referenceLow+0.06,low:referenceLow+0.05,high:referenceLow+0.10,close:referenceLow+0.09};
+ assert.equal(detectSweepContinuation(rows,0.1,0.002),null);
 });
