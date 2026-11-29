@@ -241,8 +241,8 @@ async function handler(req, res) {
 }
 
 if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
-    !validText(EXPECTED_SERVER) ||
-  throw new Error("MT5 telemetry bridge requires API token, account reference, expected DEMO login and valid bot magic number.");
+    !validText(EXPECTED_SERVER) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
+  throw new Error("MT5 telemetry bridge requires API token, account reference, expected DEMO login/server and valid bot magic number.");
 }
 
 const server = http.createServer((req, res) => {
