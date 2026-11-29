@@ -4,6 +4,7 @@ import {
   createRealTradingAuthorization,
   isActiveMembership,
   isFreshRealBrokerConnection,
+  restoreRealTradingAuthorization,
   validateRealAuthorization
 } from "../lib/real-account-authorization.js";
 
@@ -75,4 +76,22 @@ test("REAL authorization expires after 15 minutes and can be revoked by caller",
     profile, subscription, connection, scope, userConfirmed: true, featureEnabled: true, now
   });
   assert.equal(validateRealAuthorization(result.authorization, scope, now + 15 * 60 * 1000).ok, false);
+});
+
+test("persisted REAL authorization is rehydrated only for the exact active account", () => {
+  const created = createRealTradingAuthorization({
+    profile, subscription, connection, scope, userConfirmed: true, featureEnabled: true, now
+  }).authorization;
+  const row = {
+    status: "ACTIVE", user_id: scope.userId, broker: scope.broker,
+    account_ref: scope.accountRef, user_confirmed_at: created.authorizedAt,
+    connection_verified_at: created.connectionVerifiedAt,
+    authorized_at: created.authorizedAt, expires_at: created.expiresAt,
+    subscription_id: created.subscriptionId
+  };
+  const restored = restoreRealTradingAuthorization(row, scope, now);
+  assert.equal(restored.ok, true);
+  assert.equal(validateRealAuthorization(restored.authorization, scope, now).ok, true);
+  assert.equal(restoreRealTradingAuthorization({ ...row, status: "REVOKED" }, scope, now).ok, false);
+  assert.equal(restoreRealTradingAuthorization(row, { ...scope, broker: "FXPRO_MT4" }, now).ok, false);
 });
