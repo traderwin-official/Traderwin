@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../lib/isolated-demo-client.js";
 import { getDerivDisconnectScalpingPatch } from "../../lib/deriv-disconnect.js";
 
 export default async function handler(req, res) {
@@ -22,6 +23,7 @@ export default async function handler(req, res) {
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
+    const demoDb = createIsolatedDemoClient();
     const { data: auth, error: authError } = await admin.auth.getUser(header.slice(7).trim());
     if (authError || !auth.user) {
       return res.status(401).json({ error: "Your login session is invalid." });
@@ -30,7 +32,7 @@ export default async function handler(req, res) {
     // Revoke entry consent before deleting authorization. If this update
     // fails, retain the connection and fail closed; open paper positions are
     // still managed by the worker independently of these entry switches.
-    const { error: preferenceError } = await admin
+    const { error: preferenceError } = await demoDb
       .from("demo_scalping_preferences")
       .update(getDerivDisconnectScalpingPatch())
       .eq("user_id", auth.user.id);
@@ -50,6 +52,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: "DEMO automation has been paused, but Deriv could not be disconnected. Retry disconnect." });
     }
 
+    await syncDemoWorkerIdentity({ sourceDb: admin, demoDb, userId: auth.user.id });
     return res.status(200).json({ disconnected: true });
   } catch (error) {
     console.error("Deriv disconnect error:", error.message);
