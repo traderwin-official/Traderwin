@@ -138,3 +138,16 @@ Do not paste the bearer token into chat, GitHub, screenshots or a public reposit
 ## Non-goals
 
 This contract does not create an MT5 terminal, establish broker permission, certify strategy profitability, or authorize live trading. Do not claim the MT5 bot is connected or ready until a real broker DEMO terminal and the full order lifecycle have been tested.
+
+
+## Order lifecycle guard (non-executing)
+
+The repository also contains `lib/mt5-order-lifecycle.js`, a pure DEMO-only state machine for the order protocol design. It accepts only a validated, explicitly non-executable MT5 market intent and records a stable client order ID plus idempotency key.
+
+- A command starts in `PREPARED`; the submission-start event may occur only once.
+- A transport timeout becomes `UNKNOWN`. It is never treated as rejection and must be reconciled by the same client order ID before any state change or retry decision.
+- Broker acceptance is not a fill. Partial fills are monotonic and bounded by requested volume; `FILLED` requires the complete requested volume and a broker average fill price.
+- Rejection requires a broker reason. Terminal states cannot be rewritten; duplicate acknowledgements are harmless.
+- Recovery policy is `SUBMIT_ONCE` only for a never-submitted `PREPARED` record, `RECONCILE_BY_CLIENT_ORDER_ID` for every nonterminal submitted state, and `NO_ACTION` for terminal states.
+
+This module is deliberately not connected to an order endpoint, durable ledger or terminal command poller. It does not send, retry, cancel, modify or close orders. The MT5 bridge remains telemetry-only and its kill switch remains active. A durable, account-scoped ledger and a separately reviewed terminal command protocol are still required before any DEMO order execution can be enabled.
