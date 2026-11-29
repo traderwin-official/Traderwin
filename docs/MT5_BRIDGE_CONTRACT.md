@@ -42,3 +42,39 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 ## Not yet operational
 
 The bridge host/terminal, MT5 account verification flow, API credentials, server environment, and end-to-end DEMO tests still need to be provisioned. The repository adapter is a tested client boundary only; it does not create or connect an MT5 terminal. This repository client is an integration component, not proof of a connected or trading MT5 account.
+
+
+## Multi-broker compatibility model
+
+The adapter registry accepts explicitly configured normalized broker codes rather
+than maintaining a closed list of broker brands. This is an extension point, not
+automatic universal broker connectivity.
+
+- Use a transport code such as `EXNESS_MT5`, `FXPRO_MT4` or
+  `JUSTMARKETS_MT5` for a separately verified adapter instance. Keep the
+  broker's display name, server name and account reference as connection
+  metadata; never infer them from a user-entered brand label.
+- Prefer the MT4/MT5 terminal bridge when a broker offers the relevant terminal.
+  A terminal bridge can cover multiple broker brands, but each broker server,
+  account type, symbol mapping, contract specification and execution behavior
+  still needs a DEMO compatibility test.
+- Use a dedicated adapter for a broker's official API when terminal access is
+  unavailable or the API provides stronger supported account/order access.
+  FIX/API connectivity is a separate transport and must not be simulated by an
+  MT4/MT5 adapter.
+- Do not mark a brand as connected merely because its name is selectable.
+  Connection status requires authenticated account identity, fresh quotes,
+  broker heartbeat, verified instrument metadata and a successful DEMO
+  read-only portfolio check.
+- USD P&L must be independently verified. Unknown contract sizes, missing
+  conversion rates, stale quotes, mismatched account identity or missing
+  heartbeat must fail closed.
+- Keep all new adapters DEMO/read-only by default. Close requests require
+  idempotency, server-side permission checks and confirmed broker execution.
+  REAL orders remain locked behind separate authorization and testing.
+
+The current implementation change makes the shared validation and registry
+extensible for additional explicitly registered adapter codes. It does not add
+FxPro, Exness, JustMarkets, MT4 or other broker connections by itself; each
+transport adapter and its account-specific DEMO verification remain separate
+implementation and provisioning work.
