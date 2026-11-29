@@ -58,3 +58,14 @@ confirmation. It is currently a validation boundary only; no MT4
 terminal host, protocol client, broker login or order path is provisioned.
 See `docs/MT4_BRIDGE_CONTRACT.md` for the expected bridge payload and
 end-to-end acceptance gates.
+
+
+## Unified MT4/MT5 adapter registry
+
+`createForexBrokerAdapterRegistryFromEnv` combines all explicitly configured
+MT4 and MT5 bridge adapters into one broker-code registry. It reads the
+per-transport broker-code allowlists and per-broker HTTPS URL/token secrets,
+rejects duplicate adapter codes, and permits separately implemented official
+API/FIX adapters to be injected by trusted server code. The registry does not
+guess transport from a broker brand and never treats an unconfigured broker as
+connected.
