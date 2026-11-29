@@ -26,14 +26,14 @@ begin
     'commandId', v_demo_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence::text,
-    'idempotencyKey', 'demo-idempotency-1', 'payloadDigest', v_digest, 'signature', repeat('s',64),
+    'idempotencyKey', 'demo-idempotency-1', 'payloadDigest', v_digest, 'signature', repeat('b',64),
     'payload', jsonb_build_object('broker','MT5','accountMode','DEMO',
       'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
   v_row := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
     v_demo_sequence, 'demo-idempotency-1', v_digest,
-    repeat('s',64), v_payload, now() + interval '2 minutes'
+    repeat('b',64), v_payload, now() + interval '2 minutes'
   );
   if v_row.status <> 'PREPARED' or v_row.execution_authorized is not false then
     raise exception 'DEMO command was not persisted as non-executable PREPARED';
@@ -80,7 +80,7 @@ begin
   v_duplicate := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
     v_demo_sequence, 'demo-idempotency-1', v_digest,
-    repeat('s',64), v_payload, now() + interval '2 minutes'
+    repeat('b',64), v_payload, now() + interval '2 minutes'
   );
   if v_duplicate.command_id <> v_demo_id then
     raise exception 'Duplicate idempotency request did not return the original command';
@@ -93,7 +93,7 @@ begin
     perform public.traderwin_prepare_mt5_command(
       v_conflict_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
       v_demo_sequence, 'demo-idempotency-1', v_digest,
-      repeat('s',64), v_conflict_payload, now() + interval '2 minutes'
+      repeat('b',64), v_conflict_payload, now() + interval '2 minutes'
     );
     raise exception 'Conflicting idempotency payload was accepted';
   exception when others then
@@ -131,14 +131,14 @@ begin
     'commandId', v_ordered_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence_3::text,
-    'idempotencyKey', 'demo-sequence-3','payloadDigest',v_digest,'signature',repeat('s',64),
+    'idempotencyKey', 'demo-sequence-3','payloadDigest',v_digest,'signature',repeat('b',64),
     'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
       'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
   perform public.traderwin_prepare_mt5_command(
     v_ordered_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
     v_demo_sequence_3, 'demo-sequence-3', v_digest,
-    repeat('s',64), v_payload, now() + interval '2 minutes'
+    repeat('b',64), v_payload, now() + interval '2 minutes'
   );
 
   v_digest := repeat('d',64);
@@ -147,7 +147,7 @@ begin
     'commandId', v_late_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence_2::text,
-    'idempotencyKey', 'demo-sequence-2-late','payloadDigest',v_digest,'signature',repeat('s',64),
+    'idempotencyKey', 'demo-sequence-2-late','payloadDigest',v_digest,'signature',repeat('b',64),
     'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
       'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
@@ -155,7 +155,7 @@ begin
     perform public.traderwin_prepare_mt5_command(
       v_late_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
       v_demo_sequence_2, 'demo-sequence-2-late', v_digest,
-      repeat('s',64), v_payload, now() + interval '2 minutes'
+      repeat('b',64), v_payload, now() + interval '2 minutes'
     );
     raise exception 'Out-of-order MT5 sequence was accepted';
   exception when others then
@@ -169,14 +169,14 @@ begin
     'commandId', v_real_id::text, 'accountMode', 'REAL',
     'accountRef', 'mt5-real-account-1', 'login', '987654',
     'server', 'Broker-Live', 'sequence', v_real_sequence::text,
-    'idempotencyKey', 'real-preparation-only-1','payloadDigest',v_digest,'signature',repeat('r',64),
+    'idempotencyKey', 'real-preparation-only-1','payloadDigest',v_digest,'signature',repeat('c',64),
     'payload',jsonb_build_object('broker','MT5','accountMode','REAL',
       'accountRef','mt5-real-account-1','executionAuthorized',false)
   );
   v_row := public.traderwin_prepare_mt5_command(
     v_real_id, 'REAL', 'mt5-real-account-1', 987654, 'Broker-Live',
     v_real_sequence, 'real-preparation-only-1', v_digest,
-    repeat('r',64), v_payload, now() + interval '2 minutes'
+    repeat('c',64), v_payload, now() + interval '2 minutes'
   );
   if v_row.account_mode <> 'REAL' or v_row.execution_authorized is not false
      or v_row.status <> 'PREPARED' then
