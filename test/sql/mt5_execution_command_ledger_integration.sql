@@ -24,7 +24,7 @@ begin
     'commandId', v_demo_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence::text,
-    'idempotencyKey', 'demo-idempotency-1', 'payloadDigest', v_digest,
+    'idempotencyKey', 'demo-idempotency-1', 'payloadDigest', v_digest, 'signature', repeat('s',64),
     'payload', jsonb_build_object('broker','MT5','accountMode','DEMO',
       'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
@@ -68,7 +68,7 @@ begin
     'commandId', v_ordered_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence_3::text,
-    'idempotencyKey', 'demo-sequence-3','payloadDigest',v_digest,
+    'idempotencyKey', 'demo-sequence-3','payloadDigest',v_digest,'signature',repeat('s',64),
     'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
       'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
@@ -84,7 +84,7 @@ begin
     'commandId', v_late_id::text, 'accountMode', 'DEMO',
     'accountRef', 'mt5-demo-account-1', 'login', '123456',
     'server', 'Broker-Demo', 'sequence', v_demo_sequence_2::text,
-    'idempotencyKey', 'demo-sequence-2-late','payloadDigest',v_digest,
+    'idempotencyKey', 'demo-sequence-2-late','payloadDigest',v_digest,'signature',repeat('s',64),
     'payload',jsonb_build_object('broker','MT5','accountMode','DEMO',
       'accountRef','mt5-demo-account-1','executionAuthorized',false)
   );
@@ -106,7 +106,7 @@ begin
     'commandId', v_real_id::text, 'accountMode', 'REAL',
     'accountRef', 'mt5-real-account-1', 'login', '987654',
     'server', 'Broker-Live', 'sequence', v_real_sequence::text,
-    'idempotencyKey', 'real-preparation-only-1','payloadDigest',v_digest,
+    'idempotencyKey', 'real-preparation-only-1','payloadDigest',v_digest,'signature',repeat('r',64),
     'payload',jsonb_build_object('broker','MT5','accountMode','REAL',
       'accountRef','mt5-real-account-1','executionAuthorized',false)
   );
