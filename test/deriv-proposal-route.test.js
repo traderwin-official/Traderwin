@@ -7,7 +7,7 @@ test("Deriv proposal route is authenticated, verified-DEMO scoped and read-only"
   const websocket = await readFile(new URL("../lib/deriv/proposal-session-websocket.js", import.meta.url), "utf8");
   assert.match(route, /auth\.getUser/);
   assert.match(route, /encrypted_access_token/);
-  assert.match(route, /demo_account_id/);
+  assert.match(route, /deriv_account_id/);
   assert.match(route, /normalizeVerifiedDerivAccounts/);
   assert.match(route, /account_type === "demo"/);
   assert.match(route, /\/trading\/v1\/options\/accounts/);
