@@ -149,7 +149,10 @@ test("missing news status fails closed", () => {
 
 test("invalid time or timeframe configuration fails closed", () => {
   assert.equal(evaluateMarketConfluence({instrument:"XAUUSD",timeframe:"M5",evidence,market,risk,now:NaN}).direction,"WAIT");
-  assert.ok(evaluateMarketConfluence({instrument:"XAUUSD",timeframe:"TICK",evidence,market,risk,now}).reasons.includes("INVALID_TIMEFRAME"));
+  const invalidTimeframe = evaluateMarketConfluence({instrument:"XAUUSD",timeframe:"TICK",evidence,market,risk,now});
+  assert.ok(invalidTimeframe.reasons.includes("INVALID_TIMEFRAME"));
+  assert.equal(invalidTimeframe.waitExplanation.status, "WAIT");
+  assert.equal(invalidTimeframe.executionAuthorized, false);
 });
 
 
