@@ -13,6 +13,7 @@ const base = {
     decision: "WAIT",
     confidence: 0,
     reasons: ["NEWS_STATUS_NOT_VERIFIED"],
+    waitExplanation: {status:"WAIT",primaryCategory:"MISSING_EVIDENCE",summary:"WAIT — news/calendar clearance is UNKNOWN.",blockers:[{code:"NEWS_STATUS_NOT_VERIFIED",category:"MISSING_EVIDENCE",explanation:"News/calendar clearance is UNKNOWN.",nextAction:"Obtain a complete, timestamped clearance source."}],executionAuthorized:false},
     executionAuthorized: false
   }
 };
@@ -42,6 +43,9 @@ test("AI commentary explains WAIT without changing the deterministic gate", asyn
   });
   assert.equal(request.model, "alibaba/qwen3.7-flash");
   assert.match(request.prompt, /Authoritative gate direction: WAIT/);
+  assert.match(request.prompt, /MISSING_EVIDENCE/);
+  assert.match(request.prompt, /Obtain a complete, timestamped clearance source/);
+  assert.match(request.system, /waitExplanation as the authoritative human-readable explanation/);
   assert.match(request.system, /Do not suggest BUY or SELL/);
   assert.equal(result.status, "READY");
   assert.equal(result.gateDirection, "WAIT");
