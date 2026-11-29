@@ -75,7 +75,7 @@ test("rejects account cross-routing and altered signed payloads", () => {
 test("rejects invalid signatures, expiry, excessive TTL and executable payloads", () => {
   const envelope = createMt5PrepareEnvelope(base);
   assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
-    secret: "different-secret", terminal, now
+    secret: "different-secret-that-is-long-enough-for-hmac", terminal, now
   }), /signature is invalid/);
   assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
     secret, terminal, now: "2026-11-29T19:01:00.000Z"
