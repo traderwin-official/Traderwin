@@ -30,6 +30,10 @@ export default async function handler(req, res) {
   if (!bearer.startsWith("Bearer ") || !bearer.slice(7).trim()) {
     return res.status(401).json({ error: "Sign in is required." });
   }
+  const requestedAccountId = typeof req.query?.account_id === "string" ? req.query.account_id.trim() : "";
+  if (!requestedAccountId || requestedAccountId.length > 128) {
+    return res.status(400).json({ error: "Provide the exact registered REAL Deriv account ID." });
+  }
   try {
     const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
@@ -40,7 +44,7 @@ export default async function handler(req, res) {
     const [{ data: connection, error: connectionError }, { data: deriv, error: derivError }] = await Promise.all([
       db.from("broker_connections")
         .select("provider,external_account_id,account_mode,connection_status,verified_at,last_verified_at,capabilities")
-        .eq("user_id", auth.user.id).eq("provider", "DERIV").eq("account_mode", "REAL")
+        .eq("user_id", auth.user.id).eq("provider", "DERIV").eq("external_account_id", requestedAccountId).eq("account_mode", "REAL")
         .eq("connection_status", "CONNECTED").maybeSingle(),
       db.from("deriv_connections")
         .select("encrypted_access_token,token_expires_at")
