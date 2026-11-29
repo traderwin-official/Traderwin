@@ -77,6 +77,19 @@ begin
     if sqlerrm not like '%immutable%' and sqlerrm not like '%permission denied%' then raise; end if;
   end;
 
+  -- The JSON envelope signature must match the separately stored signature.
+  v_conflict_payload := jsonb_set(v_payload, '{signature}', to_jsonb(repeat('c',64)), true);
+  begin
+    perform public.traderwin_prepare_mt5_command(
+      v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+      v_demo_sequence, 'demo-idempotency-1', v_digest,
+      repeat('b',64), v_conflict_payload, now() + interval '2 minutes'
+    );
+    raise exception 'MT5 payload accepted a mismatched signature';
+  exception when others then
+    if sqlerrm not like '%signed, non-executable PREPARE envelope%' then raise; end if;
+  end;
+
   v_duplicate := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
     v_demo_sequence, 'demo-idempotency-1', v_digest,
