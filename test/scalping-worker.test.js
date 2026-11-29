@@ -220,3 +220,13 @@ test("emergency kill switch blocks new atomic entries while the worker still man
  assert.match(migration,/from public\.demo_paper_emergency_controls e[\s\S]*?e\.entries_blocked[\s\S]*?KILL_SWITCH_ACTIVE/);
  assert.match(migration,/where e\.user_id=p_user_id[\s\S]*?e\.broker_account_ref=v_session\.broker_account_ref/);
 });
+
+
+test("runtime readiness checks the exact batch-entry and full-position exit RPCs used by the worker", async () => {
+ const source=await readFile(new URL("../scripts/check-scalping-runtime-readiness.js",import.meta.url),"utf8");
+ assert.match(source,/"open_demo_scalping_paper_trade_batch_with_lease"/);
+ assert.match(source,/"get_demo_scalping_entry_batch_with_lease"/);
+ assert.match(source,/"close_demo_scalping_paper_trade_with_lease"/);
+ assert.doesNotMatch(source,/"manage_demo_scalping_paper_exit_with_lease"/);
+ assert.doesNotMatch(source,/"open_demo_scalping_paper_trade_with_lease"/);
+});
