@@ -13,6 +13,18 @@
 - A duplicate command/idempotency key is acceptable only when the account binding and payload digest are identical.
 - DEMO and REAL use the same envelope format. REAL remains `REAL_LOCKED`; this module does not grant submission rights.
 
+## Delivery adapter added
+
+`lib/mt5-command-delivery-adapter.js` is the service-side client for the migration's atomic claim and acknowledgement RPCs:
+
+- Claims are scoped to the exact account mode, account reference, numeric login, broker server and terminal ID.
+- Each returned envelope is re-verified server-side for HMAC signature, digest, expiry and terminal binding before it is handed to a caller.
+- Lease metadata must be current and cannot extend beyond the signed command expiry.
+- Acknowledgement requires an explicit terminal-local PREPARE-storage attestation and re-verifies the exact signed envelope. The resulting database event means local storage only, not broker acceptance, submission, fill or execution.
+- DEMO and REAL share the same PREPARE transport. REAL remains hard-locked and no executable action is represented by this adapter.
+
+The adapter is not yet wired to an authenticated HTTP polling route or the MT5 EA. The EA still needs a verified MQL5 HMAC implementation and durable local command store before any acknowledgement can be trusted. The existing bridge remains telemetry-only.
+
 ## Deliberate current limitation
 
 The database now provides a durable, account-scoped preparation ledger with monotonic sequence allocation, idempotency checks, append-only PREPARED audit evidence, and an atomic at-least-once delivery lease for terminal-local storage. Service-role RPCs can claim a short lease for an exact account/login/server and acknowledge only the matching lease and payload digest. Lease expiry permits controlled redelivery, and an old terminal cannot acknowledge a superseded lease. This is still **not a complete terminal command queue**: there is no authenticated HTTP polling endpoint, EA command receiver, broker lifecycle transition API, or broker submission. Do not treat in-memory state, an HTTP acknowledgement, or successful signature verification as evidence of a broker order.
