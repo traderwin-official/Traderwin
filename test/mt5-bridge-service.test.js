@@ -43,7 +43,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       MT5_EXPECTED_ACCOUNT_REF: accountRef,
       MT5_EXPECTED_LOGIN: login,
       MT5_EXPECTED_SERVER: "Broker-Demo",
-      MT5_EXPECTED_COMPANY: "Exness",
+      MT5_EXPECTED_COMPANY: "Exness Technologies Ltd",
       MT5_BOT_MAGIC_NUMBER: "62026001"
     },
     stdio: ["ignore", "ignore", "pipe"]
