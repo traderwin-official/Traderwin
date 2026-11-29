@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateMt4PortfolioPayload, validateMt4CloseRequest } from "../lib/mt4-bridge-contract.js";
+import { validateMt4PortfolioPayload, validateMt4CloseRequest, validateMt4RealAuthorization } from "../lib/mt4-bridge-contract.js";
 
 const scope = {
   userId: "user-1", accountMode: "DEMO", broker: "FXPRO_MT4", accountRef: "demo-42"
@@ -75,5 +75,66 @@ test("MT4 close request is DEMO-only, account-scoped and idempotent", () => {
   assert.equal(validateMt4CloseRequest(position, {
     broker: "FXPRO_MT4", accountRef: "another-account",
     idempotencyKey: "x", reason: "test"
+  }).ok, false);
+});
+
+
+const realScope = { ...scope, accountMode: "REAL", accountRef: "live-42" };
+const realAuthorization = {
+  enabled: true, userConfirmed: true, connectionVerified: true,
+  userId: "user-1", broker: "FXPRO_MT4", accountRef: "live-42",
+  authorizedAt: new Date(1_000_000).toISOString(),
+  expiresAt: new Date(1_600_000).toISOString()
+};
+const realPayload = {
+  ...payload, accountMode: "REAL", accountRef: "live-42",
+  positions: [{
+    ...payload.positions[0], accountMode: "REAL", accountRef: "live-42",
+    liveValuationVerified: true
+  }]
+};
+
+test("supports REAL portfolio monitoring only with short-lived, account-bound authorization", () => {
+  assert.equal(validateMt4PortfolioPayload(realPayload, realScope, {
+    now: 1_100_000, realAuthorization
+  }).ok, true);
+  assert.equal(validateMt4PortfolioPayload(realPayload, realScope, {
+    now: 1_100_000
+  }).reason, "REAL_ACCOUNT_NOT_AUTHORIZED");
+  assert.equal(validateMt4PortfolioPayload(realPayload, {
+    ...realScope, accountRef: "different-live-account"
+  }, { now: 1_100_000, realAuthorization }).ok, false);
+  assert.equal(validateMt4PortfolioPayload({
+    ...realPayload,
+    positions: [{ ...realPayload.positions[0], liveValuationVerified: false }]
+  }, realScope, { now: 1_100_000, realAuthorization }).ok, false);
+});
+
+test("REAL authorization expires, cannot be future-dated and is limited to 15 minutes", () => {
+  assert.equal(validateMt4RealAuthorization(realAuthorization, realScope, 1_700_000).ok, false);
+  assert.equal(validateMt4RealAuthorization({
+    ...realAuthorization, authorizedAt: new Date(1_200_000).toISOString()
+  }, realScope, 1_100_000).ok, false);
+  assert.equal(validateMt4RealAuthorization({
+    ...realAuthorization, expiresAt: new Date(2_000_000).toISOString()
+  }, realScope, 1_100_000).ok, false);
+});
+
+test("REAL close requires account-bound authorization and explicit live action confirmation", () => {
+  const position = {
+    accountMode: "REAL", broker: "FXPRO_MT4", accountRef: "live-42",
+    brokerPositionId: "9876", source: "BOT"
+  };
+  const args = {
+    broker: "FXPRO_MT4", accountRef: "live-42", idempotencyKey: "live:fxpro:9876",
+    reason: "RISK_GUARD", realAuthorization, scope: realScope, now: 1_100_000
+  };
+  assert.equal(validateMt4CloseRequest(position, args).reason,
+    "REAL_CLOSE_REQUIRES_EXPLICIT_LIVE_CONFIRMATION");
+  assert.equal(validateMt4CloseRequest(position, {
+    ...args, liveActionConfirmed: true
+  }).ok, true);
+  assert.equal(validateMt4CloseRequest(position, {
+    ...args, liveActionConfirmed: true, killSwitchActive: true
   }).ok, false);
 });
