@@ -116,6 +116,8 @@ test("the analyst route and DEMO scalping worker both invoke the runtime gate", 
   assert.match(analyst, /goldReferenceComparison/);
   assert.match(analyst, /buildAnalystResearchSummary/);
   assert.match(analyst, /buildAnalystWaitDiagnostics/);
+  assert.match(analyst, /assessAnalystEntryTrigger\(candidate\)/);
+  assert.match(analyst, /entryTriggerConfirmed: mtfAgrees && entryTrigger\.confirmed/);
   assert.match(analyst, /waitDiagnostics/);
   assert.match(analyst, /researchSummary/);
   assert.match(worker, /evaluateMarketCandidate/);
