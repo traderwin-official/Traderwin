@@ -60,3 +60,29 @@ test("rejects cross-account envelopes and never accepts an executable row", asyn
     db,envelope:e,secret,terminal,now
   }),/did not confirm/);
 });
+
+test("persists REAL preparation through the same adapter without granting execution", async () => {
+  const realSecret = "unit-test-real-account-secret-is-isolated-from-demo";
+  const realTerminal = {accountMode:"REAL",accountRef:"mt5-real-1",login:987654,server:"Broker-Live"};
+  const realEnvelope = createMt5PrepareEnvelope({
+    commandId:"8f8f2d2a-8d21-4a65-9f7d-2f9b9d7d0002",
+    idempotencyKey:"ytfx:real:adapter:1",accountMode:"REAL",
+    accountRef:"mt5-real-1",login:987654,server:"Broker-Live",sequence:4,
+    createdAt:now,expiresAt:"2026-11-29T19:01:00.000Z",
+    payload:{broker:"MT5",accountMode:"REAL",accountRef:"mt5-real-1",executionAuthorized:false},
+    secret:realSecret
+  });
+  const db={rpc:async(name,args)=>({data:{
+    command_id:realEnvelope.commandId,account_mode:"REAL",account_ref:"mt5-real-1",
+    login:987654,broker_server:"Broker-Live",sequence:4,
+    idempotency_key:realEnvelope.idempotencyKey,payload_digest:realEnvelope.payloadDigest,
+    payload_signature:realEnvelope.signature,status:"PREPARED",execution_authorized:false,
+    expires_at:realEnvelope.expiresAt
+  },error:null})};
+  const result=await persistMt5PrepareEnvelope({
+    db,envelope:realEnvelope,secret:realSecret,terminal:realTerminal,now
+  });
+  assert.equal(result.accountMode,"REAL");
+  assert.equal(result.status,"PREPARED");
+  assert.equal(result.executionAuthorized,false);
+});
