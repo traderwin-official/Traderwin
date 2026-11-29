@@ -31,7 +31,7 @@ export default async function handler(req, res) {
 
     const { data, error } = await admin
       .from("deriv_connections")
-      .select("demo_account_id,accounts,token_expires_at,connected_at,updated_at")
+      .select("deriv_account_id,accounts,token_expires_at,connected_at,updated_at")
       .eq("user_id", auth.user.id)
       .maybeSingle();
 
@@ -40,7 +40,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: "Deriv connection status is temporarily unavailable." });
     }
 
-    return res.status(200).json(evaluateDerivConnectionStatus(data));
+    return res.status(200).json(evaluateDerivConnectionStatus(data ? { ...data, demo_account_id: data.deriv_account_id } : null));
   } catch (error) {
     console.error("Deriv status error:", error.message);
     return res.status(500).json({ error: "Could not check Deriv connection." });
