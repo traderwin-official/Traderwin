@@ -43,7 +43,11 @@ create table if not exists public.mt5_execution_command_events (
   account_mode text not null check (account_mode in ('DEMO','REAL')),
   account_ref text not null check (length(btrim(account_ref)) between 1 and 160),
   event_type text not null check (event_type = 'PREPARED'),
-  payload_digest text not null check (payload_digest ~ '^[0-9a-f]{64}
+  payload_digest text not null check (payload_digest ~ '^[0-9a-f]{64}$'),
+  event_data jsonb not null default '{}'::jsonb check (jsonb_typeof(event_data) = 'object'),
+  created_at timestamptz not null default now(),
+  unique (command_id, event_type)
+);
 
 alter table public.mt5_execution_account_sequences enable row level security;
 alter table public.mt5_execution_commands enable row level security;
@@ -62,11 +66,11 @@ create or replace function public.traderwin_reject_mt5_ledger_mutation()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $
+as $mt5_guard$
 begin
   raise exception 'MT5 PREPARE ledger rows are immutable; transition RPC is not implemented';
 end;
-$;
+$mt5_guard$;
 
 drop trigger if exists mt5_execution_commands_immutable on public.mt5_execution_commands;
 create trigger mt5_execution_commands_immutable
