@@ -211,6 +211,15 @@ begin
     raise exception 'MT5 command ID already exists';
   end if;
 
+  -- One account reference must never drift to another terminal login/server.
+  if exists (
+    select 1 from public.mt5_execution_commands
+     where account_mode = p_account_mode and account_ref = p_account_ref
+       and (login <> p_login or broker_server <> p_broker_server)
+  ) then
+    raise exception 'MT5 account reference is already bound to a different login or broker server';
+  end if;
+
   select last_sequence into v_last_sequence
     from public.mt5_execution_account_sequences
    where account_mode = p_account_mode and account_ref = p_account_ref
