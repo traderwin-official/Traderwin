@@ -48,3 +48,11 @@ Each reason includes a plain-language explanation and a concrete next action. A 
 ## Genuine entry-trigger confirmation
 
 A matching higher-timeframe direction is not itself an entry trigger. The analyst now reports an entry as confirmed only when the server-generated strategy candidate contains either (a) a completed-candle breakout in the candidate direction beyond the prior 20-candle range, or (b) a matching directional structure break together with a same-direction liquidity sweep or rejection. If neither is present, `ENTRY_TRIGGER_NOT_CONFIRMED` remains a WAIT blocker. The response includes trigger type and reason; the result remains research-only and cannot authorize a broker order.
+
+
+## Multi-timeframe coverage
+
+- User-selected analysis timeframes remain M5, M15, H1 and H4.
+- The analyst requests the next higher completed timeframe for confirmation: M5→M15, M15→H1, H1→H4 and H4→D1.
+- D1 is an internal confirmation timeframe, not an additional user-selected trading timeframe.
+- If the higher-timeframe candle feed is missing, stale, incomplete or directionally conflicting, the decision remains WAIT. A directional bias alone is not an entry trigger.
