@@ -4,6 +4,7 @@ import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv } from "../lib/mt
 
 const scope = { userId: "user-1", accountMode: "DEMO", broker: "MT5", accountRef: "acct-7" };
 const portfolio = {
+  broker: "MT5",
   accountRef: "acct-7",
   accountMode: "DEMO",
   connected: true,
@@ -226,4 +227,75 @@ test("applies only an exact verified broker/server symbol mapping", async () => 
     () => wrongSymbol.loadSnapshot({ ...scope, broker: "EXNESS_MT5" }),
     /no exact verified broker\/server instrument mapping/
   );
+});
+
+
+const realScope = { ...scope, accountMode: "REAL", accountRef: "live-7" };
+const realAuthorization = {
+  enabled: true, userConfirmed: true, connectionVerified: true,
+  userId: "user-1", broker: "MT5", accountRef: "live-7",
+  authorizedAt: new Date(1_000_000).toISOString(),
+  expiresAt: new Date(1_600_000).toISOString()
+};
+const realPortfolio = {
+  ...portfolio, broker: "MT5", accountMode: "REAL", accountRef: "live-7",
+  positions: [{
+    ...portfolio.positions[0], accountMode: "REAL", accountRef: "live-7",
+    liveValuationVerified: true
+  }]
+};
+
+test("REAL MT5 monitoring requires opt-in config, fresh authorization and verified live valuation", async () => {
+  const disabled = makeAdapter(realPortfolio);
+  await assert.rejects(
+    () => disabled.loadSnapshot(realScope, { realAuthorization }),
+    /REAL account monitoring requires enabled/
+  );
+  const enabled = makeAdapter(realPortfolio, () => {}, { allowRealRead: true });
+  const result = await enabled.loadSnapshot(realScope, { realAuthorization });
+  assert.equal(result.positions[0].accountMode, "REAL");
+  assert.equal(result.positions[0].profitUsd, 25.5);
+
+  await assert.rejects(
+    () => enabled.loadSnapshot(realScope),
+    /fresh account-bound user authorization/
+  );
+  await assert.rejects(
+    () => enabled.loadSnapshot(realScope, {
+      realAuthorization: { ...realAuthorization, accountRef: "other-live-account" }
+    }),
+    /fresh account-bound user authorization/
+  );
+  await assert.rejects(
+    () => makeAdapter({
+      ...realPortfolio,
+      positions: [{ ...realPortfolio.positions[0], liveValuationVerified: false }]
+    }, () => {}, { allowRealRead: true }).loadSnapshot(realScope, { realAuthorization }),
+    /unverified identity/
+  );
+});
+
+test("REAL MT5 close requires config, short-lived authorization and explicit confirmation", async () => {
+  let captured;
+  const adapter = makeAdapter({ closed: true, status: "DONE" }, (url, options) => {
+    captured = { url, options };
+  }, { allowRealClose: true });
+  const position = {
+    broker: "MT5", brokerPositionId: "12345", accountRef: "live-7",
+    accountMode: "REAL", source: "BOT"
+  };
+  const args = {
+    idempotencyKey: "live:mt5:12345", reason: "RISK_GUARD",
+    realAuthorization, scope: realScope
+  };
+  await assert.rejects(() => adapter.closePosition(position, args), /explicit live action confirmation/);
+  await assert.rejects(() => adapter.closePosition(position, {
+    ...args, liveActionConfirmed: true, killSwitchActive: true
+  }), /kill switch is active/);
+  const result = await adapter.closePosition(position, {
+    ...args, liveActionConfirmed: true
+  });
+  assert.equal(result.closed, true);
+  assert.equal(JSON.parse(captured.options.body).accountMode, "REAL");
+  assert.equal(captured.options.headers["Idempotency-Key"], "live:mt5:12345");
 });
