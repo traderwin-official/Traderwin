@@ -161,7 +161,7 @@ test("sizes MT5 volume from broker tick value while keeping buffered risk below 
   assert.equal(risk.volume, 0.12);
   assert.ok(risk.estimatedLossAccountCurrency <= 10);
   assert.ok(risk.bufferedLossAccountCurrency <= 10);
-  assert.equal(risk.stopDistanceTicks, 70);
+  assert.ok(Math.abs(risk.stopDistanceTicks - 70) < 1e-8);
 });
 
 test("blocks MT5 risk sizing when account currency or stop inputs are unverified", () => {
