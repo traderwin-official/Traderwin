@@ -184,7 +184,14 @@ async function handler(req, res) {
         !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
         !finite(body.freeMargin) || body.freeMargin < 0 ||
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
-        !state.heartbeat || String(state.heartbeat.login) !== EXPECTED_LOGIN) {
+        !state.heartbeat || state.heartbeat.accountRef !== ACCOUNT_REF ||
+        state.heartbeat.accountMode !== "DEMO" ||
+        String(state.heartbeat.login) !== EXPECTED_LOGIN ||
+        state.heartbeat.server !== EXPECTED_SERVER ||
+        Date.now() - Date.parse(state.heartbeat.timestamp) < 0 ||
+        Date.now() - Date.parse(state.heartbeat.timestamp) > MAX_HEARTBEAT_AGE_MS ||
+        Date.now() - Date.parse(body.timestamp) < 0 ||
+        Date.now() - Date.parse(body.timestamp) > MAX_QUOTE_AGE_MS) {
       return send(res, 403, { error: "MT5_DEMO_SNAPSHOT_INVALID_OR_UNVERIFIED" });
     }
     const positionsValid = body.positions.every(p =>
