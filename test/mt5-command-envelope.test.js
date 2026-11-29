@@ -106,4 +106,7 @@ test("idempotency accepts an exact replay but rejects a changed payload digest",
   assert.throws(() => assertMt5CommandIdempotency(envelope, {
     ...envelope, payloadDigest: "f".repeat(64)
   }), /reused with a different command/);
+  assert.throws(() => assertMt5CommandIdempotency(envelope, {
+    ...envelope, signature: "a".repeat(64)
+  }), /reused with a different command/);
 });
