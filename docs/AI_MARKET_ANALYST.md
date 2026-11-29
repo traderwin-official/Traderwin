@@ -44,3 +44,7 @@ The market-intelligence gate now returns a structured `waitExplanation` and the 
 - `RISK_OR_MARKET_BLOCK`: excessive spread, insufficient reward/risk, news blackout or unverified tradability.
 
 Each reason includes a plain-language explanation and a concrete next action. A passing candidate is labelled `READY_FOR_RISK_REVIEW` / `ENTRY_CONFIRMED`, never as an executed trade or execution authorization. This explanation is deterministic and remains available when optional generative commentary is disabled or unavailable.
+
+## Genuine entry-trigger confirmation
+
+A matching higher-timeframe direction is not itself an entry trigger. The analyst now reports an entry as confirmed only when the server-generated strategy candidate contains either (a) a completed-candle breakout in the candidate direction beyond the prior 20-candle range, or (b) a matching directional structure break together with a same-direction liquidity sweep or rejection. If neither is present, `ENTRY_TRIGGER_NOT_CONFIRMED` remains a WAIT blocker. The response includes trigger type and reason; the result remains research-only and cannot authorize a broker order.
