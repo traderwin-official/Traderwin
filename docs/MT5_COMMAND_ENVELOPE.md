@@ -15,7 +15,7 @@
 
 ## Deliberate current limitation
 
-The database now provides a durable, account-scoped preparation ledger with monotonic sequence allocation, idempotency checks and append-only PREPARED audit evidence. It is **not yet a deliverable queue**: there is no atomic claim/lease, command polling endpoint, EA command receiver, lifecycle transition API, or broker submission. The signed envelope and PREPARE ledger are the safe foundation that a later queue must extend. Do not treat in-memory state, an HTTP acknowledgement, or successful signature verification as evidence of a broker order.
+The database now provides a durable, account-scoped preparation ledger with monotonic sequence allocation, idempotency checks, append-only PREPARED audit evidence, and an atomic at-least-once delivery lease for terminal-local storage. Service-role RPCs can claim a short lease for an exact account/login/server and acknowledge only the matching lease and payload digest. Lease expiry permits controlled redelivery, and an old terminal cannot acknowledge a superseded lease. This is still **not a complete terminal command queue**: there is no authenticated HTTP polling endpoint, EA command receiver, broker lifecycle transition API, or broker submission. Do not treat in-memory state, an HTTP acknowledgement, or successful signature verification as evidence of a broker order.
 
 ## Required durable queue before execution
 
@@ -26,7 +26,8 @@ The production queue must be persisted transactionally in the database before an
 - Account-level advisory locking serializes first terminal binding, preventing concurrent requests from binding one account reference to different logins or broker servers.
 - The persisted signature must match the signature embedded in the signed envelope; a mismatch is rejected before idempotency handling.
 - Immutable signed payload and digest; state transitions stored as append-only audit events.
-- Atomic claim with a short lease, attempt counter and worker/terminal identity.
+- Authenticated HTTP delivery endpoint that calls the service-only atomic claim RPC and returns only commands for the exact account mode, account reference, login and broker server.
+- Atomic claim with a short lease, attempt counter and worker/terminal identity; the current database lease RPC is implemented, but the HTTP/EA delivery layer remains outstanding.
 - At-least-once delivery with EA-side durable deduplication before any broker request.
 - Lease recovery that always reconciles by client order ID against broker orders, deals and positions before considering any retry.
 - `UNKNOWN` as a first-class state after timeout; never blind-resubmit.
