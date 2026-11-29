@@ -24,11 +24,11 @@ assertIsolatedSupabaseProject({url:URL,expectedProjectRef:process.env.SUPABASE_E
 const ENDPOINT="wss://api.derivws.com/trading/v1/options/ws/public";
 const SCALPING_STRATEGY="TIGER_SCHEME_QUANTUM_SCALPING";
 const norm=v=>String(v||"").trim().toUpperCase().replace(/[\s/.-]/g,"");
-const state={startedAt:new Date().toISOString(),socket:"DISCONNECTED",lastTickAt:null,lastSignalAt:null,lastPaperEntryAt:null,lastPaperExitAt:null,lastEntryReason:null,lastMarketIntelligence:null,lastError:null,subscribed:[],readySymbols:[],ticks:0,signals:0,paperEntries:0,paperExits:0,bidAskMissingTicks:0,marketDataQuality:{},lastMarketDataGap:null,marketDataReviewRequired:{},newsRisk:{status:"UNKNOWN",reason:"NOT_CHECKED"},leaseOwned:false,leaseLastRenewedAt:null,leaseLastError:null,stopping:false};
+const state={startedAt:new Date().toISOString(),socket:"DISCONNECTED",lastTickAt:null,lastPongAt:null,pingRttMs:null,pingFailures:0,lastSignalAt:null,lastPaperEntryAt:null,lastPaperExitAt:null,lastEntryReason:null,lastMarketIntelligence:null,lastError:null,subscribed:[],readySymbols:[],ticks:0,signals:0,paperEntries:0,paperExits:0,bidAskMissingTicks:0,marketDataQuality:{},lastMarketDataGap:null,marketDataReviewRequired:{},newsRisk:{status:"UNKNOWN",reason:"NOT_CHECKED"},leaseOwned:false,leaseLastRenewedAt:null,leaseLastError:null,stopping:false};
 if(!URL||!KEY||KEY.length<30)throw new Error("SUPABASE_URL and service-role key are required.");
 const db=createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const lastPersisted=new Map(),history=new Map(),lastSignal=new Map(),lastEntryAttempt=new Map(),activeTrades=new Map(),tradeLocks=new Set(),lastMarked=new Map(),entryAnalysisLocks=new Set(),latestTickEpoch=new Map(),tradeRefreshPending=new Map(),marketDataReviewRequired=new Map();
-let socket=null,stopping=false,leaseOwned=false,retry=1000,reconnectTimer=null,reconcileTimer=null,tradeRefreshTimer=null,contextRefreshTimers=new Map(),desiredSymbols=[],tradeRefreshGeneration=0,tradeRefreshInFlight=null,reconcileInFlight=null,tradeStateReady=false;
+let socket=null,stopping=false,leaseOwned=false,retry=1000,reconnectTimer=null,reconcileTimer=null,tradeRefreshTimer=null,pingTimer=null,pendingPingId=null,pendingPingAt=0,pingSequence=500000,contextRefreshTimers=new Map(),desiredSymbols=[],tradeRefreshGeneration=0,tradeRefreshInFlight=null,reconcileInFlight=null,tradeStateReady=false;
 const leaseToken=randomUUID();
 const server=http.createServer((req,res)=>{
  if(req.url==="/healthz"){const leaseRenewedAt=Date.parse(state.leaseLastRenewedAt);const leaseAgeMs=Date.now()-leaseRenewedAt;const leaseFresh=Number.isFinite(leaseRenewedAt)&&leaseAgeMs>=0&&leaseAgeMs<=30000;const healthy=leaseOwned&&leaseFresh&&!stopping&&!state.lastError&&(state.socket==="IDLE_NO_OPTED_IN_DEMO_SESSIONS"||(state.socket==="CONNECTED"&&state.subscribed.length>0));res.writeHead(healthy?200:503,{"content-type":"application/json","cache-control":"no-store"});return res.end(JSON.stringify({...state,service:"young-tiger-scalping-worker",execution:"DEMO_PAPER_ONLY_NO_BROKER_ORDERS"}));}
@@ -298,7 +298,7 @@ async function publishTick(wanted,tick){
  }});
 }
 
-function closeSocket(){for(const timer of contextRefreshTimers.values())clearInterval(timer);contextRefreshTimers.clear();if(socket){const old=socket;socket=null;try{old.onopen=null;old.onmessage=null;old.onerror=null;old.onclose=null;old.close();}catch{}}state.socket="DISCONNECTED";}
+function closeSocket(){if(pingTimer){clearInterval(pingTimer);pingTimer=null;}pendingPingId=null;pendingPingAt=0;for(const timer of contextRefreshTimers.values())clearInterval(timer);contextRefreshTimers.clear();if(socket){const old=socket;socket=null;try{old.onopen=null;old.onmessage=null;old.onerror=null;old.onclose=null;old.close();}catch{}}state.socket="DISCONNECTED";}
 async function subscribeSet(desired){
  desiredSymbols=desired;
  const list=desired.map(x=>x.providerSymbol).sort();
@@ -307,13 +307,14 @@ async function subscribeSet(desired){
  if(!list.length){state.socket="IDLE_NO_OPTED_IN_DEMO_SESSIONS";return;}
  const ws=new WebSocket(ENDPOINT);socket=ws;state.socket="CONNECTING";
  const requestMap=new Map();let nextId=100;
- ws.onopen=()=>{if(socket!==ws)return;retry=1000;state.socket="CONNECTED";ws.send(JSON.stringify({active_symbols:"brief",req_id:1}));};
+ ws.onopen=()=>{if(socket!==ws)return;retry=1000;state.socket="CONNECTED";ws.send(JSON.stringify({active_symbols:"brief",req_id:1}));if(pingTimer)clearInterval(pingTimer);pingTimer=setInterval(()=>{if(socket!==ws||ws.readyState!==WebSocket.OPEN)return;if(pendingPingId!==null&&Date.now()-pendingPingAt>15000){state.pingFailures++;logError(new Error("Deriv WebSocket ping response timed out."));closeSocket();scheduleReconnect();return;}const req_id=++pingSequence;pendingPingId=req_id;pendingPingAt=Date.now();try{ws.send(JSON.stringify({ping:1,req_id}));}catch(error){logError(error);closeSocket();scheduleReconnect();}},30000);};
  ws.onerror=()=>{if(socket!==ws)return;state.socket="ERROR";closeSocket();logError(new Error("Deriv WebSocket transport error."));scheduleReconnect();};
  ws.onclose=()=>{if(socket!==ws)return;socket=null;state.socket="DISCONNECTED";if(!stopping)scheduleReconnect();};
  ws.onmessage=async event=>{
   if(socket!==ws)return;
   try {
   let msg;try{msg=JSON.parse(typeof event.data==="string"?event.data:event.data.toString());}catch{return;}
+  if(msg.msg_type==="ping"&&Number(msg.req_id)===pendingPingId){state.pingRttMs=Math.max(0,Date.now()-pendingPingAt);state.lastPongAt=new Date().toISOString();pendingPingId=null;pendingPingAt=0;return;}
   if(msg.error){logError(new Error("Deriv rejected the public streaming request."));closeSocket();scheduleReconnect();return;}
   if(msg.msg_type==="active_symbols"){
    const active=Array.isArray(msg.active_symbols)?msg.active_symbols:[];
@@ -379,7 +380,7 @@ async function subscribeSet(desired){
  };
 }
 function validCandle(c){return c&&[c.epoch,c.open,c.high,c.low,c.close].every(Number.isFinite)&&c.epoch>0&&c.low>0&&c.high>=c.low&&c.open>=c.low&&c.open<=c.high&&c.close>=c.low&&c.close<=c.high;}
-function scheduleReconnect(){if(stopping||reconnectTimer)return;reconnectTimer=setTimeout(()=>{reconnectTimer=null;reconcile().catch(logError);},retry);retry=Math.min(retry*2,30000);}
+function scheduleReconnect(){if(stopping||reconnectTimer)return;const delay=Math.round(retry*(0.8+Math.random()*0.4));reconnectTimer=setTimeout(()=>{reconnectTimer=null;reconcile().catch(logError);},delay);retry=Math.min(retry*2,30000);}
 async function reconcile(){
  if(stopping)return;
  if(reconcileInFlight)return reconcileInFlight;
