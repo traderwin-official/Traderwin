@@ -9,6 +9,7 @@ COPY lib/scalping-tick-order.js /lib/scalping-tick-order.js
 COPY lib/scalping-market-data-gap.js /lib/scalping-market-data-gap.js
 COPY lib/scalping-trade-refresh.js /lib/scalping-trade-refresh.js
 COPY lib/scalping-gap-review.js /lib/scalping-gap-review.js
+COPY lib/scalping-entry-attempts.js /lib/scalping-entry-attempts.js
 COPY lib/deriv-demo-connection.js /lib/deriv-demo-connection.js
 COPY lib/supabase-project-guard.js /lib/supabase-project-guard.js
 COPY lib/scalping-engine.js ./lib/scalping-engine.js
