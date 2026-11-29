@@ -170,7 +170,7 @@ async function manageOpenTrades(instrument,tick){
  });
 }
 
-async function saveSignal(wanted,result,candleEpoch,tick){
+async function saveSignal(wanted,result,candleEpoch,tick,{allowExecution=true}={}){
  const key=wanted.instrument+":"+candleEpoch+":"+result.direction;
  const signal={instrument:wanted.instrument,direction:result.direction,confidence:result.confidence,entry:result.entry,stop_loss:result.stopLoss,take_profit:result.takeProfit,risk_reward:result.riskReward,reason:result.reason,indicators:result.indicators,source:"DERIV",signal_as_of:result.signalAsOf,candle_epoch:candleEpoch,status:"CANDIDATE"};
  if(lastSignal.get(wanted.instrument)!==key){
@@ -178,7 +178,7 @@ async function saveSignal(wanted,result,candleEpoch,tick){
   if(error){logError(error);return;}
   lastSignal.set(wanted.instrument,key);state.signals++;state.lastSignalAt=new Date().toISOString();
  }
- if(!leaseOwned||stopping)return;
+ if(!allowExecution||!leaseOwned||stopping)return;
  const entryAttemptAt=Date.now();
  const ready=wanted.sessions.filter(x=>x.entryEnabled&&claimScalpingEntryAttempt({sessionId:x.session.id,instrument:wanted.instrument,candleEpoch,direction:result.direction,attempts:lastEntryAttempt,now:entryAttemptAt,retryAfterMs:5000}));
  if(!ready.length)return;
@@ -290,6 +290,7 @@ async function publishTick(wanted,tick){
   state.lastMarketIntelligence={...gate,evaluatedAt:new Date().toISOString()};
   if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"||gate.direction!==result.direction){
    state.lastEntryReason=("MARKET_INTELLIGENCE_WAIT:"+gate.reasons.slice(0,8).join(",")).slice(0,240);
+   await saveSignal(wanted,{...result,reason:state.lastEntryReason,indicators:{...result.indicators,marketIntelligence:gate}},h.m1.at(-1).epoch,payload,{allowExecution:false});
    return;
   }
   state.lastEntryReason=null;
