@@ -30,8 +30,8 @@ test("MT5 command ledger integration covers duplicate delivery, digest conflicts
 
 test("MT5 preparation ledger records append-only audit evidence and freezes command envelopes", async () => {
   const sql = await readFile(new URL("../supabase/migrations/202611290002_mt5_execution_command_ledger.sql", import.meta.url), "utf8");
-  assert.match(sql, /create table if not exists public\\.mt5_execution_command_events/i);
-  assert.match(sql, /before update or delete on public\\.mt5_execution_commands/i);
-  assert.match(sql, /before update or delete on public\\.mt5_execution_command_events/i);
-  assert.match(sql, /insert into public\\.mt5_execution_command_events/i);
+  assert.match(sql, /create table if not exists public[.]mt5_execution_command_events/i);
+  assert.match(sql, /before update or delete on public[.]mt5_execution_commands/i);
+  assert.match(sql, /before update or delete on public[.]mt5_execution_command_events/i);
+  assert.match(sql, /insert into public[.]mt5_execution_command_events/i);
 });
