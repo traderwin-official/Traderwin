@@ -34,7 +34,7 @@ test("creates a non-executable DEMO order lifecycle record", () => {
   assert.equal(record.filledVolume, 0);
   assert.equal(record.submissionAttempts, 0);
   assert.equal(record.executionAuthorized, undefined);
-  assert.equal(getMt5OrderRecoveryAction(record), "SUBMIT_ONCE");
+  assert.equal(getMt5OrderRecoveryAction(record), "DEMO_EXECUTION_DISABLED");
 });
 
 test("rejects mismatched account and executable intent", () => {
