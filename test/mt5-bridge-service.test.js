@@ -94,7 +94,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
 
   const now = Date.now();
   const snapshot = {
-    protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Broker-Demo",
     timestamp: new Date(now).toISOString(),
     accountCurrency: "USD",
     balance: 10000, equity: 10020, margin: 10,
