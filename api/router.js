@@ -36,6 +36,7 @@ import h32 from "../handlers/bots/demo/positions.js";
 import h33 from "../handlers/bots/demo/pending-batches.js";
 import h34 from "../handlers/bots/demo/scalping-feed.js";
 import h35 from "../handlers/bots/demo/scalping-preferences.js";
+import h36 from "../handlers/demo/identity-sync.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -60,6 +61,7 @@ const ROUTES = {
   "/api/cron/bot-license-delivery": h14,
   "/api/cron/demo-auto-worker": h15,
   "/api/demo/sessions": h16,
+  "/api/demo/identity-sync": h36,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
