@@ -33,6 +33,10 @@ begin
      and attname = 'provider'
      and not attisdropped;
 
+  if v_attnum is null then
+    raise exception 'broker_connections.provider column is required';
+  end if;
+
   for v_constraint in
     select c.conname
       from pg_constraint c
@@ -46,11 +50,11 @@ end $$;
 
 alter table public.broker_connections
   add constraint broker_connections_provider_code_check
-  check (provider ~ '^[A-Z][A-Z0-9_]{1,31}$');
+  check (provider ~ '^[A-Z][A-Z0-9_]{0,31}$');
 
 alter table public.broker_connections
   add constraint broker_connections_transport_check
-  check (transport in ('MT4','MT5','API','FIX'));
+  check (transport is null or transport in ('MT4','MT5','API','FIX'));
 
 alter table public.broker_connections
   add constraint broker_connections_capabilities_object_check
@@ -73,7 +77,7 @@ comment on column public.broker_connections.capabilities is
 -- Emergency-stop identity uses the same normalized adapter code. This does not
 -- create a new execution adapter; it only lets existing fail-safe controls be
 -- keyed to a future, explicitly registered broker connection.
-do $
+do $$
 declare
   v_constraint record;
   v_attnum smallint;
@@ -82,6 +86,11 @@ begin
     select attnum into v_attnum from pg_attribute
      where attrelid = 'public.bot_emergency_controls'::regclass
        and attname = 'broker' and not attisdropped;
+
+    if v_attnum is null then
+      raise exception 'bot_emergency_controls.broker column is required';
+    end if;
+
     for v_constraint in
       select c.conname from pg_constraint c
        where c.conrelid = 'public.bot_emergency_controls'::regclass
@@ -89,10 +98,11 @@ begin
     loop
       execute format('alter table public.bot_emergency_controls drop constraint %I',v_constraint.conname);
     end loop;
+
     alter table public.bot_emergency_controls
       add constraint bot_emergency_controls_broker_code_check
-      check (broker ~ '^[A-Z][A-Z0-9_]{1,31});
+      check (broker ~ '^[A-Z][A-Z0-9_]{0,31}$');
   end if;
-end $;
+end $$;
 
 commit;
