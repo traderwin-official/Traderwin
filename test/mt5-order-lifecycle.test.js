@@ -109,6 +109,31 @@ test("requires reconciliation before resolving a timed-out order as rejected or 
   assert.equal(getMt5OrderRecoveryAction(rejected), "NO_ACTION");
 });
 
+test("rejects out-of-order lifecycle evidence and changing broker order identity", () => {
+  const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
+  assert.throws(() => applyMt5OrderLifecycleEvent(submitting, {
+    type: "TRANSPORT_TIMEOUT", at: "2026-11-29T18:00:00.500Z"
+  }), /timeline backwards/);
+
+  const accepted = applyMt5OrderLifecycleEvent(submitting, event("BROKER_ACCEPTED", {
+    brokerOrderId: "broker-stable-1"
+  }));
+  assert.throws(() => applyMt5OrderLifecycleEvent(accepted, event("BROKER_PARTIAL_FILL", {
+    brokerOrderId: "broker-different-2", filledVolume: 0.04,
+    averageFillPrice: 2350.25, brokerDealId: "deal-1"
+  })), /identity cannot change/);
+});
+
+test("freezes broker deal identity collections returned by lifecycle transitions", () => {
+  const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
+  const partial = applyMt5OrderLifecycleEvent(submitting, event("BROKER_PARTIAL_FILL", {
+    brokerOrderId: "broker-123", brokerDealId: "deal-1",
+    filledVolume: 0.04, averageFillPrice: 2350.25
+  }));
+  assert.equal(Object.isFrozen(partial.brokerDealIds), true);
+  assert.throws(() => partial.brokerDealIds.push("forged-deal"), TypeError);
+});
+
 test("terminal states cannot be rewritten and duplicate acknowledgement is harmless", () => {
   const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
   const filled = applyMt5OrderLifecycleEvent(submitting, event("BROKER_FILLED", {
