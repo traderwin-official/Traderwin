@@ -16,8 +16,6 @@ test("MT5 command ledger is durable, account-scoped and non-executable", async (
     "p_payload->>'signature' is distinct from p_payload_signature",
     "for update;",
     "pg_advisory_xact_lock",
-    "p_payload->>'signature' is distinct from p_payload_signature",
-    "MT5 payload accepted a mismatched signature",
     "mt5-account:",
     "mt5-idempotency:",
     "must increase monotonically",
@@ -39,6 +37,7 @@ test("MT5 command ledger integration covers replay, account binding and both acc
     "execution_authorized is not false",
     "MT5 command ledger is exposed to browser roles",
     "MT5 account reference was rebound to a different login",
+    "MT5 payload accepted a mismatched signature",
     "repeat('a',64)",
     "repeat('b',64)"
   ]) assert.ok(sql.includes(fragment), `Missing SQL integration case: ${fragment}`);
