@@ -43,6 +43,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       MT5_EXPECTED_ACCOUNT_REF: accountRef,
       MT5_EXPECTED_LOGIN: login,
       MT5_EXPECTED_SERVER: "Broker-Demo",
+      MT5_EXPECTED_COMPANY: "Exness",
       MT5_BOT_MAGIC_NUMBER: "62026001"
     },
     stdio: ["ignore", "ignore", "pipe"]
@@ -63,7 +64,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({
       protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321",
-      broker: "MT5", server: "Broker-Demo", terminalConnected: true, brokerConnected: true,
+      broker: "MT5", server: "Broker-Demo", company: "Different Broker", terminalConnected: true, brokerConnected: true,
       timestamp: new Date().toISOString()
     })
   });
@@ -80,9 +81,20 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   });
   assert.equal(wrongServer.status, 403);
 
+  const wrongCompany = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+      broker: "MT5", server: "Broker-Demo", company: "Different Broker",
+      terminalConnected: true, brokerConnected: true,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(wrongCompany.status, 403);
+
   const heartbeat = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login,
-    broker: "MT5", server: "Broker-Demo", terminalConnected: true, brokerConnected: true,
+    broker: "MT5", server: "Broker-Demo", company: "Exness Technologies Ltd", terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
     killSwitchActive: true, timestamp: new Date().toISOString()
