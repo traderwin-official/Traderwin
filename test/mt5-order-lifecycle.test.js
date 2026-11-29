@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { assertMt5ModeActionAllowed } from "../lib/mt5-account-mode-policy.js";
 import {
   createMt5OrderLifecycleRecord,
   applyMt5OrderLifecycleEvent,
@@ -36,12 +37,26 @@ test("creates a DEMO-only, non-executable order lifecycle record", () => {
   assert.equal(getMt5OrderRecoveryAction(record), "SUBMIT_ONCE");
 });
 
-test("rejects REAL, mismatched account and executable intent", () => {
-  assert.throws(() => makeRecord({ accountMode: "REAL" }), /validated/);
+test("rejects mismatched account and executable intent", () => {
   assert.throws(() => makeRecord({ accountRef: "other" }), /validated/);
   assert.throws(() => makeRecord({
     intent: { ...intent, executionAuthorized: true }
   }), /validated/);
+});
+
+test("uses the same non-executable lifecycle for REAL without unlocking REAL actions", () => {
+  const realIntent = Object.freeze({ ...intent, accountMode: "REAL", accountRef: "mt5-real-1" });
+  const real = makeRecord({
+    accountMode: "REAL", accountRef: "mt5-real-1", intent: realIntent,
+    clientOrderId: "ytfx-real-order-0001",
+    idempotencyKey: "ytfx:real:mt5:order:0001"
+  });
+  assert.equal(real.accountMode, "REAL");
+  assert.equal(real.status, "PREPARED");
+  assert.equal(real.submissionAttempts, 0);
+  assert.equal(getMt5OrderRecoveryAction(real), "SUBMIT_ONCE");
+  assert.throws(() => assertMt5ModeActionAllowed(real.accountMode, "SUBMIT"), /REAL execution requires/);
+  assert.throws(() => makeRecord({ accountMode: "REAL" }), /validated/);
 });
 
 test("submission can start only once; timeout becomes UNKNOWN and requires reconciliation", () => {
