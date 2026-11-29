@@ -5,6 +5,7 @@ const PORT = Number(process.env.PORT || 8080);
 const TOKEN = process.env.MT5_BRIDGE_API_TOKEN || "";
 const ACCOUNT_REF = process.env.MT5_EXPECTED_ACCOUNT_REF || "";
 const EXPECTED_LOGIN = String(process.env.MT5_EXPECTED_LOGIN || "");
+const EXPECTED_SERVER = process.env.MT5_EXPECTED_SERVER || "";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
@@ -29,8 +30,6 @@ function authorized(req) {
 }
 
 function parseAccountPath(path) {
-  const match = path.match(/^\/v1\/accounts\/([^/]+)(?:\/symbols\/([^/]+)\/(specification|quote))?\/portfolio?$/);
-  if (match) return null;
   const symbolMatch = path.match(/^\/v1\/accounts\/([^/]+)\/symbols\/([^/]+)\/(specification|quote)$/);
   if (symbolMatch) return {
     accountRef: decodeURIComponent(symbolMatch[1]),
