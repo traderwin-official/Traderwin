@@ -42,3 +42,13 @@ test("a gate pass remains research-only and requires a separate risk review", ()
   assert.equal(result.direction, "BUY");
   assert.equal(result.executionAuthorized, false);
 });
+
+test("a WAIT without reason codes remains blocked and is explicitly flagged", () => {
+  const result = buildAnalystWaitDiagnostics({
+    marketIntelligence: { direction: "WAIT", reasons: [], acceptedEvidence: [] }
+  });
+  assert.equal(result.status, "BLOCKED_WAIT");
+  assert.equal(result.reasonCount, 1);
+  assert.equal(result.reasons[0].code, "WAIT_REASON_UNAVAILABLE");
+  assert.equal(result.executionAuthorized, false);
+});
