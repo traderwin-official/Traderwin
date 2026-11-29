@@ -32,7 +32,7 @@ test("paper adapter opens all 15 available positions through one atomic DEMO bat
  assert.ok(call.args.p_entries[0].tp1<call.args.p_entries[0].tp2&&call.args.p_entries[0].tp2<call.args.p_entries[0].tp3);
  assert.ok(call.args.p_entries.reduce((sum,row)=>sum+row.risk_amount,0)<=100);
  assert.equal(call.args.p_entry_as_of,new Date(now).toISOString());
- assert.equal(call.args.p_entry_key,`quantum-batch:${session.id}:${signal.instrument}:${signal.direction}:${Math.floor(Date.parse(tick.quoteAsOf)/1000)}`);
+ assert.equal(call.args.p_entry_key,`quantum-batch:${session.id}:${signal.instrument}:${signal.direction}:${Math.floor(now/60000)*60}`);
  assert.equal(call.args.p_entries[0].candle_as_of,new Date(Math.floor(now/60000)*60*1000).toISOString());
 });
 
