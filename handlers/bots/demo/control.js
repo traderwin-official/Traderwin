@@ -89,7 +89,7 @@ export default async function handler(req,res){
    if(latest?.status==="PAUSED"){
     if(latest.timeframe!==timeframe)return res.status(409).json({error:"Your paused DEMO session uses a different timeframe. Resume it with its original timeframe or finish it before changing timeframes."});
     if(latest.strategy!==selectedStrategy)return res.status(409).json({error:"Your paused DEMO session uses a different mode or strategy. Resume it with its original settings or finish it before changing modes."});
-    const {data:resumed,error:resumeError}=await db.from("demo_paper_sessions").update({status:"RUNNING",stopped_at:null,updated_at:new Date().toISOString()}).eq("id",latest.id).eq("user_id",uid).select("*").single();
+    const {data:resumed,error:resumeError}=await demoDb.from("demo_paper_sessions").update({status:"RUNNING",stopped_at:null,updated_at:new Date().toISOString()}).eq("id",latest.id).eq("user_id",uid).select("*").single();
     if(resumeError)return res.status(503).json({error:"Could not resume your DEMO session."});
     return res.status(200).json({ok:true,session:{...resumed,account_mode:"DEMO"},message:executionMode==="AUTO"?"Your automated DEMO session resumed. The selected strategy will manage BOT-originated virtual positions.":"Your manual website DEMO session resumed."});
    }
@@ -97,13 +97,13 @@ export default async function handler(req,res){
     const nairobiNow=new Date(Date.now()+3*60*60*1000);nairobiNow.setUTCHours(0,0,0,0);
     const nairobiDayStart=new Date(nairobiNow.getTime()-3*60*60*1000);
     if(!latest.risk_locked_at||new Date(latest.risk_locked_at)>=nairobiDayStart)return res.status(403).json({error:"Your DEMO daily-loss lock remains active until the next Nairobi trading day."});
-    const {data:lockedOpen,error:lockedOpenError}=await db.from("demo_paper_trades").select("id").eq("session_id",latest.id).eq("user_id",uid).eq("status","OPEN").eq("trade_origin","BOT").maybeSingle();
+    const {data:lockedOpen,error:lockedOpenError}=await demoDb.from("demo_paper_trades").select("id").eq("session_id",latest.id).eq("user_id",uid).eq("status","OPEN").eq("trade_origin","BOT").maybeSingle();
     if(lockedOpenError)return res.status(503).json({error:"Could not verify the risk-locked BOT position."});
     if(lockedOpen)return res.status(409).json({error:"The daily lock has expired, but your existing BOT position is still open. The worker will continue protecting it; wait for it to close before starting a new session."});
-    const {error:unlockError}=await db.from("demo_paper_sessions").update({status:"STOPPED",stopped_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",latest.id).eq("status","RISK_LOCKED");
+    const {error:unlockError}=await demoDb.from("demo_paper_sessions").update({status:"STOPPED",stopped_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",latest.id).eq("status","RISK_LOCKED");
     if(unlockError)return res.status(503).json({error:"Could not safely close the previous risk-locked session."});
    }
-   const {data:orphanOpen,error:orphanError}=await db.from("demo_paper_trades").select("id").eq("user_id",uid).eq("status","OPEN").limit(1);
+   const {data:orphanOpen,error:orphanError}=await demoDb.from("demo_paper_trades").select("id").eq("user_id",uid).eq("status","OPEN").limit(1);
    if(orphanError)return res.status(503).json({error:"Could not verify existing DEMO positions."});
    if(orphanOpen?.length)return res.status(409).json({error:"Close your existing open DEMO paper position before starting a new session."});
    const {data:accountBalance,error:balanceError}=await demoDb.rpc("get_demo_paper_account_balance",{p_user_id:uid});
@@ -112,7 +112,7 @@ export default async function handler(req,res){
     console.error("DEMO account balance lookup:",balanceError?.message||"invalid balance");
     return res.status(503).json({error:"Could not safely restore your cumulative DEMO account balance. Apply the DEMO account-balance migration and retry."});
    }
-   const {data:session,error}=await db.from("demo_paper_sessions").insert({
+   const {data:session,error}=await demoDb.from("demo_paper_sessions").insert({
     user_id:uid,broker:"DERIV",broker_account_ref:brokerAccountRef,instrument:requestedInstrument,
     strategy:selectedStrategy,timeframe,status:"RUNNING",starting_balance:carriedBalance,current_balance:carriedBalance,
     risk_per_trade_pct:risk,max_daily_loss_pct:daily,max_open_positions:maxOpenPositions,max_total_open_risk_pct:1.00,
@@ -124,10 +124,10 @@ export default async function handler(req,res){
   if(!latest||!["RUNNING","PAUSED"].includes(latest.status))return res.status(200).json({ok:true,session:latest,message:"No active DEMO session is running."});
   // AUTO sessions may hold several BOT positions; only existence is needed
   // to decide whether the session must remain PAUSED for protective management.
-  const {data:openTrade,error:tradeError}=await db.from("demo_paper_trades").select("id,trade_origin").eq("session_id",latest.id).eq("user_id",uid).eq("status","OPEN").eq("trade_origin","BOT").limit(1).maybeSingle();
+  const {data:openTrade,error:tradeError}=await demoDb.from("demo_paper_trades").select("id,trade_origin").eq("session_id",latest.id).eq("user_id",uid).eq("status","OPEN").eq("trade_origin","BOT").limit(1).maybeSingle();
   if(tradeError)return res.status(503).json({error:"Could not verify the open paper position."});
   const nextStatus=openTrade?.trade_origin==="BOT"?"PAUSED":"STOPPED";
-  const {data:stopped,error}=await db.from("demo_paper_sessions").update({status:nextStatus,stopped_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",latest.id).eq("user_id",uid).select("*").single();
+  const {data:stopped,error}=await demoDb.from("demo_paper_sessions").update({status:nextStatus,stopped_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",latest.id).eq("user_id",uid).select("*").single();
   if(error)return res.status(503).json({error:"Could not stop DEMO automation."});
   return res.status(200).json({ok:true,session:stopped,message:nextStatus==="PAUSED"?"New entries stopped. The worker will continue managing the existing BOT position.":"DEMO session stopped. Any open MANUAL paper positions remain under your control."});
  }catch(e){console.error("DEMO paper control:",e.message);return res.status(500).json({error:"DEMO paper control failed safely."});}
