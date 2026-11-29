@@ -35,7 +35,7 @@ The resulting authorization is stored in `real_trading_authorizations`, is bound
 
 ## Verified Deriv REAL account registration
 
-After Deriv OAuth, the account picker can register a REAL account separately from the DEMO account. `POST /api/deriv/select-real-account` re-authenticates the user, decrypts the server-stored Deriv token, refreshes the account list directly from Deriv, and only records an exact active account returned as type `real`. It stores connection metadata with `liveOrdersEnabled=false` and `liveValuationVerified=false`. This is account ownership/discovery verification only.
+After Deriv OAuth, the account picker can register a REAL account separately from the DEMO account. OAuth discovery can complete when a user has an active REAL account but no DEMO account; the DEMO readiness flag remains false in that case, so DEMO trading is not accidentally enabled. `POST /api/deriv/select-real-account` re-authenticates the user, decrypts the server-stored Deriv token, refreshes the account list directly from Deriv, and only records an exact active account returned as type `real`. It stores connection metadata with `liveOrdersEnabled=false` and `liveValuationVerified=false`. This is account ownership/discovery verification only.
 
 The REAL authorization service deliberately refuses to issue authorization until the connection record also has a server-verified live valuation capability. USD accounts require verified USD valuation; non-USD accounts need an explicit verified USD-conversion capability. Account discovery alone is not sufficient. The current Deriv DEMO snapshot path is not reused as proof of REAL valuation.
 
