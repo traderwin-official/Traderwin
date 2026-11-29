@@ -35,7 +35,7 @@ begin
 
   v_duplicate := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
-    v_demo_sequence, 'demo-idempotency-1', repeat('a',64),
+    v_demo_sequence, 'demo-idempotency-1', v_digest,
     repeat('s',64), v_payload, now() + interval '2 minutes'
   );
   if v_duplicate.command_id <> v_demo_id then
