@@ -123,8 +123,19 @@ begin
     raise exception 'Invalid or expired MT5 command envelope';
   end if;
 
-  if encode(digest(convert_to(p_payload::text, 'UTF8'), 'sha256'), 'hex') is distinct from p_payload_digest then
-    raise exception 'MT5 command payload digest does not match canonical JSON payload';
+  -- The application verifies the HMAC before calling this service-role-only RPC.
+  -- Store the signed envelope digest verbatim; do not re-hash PostgreSQL's JSONB
+  -- text representation because its serialization is not the JS canonical form.
+  if p_payload->>'payloadDigest' is distinct from p_payload_digest
+     or p_payload->>'protocolVersion' is distinct from 'SHARED_MT5_V1'
+     or p_payload->>'action' is distinct from 'PREPARE'
+     or p_payload->'payload' is null
+     or jsonb_typeof(p_payload->'payload') <> 'object'
+     or p_payload->'payload'->>'executionAuthorized' is distinct from 'false'
+     or p_payload->'payload'->>'broker' is distinct from 'MT5'
+     or p_payload->'payload'->>'accountMode' is distinct from p_account_mode
+     or p_payload->'payload'->>'accountRef' is distinct from p_account_ref then
+    raise exception 'MT5 command must be a signed, non-executable PREPARE envelope';
   end if;
 
   if p_payload->>'commandId' is distinct from p_command_id::text
@@ -160,7 +171,8 @@ begin
 
   select last_sequence into v_last_sequence
     from public.mt5_execution_account_sequences
-   where account_mode = p_account_mode and account_ref = p_account_ref;
+   where account_mode = p_account_mode and account_ref = p_account_ref
+   for update;
 
   if v_last_sequence is null or p_sequence > v_last_sequence then
     raise exception 'MT5 command sequence was not reserved for this account';
