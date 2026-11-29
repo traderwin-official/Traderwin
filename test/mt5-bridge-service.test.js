@@ -41,6 +41,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       MT5_BRIDGE_API_TOKEN: token,
       MT5_EXPECTED_ACCOUNT_REF: accountRef,
       MT5_EXPECTED_LOGIN: login,
+      MT5_EXPECTED_SERVER: "Broker-Demo",
       MT5_BOT_MAGIC_NUMBER: "62026001"
     },
     stdio: "ignore"
@@ -59,7 +60,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({
       protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321",
-      broker: "MT5", terminalConnected: true, brokerConnected: true,
+      broker: "MT5", server: "Broker-Demo", terminalConnected: true, brokerConnected: true,
       timestamp: new Date().toISOString()
     })
   });
@@ -67,7 +68,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
 
   const heartbeat = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login,
-    broker: "MT5", terminalConnected: true, brokerConnected: true,
+    broker: "MT5", server: "Broker-Demo", terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
     killSwitchActive: true, timestamp: new Date().toISOString()
