@@ -2,7 +2,7 @@
 
 ## Implemented in this branch
 
-`lib/mt5-command-envelope.js` defines the shared `SHARED_MT5_V1` authenticated envelope for both MT5 DEMO and REAL account tracks.
+`lib/mt5-command-envelope.js` defines the shared `SHARED_MT5_V1` authenticated envelope for both MT5 DEMO and REAL account tracks. `lib/mt5-command-ledger-adapter.js` reserves per-account sequences and persists only verified PREPARE envelopes through the service-role RPCs.
 
 - The only supported command action in this module is `PREPARE`. It is a signed, non-executable intent—not a broker order.
 - The database migration persists the PREPARE envelope and a matching `PREPARED` audit event in one transaction. Both command rows and audit events reject UPDATE/DELETE; future lifecycle transitions require a separately reviewed append-only event API.
