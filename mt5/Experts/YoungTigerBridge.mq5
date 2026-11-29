@@ -214,7 +214,7 @@ void PublishSnapshot()
       "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
       "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
       "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s}",
-      JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN), IsoUtcNow(),
+      JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN),\n      JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
       AccountInfoDouble(ACCOUNT_BALANCE),
       AccountInfoDouble(ACCOUNT_EQUITY),
       AccountInfoDouble(ACCOUNT_MARGIN),
