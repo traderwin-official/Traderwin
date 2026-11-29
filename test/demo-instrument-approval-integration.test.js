@@ -14,7 +14,7 @@ test("manual DEMO pending batches check instrument approval before and after the
 
 test("automated DEMO entries check instrument approval after the final quote and strategy recheck", () => {
   assert.match(automated, /import \{loadApprovedInstrument\}/);
-  assert.match(automated, /loadApprovedInstrument\(demoDb,\{broker:"DERIV",instrument:decision\.symbol,providerSymbol:entryQuote\.providerSymbol\}\)/);
+  assert.match(automated, /loadApprovedInstrument\(db,\{broker:"DERIV",instrument:decision\.symbol,providerSymbol:entryQuote\.providerSymbol\}\)/);
   assert.ok(automated.indexOf("loadApprovedInstrument(db") < automated.indexOf('db.rpc("open_demo_paper_trade"'));
   assert.match(automated, /reason:"INSTRUMENT_NOT_APPROVED"/);
 });
