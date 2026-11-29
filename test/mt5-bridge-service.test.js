@@ -166,7 +166,7 @@ test("MT5 telemetry bridge never exposes an order-submission endpoint", async t 
       ...process.env, PORT: String(port),
       MT5_BRIDGE_API_TOKEN: token,
       MT5_EXPECTED_ACCOUNT_REF: accountRef,
-      MT5_EXPECTED_LOGIN: login
+      MT5_EXPECTED_LOGIN: login,
       MT5_EXPECTED_SERVER: "Broker-Demo"
     },
     stdio: "ignore"
