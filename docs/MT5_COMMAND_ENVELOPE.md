@@ -7,7 +7,8 @@
 - The only supported command action in this module is `PREPARE`. It is a signed, non-executable intent—not a broker order.
 - The database migration persists the PREPARE envelope and a matching `PREPARED` audit event in one transaction. Both command rows and audit events reject UPDATE/DELETE; future lifecycle transitions require a separately reviewed append-only event API.
 - Envelopes bind protocol version, command ID, idempotency key, account mode, account reference, exact numeric login, exact broker server, account-scoped sequence, creation/expiry timestamps and payload.
-- Canonical JSON hashing and HMAC-SHA256 signatures protect the exact payload. Verification uses constant-time signature comparison.
+- Canonical JSON SHA-256 hashing and per-account HMAC-SHA256 signatures protect the exact payload. Secrets must be at least 32 bytes; verification uses constant-time signature comparison.
+- The database stores each prepared command as immutable evidence and records an append-only `PREPARED` audit event. Browser roles cannot read or mutate the ledger.
 - Expiry is capped at 120 seconds. Expired, future-dated, malformed, tampered, cross-account and cross-mode envelopes fail closed.
 - A duplicate command/idempotency key is acceptable only when the account binding and payload digest are identical.
 - DEMO and REAL use the same envelope format. REAL remains `REAL_LOCKED`; this module does not grant submission rights.
