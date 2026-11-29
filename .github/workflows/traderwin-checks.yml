@@ -96,6 +96,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/subscription_entitlement_atomicity_integration.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611290002_mt5_execution_command_ledger.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_execution_command_ledger_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611290003_mt5_prepare_delivery_leases.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_prepare_delivery_leases_integration.sql
       - name: Validate legacy M-Pesa schema compatibility on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
