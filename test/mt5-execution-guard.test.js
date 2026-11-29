@@ -120,10 +120,10 @@ test("blocks wide spreads, invalid stop distances and unsupported trade modes", 
     symbolSpec: spec, quote, maxSpreadPoints: 25, now: () => nowMs
   }), /minimum stop-distance/);
   assert.throws(() => buildMt5MarketOrderIntent({
-    side: "BUY", requestedVolume: 0.1, stopLoss: 2349.5, takeProfit: 2351,
+    side: "SELL", requestedVolume: 0.1, stopLoss: 2350.7, takeProfit: 2349.5,
     symbolSpec: { ...spec, tradeMode: "LONG_ONLY" }, quote,
     maxSpreadPoints: 25, now: () => nowMs
-  }), /not in FULL trading mode/);
+  }), /does not permit this entry direction/);
 });
 
 test("rejects invalid sides, non-tick-aligned stops and missing spread policy", () => {
