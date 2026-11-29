@@ -78,3 +78,16 @@ extensible for additional explicitly registered adapter codes. It does not add
 FxPro, Exness, JustMarkets, MT4 or other broker connections by itself; each
 transport adapter and its account-specific DEMO verification remain separate
 implementation and provisioning work.
+
+
+## Account modes
+
+The MT5 adapter supports both DEMO and REAL portfolio snapshots. DEMO close
+requests remain disabled by default until end-to-end DEMO acceptance. REAL
+monitoring additionally requires `MT5_REAL_READ_ENABLED=true` and a short-lived
+server-side authorization bound to the user, broker and account. REAL closes
+require `MT5_REAL_CLOSE_ENABLED=true`, fresh authorization, explicit live
+action confirmation and a clear kill-switch state. Both REAL flags default
+off. The bridge must independently enforce account mode and ticket ownership.
+These gates do not replace subscription checks, risk limits, testing or the
+platform's explicit REAL-trading authorization workflow.
