@@ -12,6 +12,8 @@ test("Deriv callback verifies, sanitizes and stores the complete account list", 
   assert.match(source, /\/trading\/v1\/options\/accounts/);
   assert.match(source, /normalizeVerifiedDerivAccounts\(accountsPayload\)/);
   assert.match(source, /selectUnambiguousAccountId\(accounts, "demo"\)/);
+  assert.match(source, /accounts.length === 0/);
+  assert.match(source, /active DEMO\/REAL account/);
   assert.match(source, /demo_account_id: demoAccountId/);
   assert.match(source, /real_account_id: realAccountId/);
   assert.match(source, /accounts,/);
