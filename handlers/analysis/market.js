@@ -50,7 +50,7 @@ export default async function handler(req, res) {
     if (!["AUTO_SELECT_V1", "MULTI_CONFIRMATION_V1", "TIGER_FIBONACCI_PSYCHOLOGY_V1", "MANUAL_REVIEW"].includes(strategy)) {
       return res.status(400).json({ error: "Choose a supported strategy." });
     }
-    const higherTimeframe = ({ M5: "M15", M15: "H1", H1: "H4" })[timeframe] || null;
+    const higherTimeframe = ({ M5: "M15", M15: "H1", H1: "H4", H4: "D1" })[timeframe] || null;
     const marketPromise = getDerivCandles(instrument, timeframe, { timeoutMs: 6000 });
     const trendPromise = higherTimeframe
       ? getDerivCandles(instrument, higherTimeframe, { timeoutMs: 6000 })
