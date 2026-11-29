@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMt5BridgeAdapterRegistry } from "../lib/mt5-bridge-registry.js";
+import { createMt5BridgeAdapterRegistry, createMt5BridgeAdapterRegistryFromEnv } from "../lib/mt5-bridge-registry.js";
 
 const config = {
   baseUrl: "https://bridge.example.test",
@@ -61,4 +61,34 @@ test("shared server options can inject a test clock and fetch implementation", a
   });
   assert.equal(result.positions.length, 0);
   assert.equal(result.source, "MT5_TERMINAL");
+});
+
+
+test("builds a multi-broker MT5 registry from isolated server-side environment secrets", () => {
+  const env = {
+    MT5_BRIDGE_BROKER_CODES: "EXNESS_MT5,JUSTMARKETS_MT5",
+    EXNESS_MT5_BRIDGE_URL: "https://exness-bridge.example.test",
+    EXNESS_MT5_BRIDGE_API_TOKEN: "exness-server-token-long-enough",
+    JUSTMARKETS_MT5_BRIDGE_URL: "https://justmarkets-bridge.example.test",
+    JUSTMARKETS_MT5_BRIDGE_API_TOKEN: "justmarkets-server-token-long-enough",
+    EXNESS_MT5_DEMO_CLOSE_ENABLED: "true",
+    JUSTMARKETS_MT5_REAL_READ_ENABLED: "true"
+  };
+  const registry = createMt5BridgeAdapterRegistryFromEnv({ env });
+  assert.deepEqual(registry.list(), ["EXNESS_MT5", "JUSTMARKETS_MT5"]);
+  assert.equal(registry.get("EXNESS_MT5").broker, "EXNESS_MT5");
+  assert.equal(registry.get("JUSTMARKETS_MT5").broker, "JUSTMARKETS_MT5");
+});
+
+test("multi-broker MT5 environment configuration fails closed on incomplete or invalid entries", () => {
+  assert.deepEqual(createMt5BridgeAdapterRegistryFromEnv({ env: {} }).list(), []);
+  assert.throws(() => createMt5BridgeAdapterRegistryFromEnv({
+    env: { MT5_BRIDGE_BROKER_CODES: "EXNESS_MT5,JUSTMARKETS_MT5", EXNESS_MT5_BRIDGE_URL: "https://x.test", EXNESS_MT5_BRIDGE_API_TOKEN: "valid-token-long-enough" }
+  }), /incomplete/);
+  assert.throws(() => createMt5BridgeAdapterRegistryFromEnv({
+    env: { MT5_BRIDGE_BROKER_CODES: "FXPRO_MT4" }
+  }), /Invalid MT5 broker code/);
+  assert.throws(() => createMt5BridgeAdapterRegistryFromEnv({
+    env: { MT5_BRIDGE_BROKER_CODES: "EXNESS_MT5,EXNESS_MT5" }
+  }), /unique/);
 });
