@@ -15,7 +15,7 @@ const profile = {
   real_risk_acknowledged_at: new Date(now - 1000).toISOString()
 };
 const subscription = {
-  id: "subscription-1", service_code: "MEMBERSHIP", status: "ACTIVE",
+  id: "subscription-1", service_code: "REAL_TRADING", status: "ACTIVE",
   starts_at: new Date(now - 60_000).toISOString(),
   ends_at: new Date(now + 86_400_000).toISOString()
 };
