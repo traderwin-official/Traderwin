@@ -10,6 +10,7 @@ import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
+import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -177,6 +178,14 @@ export default async function handler(req, res) {
       goldReferenceComparison,
       analysedAt
     });
+    const aiAnalysis = await generateAiMarketCommentary({
+      instrument: market.instrument,
+      timeframe: market.timeframe,
+      candidate: result,
+      tradePlan,
+      researchSummary,
+      marketIntelligence
+    });
     return res.status(200).json({
       ok: true,
       instrument: market.instrument,
@@ -198,6 +207,7 @@ export default async function handler(req, res) {
       goldReferenceComparison,
       marketData,
       researchSummary,
+      aiAnalysis,
       execution: "NONE",
       executionAuthorized: false,
       message: marketIntelligence.direction === "WAIT"
