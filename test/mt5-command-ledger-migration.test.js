@@ -36,4 +36,5 @@ test("MT5 preparation ledger records append-only audit evidence and freezes comm
   assert.match(sql, /before update or delete on public[.]mt5_execution_commands/i);
   assert.match(sql, /before update or delete on public[.]mt5_execution_command_events/i);
   assert.match(sql, /insert into public[.]mt5_execution_command_events/i);
+  assert.match(sql, /p_payload->>\x27signature\x27 is distinct from p_payload_signature/i);
 });
