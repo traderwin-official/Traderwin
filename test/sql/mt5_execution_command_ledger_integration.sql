@@ -3,6 +3,8 @@ set role service_role;
 do $$
 declare
   v_demo_sequence bigint;
+  v_demo_sequence_2 bigint;
+  v_demo_sequence_3 bigint;
   v_real_sequence bigint;
   v_demo_id uuid := gen_random_uuid();
   v_real_id uuid := gen_random_uuid();
@@ -11,6 +13,8 @@ declare
   v_duplicate public.mt5_execution_commands%rowtype;
   v_conflict_payload jsonb;
   v_conflict_id uuid := gen_random_uuid();
+  v_ordered_id uuid := gen_random_uuid();
+  v_late_id uuid := gen_random_uuid();
   v_digest text;
 begin
   v_demo_sequence := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
@@ -53,6 +57,39 @@ begin
     raise exception 'Conflicting idempotency payload was accepted';
   exception when others then
     if sqlerrm not like '%different payload digest%' then raise; end if;
+  end;
+
+  v_demo_sequence_2 := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
+  v_demo_sequence_3 := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
+  v_payload := jsonb_build_object(
+    'commandId', v_ordered_id::text, 'accountMode', 'DEMO',
+    'accountRef', 'mt5-demo-account-1', 'login', '123456',
+    'server', 'Broker-Demo', 'sequence', v_demo_sequence_3::text,
+    'idempotencyKey', 'demo-sequence-3'
+  );
+  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
+  perform public.traderwin_prepare_mt5_command(
+    v_ordered_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+    v_demo_sequence_3, 'demo-sequence-3', v_digest,
+    repeat('s',64), v_payload, now() + interval '2 minutes'
+  );
+
+  v_payload := jsonb_build_object(
+    'commandId', v_late_id::text, 'accountMode', 'DEMO',
+    'accountRef', 'mt5-demo-account-1', 'login', '123456',
+    'server', 'Broker-Demo', 'sequence', v_demo_sequence_2::text,
+    'idempotencyKey', 'demo-sequence-2-late'
+  );
+  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
+  begin
+    perform public.traderwin_prepare_mt5_command(
+      v_late_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
+      v_demo_sequence_2, 'demo-sequence-2-late', v_digest,
+      repeat('s',64), v_payload, now() + interval '2 minutes'
+    );
+    raise exception 'Out-of-order MT5 sequence was accepted';
+  exception when others then
+    if sqlerrm not like '%increase monotonically%' then raise; end if;
   end;
 
   v_real_sequence := public.traderwin_reserve_mt5_command_sequence('REAL','mt5-real-account-1');
