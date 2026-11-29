@@ -1,0 +1,106 @@
+# MT5 DEMO execution protocol — design and acceptance gates
+
+**Status: design only. No order-capable endpoint or EA execution code is enabled.** This document defines the next implementation boundary. The existing bridge remains telemetry-only and its kill switch remains active.
+
+## Goals and non-goals
+
+- MT5 is the primary broker integration. The terminal is the authority for account identity, symbol rules, executable prices, margin, fills, positions and trade-server results.
+- First execution target is one explicitly configured MT5 DEMO account. The website DEMO remains paper-only and is a separate product mode.
+- Support up to 15 independently managed DEMO scalping positions, subject to account, broker, strategy and risk limits. Fifteen is a ceiling, never a target or entitlement.
+- Each scalping position has one full-position stop loss and one final take profit. No TP1/TP2/TP3 partial-close logic is used by the scalping strategy.
+- This protocol does not authorize REAL trading, enable the Railway worker, provision a host, or deploy anything.
+
+## Trust boundaries
+
+1. Strategy/website services may propose a candidate and risk budget. They cannot call MT5 terminal APIs or possess terminal passwords.
+2. The authenticated bridge owns the account-bound command queue and the durable command/audit ledger.
+3. The MT5 EA is the only component allowed to submit a broker request. It independently revalidates the currently logged-in DEMO account, exact broker server, terminal/broker connection, symbol, quote, trade permissions, volume rules, margin and risk.
+4. The broker trade server is authoritative for accepted orders, fills, deals, protective stops and closes. HTTP acceptance is never proof of execution.
+5. Every command and result is scoped to the configured account reference, exact numeric login, exact server string and DEMO mode. Any mismatch fails closed.
+
+## Command envelope
+
+Every command is created server-side and contains:
+
+- `protocolVersion`, immutable `commandId`, `idempotencyKey`, `accountRef`, `accountMode=DEMO`, exact `login` and `server`.
+- `createdAt`, short `expiresAt`, monotonically increasing account-scoped `sequence`, `strategy`, `candidateId` and `completedCandleId`.
+- Exact broker `symbol`, side, order type, requested volume, permitted deviation, SL and final TP.
+- Risk budget, calculated worst-case stop risk, maximum spread, maximum quote age, maximum slippage, maximum positions and portfolio risk ceiling.
+- A canonical payload digest and authenticated signature. The terminal verifies the signature using a per-account DEMO secret; secrets are never committed or returned to browser code.
+
+The command is immutable after signing. Any change to price, volume, SL/TP, account, expiry or risk limits creates a new command ID and signature. Reject unknown protocol versions, malformed fields, duplicate IDs with different payload digests, invalid signatures, expired commands, sequence replay and commands for another account.
+
+## Queue and delivery semantics
+
+- Persist command state before making it available to the terminal. Use a durable database ledger; in-memory bridge state is not an execution ledger.
+- Deliver commands at least once. The EA must be idempotent: it records command ID/digest before submission and asks the bridge for reconciliation after restart or uncertain outcome.
+- States: `CREATED → QUEUED → CLAIMED → VALIDATING → SUBMITTING → ACCEPTED/PLACED → PARTIALLY_FILLED/FILLED`, with terminal states `REJECTED`, `CANCELLED`, `EXPIRED`; `UNKNOWN` requires reconciliation and must never be blindly retried.
+- Claim/lease expiry permits another poller to recover a command, but not to submit it again until the EA/bridge has reconciled its client ID against broker orders, deals and positions.
+- The bridge returns a request/correlation ID and server timestamp. The EA acknowledges each state transition with command ID, payload digest, retcode and broker identifiers.
+- Duplicate delivery of the same command returns the recorded state. A reused idempotency key with a different payload is a hard conflict.
+
+## EA pre-submit validation
+
+Immediately before submission, the EA must:
+
+1. Verify DEMO mode, exact login, exact server, account reference, active bridge authentication, valid signature, expiry, sequence and kill-switch state.
+2. Require fresh terminal and broker connectivity, fresh quote and fresh symbol specification. Never use a website/Deriv/reference quote as the MT5 execution price.
+3. Require the exact broker symbol (including suffix); reject implicit aliases and auto-substitution.
+4. Check symbol trade mode and direction, terminal/MQL/account/expert trade permissions, market session and order type.
+5. Use ask for BUY and bid for SELL. Enforce maximum spread in broker points and maximum quote age; reject crossed, stale or future-dated quotes.
+6. Align SL and TP to trade tick size and validate side, stops level and freeze level against the latest quote. Attach both protective levels in the initial order request where the broker supports it. If the broker cannot accept the protective levels with the order, reject rather than leave an unprotected position.
+7. Normalize volume downward to broker min/max/step. Never round upward. Recalculate stop risk from current broker tick size/value and account currency; require a verified USD conversion if the account is not USD. Verify free margin and margin level using a fresh terminal calculation.
+8. Enforce per-position risk, aggregate open risk, daily loss, portfolio emergency state and maximum concurrent positions. A 15-position batch is 15 separately validated commands; any failed child remains failed without invalidating or duplicating successful children.
+9. Confirm the completed-candle/candidate attempt has not already been consumed. One candidate may not create duplicate entries on repeated worker ticks.
+
+## Fill and position reconciliation
+
+- Submission acceptance is not a fill. Record broker retcode and order ticket, then poll/reconcile actual order and deal history.
+- A fill record includes broker order/deal/ticket IDs, requested and filled volume, average fill price, timestamp, actual SL/TP, commission/swap where available, and slippage against the approved quote.
+- Partial fills remain a live state; the EA must confirm that every filled volume has broker-side SL/TP. If protection is absent or rejected, immediately invoke the pre-authorized emergency protection path; if that cannot be confirmed, stop new entries and raise a critical alert.
+- On timeout, terminal restart or bridge disconnect, mark state UNKNOWN and reconcile by command ID/client ID and broker history before any retry.
+- Each position has its own lifecycle and close reason. One position's close/modify/rejection must not block unrelated positions.
+- Close success is recorded only after the broker confirms the close deal and remaining volume. A close request that times out is UNKNOWN until reconciled.
+- MANUAL positions are monitoring-only. Bot ownership requires both the reserved magic number and a matching platform command/order ledger record; magic number alone is insufficient.
+
+## Portfolio and strategy controls
+
+- Hard cap: 15 concurrent Young Tiger scalping positions on the verified DEMO account, further limited by broker/account limits.
+- Apply the strategy's configured per-trade and aggregate risk budgets before queueing and re-check them at the terminal immediately before submission.
+- Scalping uses a single SL and final TP; no partial target exits. Exit rules may close the entire position independently.
+- Liquidity-sweep plus immediate displacement continuation is a candidate pattern, not a reason to bypass market-intelligence, spread, quote, risk or account gates.
+- Unknown news/calendar coverage, missing independent directional evidence, stale feeds, uncertain account identity or unavailable risk data means WAIT/BLOCK, not a guessed CLEAR.
+- Kill switch blocks all new entries. Existing positions retain broker-side SL/TP; close/modify management is separately permissioned and must be broker-confirmed.
+- REAL account mode is rejected at every API and EA boundary. There is no REAL command type in this protocol.
+
+## API shape to implement later
+
+- `POST /v1/accounts/{accountRef}/commands`: authenticated server-only enqueue; requires account mode, idempotency key and signed command.
+- `GET /v1/terminal/commands?after={sequence}`: authenticated EA poll; returns only commands for the terminal's bound DEMO account.
+- `POST /v1/terminal/commands/{commandId}/events`: authenticated, signed state/result event with payload digest and broker evidence.
+- `GET /v1/accounts/{accountRef}/commands/{commandId}`: authoritative command state and reconciliation data.
+- `GET /v1/accounts/{accountRef}/positions`: verified current positions and protective levels.
+- Any future close/protection endpoint must carry expected ticket, symbol, side, volume, current SL/TP, account identity, reason and idempotency key; the EA re-reads the broker position before acting.
+
+These routes are proposed only. They must not be added as success-shaped stubs or return simulated fills.
+
+## Required tests before enabling even DEMO submission
+
+- Signature tampering, wrong account/login/server, REAL mode, expired command, replayed sequence, duplicate ID, conflicting idempotency payload and malformed envelope.
+- Queue persistence, lease expiry, duplicate delivery, EA restart, bridge restart and network timeout reconciliation.
+- Broker accepted, rejected, market closed, requote, invalid stops, invalid volume, insufficient margin, partial fill, full fill, cancel and close.
+- Broker-side SL/TP present at first fill; rejected/missing protection; protection modification and close confirmation.
+- Quote stale/future/crossed, symbol suffix mismatch, trade-mode restriction, spread spike, tick-value change, volume-step change and margin change between queue and submit.
+- 15 independent positions, 16th rejected, aggregate risk cap, concurrent commands, per-position exits and no cross-position lock leakage.
+- Daily-loss lock, kill switch, manual-position isolation, DEMO/REAL isolation and unknown market-intelligence evidence.
+- MQL5 compile in MetaEditor and end-to-end tests on a broker DEMO terminal. Node unit tests and Docker image builds do not compile MQL5 or prove broker execution.
+
+## Release gates
+
+1. Keep current telemetry bridge read-only and the kill switch active.
+2. Implement durable command storage and signed protocol in an isolated test environment.
+3. Compile EA with MetaEditor and validate protocol parsing/signature handling.
+4. Connect only a dedicated MT5 DEMO terminal; verify login/server/symbol identity.
+5. Run all negative and lifecycle tests above with zero REAL access.
+6. Require a separate explicit user approval before enabling DEMO order submission or starting any worker/host.
+7. REAL execution remains disabled and requires a distinct review and explicit per-account authorization.
