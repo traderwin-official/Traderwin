@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import { readFile } from "node:fs/promises";
+import { createMt5BridgeAdapter } from "../lib/mt5-bridge-adapter.js";
 
 const token = "mt5-bridge-test-token-with-sufficient-length";
 const accountRef = "mt5-demo-primary";
@@ -132,6 +133,18 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(portfolio.positions[0].source, "BOT");
   assert.equal(portfolio.positions[0].valuationStatus, "VERIFIED");
   assert.equal(portfolio.emergency.killSwitchActive, true);
+
+  const adapter = createMt5BridgeAdapter({
+    baseUrl, apiToken: token, now: () => Date.now()
+  });
+  const normalized = await adapter.loadSnapshot({
+    userId: "integration-user", accountMode: "DEMO", broker: "MT5", accountRef
+  });
+  assert.equal(normalized.positions.length, 1);
+  assert.equal(normalized.positions[0].broker, "MT5");
+  assert.equal(normalized.positions[0].source, "BOT");
+  assert.equal(normalized.positions[0].profitUsd, 4.5);
+  assert.equal(normalized.emergency.killSwitchActive, true);
 
   const spec = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/specification",
