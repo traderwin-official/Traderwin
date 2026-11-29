@@ -97,7 +97,8 @@ test("rejects unsupported actions, malformed sequences and weak account secrets"
   assert.throws(() => verifyMt5PrepareEnvelope({
     ...envelope, action: "SUBMIT"
   }, { secret, terminal, now }), /Unsupported or executable/);
-  assert.throws(() => createMt5PrepareEnvelope({ ...base, sequence: 0 }), /complete account-bound/);\n  assert.throws(() => createMt5PrepareEnvelope({ ...base, commandId: "not-a-uuid" }), /complete account-bound/);
+  assert.throws(() => createMt5PrepareEnvelope({ ...base, sequence: 0 }), /complete account-bound/);
+  assert.throws(() => createMt5PrepareEnvelope({ ...base, commandId: "not-a-uuid" }), /complete account-bound/);
 });
 
 test("idempotency accepts an exact replay but rejects a changed payload digest", () => {
