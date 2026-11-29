@@ -54,7 +54,8 @@ test("uses the same non-executable lifecycle for REAL without unlocking REAL act
   assert.equal(real.accountMode, "REAL");
   assert.equal(real.status, "PREPARED");
   assert.equal(real.submissionAttempts, 0);
-  assert.equal(getMt5OrderRecoveryAction(real), "SUBMIT_ONCE");
+  assert.equal(getMt5OrderRecoveryAction(real), "REAL_LOCKED");
+  assert.throws(() => applyMt5OrderLifecycleEvent(real, event("SUBMISSION_STARTED")), /REAL MT5 order lifecycle is locked/);
   assert.throws(() => assertMt5ModeActionAllowed(real.accountMode, "SUBMIT"), /REAL execution requires/);
   assert.throws(() => makeRecord({ accountMode: "REAL" }), /validated/);
 });
