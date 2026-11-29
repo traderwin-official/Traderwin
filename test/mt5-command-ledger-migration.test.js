@@ -16,6 +16,8 @@ test("MT5 command ledger is durable, account-scoped and non-executable", async (
     "p_payload->>'signature' is distinct from p_payload_signature",
     "for update;",
     "pg_advisory_xact_lock",
+    "mt5-account:",
+    "mt5-idempotency:",
     "must increase monotonically",
     "already bound to a different login or broker server",
     "revoke all on public.mt5_execution_commands from public, anon, authenticated",
