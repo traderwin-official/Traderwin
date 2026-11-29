@@ -167,6 +167,7 @@ begin
   -- Store the signed envelope digest verbatim; do not re-hash PostgreSQL's JSONB
   -- text representation because its serialization is not the JS canonical form.
   if p_payload->>'payloadDigest' is distinct from p_payload_digest
+     or p_payload->>'signature' is distinct from p_payload_signature
      or p_payload->>'protocolVersion' is distinct from 'SHARED_MT5_V1'
      or p_payload->>'action' is distinct from 'PREPARE'
      or p_payload->'payload' is null
