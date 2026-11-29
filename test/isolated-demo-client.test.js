@@ -8,7 +8,9 @@ test("isolated DEMO identity bridge rejects production and mismatched project re
   assert.match(source, /DEMO_SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(source, /DEMO_SUPABASE_EXPECTED_PROJECT_REF/);
   assert.match(source, /PRODUCTION_PROJECT_REF/);
+  assert.match(source, /ISOLATED_DEMO_PROJECT_REF = "mexyezwhojjjzojvdfzl"/);
   assert.match(source, /actualRef !== expectedRef/);
+  assert.match(source, /actualRef !== ISOLATED_DEMO_PROJECT_REF/);
 });
 
 test("isolated DEMO bridge copies only verified DEMO metadata and never production broker credentials", async () => {
