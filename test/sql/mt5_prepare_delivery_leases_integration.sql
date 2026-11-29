@@ -177,25 +177,34 @@ begin
   ) is not true then
     raise exception 'REAL MT5 terminal-local PREPARE acknowledgement failed';
   end if;
-end
-$$;
+end;
+$;
 reset role;
 
-do $$
+do $
+declare
+  v_browser_access boolean;
+  v_service_access boolean;
 begin
-  if has_table_privilege('anon','public.mt5_execution_command_deliveries','SELECT')
-     or has_table_privilege('authenticated','public.mt5_execution_command_deliveries','SELECT')
-     or has_table_privilege('anon','public.mt5_execution_command_delivery_events','SELECT')
-     or has_table_privilege('authenticated','public.mt5_execution_command_delivery_events','SELECT')
-     or has_function_privilege('anon','public.traderwin_claim_mt5_prepare_commands(text,text,bigint,text,text,integer,integer)','EXECUTE')
-     or has_function_privilege('authenticated','public.traderwin_claim_mt5_prepare_commands(text,text,bigint,text,text,integer,integer)','EXECUTE')
-     or has_function_privilege('anon','public.traderwin_ack_mt5_prepare_delivery(uuid,text,text,bigint,text,text,uuid,text)','EXECUTE')
-     or has_function_privilege('authenticated','public.traderwin_ack_mt5_prepare_delivery(uuid,text,text,bigint,text,text,uuid,text)','EXECUTE') then
+  select
+    has_table_privilege('anon','public.mt5_execution_command_deliveries','SELECT')
+    or has_table_privilege('authenticated','public.mt5_execution_command_deliveries','SELECT')
+    or has_table_privilege('anon','public.mt5_execution_command_delivery_events','SELECT')
+    or has_table_privilege('authenticated','public.mt5_execution_command_delivery_events','SELECT')
+    or has_function_privilege('anon','public.traderwin_claim_mt5_prepare_commands(text,text,bigint,text,text,integer,integer)','EXECUTE')
+    or has_function_privilege('authenticated','public.traderwin_claim_mt5_prepare_commands(text,text,bigint,text,text,integer,integer)','EXECUTE')
+    or has_function_privilege('anon','public.traderwin_ack_mt5_prepare_delivery(uuid,text,text,bigint,text,text,uuid,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.traderwin_ack_mt5_prepare_delivery(uuid,text,text,bigint,text,text,uuid,text)','EXECUTE')
+    into v_browser_access;
+  select
+    has_function_privilege('service_role','public.traderwin_claim_mt5_prepare_commands(text,text,bigint,text,text,integer,integer)','EXECUTE')
+    and has_function_privilege('service_role','public.traderwin_ack_mt5_prepare_delivery(uuid,text,text,bigint,text,text,uuid,text)','EXECUTE')
+    into v_service_access;
+  if v_browser_access then
     raise exception 'MT5 PREPARE delivery queue is exposed to browser roles';
   end if;
-  if not has_function_privilege('service_role','public.traderwin_claim_mt5_prepare_commands(text,text,bigint,text,text,integer,integer)','EXECUTE')
-     or not has_function_privilege('service_role','public.traderwin_ack_mt5_prepare_delivery(uuid,text,text,bigint,text,text,uuid,text)','EXECUTE') then
+  if not v_service_access then
     raise exception 'Service role cannot use the MT5 PREPARE delivery queue';
   end if;
-end
-$$;
+end;
+$;
