@@ -157,3 +157,7 @@ This module is deliberately not connected to an order endpoint, durable ledger o
 ### Broker tick-value risk sizing (preflight only)
 
 `calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size/value, entry quote and stop distance to size volume against a hard USD risk budget. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
+
+### Shared DEMO + REAL engineering track
+
+DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable preparation only; broker submission, modification and close actions are blocked. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
