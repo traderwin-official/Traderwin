@@ -34,11 +34,13 @@ jobs:
       - run: npm test
       - name: Check serverless JavaScript syntax
         run: |
-          find api handlers lib scripts services/scalping-worker -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+          find api handlers lib scripts services/scalping-worker services/mt5-bridge -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Check inline page scripts
         run: node scripts/check-inline-scripts.mjs
       - name: Build continuous scalping worker image (no deployment)
         run: docker build --file services/scalping-worker/Dockerfile --tag traderwin-scalping-worker:ci .
+      - name: Build MT5 DEMO telemetry bridge image (no deployment)
+        run: docker build --file services/mt5-bridge/Dockerfile --tag traderwin-mt5-bridge:ci .
       - name: Validate isolated DEMO and portfolio migrations on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
