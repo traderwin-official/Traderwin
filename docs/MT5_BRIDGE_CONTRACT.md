@@ -20,7 +20,15 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 - Bridge close requests are disabled by default and require an explicit DEMO-only configuration flag; the adapter rejects REAL close requests even when that flag is enabled.
 - Broker heartbeat state must include explicit connection/kill-switch booleans and a fresh timestamp. The server adapter independently caps accepted heartbeat age at 5 seconds, even if the bridge reports a more permissive limit.
 
-## Required bridge endpoints
+## Current implementation status
+
+The current `services/mt5-bridge` service is deliberately **read-only telemetry**. It accepts authenticated terminal heartbeat/snapshot posts and serves portfolio, symbol-specification and quote GET requests. It has no order placement, modify-protection or close endpoint. Its portfolio response reports the kill switch as active. Do not set `MT5_DEMO_CLOSE_ENABLED=true`; the adapter's close path is not supported by this service.
+
+The EA reports a configured magic number as BOT and all other positions as MANUAL. This is a source hint, not a cryptographic ownership proof; the platform must reconcile it against its own trade ledger before ever granting management permission.
+
+The MT5 terminal source has not yet been compiled in MetaEditor or connected to a live broker DEMO terminal. The Node bridge service is covered by HTTP integration tests and container-build checks, but this does not certify terminal connectivity or trading.
+
+## Required bridge endpoints (future order-capable bridge)
 
 - `GET /v1/accounts/{accountRef}/portfolio`
   - Must authenticate the account and return `accountRef`, `accountMode`, `connected`, `quoteSource`, `asOf`, `maxQuoteAgeMs`, `emergency`, and all open positions.
