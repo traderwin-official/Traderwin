@@ -55,7 +55,7 @@ export default async function handler(req,res){
   if(body.closeManualTrades&&!body.monitorManualTrades)
    return res.status(400).json({error:"Manual closing requires manual positions to be included in portfolio monitoring."});
   const now=new Date().toISOString();
-  const {error:saveError}=await db.from("portfolio_trade_permissions").upsert({
+  const {error:saveError}=await demoDb.from("portfolio_trade_permissions").upsert({
    user_id:userId,account_mode:"DEMO",broker:"DERIV",broker_account_ref:accountRef,
    manual_trade_management:body.monitorManualTrades,bot_trade_management:true,
    close_managed_positions:true,close_manual_trades:body.closeManualTrades,
