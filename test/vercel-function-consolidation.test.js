@@ -10,7 +10,7 @@ test("Vercel API stays within the Hobby function limit using one entry point", a
 
 test("router registers every legacy and scalping API route", async () => {
   const source = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
-  const imports = [...source.matchAll(/^import (h\d+) from ["']\.\.\/handlers\/([^"']+)["'];$/gm)];
+    for (const match of source.matchAll(/(?:import|export)\s+(?:[^"']*?\s+from\s+)?["'](\.{1,2}\/[^"']+)["']/g)) {
   const routeBlock = source.match(/const ROUTES = \{([\s\S]*?)\n\};/)?.[1] || "";
   const routes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
   assert.equal(imports.length, 37, "all API handlers must be imported once");
