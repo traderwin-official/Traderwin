@@ -91,3 +91,18 @@ action confirmation and a clear kill-switch state. Both REAL flags default
 off. The bridge must independently enforce account mode and ticket ownership.
 These gates do not replace subscription checks, risk limits, testing or the
 platform's explicit REAL-trading authorization workflow.
+
+
+## Multi-broker server environment registry
+
+The server can build a broker-isolated MT5 registry with
+`createMt5BridgeAdapterRegistryFromEnv`. Set
+`MT5_BRIDGE_BROKER_CODES=EXNESS_MT5,JUSTMARKETS_MT5`, then provision
+`EXNESS_MT5_BRIDGE_URL`, `EXNESS_MT5_BRIDGE_API_TOKEN`,
+`JUSTMARKETS_MT5_BRIDGE_URL` and `JUSTMARKETS_MT5_BRIDGE_API_TOKEN` as
+server-only secrets. Optional per-broker switches are
+`<CODE>_DEMO_CLOSE_ENABLED`, `<CODE>_REAL_READ_ENABLED` and
+`<CODE>_REAL_CLOSE_ENABLED`; they default to false. An incomplete configured
+broker causes registry creation to fail rather than silently falling back to
+another broker. This creates adapter instances only: it does not provision the
+bridge host, terminal, broker login, account discovery or order execution.
