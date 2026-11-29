@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../lib/isolated-demo-client.js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store");
