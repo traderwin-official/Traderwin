@@ -34,6 +34,6 @@ These are naming examples, not currently provisioned broker connections. The bro
 
 ## Safety boundary
 
-The additive migration `202611290001_extensible_broker_connections.sql` expands broker connection metadata and allows normalized provider codes. It does not create a terminal bridge, API client, quote feed or order executor. The adapter registry accepts explicitly registered adapter implementations only.
+The additive migration `202611290001_extensible_broker_connections.sql` expands broker connection metadata and allows normalized provider codes. It does not create a terminal bridge, API client, quote feed or order executor. The adapter registry accepts explicitly registered adapter implementations only. For MT5 accounts, `createMt5BridgeAdapterRegistry` can construct multiple broker-scoped bridge instances from server-side configuration, sharing a transport implementation while keeping each broker code and account scope separate.
 
 All new integrations start DEMO/read-only. REAL account selection, monitoring and order execution remain separately gated. A successful connection must never itself enable REAL trading. Production database migrations and deployment require explicit owner approval.
