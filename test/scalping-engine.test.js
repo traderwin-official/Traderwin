@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyseScalping, detectSweepContinuation, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
+import {analyseScalping, detectSweepContinuation, directionalEfficiencyRatio, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
 const now=Date.now();
 function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
@@ -282,4 +282,13 @@ test("scalping engine accepts immediate bearish sweep-and-displacement without c
  assert.equal(result.indicators.sweepContinuation.sweep,"BEARISH");
  assert.ok(result.stopLoss>result.entry);
  assert.ok(result.takeProfit<result.entry);
+});
+
+
+test("directional efficiency distinguishes clean movement from choppy price action",()=>{
+ const trend=Array.from({length:13},(_,i)=>({close:100+i}));
+ const chop=Array.from({length:13},(_,i)=>({close:i%2===0?100:101}));
+ assert.equal(directionalEfficiencyRatio(trend,12),1);
+ assert.ok(directionalEfficiencyRatio(chop,12)<0.1);
+ assert.equal(directionalEfficiencyRatio(trend.slice(0,5),12),null);
 });
