@@ -9,7 +9,7 @@ import {
 const secret = "test-only-account-scoped-secret-which-is-not-a-production-credential";
 const now = "2026-11-29T19:00:00.000Z";
 const base = {
-  commandId: "ytfx-cmd-demo-0001",
+  commandId: "7f7f2d2a-7d21-4a65-9f7d-2f9b9d7d0001",
   idempotencyKey: "ytfx:DEMO:mt5:0001",
   accountMode: "DEMO",
   accountRef: "mt5-demo-1",
@@ -42,7 +42,7 @@ test("creates and verifies a signed, short-lived PREPARE envelope", () => {
 test("uses the same signed envelope protocol for REAL while the policy remains locked", () => {
   const real = createMt5PrepareEnvelope({
     ...base,
-    commandId: "ytfx-cmd-real-0001",
+    commandId: "8f8f2d2a-8d21-4a65-9f7d-2f9b9d7d0002",
     idempotencyKey: "ytfx:REAL:mt5:0001",
     accountMode: "REAL",
     accountRef: "mt5-real-1",
@@ -97,7 +97,7 @@ test("rejects unsupported actions, malformed sequences and weak account secrets"
   assert.throws(() => verifyMt5PrepareEnvelope({
     ...envelope, action: "SUBMIT"
   }, { secret, terminal, now }), /Unsupported or executable/);
-  assert.throws(() => createMt5PrepareEnvelope({ ...base, sequence: 0 }), /complete account-bound/);
+  assert.throws(() => createMt5PrepareEnvelope({ ...base, sequence: 0 }), /complete account-bound/);\n  assert.throws(() => createMt5PrepareEnvelope({ ...base, commandId: "not-a-uuid" }), /complete account-bound/);
 });
 
 test("idempotency accepts an exact replay but rejects a changed payload digest", () => {
