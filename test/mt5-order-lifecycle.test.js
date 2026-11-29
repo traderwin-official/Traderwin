@@ -10,7 +10,7 @@ const intent = Object.freeze({
   broker: "MT5", accountMode: "DEMO", accountRef: "mt5-demo-1",
   symbol: "XAUUSD.a", side: "BUY", orderType: "MARKET", volume: 0.10,
   requestedPrice: 2350.20, stopLoss: 2349.50, takeProfit: 2351.50,
-  executionAuthorized: false
+  quoteAsOf: "2026-11-29T18:00:00.000Z", spreadPoints: 20,\n  requiresBrokerRevalidation: true, executionAuthorized: false
 });
 const at = "2026-11-29T18:00:00.000Z";
 
