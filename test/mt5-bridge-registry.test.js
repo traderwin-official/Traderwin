@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMt5BridgeAdapterRegistry } from "../lib/mt5-bridge-registry.js";
+
+const config = {
+  baseUrl: "https://bridge.example.test",
+  apiToken: "server-side-test-token-long-enough"
+};
+
+test("registers separate broker-scoped MT5 bridge instances", () => {
+  const registry = createMt5BridgeAdapterRegistry({
+    EXNESS_MT5: config,
+    JUSTMARKETS_MT5: { ...config, baseUrl: "https://justmarkets-bridge.example.test" }
+  });
+  assert.deepEqual(registry.list(), ["EXNESS_MT5", "JUSTMARKETS_MT5"]);
+  assert.equal(registry.get("EXNESS_MT5").broker, "EXNESS_MT5");
+  assert.equal(registry.get("JUSTMARKETS_MT5").broker, "JUSTMARKETS_MT5");
+  assert.equal(registry.get("FXPRO_MT4"), null);
+});
+
+test("rejects malformed or unconfigured MT5 bridge registrations", () => {
+  assert.throws(() => createMt5BridgeAdapterRegistry(null), TypeError);
+  assert.throws(() => createMt5BridgeAdapterRegistry({ "FxPro MT5": config }), TypeError);
+  assert.throws(() => createMt5BridgeAdapterRegistry({ EXNESS_MT5: {} }), TypeError);
+  assert.throws(() => createMt5BridgeAdapterRegistry({ EXNESS_MT5: null }), TypeError);
+});
+
+test("shared server options can inject a test clock and fetch implementation", async () => {
+  const registry = createMt5BridgeAdapterRegistry(
+    { EXNESS_MT5: config },
+    {
+      now: () => 1_000_000,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          accountRef: "acct-1",
+          accountMode: "DEMO",
+          connected: true,
+          quoteSource: "MT5_TERMINAL",
+          asOf: new Date(1_000_000).toISOString(),
+          maxQuoteAgeMs: 3000,
+          emergency: {
+            marketDataConnected: true,
+            brokerConnected: true,
+            killSwitchActive: false,
+            brokerHeartbeatAsOf: new Date(1_000_000).toISOString(),
+            maxBrokerHeartbeatAgeMs: 5000
+          },
+          positions: []
+        })
+      })
+    }
+  );
+  const result = await registry.get("EXNESS_MT5").loadSnapshot({
+    userId: "user-1",
+    accountMode: "DEMO",
+    broker: "EXNESS_MT5",
+    accountRef: "acct-1"
+  });
+  assert.equal(result.positions.length, 0);
+  assert.equal(result.source, "MT5_TERMINAL");
+});
