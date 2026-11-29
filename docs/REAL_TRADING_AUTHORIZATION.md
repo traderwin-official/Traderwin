@@ -33,6 +33,12 @@ The endpoint does not accept or trust client-supplied profile, subscription, con
 
 The resulting authorization is stored in `real_trading_authorizations`, is bound to one user/broker/account, and expires after 15 minutes. The table is inaccessible to browser roles. A server-side adapter caller must load the row with trusted credentials and pass it through `restoreRealTradingAuthorization` before using it with MT4/MT5 adapters.
 
+## Verified Deriv REAL account registration
+
+After Deriv OAuth, the account picker can register a REAL account separately from the DEMO account. `POST /api/deriv/select-real-account` re-authenticates the user, decrypts the server-stored Deriv token, refreshes the account list directly from Deriv, and only records an exact active account returned as type `real`. It stores connection metadata with `liveOrdersEnabled=false` and `liveValuationVerified=false`. This is account ownership/discovery verification only.
+
+The REAL authorization service deliberately refuses to issue authorization until the connection record also has a server-verified live valuation capability. USD accounts require verified USD valuation; non-USD accounts need an explicit verified USD-conversion capability. Account discovery alone is not sufficient. The current Deriv DEMO snapshot path is not reused as proof of REAL valuation.
+
 ## Separate live-order controls
 
 An active 15-minute authorization is not an order instruction and does not submit trades. Every REAL order or close must still pass the adapter's separate live-action confirmation, exact account identity, fresh quote/heartbeat, verified USD valuation, risk limits, subscription state, and emergency-stop checks. REAL read and close feature flags remain disabled by default.
