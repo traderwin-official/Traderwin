@@ -98,7 +98,8 @@ function portfolioPayload(accountRef) {
   const hb = state.heartbeat;
   const snap = state.snapshot;
   const accountCurrency = snap.accountCurrency;
-  const marketDataFresh = Array.isArray(snap.symbols) && snap.symbols.some(item => symbolSnapshot(item.symbol) !== null);\n  const positions = (Array.isArray(snap.positions) ? snap.positions : []).map(p => {
+  const marketDataFresh = Array.isArray(snap.symbols) && snap.symbols.some(item => symbolSnapshot(item.symbol) !== null);
+  const positions = (Array.isArray(snap.positions) ? snap.positions : []).map(p => {
     const isUsd = accountCurrency === "USD" && p.profitCurrency === "USD";
     return {
       ticket: p.ticket,
