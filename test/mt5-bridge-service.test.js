@@ -66,6 +66,17 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   });
   assert.equal(wrongLogin.status, 403);
 
+  const wrongServer = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+      broker: "MT5", server: "Different-Broker-Server",
+      terminalConnected: true, brokerConnected: true,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(wrongServer.status, 403);
+
   const heartbeat = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login,
     broker: "MT5", server: "Broker-Demo", terminalConnected: true, brokerConnected: true,
