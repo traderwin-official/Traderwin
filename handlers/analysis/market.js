@@ -151,6 +151,7 @@ export default async function handler(req, res) {
       candidateDirection: result.direction,
       candidateConfidence: result.confidence,
       confidence: marketIntelligence.confidence,
+      explanation: marketIntelligence.waitExplanation?.summary || result.explanation,
       marketIntelligence
     };
     const analysedAt = new Date().toISOString();
@@ -181,6 +182,7 @@ export default async function handler(req, res) {
       tradePlan,
       marketData,
       marketIntelligence,
+      decisionExplanation: marketIntelligence.waitExplanation,
       newsContext,
       newsRisk,
       calendarRisk,
@@ -223,7 +225,7 @@ export default async function handler(req, res) {
       execution: "NONE",
       executionAuthorized: false,
       message: marketIntelligence.direction === "WAIT"
-        ? "WAIT: verified independent evidence, news status or spread approval is incomplete. No order was opened, modified or closed."
+        ? `WAIT: ${marketIntelligence.waitExplanation?.summary || "the quality gate is not satisfied"} No order was opened, modified or closed.`
         : "Analysis passed the market-intelligence quality gate but still requires separate risk and broker authorization. No order was opened, modified or closed."
     });
   } catch (error) {
