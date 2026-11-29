@@ -11,6 +11,7 @@ declare
   v_duplicate public.mt5_execution_commands%rowtype;
   v_conflict_payload jsonb;
   v_conflict_id uuid := gen_random_uuid();
+  v_digest text;
 begin
   v_demo_sequence := public.traderwin_reserve_mt5_command_sequence('DEMO','mt5-demo-account-1');
   v_payload := jsonb_build_object(
@@ -22,9 +23,10 @@ begin
     'sequence', v_demo_sequence::text,
     'idempotencyKey', 'demo-idempotency-1'
   );
+  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
   v_row := public.traderwin_prepare_mt5_command(
     v_demo_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
-    v_demo_sequence, 'demo-idempotency-1', repeat('a',64),
+    v_demo_sequence, 'demo-idempotency-1', v_digest,
     repeat('s',64), v_payload, now() + interval '2 minutes'
   );
   if v_row.status <> 'PREPARED' or v_row.execution_authorized is not false then
@@ -41,10 +43,11 @@ begin
   end if;
 
   v_conflict_payload := jsonb_set(v_payload, '{commandId}', to_jsonb(v_conflict_id::text), true);
+  v_digest := encode(digest(convert_to(v_conflict_payload::text, 'UTF8'), 'sha256'), 'hex');
   begin
     perform public.traderwin_prepare_mt5_command(
       v_conflict_id, 'DEMO', 'mt5-demo-account-1', 123456, 'Broker-Demo',
-      v_demo_sequence, 'demo-idempotency-1', repeat('b',64),
+      v_demo_sequence, 'demo-idempotency-1', v_digest,
       repeat('s',64), v_conflict_payload, now() + interval '2 minutes'
     );
     raise exception 'Conflicting idempotency payload was accepted';
@@ -62,9 +65,10 @@ begin
     'sequence', v_real_sequence::text,
     'idempotencyKey', 'real-preparation-only-1'
   );
+  v_digest := encode(digest(convert_to(v_payload::text, 'UTF8'), 'sha256'), 'hex');
   v_row := public.traderwin_prepare_mt5_command(
     v_real_id, 'REAL', 'mt5-real-account-1', 987654, 'Broker-Live',
-    v_real_sequence, 'real-preparation-only-1', repeat('c',64),
+    v_real_sequence, 'real-preparation-only-1', v_digest,
     repeat('r',64), v_payload, now() + interval '2 minutes'
   );
   if v_row.account_mode <> 'REAL' or v_row.execution_authorized is not false
