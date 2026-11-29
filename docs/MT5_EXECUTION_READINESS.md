@@ -82,6 +82,58 @@ Require idempotency, account and mode revalidation, expected symbol/side/volume/
 6. Exercise bridge loss, stale heartbeat, market closure, kill switch, broker rejection and rate-limit scenarios.
 7. Only after the above pass may separately approved DEMO order submission be enabled. REAL execution requires its own subscription, broker verification, risk acknowledgement and explicit per-account live authorization; DEMO approval never grants REAL permission.
 
+
+## Terminal telemetry implementation (DEMO only)
+
+The repository now includes:
+
+- `mt5/Experts/YoungTigerBridge.mq5`: a MetaTrader 5 Expert Advisor that reports terminal/account heartbeat, account metrics, open positions and configured symbol specifications/quotes.
+- `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
+- `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
+- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
+
+The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It refuses to initialize on a non-DEMO account. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
+
+### Required bridge environment
+
+Set these secrets only on the bridge host; do not commit them:
+
+- `MT5_BRIDGE_API_TOKEN`: unique random bearer token with at least 24 characters.
+- `MT5_EXPECTED_ACCOUNT_REF`: internal account reference.
+- `MT5_EXPECTED_LOGIN`: exact numeric MT5 DEMO login. The bridge checks this against the EA heartbeat and every snapshot.
+- `MT5_BOT_MAGIC_NUMBER`: magic number reserved for Young Tiger bot trades (default `62026001`).
+- `PORT`: service port (default `8080`).
+
+The service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. This is not a durable order ledger and must not be used as the sole record of positions.
+
+### Installing the EA on an MT5 DEMO terminal
+
+1. Open MetaTrader 5 and sign in to the intended DEMO account.
+2. In MetaEditor, open `mt5/Experts/YoungTigerBridge.mq5`, compile it, and attach the resulting EA to one chart.
+3. In MT5, open **Tools → Options → Expert Advisors** and add the bridge's exact HTTPS origin to the WebRequest allowlist.
+4. Set `InpBridgeBaseUrl` to the HTTPS bridge origin without a trailing slash, `InpBridgeToken` to the bridge bearer token, and `InpAccountRef` to the configured internal account reference.
+5. Set `InpSymbolsCSV` to exact broker symbol names, including suffixes (for example `XAUUSD.a` rather than assuming `XAUUSD`).
+6. Set `InpBotMagicNumber` to the same value as `MT5_BOT_MAGIC_NUMBER`. Positions with other magic numbers are classified as MANUAL; classification is a hint and must be reconciled against the platform's own order records.
+7. Confirm the MT5 Experts log reports the telemetry bridge initialized, then inspect the authenticated bridge health and portfolio endpoints.
+
+Do not paste the bearer token into chat, GitHub, screenshots or a public repository. Use a unique token for this one DEMO account and rotate it if exposed.
+
+### Current limitations
+
+- The bridge is single-account and in-memory. It is suitable for isolated DEMO telemetry validation, not multi-user production.
+- The current adapter requires verified USD P&L. Accounts denominated in another currency are deliberately rejected until a timestamped, independently verified account-currency-to-USD conversion path is implemented.
+- The EA's source classification uses a configured magic number; manual trade management remains disabled.
+- The EA uses MT5's WebRequest allowlist and requires an HTTPS endpoint reachable from the terminal.
+- The MQL5 source has not yet been compiled in MetaEditor or exercised against a real broker DEMO terminal in this environment.
+- The service exposes no order, modify-protection or close endpoints. No trading action can be initiated through this bridge.
+
+### Next release gates
+
+1. Deploy this telemetry-only bridge to an approved, secured host after cost/trial status is confirmed.
+2. Install the EA on the user's MT5 DEMO terminal and verify exact login, broker server, symbol names, bid/ask timestamps and account metrics.
+3. Test restart, terminal disconnect, stale quote, wrong login, wrong account reference, and non-USD account fail-closed behavior.
+4. Only after telemetry is verified, design and separately review a DEMO order-command protocol with idempotent order state and broker-side SL/TP. Do not add that protocol by simply exposing an order route on this telemetry service.
+
 ## Non-goals
 
 This contract does not create an MT5 terminal, establish broker permission, certify strategy profitability, or authorize live trading. Do not claim the MT5 bot is connected or ready until a real broker DEMO terminal and the full order lifecycle have been tested.
