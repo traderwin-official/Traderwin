@@ -23,6 +23,7 @@ COPY lib/market-intelligence-gate.js ./lib/market-intelligence-gate.js
 COPY lib/scalping-trade-concurrency.js ./lib/scalping-trade-concurrency.js
 COPY lib/gdelt-news-risk.js ./lib/gdelt-news-risk.js
 COPY lib/xaus-gold-reference.js ./lib/xaus-gold-reference.js
+COPY lib/standard-bullion-gold-reference.js ./lib/standard-bullion-gold-reference.js
 EXPOSE 8080
 USER node
 CMD ["node", "index.js"]
