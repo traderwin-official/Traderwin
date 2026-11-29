@@ -61,7 +61,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   const wrongLogin = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({
-      protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321",
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Broker-Demo",
       broker: "MT5", server: "Broker-Demo", terminalConnected: true, brokerConnected: true,
       timestamp: new Date().toISOString()
     })
