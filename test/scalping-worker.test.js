@@ -248,3 +248,12 @@ test("market-intelligence WAIT candidates are persisted for audit without openin
  assert.match(blocked,/saveSignal\(wanted,[\s\S]*?allowExecution:false/);
  assert.match(source,/if\(!allowExecution\|\|!leaseOwned\|\|stopping\)return/);
 });
+
+test("gold-reference and news veto details are persisted with blocked scalp candidates", async () => {
+ const source=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
+ const gold=source.slice(source.indexOf('if(goldGuard.status!=="PASS")'),source.indexOf('const gate=evaluateMarketCandidate'));
+ assert.match(gold,/saveSignal\(wanted,[\s\S]*?goldReference:goldGuard,newsRisk[\s\S]*?allowExecution:false/);
+ const blocked=source.slice(source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"'),source.indexOf('state.lastEntryReason=null;',source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"')));
+ assert.match(blocked,/marketIntelligence:gate,newsRisk,goldReference:state\.goldReference\|\|null/);
+ assert.match(source,/result\.indicators=\{\.\.\.result\.indicators,marketIntelligence:gate,newsRisk,goldReference:state\.goldReference\|\|null\}/);
+});
