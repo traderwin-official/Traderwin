@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBrokerAdapterRegistry, validateBrokerPortfolioSnapshot } from "../lib/broker-adapter-contract.js";
+import { createBrokerAdapterRegistry, isBrokerCode, validateBrokerPortfolioSnapshot } from "../lib/broker-adapter-contract.js";
 
 const scope = { userId: "u1", accountMode: "DEMO", broker: "MT5", accountRef: "a1" };
 const snapshot = {
@@ -22,11 +22,26 @@ test("accepts a fresh position only when account identity and USD valuation matc
   assert.equal(validateBrokerPortfolioSnapshot(wrongCurrency, scope, 1_001_000).reason, "UNVERIFIED_POSITION_OR_USD_VALUATION");
 });
 
-test("registry exposes only complete, correctly named broker adapters", () => {
-  const mt5 = { broker: "MT5", loadSnapshot() {}, closePosition() {} };
-  const registry = createBrokerAdapterRegistry({ MT5: mt5 });
-  assert.equal(registry.supports("MT5"), true);
+test("accepts normalized broker codes without claiming the brand is connected", () => {
+  assert.equal(isBrokerCode("EXNESS_MT5"), true);
+  assert.equal(isBrokerCode("FXPRO_MT4"), true);
+  assert.equal(isBrokerCode("JUSTMARKETS_MT5"), true);
+  assert.equal(isBrokerCode("FxPro"), false);
+  assert.equal(isBrokerCode("BROKER/ANYTHING"), false);
+  const exness = { broker: "EXNESS_MT5", loadSnapshot() {}, closePosition() {} };
+  const registry = createBrokerAdapterRegistry({ EXNESS_MT5: exness });
+  assert.equal(registry.supports("EXNESS_MT5"), true);
   assert.equal(registry.supports("DERIV"), false);
-  assert.deepEqual(registry.list(), ["MT5"]);
+  assert.deepEqual(registry.list(), ["EXNESS_MT5"]);
+});
+
+test("registry requires complete, correctly named adapters", () => {
   assert.throws(() => createBrokerAdapterRegistry({ MT5: { broker: "DERIV" } }), TypeError);
+  assert.throws(() => createBrokerAdapterRegistry({ "FxPro MT5": { broker: "FxPro MT5" } }), TypeError);
+  assert.throws(() => createBrokerAdapterRegistry(null), TypeError);
+});
+
+test("portfolio validation rejects malformed broker identifiers", () => {
+  const invalidScope = { ...scope, broker: "Exness" };
+  assert.equal(validateBrokerPortfolioSnapshot(snapshot, invalidScope, 1_001_000).reason, "INVALID_ACCOUNT_SCOPE");
 });
