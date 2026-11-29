@@ -21,7 +21,8 @@ const subscription = {
 };
 const connection = {
   provider: "EXNESS_MT5", external_account_id: "123456", account_mode: "REAL",
-  connection_status: "CONNECTED", verified_at: new Date(now - 30_000).toISOString()
+  connection_status: "CONNECTED", verified_at: new Date(now - 30_000).toISOString(),
+  account_currency: "USD", capabilities: { liveValuationVerified: true }
 };
 
 test("REAL authorization requires the server release gate and explicit confirmation", () => {
@@ -94,4 +95,21 @@ test("persisted REAL authorization is rehydrated only for the exact active accou
   assert.equal(validateRealAuthorization(restored.authorization, scope, now).ok, true);
   assert.equal(restoreRealTradingAuthorization({ ...row, status: "REVOKED" }, scope, now).ok, false);
   assert.equal(restoreRealTradingAuthorization(row, { ...scope, broker: "FXPRO_MT4" }, now).ok, false);
+});
+
+test("REAL authorization is blocked until live USD valuation has been verified", () => {
+  const result = createRealTradingAuthorization({
+    profile, subscription, connection: {
+      ...connection, capabilities: { accountDiscoveryVerified: true, liveValuationVerified: false }
+    }, scope, userConfirmed: true, featureEnabled: true, now
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "REAL_LIVE_USD_VALUATION_NOT_VERIFIED");
+  const nonUsd = createRealTradingAuthorization({
+    profile, subscription, connection: {
+      ...connection, account_currency: "EUR",
+      capabilities: { liveValuationVerified: true }
+    }, scope, userConfirmed: true, featureEnabled: true, now
+  });
+  assert.equal(nonUsd.reason, "REAL_ACCOUNT_USD_VALUATION_REQUIRED");
 });
