@@ -6,6 +6,7 @@ input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
 input string InpAccountRef = "";
 input string InpSymbolsCSV = "XAUUSD";
+input long   InpBotMagicNumber = 62026001;
 input int    InpHeartbeatSeconds = 2;
 input int    InpHttpTimeoutMs = 4000;
 
@@ -91,6 +92,9 @@ string BuildSymbolSnapshots()
 
       long digits = SymbolInfoInteger(symbol, SYMBOL_DIGITS);
       long trade_mode = SymbolInfoInteger(symbol, SYMBOL_TRADE_MODE);
+      string currency_base = SymbolInfoString(symbol, SYMBOL_CURRENCY_BASE);
+      string currency_profit = SymbolInfoString(symbol, SYMBOL_CURRENCY_PROFIT);
+      string currency_margin = SymbolInfoString(symbol, SYMBOL_CURRENCY_MARGIN);
       if(!first) json += ",";
       first = false;
       json += StringFormat(
@@ -111,7 +115,7 @@ string BuildSymbolSnapshots()
          SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP),
          (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_STOPS_LEVEL),
          (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_FREEZE_LEVEL),
-         (int)trade_mode, tick.bid, tick.ask, tick.time_msc,
+         (int)trade_mode, JsonEscape(currency_base), JsonEscape(currency_profit), JsonEscape(currency_margin),\n         tick.bid, tick.ask, tick.time_msc,
          (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false")
       );
    }
