@@ -27,7 +27,7 @@ The endpoint does not accept or trust client-supplied profile, subscription, con
 2. The authenticated user's profile is in REAL mode.
 3. The server-controlled `trader_profiles.real_trading_enabled` release flag is true.
 4. A trusted server-side risk acknowledgement timestamp exists.
-5. The user's `MEMBERSHIP` subscription is ACTIVE and within its start/end dates.
+5. The user's `REAL_TRADING` subscription is ACTIVE and within its start/end dates (the same entitlement used by the platform subscription-status endpoint).
 6. The exact broker/account pair is a CONNECTED REAL broker connection, verified within the previous 24 hours.
 7. The request includes explicit confirmation.
 
