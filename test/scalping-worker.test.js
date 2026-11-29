@@ -235,8 +235,8 @@ test("runtime readiness checks the exact batch-entry and full-position exit RPCs
 test("legacy foundation migrations use valid PostgreSQL dollar-quoted DO blocks", async () => {
  const foundation=await readFile(new URL("../supabase/migrations/202611120002_platform_foundation.sql",import.meta.url),"utf8");
  const compatibility=await readFile(new URL("../supabase/migrations/202611120012_legacy_schema_compatibility.sql",import.meta.url),"utf8");
- assert.match(foundation,/do \\$\\$\\s*declare[\\s\\S]*?end;\\s*\\$\\$;/i);
- assert.match(compatibility,/do \\$\\$\\s*declare[\\s\\S]*?end;\\s*\\$\\$;/i);
- assert.doesNotMatch(foundation,/do \\$\\s*declare/i);
- assert.doesNotMatch(compatibility,/do \\$\\s*declare/i);
+ assert.match(foundation,/do \$\$\s*declare[\s\S]*?end;\s*\$\$;/i);
+ assert.match(compatibility,/do \$\$\s*declare[\s\S]*?end;\s*\$\$;/i);
+ assert.doesNotMatch(foundation,/do \$\s*declare/i);
+ assert.doesNotMatch(compatibility,/do \$\s*declare/i);
 });
