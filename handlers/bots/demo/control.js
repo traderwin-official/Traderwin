@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 
 export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
@@ -8,19 +9,21 @@ export default async function handler(req,res){
  const h=req.headers.authorization||"";
  if(!h.startsWith("Bearer "))return res.status(401).json({error:"Sign in is required."});
  const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ const demoDb=createIsolatedDemoClient();
  try{
   const b=typeof req.body==="string"?JSON.parse(req.body):(req.body||{}),action=String(b.action||"").toUpperCase(),requestedInstrument=String(b.instrument||"").trim().toUpperCase(),requestedTimeframe=String(b.timeframe||"M15").trim().toUpperCase(),executionMode=String(b.executionMode||"MANUAL").toUpperCase();
   if(!["START","STOP","STATUS"].includes(action))return res.status(400).json({error:"Choose START, STOP or STATUS."});
   const {data:a,error:ae}=await db.auth.getUser(h.slice(7).trim());
   if(ae||!a.user)return res.status(401).json({error:"Your login session is invalid."});
   const uid=a.user.id;
-  const {data:latest,error:latestError}=await db.from("demo_paper_sessions").select("*").eq("user_id",uid).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  await syncDemoWorkerIdentity({sourceDb:db,demoDb,userId:uid});
+  const {data:latest,error:latestError}=await demoDb.from("demo_paper_sessions").select("*").eq("user_id",uid).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(latestError)return res.status(503).json({error:"Could not load your DEMO paper session."});
   if(action==="STATUS"){
    if(!latest)return res.status(200).json({ok:true,session:null,openTrade:null,openTrades:[],workerHeartbeat:null,message:"No DEMO paper session exists yet."});
    const [{data:openTrades,error:tradeError},{data:workerHeartbeat,error:beatError}]=await Promise.all([
-     db.from("demo_paper_trades").select("id,instrument,side,entry_price,stop_loss,take_profit,quantity,remaining_quantity,status,trade_origin,opened_at,risk_amount_usd,realized_pnl_usd").eq("session_id",latest.id).eq("user_id",uid).eq("status","OPEN").order("opened_at",{ascending:false}),
-    db.from("demo_paper_worker_heartbeats").select("last_tick_at,last_action,last_reason,last_error").eq("session_id",latest.id).eq("user_id",uid).maybeSingle()
+     demoDb.from("demo_paper_trades").select("id,instrument,side,entry_price,stop_loss,take_profit,quantity,remaining_quantity,status,trade_origin,opened_at,risk_amount_usd,realized_pnl_usd").eq("session_id",latest.id).eq("user_id",uid).eq("status","OPEN").order("opened_at",{ascending:false}),
+    demoDb.from("demo_paper_worker_heartbeats").select("last_tick_at,last_action,last_reason,last_error").eq("session_id",latest.id).eq("user_id",uid).maybeSingle()
    ]);
    if(tradeError||beatError)return res.status(503).json({error:"Could not load DEMO positions or worker health."});
     const compatibleTrades=(openTrades||[]).map(t=>({...t,symbol:t.instrument,direction:t.side,virtual_units:t.remaining_quantity}));
@@ -73,7 +76,7 @@ export default async function handler(req,res){
    if(!Number.isFinite(risk)||risk<=0||risk>0.25||!Number.isFinite(daily)||daily<=0||daily>1.00)return res.status(409).json({error:"Your saved risk limits are invalid."});
    const maxOpenPositions=3;
    const brokerAccountRef="DEMO:"+uid;
-   const {data:emergency,error:emergencyError}=await db.from("demo_paper_emergency_controls").select("entries_blocked").eq("user_id",uid).eq("broker","DERIV").eq("broker_account_ref",brokerAccountRef).maybeSingle();
+   const {data:emergency,error:emergencyError}=await demoDb.from("demo_paper_emergency_controls").select("entries_blocked").eq("user_id",uid).eq("broker","DERIV").eq("broker_account_ref",brokerAccountRef).maybeSingle();
    if(emergencyError)return res.status(503).json({error:"Could not verify the DEMO emergency stop."});
    const {data:legacyEmergency,error:legacyEmergencyError}=await db.from("bot_emergency_controls").select("kill_switch_active").eq("user_id",uid).eq("account_mode","DEMO").eq("broker","DERIV").eq("broker_account_ref",brokerAccountRef).maybeSingle();
    if(legacyEmergencyError)return res.status(503).json({error:"Could not verify the existing DEMO emergency stop."});
@@ -103,7 +106,7 @@ export default async function handler(req,res){
    const {data:orphanOpen,error:orphanError}=await db.from("demo_paper_trades").select("id").eq("user_id",uid).eq("status","OPEN").limit(1);
    if(orphanError)return res.status(503).json({error:"Could not verify existing DEMO positions."});
    if(orphanOpen?.length)return res.status(409).json({error:"Close your existing open DEMO paper position before starting a new session."});
-   const {data:accountBalance,error:balanceError}=await db.rpc("get_demo_paper_account_balance",{p_user_id:uid});
+   const {data:accountBalance,error:balanceError}=await demoDb.rpc("get_demo_paper_account_balance",{p_user_id:uid});
    const carriedBalance=Number(accountBalance);
    if(balanceError||!Number.isFinite(carriedBalance)||carriedBalance<0){
     console.error("DEMO account balance lookup:",balanceError?.message||"invalid balance");
