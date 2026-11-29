@@ -1,4 +1,4 @@
-# MT4 bridge contract (DEMO-only specification)
+# MT4 bridge contract (DEMO and gated REAL)
 
 ## Status
 
@@ -24,20 +24,35 @@ are identifiers, not evidence that a brand is connected or supported.
 
 `GET /v1/accounts/{accountRef}/portfolio` returns JSON with:
 
-- `broker`, `accountRef`, `accountMode: "DEMO"`, `connected: true`
+- `broker`, `accountRef`, `accountMode: "DEMO" | "REAL"`, `connected: true`
 - `quoteSource`, ISO-8601 `asOf`, positive `maxQuoteAgeMs`
 - `emergency.marketDataConnected`, `brokerConnected`,
   `killSwitchActive`, `brokerHeartbeatAsOf`
 - `positions[]` containing `ticket`, `broker`, `accountRef`,
   `accountMode`, `source: "BOT" | "MANUAL"`, `symbol`,
   `direction: "BUY" | "SELL"`, positive `volume`,
-  `unrealizedProfitUsd`, and `valuationStatus: "VERIFIED"`
+  `unrealizedProfitUsd`, and `valuationStatus: "VERIFIED"`. REAL positions also require `liveValuationVerified: true`
 
 The server validates broker/account identity, freshness of both quote and
 heartbeat timestamps, kill-switch state, position identity and verified USD
 valuation. A bridge must not label a conversion VERIFIED unless it has an
 auditable conversion source and timestamp. Unknown contract sizes or currency
 conversions must fail closed.
+
+## REAL account authorization
+
+REAL portfolio monitoring requires a trusted server-side authorization object
+bound to the user ID, normalized broker code and exact account reference. It
+must indicate user confirmation and verified broker connection, and contain
+an authorization time and expiry no more than 15 minutes later. This object is
+created by the authenticated server workflow; browser-supplied flags or the
+bridge's own response cannot grant REAL authorization.
+
+REAL close requests additionally require explicit live-action confirmation in
+the server workflow, a fresh authorization, and a clear kill-switch state.
+The bridge must independently re-check account mode, ticket ownership and
+current account state. Authorization does not bypass subscription, broker
+connection, risk limits, or the platform's separate REAL trading gate.
 
 ## Close endpoint contract
 
@@ -58,5 +73,4 @@ requests with the same idempotency key must not create duplicate close actions.
 7. End-to-end DEMO tests against each supported broker server.
 8. Independent review of logs, secret handling and failure behavior.
 
-REAL mode remains unsupported by this contract and must remain locked. A broker
-brand or adapter code must never bypass the account-mode gate.
+Both DEMO and REAL account modes are represented. REAL monitoring and execution remain disabled by default and can only proceed through separate verified authorization and owner-controlled rollout gates. A broker brand or adapter code must never bypass the account-mode gate.
