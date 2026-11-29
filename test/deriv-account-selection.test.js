@@ -48,4 +48,13 @@ test("Deriv account listing and selection endpoints keep REAL execution disabled
   assert.match(select, /demo_account_id: accountId/);
   assert.match(select, /REAL accounts remain locked/);
   assert.doesNotMatch(select, /real_account_id\s*:/);
+  assert.match(selectReal, /auth\.getUser/);
+  assert.match(selectReal, /decryptToken/);
+  assert.match(selectReal, /normalizeVerifiedDerivAccounts\(payload\)/);
+  assert.match(selectReal, /account_type === "real"/);
+  assert.match(selectReal, /provider: "DERIV"/);
+  assert.match(selectReal, /account_mode: "REAL"/);
+  assert.match(selectReal, /liveOrdersEnabled: false/);
+  assert.match(selectReal, /liveValuationVerified: false/);
+  assert.doesNotMatch(selectReal, /placeOrder|submitOrder|buy\(/i);
 });
