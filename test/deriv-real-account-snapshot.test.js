@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 test("Deriv REAL snapshot uses a verified REAL OTP session and remains read-only", async () => {
   const source = await readFile(new URL("../handlers/deriv/real-account-snapshot.js", import.meta.url), "utf8");
   assert.match(source, /auth\.getUser/);
+  assert.match(source, /requestedAccountId/);
+  assert.match(source, /external_account_id", requestedAccountId/);
   assert.match(source, /account_type === "real"/);
   assert.match(source, /\/trading\/v1\/options\/ws\/real/);
   assert.match(source, /accountMode: "REAL"/);
