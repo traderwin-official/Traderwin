@@ -11,6 +11,8 @@ test("MT5 command ledger is durable, account-scoped and non-executable", async (
   assert.match(sql, /execution_authorized boolean not null default false check \(execution_authorized = false\)/i);
   assert.match(sql, /payload_digest text not null check \(payload_digest ~ '\^\[0-9a-f\]\{64\}\$'\)/i);
   assert.match(sql, /payload_signature text not null/i);
+  assert.match(sql, /p_payload->>'signature' is distinct from p_payload_signature/i);
+  assert.match(sql, /for update;/i);
   assert.match(sql, /pg_advisory_xact_lock/i);
   assert.match(sql, /must increase monotonically/i);
   assert.match(sql, /revoke all on public\.mt5_execution_commands from public, anon, authenticated/i);
