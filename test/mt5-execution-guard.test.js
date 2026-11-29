@@ -4,7 +4,9 @@ import {
   validateMt5SymbolSpec,
   normalizeMt5VolumeDown,
   validateMt5ExecutableQuote,
-  buildMt5MarketOrderIntent
+  buildMt5MarketOrderIntent,
+  calculateMt5RiskSizedVolume,
+  buildMt5RiskSizedMarketOrderIntent
 } from "../lib/mt5-execution-guard.js";
 
 const nowMs = 1_000_000;
