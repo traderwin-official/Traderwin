@@ -136,7 +136,7 @@ test("one MT5 terminal bridge can serve explicitly identified broker-specific MT
   assert.equal(adapter.broker, "EXNESS_MT5");
   assert.equal(snapshot.positions[0].broker, "EXNESS_MT5");
   await assert.rejects(() => adapter.loadSnapshot(scope), /does not match/);
-  await assert.rejects(() => createMt5BridgeAdapter({
+  assert.throws(() => createMt5BridgeAdapter({
     baseUrl: "https://bridge.example.test",
     apiToken: "server-side-test-token-long-enough",
     brokerCode: "FXPRO_MT4"
