@@ -20,9 +20,7 @@ create table if not exists public.mt5_execution_commands (
   payload_digest text not null check (payload_digest ~ '^[0-9a-f]{64}$'),
   payload_signature text not null check (payload_signature ~ '^[0-9a-f]{64}$'),
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
-  status text not null default 'PREPARED'
-    check (status in ('PREPARED','QUEUED','CLAIMED','SUBMITTING','UNKNOWN',
-      'ACCEPTED','PARTIALLY_FILLED','FILLED','REJECTED','CANCELLED','EXPIRED')),
+  status text not null default 'PREPARED' check (status = 'PREPARED'),
   execution_authorized boolean not null default false check (execution_authorized = false),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
