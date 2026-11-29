@@ -88,8 +88,12 @@ test("rejects invalid signatures, expiry, excessive TTL and executable payloads"
   }), /non-executable/);
 });
 
-test("rejects unsupported actions and malformed sequence numbers", () => {
+test("rejects unsupported actions, malformed sequences and weak account secrets", () => {
   const envelope = createMt5PrepareEnvelope(base);
+  assert.throws(() => createMt5PrepareEnvelope({ ...base, secret: "short" }), /complete account-bound/);
+  assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
+    secret: "short", terminal, now
+  }), /signed MT5 preparation envelope/);
   assert.throws(() => verifyMt5PrepareEnvelope({
     ...envelope, action: "SUBMIT"
   }, { secret, terminal, now }), /Unsupported or executable/);
