@@ -563,7 +563,18 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <div class="card"><h3>Young Tiger FX Course</h3><p class="muted">Education is a separate service with its own price and delivery. Course pricing will be published before checkout is enabled.</p></div>
  </div>
  <p class="muted">Renewal is manual by default. Automatic renewal will only be enabled after explicit consent and a supported recurring-payment arrangement are configured. M-Pesa checkout also requires verified merchant credentials.</p>
- <p class="status" id="realSubscriptionStatus">Checking your REAL subscription status...</p>
+   <p class="status" id="realSubscriptionStatus">Checking your REAL subscription status...</p>
+  <div class="card" id="realAuthorizationPanel" style="margin-top:14px">
+   <h3>REAL account authorization</h3>
+   <p class="muted">Select a broker account already verified by Young Tiger FX. Authorization lasts 15 minutes and does not itself place an order. Each live order still needs separate confirmation and risk checks.</p>
+   <label for="realBrokerAccount">Verified REAL broker account</label>
+   <select id="realBrokerAccount"><option value="">Loading verified REAL accounts...</option></select>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+    <button type="button" id="authorizeRealTrading">Request 15-minute authorization</button>
+    <button type="button" id="revokeRealTrading" class="secondary">Revoke authorization</button>
+   </div>
+   <p class="status" id="realAuthorizationStatus" role="status" aria-live="polite">REAL execution remains locked unless every server-side release check passes.</p>
+  </div>
 </section>
 
 <section id="payments">
@@ -1123,6 +1134,106 @@ calculateRisk();
    }catch(error){subscriptionStatusLabel.textContent=error.message||"Could not load subscription status.";}
   }
   refreshRealSubscriptionStatus();
+
+  // REAL authorization UI uses only server-verified broker metadata. The
+  // endpoint rechecks every prerequisite; browser values are never trusted.
+  const realBrokerAccount=document.getElementById("realBrokerAccount");
+  const authorizeRealTrading=document.getElementById("authorizeRealTrading");
+  const revokeRealTrading=document.getElementById("revokeRealTrading");
+  const realAuthorizationStatus=document.getElementById("realAuthorizationStatus");
+  let verifiedRealAccounts=[];
+
+  async function realAuthorizationRequest(action, account, extra={}){
+   const {data:sessionData,error:sessionError}=await client.auth.getSession();
+   if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+   const response=await fetch("/api/real/authorization",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+    credentials:"same-origin",cache:"no-store",
+    body:JSON.stringify({action,broker:account.provider,accountRef:account.external_account_id,...extra})
+   });
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"REAL authorization request was rejected.");
+   return result;
+  }
+
+  async function loadVerifiedRealAccounts(){
+   realBrokerAccount.replaceChildren(new Option("Loading verified REAL accounts...",""));
+   try{
+    const {data,error}=await client.from("broker_connections")
+     .select("provider,external_account_id,account_label,account_mode,connection_status,verified_at,last_verified_at")
+     .eq("account_mode","REAL").eq("connection_status","CONNECTED");
+    if(error)throw error;
+    verifiedRealAccounts=(Array.isArray(data)?data:[]).filter(a=>
+     a&&a.provider&&a.external_account_id&&a.verified_at
+    );
+    realBrokerAccount.replaceChildren();
+    if(!verifiedRealAccounts.length){
+     realBrokerAccount.add(new Option("No verified REAL broker accounts found",""));
+     realAuthorizationStatus.textContent="Connect and verify a REAL broker account first. DEMO account links cannot authorize REAL trading.";
+     return;
+    }
+    realBrokerAccount.add(new Option("Choose a verified REAL account",""));
+    verifiedRealAccounts.forEach((a,i)=>{
+     const label=(a.account_label||a.provider)+" · "+String(a.external_account_id).replace(/.(?=.{4})/g,"•");
+     realBrokerAccount.add(new Option(label,String(i)));
+    });
+    realAuthorizationStatus.textContent="Found "+verifiedRealAccounts.length+" server-recorded REAL account connection(s). Authorization is still subject to server-side checks.";
+   }catch(error){
+    verifiedRealAccounts=[];
+    realBrokerAccount.replaceChildren(new Option("Could not load verified REAL accounts",""));
+    realAuthorizationStatus.textContent=error.message||"Could not load verified REAL broker accounts.";
+   }
+  }
+
+  function selectedVerifiedRealAccount(){
+   const index=Number(realBrokerAccount.value);
+   return Number.isInteger(index)&&index>=0?verifiedRealAccounts[index]||null:null;
+  }
+
+  async function refreshRealAuthorizationStatus(){
+   const account=selectedVerifiedRealAccount();
+   if(!account){realAuthorizationStatus.textContent="Select a verified REAL broker account to check authorization.";return;}
+   try{
+    const result=await realAuthorizationRequest("STATUS",account);
+    realAuthorizationStatus.textContent=result.authorized
+     ?"REAL authorization active until "+new Date(result.expiresAt).toLocaleTimeString()+". Live orders still require individual confirmation."
+     :"REAL trading is not authorized for this account.";
+   }catch(error){
+    realAuthorizationStatus.textContent=error.message||"Could not check REAL authorization.";
+   }
+  }
+
+  authorizeRealTrading.addEventListener("click",async()=>{
+   const account=selectedVerifiedRealAccount();
+   if(!account){realAuthorizationStatus.textContent="Choose a verified REAL account first.";return;}
+   const confirmed=window.confirm("You are requesting 15-minute REAL trading authorization for the selected broker account. Real-money losses are possible. This request does not place an order. Continue?");
+   if(!confirmed)return;
+   authorizeRealTrading.disabled=true;
+   realAuthorizationStatus.textContent="Checking subscription, account verification and safety gates...";
+   try{
+    const result=await realAuthorizationRequest("AUTHORIZE",account,{confirmLiveTrading:true});
+    realAuthorizationStatus.textContent=result.note||("REAL authorization active until "+new Date(result.expiresAt).toLocaleTimeString()+".");
+   }catch(error){
+    realAuthorizationStatus.textContent=error.message||"REAL authorization was not granted.";
+   }finally{authorizeRealTrading.disabled=false;}
+  });
+
+  revokeRealTrading.addEventListener("click",async()=>{
+   const account=selectedVerifiedRealAccount();
+   if(!account){realAuthorizationStatus.textContent="Choose a verified REAL account first.";return;}
+   if(!window.confirm("Revoke the current REAL authorization for this account?"))return;
+   revokeRealTrading.disabled=true;
+   try{
+    const result=await realAuthorizationRequest("REVOKE",account);
+    realAuthorizationStatus.textContent=result.note||"REAL authorization revoked.";
+   }catch(error){
+    realAuthorizationStatus.textContent=error.message||"Could not revoke REAL authorization.";
+   }finally{revokeRealTrading.disabled=false;}
+  });
+
+  realBrokerAccount.addEventListener("change",refreshRealAuthorizationStatus);
+  loadVerifiedRealAccounts();
 
   let paymentServices=[];
   let activePaymentOrderId=null;
