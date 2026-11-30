@@ -100,3 +100,4 @@ No production merge or deployment has been authorized or performed for this rele
 - Updated valid BUY/SELL fixtures to use the actual market-intelligence gate decision and added a regression test for contradictory gate output.
 - This remains research-only and does not authorize execution.
 - WAIT status metadata now also reports `NO_APPROVED_DIRECTION` whenever the explicit gate decision has not passed, including contradictory BUY/SELL payloads.
+- Corrected the price-ladder regression fixtures so invalid BUY/SELL ladders are evaluated after a valid passing gate, ensuring those tests exercise the ladder validator rather than failing earlier at the gate.
