@@ -105,6 +105,32 @@ test("paper adapter closes tagged scalping BOT positions through the single full
  assert.equal(call.args.p_reason,"TAKE_PROFIT");
 });
 
+test("paper adapter reports quote-to-ledger and RPC latency only for confirmed full exits",async()=>{
+ let call;
+ const receivedAt=new Date(now-120).toISOString();
+ const db=paperDb(async(name,args)=>{call={name,args};return {data:{ok:true,reason:args.p_reason,closed:true},error:null};});
+ const trade={id:"trade-latency",user_id:"user-1",status:"OPEN",trade_origin:"BOT",
+  metadata:{strategy:"TIGER_SCHEME_QUANTUM_SCALPING"},side:"BUY",stop_loss:1990,
+  take_profit:2016,quote_to_usd:1};
+ const result=await manageScalpingPaperPosition({db,trade,tick:{...tick,bid:2016,ask:2016.1,receivedAt},now});
+ assert.equal(result.exitConfirmed,true);
+ assert.ok(Number.isFinite(result.exitLatencyMs)&&result.exitLatencyMs>=100);
+ assert.ok(Number.isFinite(result.exitRpcDurationMs)&&result.exitRpcDurationMs>=0);
+ assert.ok(Date.parse(result.exitConfirmedAt)>=Date.parse(receivedAt));
+ assert.equal(call.name,"close_demo_scalping_paper_trade_with_lease");
+});
+
+test("paper adapter does not report a confirmed exit when the ledger rejects closure",async()=>{
+ const db=paperDb(async()=>({data:{ok:false,reason:"TRADE_NOT_OPEN",closed:false},error:null}));
+ const trade={id:"trade-not-open",user_id:"user-1",status:"OPEN",trade_origin:"BOT",
+  metadata:{strategy:"TIGER_SCHEME_QUANTUM_SCALPING"},side:"BUY",stop_loss:1990,
+  take_profit:2016,quote_to_usd:1};
+ const result=await manageScalpingPaperPosition({db,trade,tick:{...tick,bid:2016,ask:2016.1},now});
+ assert.equal(result.action,"EXIT");
+ assert.equal(result.exitConfirmed,false);
+ assert.equal("exitLatencyMs" in result,false);
+});
+
 test("paper adapter leaves other bot positions and stale quotes untouched",async()=>{
  let calls=0;
  const db=paperDb(async()=>{calls++;return {data:{ok:true},error:null};});
