@@ -80,7 +80,7 @@ test("MT4 and MT5 reject cross-account or stale prop-firm telemetry without brea
 
 test("API/FIX gateway snapshots validate the same prop-firm telemetry contract", async () => {
   const scope = {
-    userId: "user-1", broker: "BROKER_API",
+    userId: "11111111-1111-4111-8111-111111111111", broker: "BROKER_API",
     accountRef: "funded-api-1", accountMode: "DEMO"
   };
   const portfolio = {
