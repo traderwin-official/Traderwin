@@ -93,6 +93,9 @@ test("gateway close rejects unknown modes and malformed position identity before
   await assert.rejects(() => adapter.closePosition({ ...validPosition, source: "UNTRUSTED" }, {
     scope, idempotencyKey: "close-invalid-source"
   }), /close scope or position identity is invalid/);
+  await assert.rejects(() => adapter.closePosition({ ...validPosition, status: "CLOSED" }, {
+    scope, idempotencyKey: "close-already-closed"
+  }), /close scope or position identity is invalid/);
   await assert.rejects(() => adapter.closePosition({ ...validPosition, userId: "not-a-uuid" }, {
     scope: { ...scope, userId: "not-a-uuid" }, idempotencyKey: "close-invalid-user"
   }), /close scope or position identity is invalid/);
