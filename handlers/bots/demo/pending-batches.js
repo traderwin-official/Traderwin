@@ -4,7 +4,6 @@ import { getDerivPublicQuote } from "../../../lib/deriv-public-quote.js";
 import { getDerivQuoteToUsd } from "../../../lib/usd-conversion.js";
 import { loadApprovedInstrument } from "../../../lib/deriv/load-approved-instrument.js";
 import { detectDemoPendingEntryType } from "../../../lib/demo-pending-entry-type.js";
-import { getNairobiDayWindow } from "../../../lib/nairobi-day.js";
 
 const num = value => { const n=Number(value); return Number.isFinite(n)?n:NaN; };
 const normalise = value => String(value||"").trim().toUpperCase().replace(/[\s/.-]/g,"");
@@ -27,14 +26,11 @@ export default async function handler(req,res){
   const userId=auth.user.id;
 
   if(req.method==="GET"){
-   const day=getNairobiDayWindow();
-   const {error:rolloverError}=await db.rpc("expire_previous_day_demo_manual_entry_batches");
-   if(rolloverError)return res.status(503).json({error:"Could not safely expire previous-day pending DEMO setups."});
    const {data,error}=await db.from("demo_manual_entry_batches")
     .select("id,instrument,side,entry_type,requested_trade_count,entry_price,stop_loss,tp1_price,tp2_price,tp3_price,tp1_percent,tp2_percent,tp3_percent,total_risk_usd,total_risk_pct,status,expires_at,activated_at,terminal_reason,child_trade_ids,created_at")
-    .eq("user_id",userId).gte("created_at",day.startIso).order("created_at",{ascending:false}).limit(25);
+    .eq("user_id",userId).order("created_at",{ascending:false}).limit(25);
    if(error)return res.status(503).json({error:"Could not load pending manual DEMO setups."});
-   return res.status(200).json({mode:"DEMO",paperOnly:true,dayKey:day.dayKey,timeZone:day.timeZone,batches:data||[]});
+   return res.status(200).json({mode:"DEMO",paperOnly:true,batches:data||[]});
   }
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return res.status(405).json({error:"Method not allowed."});}
   const body=typeof req.body==="string"?JSON.parse(req.body):(req.body||{});
