@@ -120,3 +120,17 @@ operational until its bridge host, credentials, server identity, instrument
 metadata, verified USD valuation, quote/heartbeat path and DEMO lifecycle
 have been provisioned and tested. No environment secrets or database changes
 are applied by this code change.
+
+
+### Controlled broker-request review
+
+The separate endpoint POST /api/brokers/review-connection-request allows an
+operator to move a request among REVIEWING, NEEDS_BRIDGE and REJECTED. It
+authenticates the caller with Supabase and requires their user UUID to appear
+in the server-only BROKER_REQUEST_REVIEWER_IDS environment allowlist. An empty
+or invalid allowlist fails closed. The endpoint cannot set CONNECTED, VERIFIED
+or any trading-enabled state; it only records review status, reviewer identity,
+timestamp and a short non-secret note. Terminal states cannot be reopened
+through this endpoint. Configure reviewer UUIDs only after identifying the
+intended trusted operator accounts; no reviewer IDs or credentials are
+hardcoded in the repository.
