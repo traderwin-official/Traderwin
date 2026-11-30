@@ -632,7 +632,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  <p class="muted">Renewal is manual by default. Automatic renewal will only be enabled after explicit consent and a supported recurring-payment arrangement are configured. M-Pesa checkout also requires verified merchant credentials.</p>
    <p class="status" id="realSubscriptionStatus">Checking your REAL subscription status...</p>
   <div class="card" id="realAuthorizationPanel" style="margin-top:14px">
-   <h3 id="realAuthorizationPanel">REAL account authorization</h3>
+   <h3>REAL account authorization</h3>
    <p class="muted">Select a broker account already verified by Young Tiger FX. Authorization lasts 15 minutes and does not itself place an order. Each live order still needs separate confirmation and risk checks.</p>
    <label for="realBrokerAccount">Verified REAL broker account</label>
    <select id="realBrokerAccount"><option value="">Loading verified REAL accounts...</option></select>
@@ -1083,11 +1083,20 @@ calculateRisk();
    tradeNav.forEach(a=>{a.textContent=isReal?"Trade REAL":"Trade DEMO";a.href=isReal?"#realTradingWorkspace":"#demoSimulator";});
    if(tradeShortcut){tradeShortcut.href=isReal?"#realTradingWorkspace":"#demoSimulator";tradeShortcut.querySelector("strong").textContent=isReal?"Trade REAL":"Trade DEMO";tradeShortcut.querySelector("small").textContent=isReal?"Open the live broker workspace":"Open the virtual trading terminal";}
    if(sandboxShortcut)sandboxShortcut.hidden=isReal;
-   const strategyLinks=document.querySelectorAll('#strategyCentre a[href="#demoSimulator"],#strategyCentre a[href="#botSetupForm"],#strategyCentre a[href="#demoScalpingPanel"]');
-   strategyLinks.forEach(link=>{
-    if(isReal){link.href="#dualModeProfiles";link.textContent=link.textContent.replace("DEMO terminal","REAL profile").replace("Configure strategy","Configure REAL profile").replace("Open scalping controls","Scalping is DEMO-only");}
-    else if(link.closest('[data-environment="DEMO"]')){link.href=link.textContent.includes("scalping")?"#demoScalpingPanel":link.textContent.includes("terminal")?"#demoSimulator":"#botSetupForm";}
+   document.querySelectorAll('#strategyCentre a').forEach(link=>{
+    const title=link.closest('.card')?.querySelector('h4')?.textContent||"";
+    if(isReal){
+     link.href=title.includes("Manual Review")?"#smart-analyst":"#dualModeProfiles";
+     link.textContent=title.includes("Scalping")?"Scalping is DEMO-only":title.includes("Manual Review")?"Open market analyst →":title.includes("Manual")?"Open REAL workspace →":"Configure REAL profile →";
+    }else{
+     link.href=title.includes("Manual Trading")?"#demoSimulator":title.includes("Scalping")?"#demoScalpingPanel":title.includes("Manual Review")?"#smart-analyst":"#botSetupForm";
+     link.textContent=title.includes("Manual Trading")?"Open DEMO terminal →":title.includes("Scalping")?"Open scalping controls →":title.includes("Manual Review")?"Open market analyst →":"Configure strategy →";
+    }
    });
+   const modeSafety=document.getElementById("botModeSafetyNotice");
+   if(modeSafety)modeSafety.textContent=isReal
+    ?"REAL mode selected. All DEMO paper-trading controls are hidden. Live orders must use the selected verified broker account and are blocked until execution provisioning and authorization pass."
+    :"DEMO mode selected. Website trades use virtual funds and the DEMO paper ledger only. REAL broker execution is separate.";
    if(isReal)realWorkspaceStatus.textContent="REAL selected. Paper trading is disabled on this page. Verify your broker account and subscription below. Live forex/CFD orders remain blocked unless the broker execution adapter is fully provisioned and approved.";
   }
   applyTradingEnvironment(selectedAccountMode);
