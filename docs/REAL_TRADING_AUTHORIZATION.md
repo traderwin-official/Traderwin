@@ -41,7 +41,7 @@ The REAL authorization service deliberately refuses to issue authorization until
 
 ## Separate live-order controls
 
-An active 15-minute authorization is not an order instruction and does not submit trades. Every REAL order or close must still pass the adapter's separate live-action confirmation, exact account identity, fresh quote/heartbeat, verified USD valuation, risk limits, subscription state, and emergency-stop checks. REAL read and close feature flags remain disabled by default.
+An active 15-minute authorization is not an order instruction and does not submit trades. Every REAL order or close must still pass the adapter's separate live-action confirmation, exact account identity, fresh quote/heartbeat, verified USD valuation, risk limits, subscription state, and emergency-stop checks. The current automated portfolio-profit monitor is deliberately read-only for REAL accounts: even when its account authorization check passes, it blocks a close with `REAL_CLOSE_REQUIRES_PER_ACTION_CONFIRMATION` because it does not yet have a trusted per-action confirmation channel. It never treats a standing 15-minute authorization as consent to future automatic closes. REAL read and close feature flags remain disabled by default.
 
 ## Rollout boundary
 
