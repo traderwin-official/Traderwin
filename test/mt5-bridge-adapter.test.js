@@ -20,6 +20,7 @@ const portfolio = {
   },
   positions: [{
     ticket: 12345,
+    broker: "MT5",
     source: "MANUAL",
     valuationStatus: "VERIFIED",
     unrealizedProfitUsd: 25.5,
@@ -62,6 +63,17 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.maxAgeMs, 3000);
   await assert.rejects(() => adapter.loadSnapshot({ ...scope, userId: "" }), /valid user, account reference/);
   await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountRef: "" }), /valid user, account reference/);
+});
+
+test("rejects broker-mismatched and duplicate MT5 position tickets", async () => {
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    positions: [{ ...portfolio.positions[0], broker: "OTHER_MT5" }]
+  }).loadSnapshot(scope), /unverified identity/);
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    positions: [portfolio.positions[0], { ...portfolio.positions[0] }]
+  }).loadSnapshot(scope), /unverified identity/);
 });
 
 test("blocks mismatched account identity and unverified conversion", async () => {
