@@ -55,6 +55,9 @@ test("continuous worker executes only opted-in DEMO paper trades and never sends
  assert.match(refresh,/if\(locks\.has\(id\)\)continue/);
  assert.match(refresh,/pendingRefresh\.delete\(id\)/);
  assert.match(s,/OPEN_SCALPING_POSITION_PROVIDER_MAPPING_MISSING/);
+ assert.match(s,/req\.url==="\/healthz"\|\|req\.url==="\/readyz"/);
+ assert.match(s,/const live=!stopping/);
+ assert.match(s,/const healthy=req\.url==="\/healthz"\?live:ready/);
  assert.match(s,/leaseOwned&&leaseFresh&&!stopping&&!state\.lastError/);
  assert.match(s,/leaseAgeMs<=30000/);
  assert.match(s,/leaseLastRenewedAt/);
