@@ -41,6 +41,7 @@ import h37 from "../handlers/real/authorization.js";
 import h38 from "../handlers/account/preferences.js";
 import h39 from "../handlers/deriv/select-real-account.js";
 import h40 from "../handlers/deriv/real-account-snapshot.js";
+import h41 from "../handlers/brokers/request-connection.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -70,6 +71,7 @@ const ROUTES = {
   "/api/account/preferences": h38,
   "/api/deriv/select-real-account": h39,
   "/api/deriv/real-account-snapshot": h40,
+  "/api/brokers/request-connection": h41,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
