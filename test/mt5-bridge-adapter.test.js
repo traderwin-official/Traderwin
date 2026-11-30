@@ -329,7 +329,7 @@ test("discovers only authenticated-user MT5 accounts with verified identity meta
   const accounts = await adapter.discoverAccounts({ userId: "11111111-1111-4111-8111-111111111111", accountMode: "DEMO" });
   assert.equal(accounts.length, 1);
   assert.equal(accounts[0].accountRef, "demo-7");
-  assert.match(capturedUrl, /userId=user-1&accountMode=DEMO/);
+  assert.match(capturedUrl, /userId=11111111-1111-4111-8111-111111111111&accountMode=DEMO/);
   await assert.rejects(() => adapter.discoverAccounts({ userId: "", accountMode: "DEMO" }), /authenticated user ID/);
   await assert.rejects(() => adapter.discoverAccounts({ userId: "11111111-1111-4111-8111-111111111111", accountMode: "LIVE" }), /authenticated user ID/);
   const mismatched = createMt5BridgeAdapter({
