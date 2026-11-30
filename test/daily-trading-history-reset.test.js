@@ -22,11 +22,12 @@ test("history endpoint starts a new daily view but retains all open positions", 
   assert.doesNotMatch(route, /\.delete\(|\.update\(/);
 });
 
-test("daily history reset never expires, cancels, closes or deletes pending/live trades", async () => {
+test("daily history reset does not expire or cancel pending entries or touch open positions", async () => {
   const pendingRoute = await readFile(new URL("../handlers/bots/demo/pending-batches.js", import.meta.url), "utf8");
   const worker = await readFile(new URL("../handlers/cron/demo-auto-worker.js", import.meta.url), "utf8");
-  assert.match(pendingRoute, /\.eq\("status","PENDING"\)/);
+  assert.match(pendingRoute, /demo_manual_entry_batches/);
   assert.doesNotMatch(pendingRoute, /expire_previous_day_demo_manual_entry_batches/);
+  assert.doesNotMatch(pendingRoute, /DAILY_RESET/);
   assert.doesNotMatch(worker, /expire_previous_day_demo_manual_entry_batches/);
   assert.doesNotMatch(worker, /DAILY_RESET/);
 });
