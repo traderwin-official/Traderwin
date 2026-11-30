@@ -15,6 +15,17 @@ A prop firm is an account programme and rule set, not a broker transport. The me
 
 Broker brands (FxPro, Exness, JustMarkets and others) are not hard-coded as supported merely because the member can type their names. Each brand/server needs a real bridge or official API, verified account identity, instrument metadata, valuation and DEMO lifecycle tests.
 
+## Broker bridge telemetry contract
+
+For a prop-firm account, the trusted MT4/MT5/API/FIX bridge must include a `propFirmRisk` object in its authenticated portfolio response:
+
+- `verified: true`, `userId`, `broker`, `accountRef`, and `accountMode` must match the exact authenticated account scope.
+- `dailyDrawdownPct`, `overallDrawdownPct`, and `openRiskPct` are finite percentages from 0 to 100.
+- `openPositions` is a non-negative integer.
+- `asOf` is a timestamp and `maxAgeMs` is a positive freshness limit capped at 60 seconds.
+
+MT4 and MT5 adapters now validate and expose this optional telemetry. Ordinary broker snapshots remain compatible when the field is absent; the prop-firm preflight rejects its absence. The bridge must calculate these figures from authoritative account state, not browser inputs or estimates. Each deployed bridge service must implement this contract before that broker can pass prop-firm preflight.
+
 ## Rule profiles
 
 No firm-specific limits are hard-coded. Rules vary by programme, account size, evaluation/funded stage, agreement revision and sometimes the member's purchase date. A profile must be transcribed from the member's current firm dashboard and written terms, reviewed, and versioned before it can be trusted.
