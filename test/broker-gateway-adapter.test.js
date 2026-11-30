@@ -196,7 +196,10 @@ test("REAL broker order placement requires exact account, risk approval, fresh a
   };
   const riskApproval = {
     approved: true, userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL",
-    symbol: "XAUUSD", side: "BUY", volume: 0.1, stopLoss: 2290,
+    symbol: "XAUUSD", side: "BUY", orderType: "MARKET", volume: 0.1,
+    stopLoss: 2290, takeProfit: 2320, instrumentVerified: true,
+    quoteVerified: true, expectedPrice: 2300, quoteAsOf: new Date(now - 1000).toISOString(),
+    marginAvailable: true, dailyLossClear: true,
     maxLossUsd: 10, maxRiskPct: 0.5, expiresAt: new Date(now + 30_000).toISOString()
   };
   const opts = {
@@ -251,7 +254,9 @@ test("REAL broker order placement is disabled by default and rejects unsafe resp
     liveActionConfirmed: true, killSwitchActive: false,
     riskApproval: {
       approved: true, userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL",
-      symbol: "XAUUSD", side: "BUY", volume: 0.1, stopLoss: 2290,
+      symbol: "XAUUSD", side: "BUY", orderType: "LIMIT", volume: 0.1,
+      entryPrice: 2300, stopLoss: 2290, takeProfit: 2320, instrumentVerified: true,
+      marginAvailable: true, dailyLossClear: true,
       maxLossUsd: 10, maxRiskPct: 0.5, expiresAt: new Date(now + 30000).toISOString()
     }
   }), /did not confirm the exact REAL order request/);
