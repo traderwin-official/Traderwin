@@ -24,7 +24,7 @@ For a prop-firm account, the trusted MT4/MT5/API/FIX bridge must include a `prop
 - `openPositions` is a non-negative integer.
 - `asOf` is a timestamp and `maxAgeMs` is a positive freshness limit capped at 60 seconds.
 
-MT4 and MT5 adapters now validate and expose this optional telemetry. Ordinary broker snapshots remain compatible when the field is absent; the prop-firm preflight rejects its absence. The bridge must calculate these figures from authoritative account state, not browser inputs or estimates. Each deployed bridge service must implement this contract before that broker can pass prop-firm preflight.
+MT4, MT5 and API/FIX gateway adapters now validate and expose this optional telemetry. Ordinary broker snapshots remain compatible when the field is absent; the prop-firm preflight rejects its absence. The bridge must calculate these figures from authoritative account state, not browser inputs or estimates. Each deployed bridge service must implement this contract before that broker can pass prop-firm preflight.
 
 ## Rule profiles
 
