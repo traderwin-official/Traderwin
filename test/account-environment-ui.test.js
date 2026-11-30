@@ -15,6 +15,7 @@ test("dashboard keeps DEMO paper execution isolated from the REAL workspace", as
   assert.match(html, /environmentSections\.forEach\(section=>\{section\.hidden=isReal;\}\)/);
   assert.match(html, /REAL mode selected\. All DEMO paper-trading controls are hidden/);
   assert.match(html, /DEMO mode selected\. Website trades use virtual funds and the DEMO paper ledger only/);
+  assert.match(html, /title\.includes\("Manual"\)&&!title\.includes\("Manual Review"\)/);
 });
 
 test("REAL profile settings have their own risk range and do not overwrite DEMO bot settings", async () => {
