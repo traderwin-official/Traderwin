@@ -30,7 +30,7 @@ test("DEMO dashboard shows account history and refreshes it after a manual close
   assert.match(page, /\/api\/bots\/demo\/history/);
   assert.match(page, /await loadDemoTradeHistory\(\)/);
   assert.match(page, /Your account balance is unchanged/);
-  assert.match(page, /use the same email on every device/);
+  assert.match(page, /Previous-day audit records are retained securely for reconciliation/);
   assert.match(page, /Saved records could not be loaded/);
 });
 
