@@ -146,7 +146,7 @@ test("server environment config is optional but rejects partial MT5 credentials"
 
 test("one MT5 terminal bridge can serve explicitly identified broker-specific MT5 adapters", async () => {
   const brokerScope = { ...scope, broker: "EXNESS_MT5" };
-  const adapter = makeAdapter({ ...portfolio, broker: "EXNESS_MT5" }, () => {}, { brokerCode: "EXNESS_MT5" });
+  const adapter = makeAdapter({ ...portfolio, broker: "EXNESS_MT5", positions: portfolio.positions.map(position => ({ ...position, broker: "EXNESS_MT5" })) }, () => {}, { brokerCode: "EXNESS_MT5" });
   const snapshot = await adapter.loadSnapshot(brokerScope);
   assert.equal(adapter.broker, "EXNESS_MT5");
   assert.equal(snapshot.positions[0].broker, "EXNESS_MT5");
@@ -222,7 +222,7 @@ test("applies only an exact verified broker/server symbol mapping", async () => 
   const mappedPortfolio = {
     ...portfolio,
     broker: "EXNESS_MT5",
-    positions: [{ ...portfolio.positions[0], symbol: "XAUUSDm", canonicalSymbol: "XAUUSD" }]
+    positions: [{ ...portfolio.positions[0], broker: "EXNESS_MT5", symbol: "XAUUSDm", canonicalSymbol: "XAUUSD" }]
   };
   const adapter = makeAdapter(mappedPortfolio, () => {}, {
     brokerCode: "EXNESS_MT5", instrumentMapper, serverName: "Exness-MT5Trial"
