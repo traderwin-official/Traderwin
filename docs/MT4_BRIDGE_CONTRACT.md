@@ -93,3 +93,10 @@ independent opt-in switches and default to disabled.
 fail the registry closed. This supplies the application-side transport client;
 it does not deploy or configure a Windows terminal, broker login, bridge host,
 or broker-specific account.
+
+
+## Authenticated-user account discovery
+
+The MT4 adapter exposes discoverAccounts({ userId, accountMode }) for a server-side authenticated enrollment flow. The bridge endpoint is GET /v1/accounts?userId=<authenticated-user-id>&accountMode=DEMO|REAL. The bridge must bind that user ID to an independently verified enrollment and return only accounts that user is permitted to see. A user ID supplied by a browser must never be trusted; the application must pass the ID returned by Supabase auth.getUser() after validating the bearer token.
+
+The response must include the exact broker adapter code, the same userId, and an accounts array. Every account must include a unique accountRef, matching accountMode, connected: true, exact serverName, and a three-letter ISO currency code. The adapter rejects cross-user responses, cross-broker responses, duplicate references, disconnected accounts and malformed metadata. The discovery result is not a verified trading connection: portfolio freshness, symbol/contract mapping, valuation and DEMO lifecycle tests remain separate mandatory checks. Discovery never enables order actions.
