@@ -538,6 +538,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
     </div>
     <button type="submit" id="brokerRequestSubmit">Request Broker Setup</button>
     <p id="brokerRequestMessage" class="muted" role="status" aria-live="polite">Setup requests are reviewed and verified before a connection is enabled. Saving a request does not connect an account or enable trading.</p>
+    <div id="brokerRequestHistory" class="muted" role="status" aria-live="polite">Loading your broker setup requests…</div>
    </form>
   </div>
 
@@ -2120,6 +2121,24 @@ calculateRisk();
   accountLink.textContent=(data.session.user.email||"My Account")+" · "+selectedAccountMode+" · Account & Risk";
   document.body.appendChild(accountLink);
 
+  // Show only this signed-in member's own broker setup requests (enforced by RLS).
+  async function refreshBrokerRequestHistory(){
+   const history=document.getElementById("brokerRequestHistory");
+   if(!history)return;
+   const {data:rows,error}=await client.from("broker_connection_requests")
+    .select("broker_brand,transport,account_mode,server_name,status,created_at")
+    .order("created_at",{ascending:false}).limit(8);
+   if(error){history.textContent="Broker request history is unavailable until the broker request migration is applied.";return;}
+   history.replaceChildren();
+   if(!rows||!rows.length){history.textContent="No broker setup requests yet.";return;}
+   const heading=document.createElement("strong");heading.textContent="Your setup requests";history.appendChild(heading);
+   for(const row of rows){
+    const item=document.createElement("p");
+    const server=row.server_name?" · "+row.server_name:"";
+    item.textContent=row.broker_brand+" · "+row.transport+" · "+row.account_mode+server+" — "+row.status;
+    history.appendChild(item);
+   }
+  }
   // UNIVERSAL BROKER SETUP REQUEST — metadata only; never collect broker credentials here.
   const brokerRequestForm=document.getElementById("brokerConnectionRequestForm");
   if(brokerRequestForm){
@@ -2146,12 +2165,14 @@ calculateRisk();
      const result=await response.json().catch(()=>({}));
      if(!response.ok)throw new Error(result.error||"Could not save the broker setup request.");
      brokerRequestMessage.textContent=result.note||"Broker setup request saved; connection is not yet verified.";
+     await refreshBrokerRequestHistory();
     }catch(error){
      brokerRequestMessage.textContent=error.message||"Could not save the broker setup request.";
     }finally{
      brokerRequestSubmit.disabled=false;
     }
    });
+   refreshBrokerRequestHistory();
   }
 
   // SIGN OUT BUTTON
