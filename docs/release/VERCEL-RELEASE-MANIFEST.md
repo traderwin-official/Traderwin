@@ -91,3 +91,4 @@ No production merge or deployment has been authorized or performed for this rele
 - Added regression coverage for invalid BUY stop placement, invalid SELL target ordering and a valid SELL ladder.
 - This is research-output validation only. It does not authorize order execution or change broker permissions.
 - Fresh GitHub Actions verification is pending for this commit. Vercel preview remains constrained by the linked project's build-rate limit; no merge or production deployment is authorized.
+- Added a response-shape regression test proving the API returns the consolidated recommendation at the top level and the dashboard reads that same envelope while rendering the final decision.
