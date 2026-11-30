@@ -16,7 +16,7 @@
 - Repository: `traderwin-official/Traderwin`
 - Development branch: `feature/extensible-forex-broker-adapters`
 - Consolidation PR: https://github.com/traderwin-official/Traderwin/pull/67
-- Latest recorded commit: `edf9231c7649129c620695a2085a52f2127cded8`
+- Latest functional UI commit recorded: `edf9231c7649129c620695a2085a52f2127cded8` (the release-manifest edits are committed separately on the same branch).
 - Production URL (do not change until approved): https://traderwin-naq2.vercel.app/
 
 ## Included workstreams
