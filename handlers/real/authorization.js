@@ -1,8 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import {
-  createRealTradingAuthorization, isActiveMembership, isFreshRealBrokerConnection,
-  restoreRealTradingAuthorization
-} from "../../lib/real-account-authorization.js";
+import { createRealTradingAuthorization, isCurrentRealTradingAuthorization } from "../../lib/real-account-authorization.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store");
