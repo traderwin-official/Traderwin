@@ -156,3 +156,93 @@ test("REAL portfolio authorization uses the exact active 15-minute account-bound
     else process.env.REAL_EXECUTION_ENABLED = previous;
   }
 });
+
+
+test("portfolio adapter resolves broker snapshots and DEMO closes through the configured registry", async () => {
+  const calls = [];
+  const brokerAdapter = {
+    broker: "EXNESS_MT5",
+    async loadSnapshot(receivedScope, options) {
+      calls.push({ action: "snapshot", receivedScope, options });
+      return { positions: [], source: "EXNESS_MT5", asOf: new Date().toISOString(), maxAgeMs: 5000, emergency: {} };
+    },
+    async closePosition(position, options) {
+      calls.push({ action: "close", position, options });
+      return { closed: true, status: "DONE" };
+    }
+  };
+  const registry = { get: code => code === "EXNESS_MT5" ? brokerAdapter : null };
+  const adapter = createSupabasePortfolioAdapters(fakeDb(), { brokerRegistry: registry });
+  const brokerScope = { ...scope, broker: "EXNESS_MT5" };
+  await adapter.loadSnapshot(brokerScope);
+  const position = {
+    userId: "u1", accountMode: "DEMO", broker: "EXNESS_MT5",
+    accountRef: "acc-1", brokerPositionId: "ticket-9", source: "BOT"
+  };
+  const closeOptions = { idempotencyKey: "demo:ticket-9", reason: "TEST" };
+  assert.deepEqual(await adapter.closePosition(position, closeOptions), { closed: true, status: "DONE" });
+  assert.equal(calls[0].receivedScope, brokerScope);
+  assert.deepEqual(calls[1], { action: "close", position, options: closeOptions });
+
+  await assert.rejects(
+    () => adapter.loadSnapshot({ ...brokerScope, broker: "UNCONFIGURED_MT5" }),
+    /No configured broker adapter/
+  );
+});
+
+test("REAL portfolio snapshots receive only a freshly revalidated persisted authorization", async () => {
+  const now = Date.now();
+  const stamp = new Date(now - 1000).toISOString();
+  const realScope = { userId: "u1", accountMode: "REAL", broker: "EXNESS_MT5", accountRef: "live-1" };
+  const rows = {
+    real_trading_authorizations: {
+      status: "ACTIVE", user_id: "u1", broker: "EXNESS_MT5", account_ref: "live-1",
+      user_confirmed_at: stamp, connection_verified_at: stamp,
+      authorized_at: stamp, expires_at: new Date(now + 14 * 60 * 1000).toISOString(),
+      subscription_id: "sub-real-1"
+    },
+    user_subscriptions: {
+      id: "sub-real-1", service_code: "REAL_TRADING", status: "ACTIVE",
+      starts_at: new Date(now - 60_000).toISOString(),
+      ends_at: new Date(now + 86_400_000).toISOString()
+    },
+    broker_connections: {
+      provider: "EXNESS_MT5", external_account_id: "live-1",
+      account_mode: "REAL", connection_status: "CONNECTED",
+      last_verified_at: stamp, account_currency: "USD",
+      capabilities: { liveValuationVerified: true }
+    }
+  };
+  let receivedAuthorization = null;
+  const brokerAdapter = {
+    broker: "EXNESS_MT5",
+    async loadSnapshot(receivedScope, options) {
+      assert.deepEqual(receivedScope, realScope);
+      receivedAuthorization = options.realAuthorization;
+      return { positions: [], source: "EXNESS_MT5", asOf: new Date(now).toISOString(), maxAgeMs: 5000, emergency: {} };
+    },
+    async closePosition() { throw new Error("REAL monitor must not close through this read path."); }
+  };
+  const registry = { get: code => code === "EXNESS_MT5" ? brokerAdapter : null };
+  const adapter = createSupabasePortfolioAdapters(fakeDb({ rows }), { brokerRegistry: registry, now: () => now });
+  await adapter.loadSnapshot(realScope);
+  assert.equal(receivedAuthorization?.enabled, true);
+  assert.equal(receivedAuthorization?.userId, "u1");
+  assert.equal(receivedAuthorization?.broker, "EXNESS_MT5");
+  assert.equal(receivedAuthorization?.accountRef, "live-1");
+
+  let called = false;
+  const staleRows = {
+    ...rows,
+    broker_connections: { ...rows.broker_connections, last_verified_at: new Date(now - 25 * 60 * 60 * 1000).toISOString() }
+  };
+  const staleAdapter = {
+    ...brokerAdapter,
+    async loadSnapshot() { called = true; return {}; }
+  };
+  const blocked = createSupabasePortfolioAdapters(fakeDb({ rows: staleRows }), {
+    brokerRegistry: { get: () => staleAdapter }, now: () => now
+  });
+  await assert.rejects(() => blocked.loadSnapshot(realScope), /current account-bound authorization/);
+  assert.equal(called, false);
+});
