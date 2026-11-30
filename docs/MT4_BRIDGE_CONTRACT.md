@@ -97,6 +97,20 @@ or broker-specific account.
 
 ## Authenticated-user account discovery
 
-The MT4 adapter exposes discoverAccounts({ userId, accountMode }) for a server-side authenticated enrollment flow. The bridge endpoint is GET /v1/accounts?userId=<authenticated-user-id>&accountMode=DEMO|REAL. The bridge must bind that user ID to an independently verified enrollment and return only accounts that user is permitted to see. A user ID supplied by a browser must never be trusted; the application must pass the ID returned by Supabase auth.getUser() after validating the bearer token.
+The adapter exposes `discoverAccounts({ userId, accountMode })` through
+`POST /v1/accounts`. The request body contains `userId` and
+`accountMode: "DEMO" | "REAL"`; the user UUID is deliberately kept out of URL
+query strings and access logs. The caller must be the server-side application
+after validating the member's Supabase bearer token. The bridge must bind the
+user ID to an independently verified enrollment and return only accounts
+that user is permitted to see; it must not trust a browser-supplied identity or
+allow a member to enumerate other users' accounts.
 
-The response must include the exact broker adapter code, the same userId, and an accounts array. Every account must include a unique accountRef, matching accountMode, connected: true, exact serverName, and a three-letter ISO currency code. The adapter rejects cross-user responses, cross-broker responses, duplicate references, disconnected accounts and malformed metadata. The discovery result is not a verified trading connection: portfolio freshness, symbol/contract mapping, valuation and DEMO lifecycle tests remain separate mandatory checks. Discovery never enables order actions.
+The response must include the exact broker adapter code, the same userId, and
+an accounts array. Every account must include a unique accountRef, matching
+accountMode, connected: true, exact serverName, and a three-letter ISO currency
+code. The adapter rejects cross-user responses, cross-broker responses,
+duplicate references, disconnected accounts and malformed metadata. The
+discovery result is not a verified trading connection: portfolio freshness,
+symbol/contract mapping, valuation and DEMO lifecycle tests remain separate
+mandatory checks. Discovery never enables order actions.
