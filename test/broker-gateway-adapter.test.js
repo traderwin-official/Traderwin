@@ -149,7 +149,10 @@ test("REAL gateway close requires server gate, fresh account authorization and p
   const adapter = createBrokerGatewayAdapter({
     brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
     apiToken: token, allowRealClose: true, now: () => now,
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ closed: true, status: "CLOSED" }) })
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
+      accepted: true, closed: true, status: "CLOSED", accountMode: "REAL",
+      positionId: "position-9", clientCloseId: "real-close-1"
+    }) })
   });
   await assert.rejects(() => adapter.closePosition(position, {
     scope, idempotencyKey: "real-close-1", realAuthorization: authorization
@@ -261,4 +264,47 @@ test("REAL broker order placement is disabled by default and rejects unsafe resp
     }
   }), /did not confirm the exact REAL order request/);
   assert.equal(requests, 1);
+});
+
+
+test("gateway close requires exact response identity and treats ambiguous results as reconciliation-only", async () => {
+  const now = Date.now();
+  const position = {
+    userId, accountMode: "DEMO", broker: "BROKER_API", accountRef: "demo-1",
+    id: "position-1", source: "BOT", status: "OPEN"
+  };
+  const scope = { userId, broker: "BROKER_API", accountRef: "demo-1", accountMode: "DEMO" };
+  let captured;
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
+    apiToken: token, allowDemoClose: true, now: () => now,
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return { ok: true, status: 200, json: async () => ({
+        accepted: true, closed: true, status: "CLOSED", accountMode: "DEMO",
+        positionId: "position-1", clientCloseId: "close-exact"
+      }) };
+    }
+  });
+  const result = await adapter.closePosition(position, {
+    scope, idempotencyKey: "close-exact"
+  });
+  assert.equal(result.closed, true);
+  assert.equal(captured.options.headers["Idempotency-Key"], "close-exact");
+  assert.deepEqual(JSON.parse(captured.options.body), {
+    accountMode: "DEMO", expectedPositionId: "position-1",
+    expectedPositionSource: "BOT", clientCloseId: "close-exact"
+  });
+
+  const ambiguous = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
+    apiToken: token, allowDemoClose: true,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
+      accepted: true, closed: true, status: "CLOSED", accountMode: "DEMO",
+      positionId: "some-other-position", clientCloseId: "close-exact"
+    }) })
+  });
+  await assert.rejects(() => ambiguous.closePosition(position, {
+    scope, idempotencyKey: "close-exact"
+  }), /reconcile broker state before retrying/);
 });
