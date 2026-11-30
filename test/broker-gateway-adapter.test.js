@@ -212,6 +212,12 @@ test("REAL broker order placement requires exact account, risk approval, fresh a
   await assert.rejects(() => adapter.placeRealOrder(order, { ...opts, liveActionConfirmed: false }), /per-order confirmation/);
   await assert.rejects(() => adapter.placeRealOrder(order, { ...opts, killSwitchActive: true }), /per-order confirmation/);
   await assert.rejects(() => adapter.placeRealOrder(order, { ...opts, riskApproval: { ...riskApproval, approved: false } }), /risk assessment/);
+  await assert.rejects(() => adapter.placeRealOrder(order, {
+    ...opts, realAuthorization: { ...authorization, expiresAt: new Date(now + 16 * 60 * 1000).toISOString() }
+  }), /fresh account-bound authorization/);
+  await assert.rejects(() => adapter.placeRealOrder(order, {
+    ...opts, riskApproval: { ...riskApproval, expiresAt: new Date(now + 61_000).toISOString() }
+  }), /risk assessment/);
   await assert.rejects(() => adapter.placeRealOrder({ ...order, accountMode: "DEMO" }, opts), /request or account scope/);
   await assert.rejects(() => adapter.placeRealOrder({ ...order, quoteAsOf: new Date(now - 10_000).toISOString() }, opts), /request or account scope/);
   assert.equal(captured, undefined);
