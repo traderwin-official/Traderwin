@@ -134,3 +134,14 @@ timestamp and a short non-secret note. Terminal states cannot be reopened
 through this endpoint. Configure reviewer UUIDs only after identifying the
 intended trusted operator accounts; no reviewer IDs or credentials are
 hardcoded in the repository.
+
+
+## Authenticated broker account discovery endpoint — 2026-11-30
+
+- Added `POST /api/brokers/discover-accounts`, requiring a valid Supabase bearer session.
+- The browser supplies only a normalized broker adapter code and `DEMO` or `REAL` account mode. The server derives the user UUID from `auth.getUser()`; it never accepts a user ID, account reference, password or API secret from the browser.
+- The server resolves only explicitly configured adapters from the server-side broker registry and asks the bridge for accounts scoped to that authenticated user and mode.
+- The response is checked again for exact broker/mode identity, connected state, unique account references, server label and ISO currency before any account metadata is returned.
+- Unknown/unprovisioned adapters return a conflict; malformed bridge responses fail closed. A successful discovery is not connection verification and does not enable trading or mutate broker connection records.
+- Added unit tests for request normalization, unsupported fields, cross-broker/mode responses, duplicate accounts and malformed metadata, plus consolidated router coverage.
+- The endpoint can discover accounts only after a matching MT4/MT5 bridge has actually been configured in server environment. API/FIX adapter codes remain unavailable until a dedicated adapter is registered.
