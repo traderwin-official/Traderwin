@@ -25,7 +25,7 @@ assertIsolatedSupabaseProject({url:URL,expectedProjectRef:process.env.SUPABASE_E
 const ENDPOINT="wss://api.derivws.com/trading/v1/options/ws/public";
 const SCALPING_STRATEGY="TIGER_SCHEME_QUANTUM_SCALPING";
 const norm=v=>String(v||"").trim().toUpperCase().replace(/[\s/.-]/g,"");
-const state={startedAt:new Date().toISOString(),socket:"DISCONNECTED",lastTickAt:null,lastPongAt:null,pingRttMs:null,pingFailures:0,lastSignalAt:null,lastPaperEntryAt:null,lastPaperExitAt:null,lastEntryReason:null,lastMarketIntelligence:null,lastError:null,subscribed:[],readySymbols:[],ticks:0,signals:0,paperEntries:0,paperExits:0,bidAskMissingTicks:0,marketDataQuality:{},lastMarketDataGap:null,marketDataReviewRequired:{},newsRisk:{status:"UNKNOWN",reason:"NOT_CHECKED"},leaseOwned:false,leaseLastRenewedAt:null,leaseLastError:null,stopping:false};
+const state={startedAt:new Date().toISOString(),socket:"DISCONNECTED",lastTickAt:null,lastPongAt:null,pingRttMs:null,pingFailures:0,lastSignalAt:null,lastPaperEntryAt:null,lastPaperExitAt:null,lastEntryReason:null,lastMarketIntelligence:null,lastError:null,subscribed:[],readySymbols:[],ticks:0,signals:0,paperEntries:0,paperExits:0,paperExitLatencySamples:0,paperExitLatencyMsLast:null,paperExitLatencyMsAverage:null,paperExitLatencyMsMax:null,paperExitRpcDurationMsLast:null,bidAskMissingTicks:0,marketDataQuality:{},lastMarketDataGap:null,marketDataReviewRequired:{},newsRisk:{status:"UNKNOWN",reason:"NOT_CHECKED"},leaseOwned:false,leaseLastRenewedAt:null,leaseLastError:null,stopping:false};
 if(!URL||!KEY||KEY.length<30)throw new Error("SUPABASE_URL and service-role key are required.");
 const db=createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const lastPersisted=new Map(),history=new Map(),lastSignal=new Map(),lastEntryAttempt=new Map(),activeTrades=new Map(),tradeLocks=new Set(),lastMarked=new Map(),entryAnalysisLocks=new Set(),latestTickEpoch=new Map(),tradeRefreshPending=new Map(),marketDataReviewRequired=new Map();
@@ -151,9 +151,21 @@ async function manageOpenTrades(instrument,tick){
     throw error;
    }
    if(result.action==="EXIT"){
-    if(result.result?.ok===true){state.paperExits++;state.lastPaperExitAt=new Date().toISOString();}
-    // Success, conflict, or an ambiguous stage response all require an
-    // authoritative ledger read before another tick may manage this position.
+    if(result.exitConfirmed===true){
+     state.paperExits++;state.lastPaperExitAt=new Date().toISOString();
+     const latency=Number(result.exitLatencyMs),rpcDuration=Number(result.exitRpcDurationMs);
+     if(Number.isFinite(latency)&&latency>=0){
+      const samples=state.paperExitLatencySamples+1;
+      const priorAverage=Number(state.paperExitLatencyMsAverage)||0;
+      state.paperExitLatencyMsLast=latency;
+      state.paperExitLatencyMsAverage=Number(((priorAverage*state.paperExitLatencySamples+latency)/samples).toFixed(1));
+      state.paperExitLatencyMsMax=Math.max(Number(state.paperExitLatencyMsMax)||0,latency);
+      state.paperExitLatencySamples=samples;
+     }
+     if(Number.isFinite(rpcDuration)&&rpcDuration>=0)state.paperExitRpcDurationMsLast=rpcDuration;
+    }
+    // Confirmed and ambiguous exits both require an authoritative ledger read
+    // before this position can re-enter local management.
     quarantineTradeForRefresh({tradeId:trade.id,activeTrades,pendingRefresh:tradeRefreshPending,snapshotGeneration:tradeRefreshGeneration,onRemoved:id=>lastMarked.delete(id)});
    }
    if(result.action==="HOLD"){
