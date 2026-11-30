@@ -144,7 +144,7 @@ hardcoded in the repository.
 - The response is checked again for exact broker/mode identity, connected state, unique account references, server label and ISO currency before any account metadata is returned.
 - Unknown/unprovisioned adapters return a conflict; malformed bridge responses fail closed. A successful discovery is not connection verification and does not enable trading or mutate broker connection records.
 - Added unit tests for request normalization, unsupported fields, cross-broker/mode responses, duplicate accounts and malformed metadata, plus consolidated router coverage.
-- The endpoint can discover accounts only after a matching MT4/MT5 bridge has actually been configured in server environment. API/FIX adapter codes remain unavailable until a dedicated adapter is registered.
+- The endpoint can discover accounts only after a matching MT4/MT5 bridge or explicitly allowlisted API/FIX gateway has actually been configured in server environment. API/FIX gateways use the common server-side HTTPS adapter and require a broker-owned gateway implementing the documented discovery and account-enrollment contract.
 
 
 ## Common official API and FIX gateway transport
