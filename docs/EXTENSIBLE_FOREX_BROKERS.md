@@ -216,3 +216,32 @@ and no actual order can be placed by this change. The route must be added only
 after server-side account enrollment, instrument contract metadata, valuation,
 risk sizing, kill-switch storage, and broker DEMO lifecycle verification are
 complete. Never route a REAL request to the website paper ledger as a fallback.
+
+
+## Account-wide DEMO/REAL dashboard behavior — 2026-11-30
+
+The signed-in dashboard now reads the persisted `trader_profiles.account_mode`
+and provides an explicit environment selector. Changing the selection saves
+the mode through the authenticated account-preferences endpoint before
+updating the dashboard. A REAL selection requires a separate risk
+acknowledgement and is not treated as live-order authorization.
+
+When REAL is selected, all controls explicitly marked DEMO-only are hidden:
+the website paper terminal, DEMO bot setup form, DEMO scalping panel,
+DEMO manual-trading shortcuts and illustrative practice sandbox. The REAL
+workspace remains separate and links to verified broker-account setup,
+read-only account valuation, REAL authorization and the independent REAL
+strategy profile. Shared market analysis and education remain available.
+
+The DEMO paper APIs independently verify `trader_profiles.account_mode`
+and reject REAL accounts. Hiding a DEMO panel is only a user-interface
+boundary; server-side mode checks remain the security boundary. The REAL
+workspace does not fall back to a virtual balance or paper trade when a live
+broker connection or execution adapter is unavailable.
+
+The universal gateway now has a separately disabled-by-default REAL order-open
+method. This is not yet wired to a public API route and no broker is enabled
+for live order opening. The platform must not claim the REAL account is ready
+for trading until account verification, contract metadata, broker-side
+valuation, server risk sizing, emergency stop, order lifecycle and reconciliation
+are all integrated and tested for that broker.
