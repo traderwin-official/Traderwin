@@ -1,5 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import { createRealTradingAuthorization } from "../../lib/real-account-authorization.js";
+import {
+  createRealTradingAuthorization, isActiveMembership, isFreshRealBrokerConnection,
+  restoreRealTradingAuthorization
+} from "../../lib/real-account-authorization.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store");
@@ -41,16 +44,38 @@ export default async function handler(req, res) {
     const scope = { userId, accountMode: "REAL", broker, accountRef };
 
     if (action === "STATUS") {
-      const { data, error } = await db.from("real_trading_authorizations")
-        .select("status,authorized_at,expires_at,connection_verified_at")
-        .match({ user_id: userId, broker, account_ref: accountRef }).maybeSingle();
-      if (error) return res.status(503).json({ error: "Could not load REAL authorization status." });
-      const active = data?.status === "ACTIVE" && Date.parse(data.expires_at) > Date.now();
+      const [
+        { data: authorization, error: authorizationError },
+        { data: subscription, error: subscriptionError },
+        { data: connection, error: connectionError }
+      ] = await Promise.all([
+        db.from("real_trading_authorizations")
+          .select("status,user_id,broker,account_ref,user_confirmed_at,connection_verified_at,authorized_at,expires_at,subscription_id")
+          .match({ user_id: userId, broker, account_ref: accountRef }).maybeSingle(),
+        db.from("user_subscriptions")
+          .select("id,service_code,status,starts_at,ends_at")
+          .eq("user_id", userId).eq("service_code", "REAL_TRADING").maybeSingle(),
+        db.from("broker_connections")
+          .select("provider,external_account_id,account_mode,connection_status,verified_at,last_verified_at,account_currency,capabilities")
+          .eq("user_id", userId).eq("provider", broker)
+          .eq("external_account_id", accountRef).eq("account_mode", "REAL").maybeSingle()
+      ]);
+      if (authorizationError || subscriptionError || connectionError) {
+        return res.status(503).json({ error: "Could not verify current REAL authorization prerequisites." });
+      }
+      const now = Date.now();
+      const restored = restoreRealTradingAuthorization(authorization, scope, now);
+      const active = restored.ok === true &&
+        isActiveMembership(subscription, now) &&
+        subscription.id === authorization.subscription_id &&
+        isFreshRealBrokerConnection(connection, scope, now) &&
+        connection.capabilities?.liveValuationVerified === true &&
+        (connection.account_currency === "USD" || connection.capabilities?.verifiedUsdValuation === true);
       return res.status(200).json({
         ok: true, authorized: active,
-        expiresAt: active ? data.expires_at : null,
-        note: active ? "Short-lived REAL authorization is active; each live action still requires separate confirmation and risk checks."
-          : "REAL trading is not currently authorized."
+        expiresAt: active ? authorization.expires_at : null,
+        note: active ? "Short-lived REAL account authorization is active; each live action still requires separate confirmation and risk checks."
+          : "REAL trading is not currently authorized or one of its prerequisites is no longer valid."
       });
     }
 
