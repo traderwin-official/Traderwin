@@ -1275,7 +1275,7 @@ calculateRisk();
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.error||"Could not verify the REAL account valuation.");
     const a=result.account||{};
-    realValuationStatus.textContent="Read-only REAL snapshot verified · "+a.currency+" "+Number(a.balance).toFixed(2)+" balance · "+Number(a.open_contract_count||0)+" open positions · USD valuation "+(a.usd_valuation_verified?"verified":"not verified")+". "+(result.note||"");
+    realValuationStatus.textContent="Read-only REAL options snapshot · "+a.currency+" "+Number(a.balance).toFixed(2)+" balance · "+Number(a.open_contract_count||0)+" open positions · options USD valuation "+(a.options_usd_valuation_verified?"verified":"not verified")+" · forex/CFD USD valuation not verified. "+(result.note||"");
     await loadVerifiedRealAccounts();
     realBrokerAccount.value=String(verifiedRealAccounts.findIndex(x=>x.provider===account.provider&&x.external_account_id===account.external_account_id));
     await refreshRealAuthorizationStatus();
