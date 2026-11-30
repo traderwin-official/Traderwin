@@ -195,9 +195,11 @@ Before a request can reach the gateway, the adapter requires:
 - A supported side and order type, positive broker-native volume, exact symbol,
   stop-loss and take-profit on the correct side of the entry/reference price.
 - A fresh (maximum five-second) expected quote for MARKET orders.
-- A current 15-minute account-bound REAL authorization, explicit per-order
-  confirmation, and an explicitly inactive kill switch.
-- A short-lived server-issued risk approval bound to the exact user, broker,
+- A current account-bound REAL authorization with no more than 15 minutes
+  remaining, explicit per-order confirmation, and an explicitly inactive kill
+  switch.
+- A server-issued risk approval with no more than 60 seconds remaining, bound
+  to the exact user, broker,
   account, mode, symbol, side, volume and stop-loss, including a maximum USD
   loss and a risk percentage no greater than the platform's 2% ceiling.
 - A bounded idempotency key and client order ID.
