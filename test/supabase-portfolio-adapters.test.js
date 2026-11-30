@@ -258,3 +258,29 @@ test("rejects malformed broker registry dependencies immediately", () => {
   );
 });
 
+
+test("registry-backed portfolio snapshots are normalized and rejected when identity or freshness is invalid", async () => {
+  const valid = {
+    positions: [{
+      id: "p1", userId: "u1", accountMode: "DEMO", broker: "EXNESS_MT5",
+      accountRef: "acc-1", source: "BOT", status: "OPEN",
+      profitUsd: 4.2, profitCurrency: "USD"
+    }],
+    source: "EXNESS_MT5", asOf: new Date().toISOString(), maxAgeMs: 5000
+  };
+  const make = snapshot => createSupabasePortfolioAdapters(fakeDb(), {
+    brokerRegistry: {
+      get: () => ({ broker: "EXNESS_MT5", loadSnapshot: async () => snapshot, closePosition: async () => ({ closed: false }) }),
+      list: () => ["EXNESS_MT5"]
+    }
+  });
+  const scope = { userId: "u1", accountMode: "DEMO", broker: "EXNESS_MT5", accountRef: "acc-1" };
+  assert.equal((await make(valid).loadSnapshot(scope)).positions[0].profitUsd, 4.2);
+  await assert.rejects(() => make({
+    ...valid, positions: [{ ...valid.positions[0], accountRef: "other-account" }]
+  }).loadSnapshot(scope), /snapshot rejected: UNVERIFIED_POSITION_OR_USD_VALUATION/);
+  await assert.rejects(() => make({
+    ...valid, asOf: new Date(Date.now() - 60_000).toISOString()
+  }).loadSnapshot(scope), /snapshot rejected: STALE_MARKET_DATA/);
+});
+
