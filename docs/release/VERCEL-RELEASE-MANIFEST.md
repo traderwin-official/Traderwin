@@ -99,3 +99,4 @@ No production merge or deployment has been authorized or performed for this rele
 - A malformed or inconsistent gate payload (for example `decision: NO_TRADE` with `direction: BUY`) is forced to WAIT with null levels.
 - Updated valid BUY/SELL fixtures to use the actual market-intelligence gate decision and added a regression test for contradictory gate output.
 - This remains research-only and does not authorize execution.
+- WAIT status metadata now also reports `NO_APPROVED_DIRECTION` whenever the explicit gate decision has not passed, including contradictory BUY/SELL payloads.
