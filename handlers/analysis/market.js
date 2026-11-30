@@ -11,6 +11,7 @@ import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
+import { combineMarketRiskStatus } from "../../lib/market-risk-status.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -61,8 +62,7 @@ export default async function handler(req, res) {
     const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference] = await Promise.all([
       marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise
     ]);
-    const combinedNewsStatus = newsRisk.status === "BLACKOUT" || calendarRisk.status === "BLACKOUT"
-      ? "BLACKOUT" : "UNKNOWN";
+    const combinedNewsStatus = combineMarketRiskStatus(newsRisk.status, calendarRisk.status);
     const candidate = analyseStrategy(market.candles, strategy, {
       trendCandles: trendMarket?.candles || market.candles,
       trendTimeframe: higherTimeframe || timeframe,
