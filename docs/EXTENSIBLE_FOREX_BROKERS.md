@@ -145,3 +145,35 @@ hardcoded in the repository.
 - Unknown/unprovisioned adapters return a conflict; malformed bridge responses fail closed. A successful discovery is not connection verification and does not enable trading or mutate broker connection records.
 - Added unit tests for request normalization, unsupported fields, cross-broker/mode responses, duplicate accounts and malformed metadata, plus consolidated router coverage.
 - The endpoint can discover accounts only after a matching MT4/MT5 bridge has actually been configured in server environment. API/FIX adapter codes remain unavailable until a dedicated adapter is registered.
+
+
+## Common official API and FIX gateway transport
+
+The unified server registry now supports explicitly configured API and FIX
+gateways in addition to MT4/MT5 terminal bridges. Configure
+`BROKER_GATEWAY_CODES` as a comma-separated allowlist of normalized adapter
+codes. For each code, set `<CODE>_GATEWAY_TRANSPORT` to `API` or `FIX`,
+`<CODE>_GATEWAY_URL` to an HTTPS gateway URL, and
+`<CODE>_GATEWAY_API_TOKEN` to a server-only token. Optional close/read flags
+are false unless explicitly enabled. Invalid or incomplete configuration
+fails closed; duplicate codes across transports are rejected.
+
+The gateway is a server-side control plane for the broker's native API or FIX
+session. It is responsible for native OAuth/signature handling, FIX session
+management, broker permission checks, member-to-account enrollment, order
+routing, idempotency and broker reconciliation. The browser never receives
+gateway tokens or native broker credentials. Account discovery uses
+`POST /v1/accounts` with the authenticated Supabase user UUID and DEMO/REAL
+mode in the request body. Portfolio snapshots use
+`GET /v1/accounts/{accountRef}/portfolio`; close requests use an
+idempotent `POST /v1/accounts/{accountRef}/positions/{positionId}/close`.
+
+The shared adapter validates exact broker/account scope, fresh portfolio
+timestamps, per-position member/mode/account identity and verified USD P&L.
+DEMO and REAL remain separate. API/FIX close permissions default off, and
+REAL reads/closes require separately configured server gates and an
+account-bound authorization. Registering a gateway does not mean a broker is
+connected or verified. The gateway must still pass broker-specific DEMO
+account discovery, symbol/contract mapping, quote/heartbeat freshness, order
+placement/fill/cancel/close, reconnect and reconciliation tests before any
+DEMO close permission is enabled. REAL execution remains independently gated.
