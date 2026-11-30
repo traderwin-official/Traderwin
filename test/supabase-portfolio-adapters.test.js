@@ -75,25 +75,47 @@ test("state save calls atomic v2 RPC with per-position peak state", async () => 
   assert.deepEqual(db.calls.rpc[0].args.p_position_peak_state, positionPeakState);
 });
 
-test("REAL authorization requires the platform release switch and all server-side approval timestamps", async () => {
+test("REAL portfolio authorization uses the exact active 15-minute account-bound authorization row", async () => {
   const realScope = { ...scope, accountMode: "REAL" };
+  const now = Date.now();
+  const stamp = new Date(now - 1000).toISOString();
+  const record = {
+    status: "ACTIVE", user_id: realScope.userId, broker: realScope.broker,
+    account_ref: realScope.accountRef, user_confirmed_at: stamp,
+    connection_verified_at: stamp, authorized_at: stamp,
+    expires_at: new Date(now + 14 * 60 * 1000).toISOString(),
+    subscription_id: "sub-1"
+  };
   const previous = process.env.REAL_EXECUTION_ENABLED;
   try {
     delete process.env.REAL_EXECUTION_ENABLED;
-    const complete = createSupabasePortfolioAdapters(fakeDb({ rows: { real_execution_authorizations: {
-      status: "AUTHORIZED", authorized_at: "2026-11-12T10:00:00Z",
-      broker_verified_at: "2026-11-12T10:00:00Z", risk_acknowledged_at: "2026-11-12T10:00:00Z"
-    } } }));
+    const complete = createSupabasePortfolioAdapters(fakeDb({
+      rows: { real_trading_authorizations: record }
+    }));
     assert.equal(await complete.isRealExecutionAuthorized(realScope), false);
 
     process.env.REAL_EXECUTION_ENABLED = "true";
     assert.equal(await complete.isRealExecutionAuthorized(realScope), true);
 
-    const incomplete = createSupabasePortfolioAdapters(fakeDb({ rows: { real_execution_authorizations: {
-      status: "AUTHORIZED", authorized_at: "2026-11-12T10:00:00Z",
-      broker_verified_at: null, risk_acknowledged_at: "2026-11-12T10:00:00Z"
-    } } }));
-    assert.equal(await incomplete.isRealExecutionAuthorized(realScope), false);
+    const expired = createSupabasePortfolioAdapters(fakeDb({
+      rows: { real_trading_authorizations: {
+        ...record, expires_at: new Date(now - 1).toISOString()
+      } }
+    }));
+    assert.equal(await expired.isRealExecutionAuthorized(realScope), false);
+
+    const wrongAccount = createSupabasePortfolioAdapters(fakeDb({
+      rows: { real_trading_authorizations: { ...record, account_ref: "other-account" } }
+    }));
+    assert.equal(await wrongAccount.isRealExecutionAuthorized(realScope), false);
+
+    const legacyOnly = createSupabasePortfolioAdapters(fakeDb({
+      rows: { real_execution_authorizations: {
+        status: "AUTHORIZED", authorized_at: stamp,
+        broker_verified_at: stamp, risk_acknowledged_at: stamp
+      } }
+    }));
+    assert.equal(await legacyOnly.isRealExecutionAuthorized(realScope), false);
   } finally {
     if (previous === undefined) delete process.env.REAL_EXECUTION_ENABLED;
     else process.env.REAL_EXECUTION_ENABLED = previous;
