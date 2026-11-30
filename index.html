@@ -155,7 +155,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <canvas class="dashboard-neural-canvas" aria-hidden="true"></canvas>
   <div class="dashboard-head">
    <h2>Young Tiger <span>Trading Dashboard</span></h2>
-   <span class="dashboard-mode">DEMO PRACTICE · REAL LOCKED</span>
+   <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap"><label for="accountModeSwitcher" class="muted">Trading environment</label><select id="accountModeSwitcher" aria-label="Select trading environment" style="background:#0a1220;border:1px solid #52627a;color:#fff;padding:9px 12px;border-radius:8px"><option value="DEMO">DEMO · Paper trading</option><option value="REAL">REAL · Broker account</option></select><span class="dashboard-mode" id="dashboardModeBadge">DEMO · VIRTUAL FUNDS</span></div>
   </div>
   <div class="dashboard-actions">
    <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open the virtual trading terminal</small></a>
@@ -171,7 +171,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <a class="dashboard-action" href="#derivCard"><span class="dashboard-icon">🔗</span><strong>Broker Connections</strong><small>Manage supported account links</small></a>
    <a class="dashboard-action" href="/onboarding.html"><span class="dashboard-icon">🛡️</span><strong>Account &amp; Risk</strong><small>Review account mode and risk limits</small></a>
   </div>
-  <p class="dashboard-foot">Your key trading tools are gathered here. DEMO uses virtual funds; live broker execution remains locked and requires separate approval.</p>
+  <p class="dashboard-foot" id="dashboardModeFoot">DEMO is a separate virtual environment. REAL uses only a verified broker account and never falls back to paper trading.</p>
  </div>
 </section>
 
@@ -252,6 +252,21 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  </div>
 </section>
 
+<section id="realTradingWorkspace" hidden>
+ <h2 class="section-title">REAL <span>Trading Workspace</span></h2>
+ <div class="card">
+  <div class="dashboard-head"><h3>Live broker environment</h3><span class="dashboard-mode" style="background:#3b1d25;color:#ff9ca5;border-color:#8e3b49">REAL MONEY · NO PAPER FALLBACK</span></div>
+  <p class="muted">You selected REAL. This workspace never uses the DEMO virtual balance, paper ledger, simulated entries or simulated profit/loss. Account balance, positions and execution must come from your verified broker.</p>
+  <p class="notice" id="realWorkspaceStatus" role="status" aria-live="polite">Checking your verified REAL broker connection and live-trading readiness…</p>
+  <div class="grid">
+   <div class="card"><h4>Broker account</h4><p class="muted">Select and verify the actual REAL account you intend to trade.</p><a href="#derivCard" class="gold">Connect / verify broker →</a></div>
+   <div class="card"><h4>Live account &amp; authorization</h4><p class="muted">Review broker-sourced account valuation and the separate live authorization gate.</p><a href="#realAuthorizationPanel" class="gold">Open REAL authorization →</a></div>
+   <div class="card"><h4>REAL strategy profile</h4><p class="muted">Your REAL strategy and risk preferences are stored separately from DEMO settings.</p><a href="#dualModeProfiles" class="gold">Configure REAL profile →</a></div>
+  </div>
+  <p class="muted">A REAL login or mode selection is not proof that a live order route is provisioned. Forex/CFD order placement is not yet enabled for this account unless the selected broker's live execution adapter has passed server-side verification and release checks. Until then, the platform blocks orders rather than simulating them.</p>
+ </div>
+</section>
+
 <section id="smart-analyst">
  <h2 class="section-title">Smart Strategy <span>Analyst</span></h2>
  <div class="card">
@@ -289,7 +304,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <p class="notice" style="margin-top:14px">A saved strategy preference is not proof that a strategy is currently running. Check the DEMO worker status and strategy-specific controls before relying on automation. REAL execution remains separately locked.</p>
  </div>
 
- <div class="card" id="demoSimulator" style="margin-top:15px">
+ <div class="card" id="demoSimulator" data-account-mode="DEMO" style="margin-top:15px">
   <h3>Website DEMO Trading</h3>
   <p class="muted">Practise directly on Young Tiger Forex Platform. The chart uses verified live Deriv market data where available; your DEMO balance, entries and profit/loss are virtual. Choose an approved instrument, set your stop-loss and three take-profit levels with allocations for your manual DEMO setup, then open or close positions here. No external bot, broker order or real money is involved. DEMO trading is free.</p>
   <p class="status" id="demoSessionStatus">Session: Not started</p>
@@ -617,7 +632,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  <p class="muted">Renewal is manual by default. Automatic renewal will only be enabled after explicit consent and a supported recurring-payment arrangement are configured. M-Pesa checkout also requires verified merchant credentials.</p>
    <p class="status" id="realSubscriptionStatus">Checking your REAL subscription status...</p>
   <div class="card" id="realAuthorizationPanel" style="margin-top:14px">
-   <h3>REAL account authorization</h3>
+   <h3 id="realAuthorizationPanel">REAL account authorization</h3>
    <p class="muted">Select a broker account already verified by Young Tiger FX. Authorization lasts 15 minutes and does not itself place an order. Each live order still needs separate confirmation and risk checks.</p>
    <label for="realBrokerAccount">Verified REAL broker account</label>
    <select id="realBrokerAccount"><option value="">Loading verified REAL accounts...</option></select>
@@ -1042,6 +1057,68 @@ calculateRisk();
 
   selectedAccountMode=profile.account_mode;
   document.getElementById("botAccountMode").value=selectedAccountMode;
+  const modeSwitcher=document.getElementById("accountModeSwitcher");
+  const modeBadge=document.getElementById("dashboardModeBadge");
+  const modeFoot=document.getElementById("dashboardModeFoot");
+  const realWorkspace=document.getElementById("realTradingWorkspace");
+  const realWorkspaceStatus=document.getElementById("realWorkspaceStatus");
+  const demoTerminal=document.getElementById("demoSimulator");
+  const tradeNav=[...document.querySelectorAll('nav a[href="#demoSimulator"]')];
+  const tradeShortcut=document.querySelector('.dashboard-action[href="#demoSimulator"]');
+  const sandboxShortcut=document.querySelector('.dashboard-action[href="/demo-sandbox.html"]');
+  function applyTradingEnvironment(mode){
+   selectedAccountMode=mode;
+   document.body.dataset.accountMode=mode;
+   modeSwitcher.value=mode;
+   document.getElementById("botAccountMode").value=mode;
+   const isReal=mode==="REAL";
+   demoTerminal.hidden=isReal;
+   realWorkspace.hidden=!isReal;
+   modeBadge.textContent=isReal?"REAL · LIVE BROKER ONLY":"DEMO · VIRTUAL FUNDS";
+   modeFoot.textContent=isReal
+    ?"REAL mode uses broker-owned funds and positions only. If a verified live execution route is unavailable, trading is blocked; no paper fallback is allowed."
+    :"DEMO mode uses virtual funds and simulated paper positions. It cannot send orders to a live broker.";
+   tradeNav.forEach(a=>{a.textContent=isReal?"Trade REAL":"Trade DEMO";a.href=isReal?"#realTradingWorkspace":"#demoSimulator";});
+   if(tradeShortcut){tradeShortcut.href=isReal?"#realTradingWorkspace":"#demoSimulator";tradeShortcut.querySelector("strong").textContent=isReal?"Trade REAL":"Trade DEMO";tradeShortcut.querySelector("small").textContent=isReal?"Open the live broker workspace":"Open the virtual trading terminal";}
+   if(sandboxShortcut)sandboxShortcut.hidden=isReal;
+   if(isReal)realWorkspaceStatus.textContent="REAL selected. Paper trading is disabled on this page. Verify your broker account and subscription below. Live forex/CFD orders remain blocked unless the broker execution adapter is fully provisioned and approved.";
+  }
+  applyTradingEnvironment(selectedAccountMode);
+  modeSwitcher.addEventListener("change",async()=>{
+   const next=modeSwitcher.value;
+   if(next===selectedAccountMode)return;
+   if(next==="REAL"&&!window.confirm("Switch this account to REAL mode? The DEMO paper terminal will be hidden. REAL mode is for actual broker funds; losses are real. Switching mode does not by itself authorize or place a trade.")){
+    modeSwitcher.value=selectedAccountMode;return;
+   }
+   modeSwitcher.disabled=true;
+   try{
+    const {data:sessionState,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!sessionState.session)throw new Error("Sign in again before changing your trading environment.");
+    const response=await fetch("/api/account/preferences",{
+     method:"POST",credentials:"same-origin",cache:"no-store",
+     headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionState.session.access_token},
+     body:JSON.stringify({
+      accountMode:next,
+      maxRiskPerTradePct:next==="REAL"?Math.max(0.1,Math.min(2,Number(profile.max_risk_per_trade_pct)||0.5)):Math.max(0.1,Math.min(2,Number(profile.max_risk_per_trade_pct)||0.25)),
+      maxDailyLossPct:next==="REAL"?Math.max(0.5,Math.min(10,Number(profile.max_daily_loss_pct)||2)):Math.max(0.5,Math.min(10,Number(profile.max_daily_loss_pct)||1)),
+      acknowledgeRealRisk:next==="REAL"
+     })
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Could not save the selected trading environment.");
+    applyTradingEnvironment(next);
+    const safety=document.getElementById("botModeSafetyNotice");
+    if(safety)safety.textContent=next==="REAL"
+     ?"REAL MODE SELECTED. Only verified broker balances, quotes, orders and positions may be used. Paper trading is hidden and blocked. Live orders remain unavailable until the broker execution route and authorization gates pass."
+     :"DEMO MODE SELECTED. Website trading uses virtual funds and the DEMO paper ledger only.";
+    const accountLink=document.querySelector('a[aria-label="Open account mode and risk settings"]');
+    if(accountLink)accountLink.textContent=(data.session.user.email||"My Account")+" · "+selectedAccountMode+" · Account & Risk";
+   }catch(error){
+    modeSwitcher.value=selectedAccountMode;
+    alert(error.message||"Could not change trading environment.");
+   }finally{modeSwitcher.disabled=false;}
+  });
+
   document.getElementById("botModeSafetyNotice").textContent=
    selectedAccountMode==="REAL"
     ? "REAL MODE SELECTED. Live trading remains LOCKED; no broker orders can be placed from this setting. Broker verification, explicit live authorization and risk controls are still required."
