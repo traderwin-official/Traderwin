@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMt4BridgeAdapter } from "../lib/mt4-bridge-adapter.js";
 import { createMt5BridgeAdapter } from "../lib/mt5-bridge-adapter.js";
+import { createBrokerGatewayAdapter } from "../lib/broker-gateway-adapter.js";
 
 const now = 1_000_000;
 const mt4Scope = { userId: "user-1", broker: "FXPRO_MT4", accountRef: "demo-42", accountMode: "DEMO" };
@@ -75,4 +76,35 @@ test("MT4 and MT5 reject cross-account or stale prop-firm telemetry without brea
       ...payload, propFirmRisk: { ...risk(scope), asOf: new Date(now - 5000).toISOString() }
     }).loadSnapshot(scope), /prop-firm risk telemetry rejected/);
   }
+});
+
+test("API/FIX gateway snapshots validate the same prop-firm telemetry contract", async () => {
+  const scope = {
+    userId: "user-1", broker: "BROKER_API",
+    accountRef: "funded-api-1", accountMode: "DEMO"
+  };
+  const portfolio = {
+    source: "BROKER_GATEWAY", asOf: new Date(now).toISOString(),
+    maxAgeMs: 3000, positions: [], propFirmRisk: risk(scope)
+  };
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API",
+    baseUrl: "https://gateway.example.test",
+    apiToken: "server-side-gateway-token-long-enough",
+    now: () => now,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => portfolio })
+  });
+  assert.equal((await adapter.loadSnapshot(scope)).propFirmRisk.userId, "user-1");
+
+  const invalid = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API",
+    baseUrl: "https://gateway.example.test",
+    apiToken: "server-side-gateway-token-long-enough",
+    now: () => now,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
+      ...portfolio,
+      propFirmRisk: risk({ ...scope, userId: "someone-else" })
+    }) })
+  });
+  await assert.rejects(() => invalid.loadSnapshot(scope), /prop-firm risk telemetry rejected/);
 });
