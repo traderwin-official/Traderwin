@@ -116,3 +116,34 @@ test("REAL authorization is blocked until live USD valuation has been verified",
   });
   assert.equal(nonUsd.reason, "REAL_ACCOUNT_USD_VALUATION_REQUIRED");
 });
+
+
+test("persisted authorization status requires current subscription, fresh broker connection and verified USD valuation", () => {
+  const created = createRealTradingAuthorization({
+    profile, subscription, connection, scope, userConfirmed: true, featureEnabled: true, now
+  }).authorization;
+  const record = {
+    status: "ACTIVE", user_id: scope.userId, broker: scope.broker,
+    account_ref: scope.accountRef, user_confirmed_at: created.authorizedAt,
+    connection_verified_at: created.connectionVerifiedAt,
+    authorized_at: created.authorizedAt, expires_at: created.expiresAt,
+    subscription_id: created.subscriptionId
+  };
+  const args = { record, subscription, connection, scope, now };
+  assert.equal(isCurrentRealTradingAuthorization(args), true);
+  assert.equal(isCurrentRealTradingAuthorization({
+    ...args, subscription: { ...subscription, status: "CANCELLED" }
+  }), false);
+  assert.equal(isCurrentRealTradingAuthorization({
+    ...args, subscription: { ...subscription, id: "different-subscription" }
+  }), false);
+  assert.equal(isCurrentRealTradingAuthorization({
+    ...args, connection: { ...connection, last_verified_at: new Date(now - 86_400_001).toISOString() }
+  }), false);
+  assert.equal(isCurrentRealTradingAuthorization({
+    ...args, connection: { ...connection, capabilities: { liveValuationVerified: false } }
+  }), false);
+  assert.equal(isCurrentRealTradingAuthorization({
+    ...args, record: { ...record, status: "REVOKED" }
+  }), false);
+});
