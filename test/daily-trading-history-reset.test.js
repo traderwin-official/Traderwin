@@ -13,40 +13,29 @@ test("Nairobi daily boundary is midnight EAT, including the UTC date rollover", 
   assert.equal(atMidnight.timeZone, "Africa/Nairobi");
 });
 
-test("DEMO history endpoint returns only trades opened or closed in the current Nairobi day", async () => {
+test("history endpoint starts a new daily view but retains all open positions", async () => {
   const route = await readFile(new URL("../handlers/bots/demo/history.js", import.meta.url), "utf8");
   assert.match(route, /getNairobiDayWindow/);
-  assert.match(route, /gte\("created_at",day\.startIso\)/);
-  assert.match(route, /opened_at\.gte\.\$\{day\.startIso\},closed_at\.gte\.\$\{day\.startIso\}/);
-  assert.match(route, /dayStart:day\.startIso/);
-  assert.doesNotMatch(route, /\.delete\(/);
+  assert.match(route, /status\.eq\.OPEN,opened_at\.gte\.\$\{day\.startIso\},closed_at\.gte\.\$\{day\.startIso\}/);
+  assert.match(route, /historyScope:"CURRENT_NAIROBI_DAY_WITH_ACTIVE_POSITIONS"/);
+  assert.match(route, /dailyRealizedPnl/);
+  assert.doesNotMatch(route, /\.delete\(|\.update\(/);
 });
 
-test("daily pending DEMO reset expires only old pending batches and never deletes ledger rows", async () => {
-  const migration = await readFile(new URL("../supabase/migrations/202611300004_daily_demo_history_rollover.sql", import.meta.url), "utf8");
-  assert.match(migration, /Africa\/Nairobi/);
-  assert.match(migration, /status='EXPIRED'/);
-  assert.match(migration, /terminal_reason='DAILY_RESET'/);
-  assert.match(migration, /created_at < v_day_start/);
-  assert.match(migration, /status='PENDING'/);
-  assert.match(migration, /grant execute .*service_role/s);
-  assert.doesNotMatch(migration, /delete from public\.demo_paper_trades/i);
-  assert.doesNotMatch(migration, /update public\.demo_paper_trades/i);
-});
-
-test("pending DEMO setup list and worker enforce the daily expiry before showing or activating old setups", async () => {
-  const route = await readFile(new URL("../handlers/bots/demo/pending-batches.js", import.meta.url), "utf8");
+test("daily history reset never expires, cancels, closes or deletes pending/live trades", async () => {
+  const pendingRoute = await readFile(new URL("../handlers/bots/demo/pending-batches.js", import.meta.url), "utf8");
   const worker = await readFile(new URL("../handlers/cron/demo-auto-worker.js", import.meta.url), "utf8");
-  assert.match(route, /expire_previous_day_demo_manual_entry_batches/);
-  assert.match(route, /gte\("created_at",day\.startIso\)/);
-  assert.match(worker, /expire_previous_day_demo_manual_entry_batches/);
-  assert.match(worker, /DAILY_RESET/);
+  assert.match(pendingRoute, /\.eq\("status","PENDING"\)/);
+  assert.doesNotMatch(pendingRoute, /expire_previous_day_demo_manual_entry_batches/);
+  assert.doesNotMatch(worker, /expire_previous_day_demo_manual_entry_batches/);
+  assert.doesNotMatch(worker, /DAILY_RESET/);
 });
 
-test("dashboard explains the midnight history reset without claiming records or balances are deleted", async () => {
+test("dashboard explains the midnight history-only reset and preserves pending/live positions", async () => {
   const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(page, /Today's DEMO history/);
+  assert.match(page, /Today&#39;s DEMO Trade History/);
   assert.match(page, /00:00 EAT/);
-  assert.match(page, /underlying audit records are retained/);
-  assert.match(page, /open positions remain open/);
+  assert.match(page, /history display resets/);
+  assert.match(page, /pending entries and open\/live positions remain active/);
+  assert.match(page, /not cancelled, closed, or deleted/);
 });
