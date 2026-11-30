@@ -26,6 +26,18 @@ const connection = {
   account_currency: "USD", capabilities: { liveValuationVerified: true }
 };
 
+test("REAL authorization rejects oversized account references and future risk acknowledgements", () => {
+  assert.equal(createRealTradingAuthorization({
+    profile, subscription, connection,
+    scope: { ...scope, accountRef: "x".repeat(161) },
+    userConfirmed: true, featureEnabled: true, now
+  }).reason, "INVALID_REAL_ACCOUNT_SCOPE");
+  assert.equal(createRealTradingAuthorization({
+    profile: { ...profile, real_risk_acknowledged_at: new Date(now + 1).toISOString() },
+    subscription, connection, scope, userConfirmed: true, featureEnabled: true, now
+  }).reason, "REAL_ACCOUNT_NOT_RELEASED_OR_RISK_NOT_ACKNOWLEDGED");
+});
+
 test("REAL authorization requires the server release gate and explicit confirmation", () => {
   assert.equal(createRealTradingAuthorization({
     profile, subscription, connection, scope, userConfirmed: true, now
