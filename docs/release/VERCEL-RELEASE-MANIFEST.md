@@ -32,6 +32,13 @@
 - AI commentary remains explanatory only; it cannot change direction, confidence, levels, risk, or execution authorization.
 - Research output never authorizes orders.
 
+### Analyst evidence-adapter readiness (open functional blocker)
+- The runtime analyst handler currently submits the Deriv technical candidate to the confluence gate without additional attested directional evidence.
+- The gate intentionally requires multiple categories and independent provider sources; MTF candles from the same Deriv feed, calendar status, news-risk status and the XAUUSD discrepancy reference must not be relabelled as independent directional signals.
+- Consequently, the current live analyst route is expected to return WAIT until genuine server-side, timestamped and instrument-matched evidence adapters for the required price-action/liquidity and independent corroboration categories are integrated.
+- Do not weaken minimum source/category thresholds or synthesize directional signals merely to produce BUY/SELL output. Add adapters only with verifiable provenance, freshness, symbol mapping and tests.
+- Release verification must explicitly confirm that missing/unavailable adapters continue to force WAIT and that valid independent evidence can pass only when every gate condition is satisfied.
+
 ### Strategy and market structure
 - Liquidity-sweep continuation pattern can qualify after directional displacement without requiring an additional consolidation/retest, subject to the existing trend/structure conditions.
 - Recent range extremes can provide clearly labelled developing support/resistance when confirmed pivot clusters are absent.
