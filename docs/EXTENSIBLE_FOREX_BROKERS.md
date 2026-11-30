@@ -245,3 +245,16 @@ for live order opening. The platform must not claim the REAL account is ready
 for trading until account verification, contract metadata, broker-side
 valuation, server risk sizing, emergency stop, order lifecycle and reconciliation
 are all integrated and tested for that broker.
+
+
+### Idempotent close response identity
+
+For every close request, the gateway receives the exact expected position ID,
+account mode, position source and clientCloseId (the same value as the HTTP
+idempotency key). It must echo accepted=true, the same account mode, position
+ID and client close ID, plus a recognized status (CLOSED, PENDING or REJECTED).
+A response is considered closed only when both closed=true and status=CLOSED
+are returned. Any missing or mismatched identity, or contradictory status, is
+treated as ambiguous and requires a fresh broker-state reconciliation before
+retrying; the platform must not infer success or issue a new close with a
+different idempotency key.
