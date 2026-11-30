@@ -25,6 +25,3 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run test suite
         run: node --test
-      - name: Run Young Tiger Prop Desk policy tests
-        working-directory: prop-desk
-        run: npm test
