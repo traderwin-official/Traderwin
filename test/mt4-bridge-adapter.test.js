@@ -31,6 +31,10 @@ test("fails closed for wrong broker, stale data and unverified valuation",async(
  await assert.rejects(()=>makeAdapter({...payload,asOf:new Date(990000).toISOString()}).loadSnapshot(scope),/STALE_MT4_QUOTES/);
  await assert.rejects(()=>makeAdapter({...payload,positions:[{...payload.positions[0],valuationStatus:"UNKNOWN"}]}).loadSnapshot(scope),/UNVERIFIED_MT4_POSITION/);
 });
+test("rejects duplicate MT4 position tickets rather than double-counting exposure",async()=>{
+ const duplicate={...payload,positions:[payload.positions[0],{...payload.positions[0]}]};
+ await assert.rejects(()=>makeAdapter(duplicate).loadSnapshot(scope),/UNVERIFIED_MT4_POSITION/);
+});
 test("MT4 DEMO close requires opt-in and sends scoped idempotent request",async()=>{
  let captured;
  const pos={accountMode:"DEMO",broker:"FXPRO_MT4",accountRef:"demo-42",brokerPositionId:"5678",source:"BOT"};
