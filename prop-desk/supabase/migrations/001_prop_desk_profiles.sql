@@ -52,5 +52,5 @@ create policy "members update own unverified prop desk accounts" on public.prop_
 create policy "members delete own unverified prop desk accounts" on public.prop_desk_accounts for delete using (auth.uid()=user_id and connection_state in ('NOT_CONNECTED','REQUESTED','REJECTED'));
 create policy "members read own prop desk rules" on public.prop_desk_rule_profiles for select using (auth.uid()=user_id);
 create policy "members create own prop desk rules" on public.prop_desk_rule_profiles for insert with check (auth.uid()=user_id and verified_at is null and verified_by is null and exists (select 1 from public.prop_desk_accounts a where a.id=account_id and a.user_id=auth.uid()));
-create policy "members update own unverified prop desk rules" on public.prop_desk_rule_profiles for update using (auth.uid()=user_id and verified_at is null) with check (auth.uid()=user_id and verified_at is null);
+create policy "members update own unverified prop desk rules" on public.prop_desk_rule_profiles for update using (auth.uid()=user_id and verified_at is null) with check (auth.uid()=user_id and verified_at is null and verified_by is null);
 create policy "members delete own unverified prop desk rules" on public.prop_desk_rule_profiles for delete using (auth.uid()=user_id and verified_at is null);
