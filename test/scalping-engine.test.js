@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyseScalping, detectSweepContinuation, directionalEfficiencyRatio, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
+import {analyseScalping, detectSweepContinuation, directionalEfficiencyRatio, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext, scalpingSignalQualityScore} from "../lib/scalping-engine.js";
 const now=Date.now();
 function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
@@ -13,6 +13,14 @@ function candles({trend="up",count=60}={}){
 function tick(side="BUY",price=2008){
  return {source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote:price,bid:price-.05,ask:price+.05,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
 }
+test("scalping batch quality score rewards confluence, not RSI extremes",()=>{
+ const base={direction:"BUY",directionalEfficiency:0.25,spread:0.1,atr:1,riskReward:1.5,sweepContinuation:null,higherTimeframes:null};
+ assert.equal(scalpingSignalQualityScore(base),65);
+ assert.equal(scalpingSignalQualityScore({...base,directionalEfficiency:0.65}),72);
+ assert.equal(scalpingSignalQualityScore({...base,sweepContinuation:{direction:"BUY"},higherTimeframes:{M15:{direction:"BUY"},H1:{direction:"BUY"},H4:{direction:"BUY"}},directionalEfficiency:0.65,spread:0.04,riskReward:2.5}),90);
+ assert.equal(scalpingSignalQualityScore({...base,direction:"SELL",sweepContinuation:{direction:"BUY"}}),65);
+});
+
 test("scalping engine blocks stale ticks",()=>{
  const t=tick();t.receivedAt=new Date(now-5000).toISOString();
  assert.equal(analyseScalping({instrument:"XAUUSD",candles:candles(),tick:t,now}).reason,"TICK_STALE");
