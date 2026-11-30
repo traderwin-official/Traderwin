@@ -172,7 +172,8 @@ The shared adapter validates exact broker/account scope, fresh portfolio
 timestamps, per-position member/mode/account identity and verified USD P&L.
 DEMO and REAL remain separate. API/FIX close permissions default off, and
 REAL reads/closes require separately configured server gates and an
-account-bound authorization. Registering a gateway does not mean a broker is
+account-bound authorization; REAL close additionally requires fresh per-action
+confirmation and an inactive kill switch. Registering a gateway does not mean a broker is
 connected or verified. The gateway must still pass broker-specific DEMO
 account discovery, symbol/contract mapping, quote/heartbeat freshness, order
 placement/fill/cancel/close, reconnect and reconciliation tests before any
