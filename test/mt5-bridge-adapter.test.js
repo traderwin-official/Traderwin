@@ -60,6 +60,8 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.positions[0].profitUsd, 25.5);
   assert.equal(snapshot.positions[0].broker, "MT5");
   assert.equal(snapshot.maxAgeMs, 3000);
+  await assert.rejects(() => adapter.loadSnapshot({ ...scope, userId: "" }), /valid user, account reference/);
+  await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountRef: "" }), /valid user, account reference/);
 });
 
 test("blocks mismatched account identity and unverified conversion", async () => {
