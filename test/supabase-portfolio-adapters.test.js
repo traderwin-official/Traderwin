@@ -223,7 +223,7 @@ test("REAL portfolio snapshots receive only a freshly revalidated persisted auth
     },
     async closePosition() { throw new Error("REAL monitor must not close through this read path."); }
   };
-  const registry = { get: code => code === "EXNESS_MT5" ? brokerAdapter : null };
+  const registry = { get: code => code === "EXNESS_MT5" ? brokerAdapter : null, list: () => ["EXNESS_MT5"] };
   const adapter = createSupabasePortfolioAdapters(fakeDb({ rows }), { brokerRegistry: registry, now: () => now });
   await adapter.loadSnapshot(realScope);
   assert.equal(receivedAuthorization?.enabled, true);
