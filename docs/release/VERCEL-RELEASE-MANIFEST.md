@@ -83,3 +83,11 @@ The current PR branch also contains the earlier broker, DEMO-history, scalping, 
 ## Deployment record
 
 No production merge or deployment has been authorized or performed for this release candidate. Update this section only with the exact approved commit SHA, deployment URL, migration result, smoke-test result, and rollback reference after an approved release.
+
+## Analyst price-ladder direction validation — 2026-11-30
+
+- Hardened the consolidated recommendation contract: a BUY requires positive, strictly ordered levels (SL < Entry < TP1 < TP2 < TP3); a SELL requires TP3 < TP2 < TP1 < Entry < SL.
+- A direction-matched but inverted or out-of-order price ladder now produces WAIT with all levels withheld, even if every supplied price is positive.
+- Added regression coverage for invalid BUY stop placement, invalid SELL target ordering and a valid SELL ladder.
+- This is research-output validation only. It does not authorize order execution or change broker permissions.
+- Fresh GitHub Actions verification is pending for this commit. Vercel preview remains constrained by the linked project's build-rate limit; no merge or production deployment is authorized.
