@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";import {validateRuleProfile,checkPlannedTrade,simulatePlannedTrade} from "../lib/rules.js";
-const p={accountMode:"DEMO",dailyLoss:5,overallLoss:10,riskPerTrade:1,totalRisk:3,maxPositions:4,dailyBasis:"START_OF_DAY_EQUITY",overallBasis:"INITIAL_BALANCE",allowEA:true,allowScalping:false,allowNews:false,allowWeekend:true,rulesVersion:"reviewed-terms-v1"};
+const p={accountMode:"DEMO",dailyLoss:5,overallLoss:10,riskPerTrade:1,totalRisk:3,maxPositions:4,dailyBasis:"START_OF_DAY_EQUITY",overallBasis:"INITIAL_BALANCE",allowEA:true,allowScalping:false,allowNews:false,allowWeekend:true,rulesVersion:"reviewed-terms-v1",rulesSource:"https://firm.example/terms"};
 const s={accountMode:"DEMO",dailyDrawdown:1,overallDrawdown:2,openRisk:.5,openPositions:1};
 const trusted={...s,snapshotVerified:true,snapshotSource:"BROKER_READONLY"};
 const t={risk:.5,strategy:"STANDARD",usesEA:true,news:false,weekend:false};
