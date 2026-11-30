@@ -92,3 +92,10 @@ No production merge or deployment has been authorized or performed for this rele
 - This is research-output validation only. It does not authorize order execution or change broker permissions.
 - Fresh GitHub Actions verification is pending for this commit. Vercel preview remains constrained by the linked project's build-rate limit; no merge or production deployment is authorized.
 - Added a response-shape regression test proving the API returns the consolidated recommendation at the top level and the dashboard reads that same envelope while rendering the final decision.
+
+## Analyst gate-decision defense in depth — 2026-11-30
+
+- Consolidated recommendations now require the explicit gate decision `SIGNAL_READY_FOR_RISK_GATE` in addition to matching BUY/SELL direction, complete positive levels and correctly ordered stop/targets.
+- A malformed or inconsistent gate payload (for example `decision: NO_TRADE` with `direction: BUY`) is forced to WAIT with null levels.
+- Updated valid BUY/SELL fixtures to use the actual market-intelligence gate decision and added a regression test for contradictory gate output.
+- This remains research-only and does not authorize execution.
