@@ -54,3 +54,22 @@ create policy "members read own prop desk rules" on public.prop_desk_rule_profil
 create policy "members create own prop desk rules" on public.prop_desk_rule_profiles for insert with check (auth.uid()=user_id and verified_at is null and verified_by is null and exists (select 1 from public.prop_desk_accounts a where a.id=account_id and a.user_id=auth.uid()));
 create policy "members update own unverified prop desk rules" on public.prop_desk_rule_profiles for update using (auth.uid()=user_id and verified_at is null) with check (auth.uid()=user_id and verified_at is null and verified_by is null);
 create policy "members delete own unverified prop desk rules" on public.prop_desk_rule_profiles for delete using (auth.uid()=user_id and verified_at is null);
+
+create table if not exists public.prop_desk_payouts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  account_id uuid not null,
+  amount numeric(18,2) not null check (amount > 0),
+  currency text not null default 'USD' check (currency='USD'),
+  status text not null check (status in ('REQUESTED','APPROVED','PAID','REJECTED')),
+  payout_date date not null,
+  reference_note text,
+  created_at timestamptz not null default now(),
+  foreign key (account_id,user_id) references public.prop_desk_accounts(id,user_id) on delete cascade
+);
+create index if not exists prop_desk_payouts_user_idx on public.prop_desk_payouts(user_id,payout_date desc);
+alter table public.prop_desk_payouts enable row level security;
+create policy "members read own prop desk payouts" on public.prop_desk_payouts for select using (auth.uid()=user_id);
+create policy "members create own prop desk payout records" on public.prop_desk_payouts for insert with check (auth.uid()=user_id and exists (select 1 from public.prop_desk_accounts a where a.id=account_id and a.user_id=auth.uid()));
+create policy "members update own prop desk payout records" on public.prop_desk_payouts for update using (auth.uid()=user_id) with check (auth.uid()=user_id and exists (select 1 from public.prop_desk_accounts a where a.id=account_id and a.user_id=auth.uid()));
+create policy "members delete own prop desk payout records" on public.prop_desk_payouts for delete using (auth.uid()=user_id);
