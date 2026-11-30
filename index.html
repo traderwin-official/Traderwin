@@ -159,7 +159,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   </div>
   <div class="dashboard-actions">
    <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open the virtual trading terminal</small></a>
-   <a class="dashboard-action" href="/demo-sandbox.html" target="_blank" rel="noopener"><span class="dashboard-icon">🧪</span><strong>Practice Sandbox</strong><small>Standalone virtual practice · illustrative prices</small></a>
+   <a class="dashboard-action" data-environment="DEMO" href="/demo-sandbox.html" target="_blank" rel="noopener"><span class="dashboard-icon">🧪</span><strong>Practice Sandbox</strong><small>Standalone virtual practice · illustrative prices</small></a>
    <a class="dashboard-action" href="#strategyCentre"><span class="dashboard-icon">🧭</span><strong>Strategy Centre</strong><small>Explore independent trading approaches</small></a>
    <a class="dashboard-action" href="#livePositionsMonitor"><span class="dashboard-icon">🗂️</span><strong>Portfolio</strong><small>Review open positions and exposure</small></a>
    <a class="dashboard-action" href="#analysis"><span class="dashboard-icon">📈</span><strong>Market Analysis</strong><small>Charts, live prices and analysis tools</small></a>
@@ -294,24 +294,24 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <div class="dashboard-head"><h3>Young Tiger FX <span class="gold">Strategy Centre</span></h3><span class="dashboard-mode">STRATEGIES ARE OPTIONAL</span></div>
   <p class="muted">Choose how you want to trade. Young Tiger FX remains the main platform: each strategy is an independent tool, and you can keep using manual trading, portfolio controls, charts, education and other services without enabling any bot.</p>
   <div class="grid">
-   <div class="card"><h4>Manual Trading</h4><p class="muted">You choose entries and manage your own positions in the DEMO terminal. Automated strategy permissions do not apply to your manual positions unless you separately authorize a specific portfolio permission.</p><a href="#demoSimulator" class="gold">Open DEMO terminal →</a></div>
+   <div class="card" data-environment="DEMO"><h4>Manual DEMO Trading</h4><p class="muted">You choose entries and manage your own positions in the DEMO terminal. Automated strategy permissions do not apply to your manual positions unless you separately authorize a specific portfolio permission.</p><a href="#demoSimulator" class="gold">Open DEMO terminal →</a></div>
    <div class="card"><h4>Smart Multi-Confirmation</h4><p class="muted">A configurable strategy preference using EMA, RSI, ATR and breakout confirmation. Automated execution depends on a compatible, healthy and authorized DEMO worker.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
    <div class="card"><h4>Auto-select</h4><p class="muted">Compares the supported strategy choices and should wait when evidence conflicts or confirmation is insufficient. It is not a guarantee of profitable signals.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
    <div class="card"><h4>Tiger Fibonacci Psychology</h4><p class="muted">A separate strategy preference based on higher-timeframe trend, Fibonacci levels, support/resistance and liquidity context. Availability depends on worker validation.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
-   <div class="card"><h4>Quantum Scalping</h4><p class="muted">An optional fast-trading strategy module. Its current implementation is restricted to verified Deriv DEMO data and virtual paper execution. It does not replace other strategies or manual trading.</p><a href="#demoScalpingPanel" class="gold">Open scalping controls →</a></div>
+   <div class="card" data-environment="DEMO"><h4>Quantum Scalping</h4><p class="muted">An optional fast-trading strategy module. Its current implementation is restricted to verified Deriv DEMO data and virtual paper execution. It does not replace other strategies or manual trading.</p><a href="#demoScalpingPanel" class="gold">Open scalping controls →</a></div>
    <div class="card"><h4>Manual Review</h4><p class="muted">Use analysis and candidate signals for review without automatic entries. You remain responsible for deciding whether to place a manual DEMO trade.</p><a href="#smart-analyst" class="gold">Open market analyst →</a></div>
   </div>
   <p class="notice" style="margin-top:14px">A saved strategy preference is not proof that a strategy is currently running. Check the DEMO worker status and strategy-specific controls before relying on automation. REAL execution remains separately locked.</p>
  </div>
 
- <div class="card" id="demoSimulator" data-account-mode="DEMO" style="margin-top:15px">
+ <div class="card" id="demoSimulator" data-environment="DEMO" data-account-mode="DEMO" style="margin-top:15px">
   <h3>Website DEMO Trading</h3>
   <p class="muted">Practise directly on Young Tiger Forex Platform. The chart uses verified live Deriv market data where available; your DEMO balance, entries and profit/loss are virtual. Choose an approved instrument, set your stop-loss and three take-profit levels with allocations for your manual DEMO setup, then open or close positions here. No external bot, broker order or real money is involved. DEMO trading is free.</p>
   <p class="status" id="demoSessionStatus">Session: Not started</p>
   <div class="field"><label for="demoExecutionMode">How should your DEMO account trade?</label><select id="demoExecutionMode"><option value="MANUAL">Manual — I choose and manage each trade</option><option value="AUTO">Automated — bot trades my saved strategy</option></select></div>
   <p class="muted" id="demoWorkerHealth">Choose Manual or Automated DEMO. Automated mode needs saved Deriv strategy settings and a healthy scheduled worker.</p>
   <button type="button" id="refreshDemoWorkerStatus" class="secondary">Refresh DEMO status</button>
-  <div class="card" id="demoScalpingPanel" style="margin-top:14px">
+  <div class="card" id="demoScalpingPanel" data-environment="DEMO" style="margin-top:14px">
    <h4>Quantum Scalping — Optional DEMO Strategy</h4>
    <p class="muted">An optional fast M1 strategy using a continuous Deriv tick stream, M5 trend confirmation and verified bid/ask spread. It is one strategy inside Young Tiger FX, not a replacement for manual trading or other strategies. Enabling this feed only displays signals; automatic DEMO paper entries require a separate confirmation below.</p>
    <p class="status" id="demoScalpingStatus">Scalping is OFF. Start a verified Deriv DEMO session before enabling it.</p>
@@ -420,8 +420,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   </div>
  </div>
 
- <div class="card" style="margin-top:15px">
-  <h3>⚙️ Personal Trading Preferences</h3>
+ <div class="card" id="demoBotSettings" data-environment="DEMO" style="margin-top:15px">
+  <h3>⚙️ DEMO Bot Settings</h3>
   <p class="muted">Set your DEMO market, timeframe and strategy. You can trade manually on the website or let the DEMO paper bot execute your saved strategy automatically. The standalone MT5 bot is a separate product.</p>
 
   <form id="botSetupForm">
@@ -477,8 +477,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  </div>
 
  <div class="card" id="dualModeProfiles" style="margin-top:15px">
-  <h3>DEMO + REAL Bot Profiles</h3>
-  <p class="muted">Keep separate preferences for both account modes. REAL settings are saved as preferences only; live execution remains locked until broker verification, server authorization and full safety testing are complete.</p>
+  <h3>Separate DEMO + REAL Strategy Profiles</h3>
+  <p class="muted">DEMO and REAL have separate strategy and risk profiles. REAL execution uses broker-owned funds only and stays blocked until a verified broker execution route, account-bound authorization and risk approval are available.</p>
   <div class="grid">
    <div class="field"><label for="profileMode">Profile to edit</label><select id="profileMode"><option value="DEMO">DEMO profile</option><option value="REAL">REAL profile (locked)</option></select></div>
    <div class="field"><label for="profileStrategy">Strategy for this mode</label><select id="profileStrategy"><option value="MULTI_CONFIRMATION_V1">Smart Multi-Confirmation</option><option value="AUTO_SELECT_V1">Auto-select best validated strategy</option><option value="TIGER_FIBONACCI_PSYCHOLOGY_V1">Tiger Fibonacci Psychology</option><option value="MANUAL_REVIEW">Manual review only</option></select></div>
@@ -490,7 +490,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <div class="field"><label for="profileDailyLoss">Daily loss limit (%)</label><input id="profileDailyLoss" type="number" min="0.1" max="1" step="0.1" value="1"></div>
    <div class="field"><label for="profileGiveback">Profit giveback limit (%)</label><input id="profileGiveback" type="number" min="1" max="50" step="1" value="20"></div>
   </div>
-  <p class="muted" id="profileRiskHint">DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. REAL settings are preferences only; live execution remains locked.</p>
+  <p class="muted" id="profileRiskHint">DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. REAL settings are separate and are checked against live account risk limits.</p>
   <p class="muted">Profit protection default: once a trade has been profitable, the protective level follows its peak profit. A 20% giveback means the bot aims to retain 80% of the highest unrealised profit, subject to spread, slippage, gaps and broker stop rules.</p>
   <button type="button" id="saveModeProfile">Save This Mode's Settings</button>
   <p id="modeProfileMessage" class="muted" role="status" aria-live="polite"></p>
@@ -1066,6 +1066,7 @@ calculateRisk();
   const tradeNav=[...document.querySelectorAll('nav a[href="#demoSimulator"]')];
   const tradeShortcut=document.querySelector('.dashboard-action[href="#demoSimulator"]');
   const sandboxShortcut=document.querySelector('.dashboard-action[href="/demo-sandbox.html"]');
+  const environmentSections=[...document.querySelectorAll('[data-environment="DEMO"]')];
   function applyTradingEnvironment(mode){
    selectedAccountMode=mode;
    document.body.dataset.accountMode=mode;
@@ -1073,6 +1074,7 @@ calculateRisk();
    document.getElementById("botAccountMode").value=mode;
    const isReal=mode==="REAL";
    demoTerminal.hidden=isReal;
+   environmentSections.forEach(section=>{section.hidden=isReal;});
    realWorkspace.hidden=!isReal;
    modeBadge.textContent=isReal?"REAL · LIVE BROKER ONLY":"DEMO · VIRTUAL FUNDS";
    modeFoot.textContent=isReal
@@ -1081,6 +1083,11 @@ calculateRisk();
    tradeNav.forEach(a=>{a.textContent=isReal?"Trade REAL":"Trade DEMO";a.href=isReal?"#realTradingWorkspace":"#demoSimulator";});
    if(tradeShortcut){tradeShortcut.href=isReal?"#realTradingWorkspace":"#demoSimulator";tradeShortcut.querySelector("strong").textContent=isReal?"Trade REAL":"Trade DEMO";tradeShortcut.querySelector("small").textContent=isReal?"Open the live broker workspace":"Open the virtual trading terminal";}
    if(sandboxShortcut)sandboxShortcut.hidden=isReal;
+   const strategyLinks=document.querySelectorAll('#strategyCentre a[href="#demoSimulator"],#strategyCentre a[href="#botSetupForm"],#strategyCentre a[href="#demoScalpingPanel"]');
+   strategyLinks.forEach(link=>{
+    if(isReal){link.href="#dualModeProfiles";link.textContent=link.textContent.replace("DEMO terminal","REAL profile").replace("Configure strategy","Configure REAL profile").replace("Open scalping controls","Scalping is DEMO-only");}
+    else if(link.closest('[data-environment="DEMO"]')){link.href=link.textContent.includes("scalping")?"#demoScalpingPanel":link.textContent.includes("terminal")?"#demoSimulator":"#botSetupForm";}
+   });
    if(isReal)realWorkspaceStatus.textContent="REAL selected. Paper trading is disabled on this page. Verify your broker account and subscription below. Live forex/CFD orders remain blocked unless the broker execution adapter is fully provisioned and approved.";
   }
   applyTradingEnvironment(selectedAccountMode);
@@ -1687,7 +1694,7 @@ calculateRisk();
     profileDaily.value=String(Math.min(Number(profileDaily.value)||1,1));
     profileRiskHint.textContent="DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. The database enforces these limits even if a saved preference is higher.";
    }else{
-    profileRiskHint.textContent="REAL settings are preferences only. Live execution remains locked; these values cannot authorize or place broker orders.";
+    profileRiskHint.textContent="REAL risk profile: up to 2% per trade and 10% daily loss setting. The server applies stricter broker, account, margin and authorization checks before any live order.";
    }
   }
   async function loadModeProfile(){
@@ -1700,7 +1707,7 @@ calculateRisk();
     if(error)throw error;
     if(p){profileBroker.value=({"DERIV":"DERIV","Deriv":"DERIV","MT5":"MT5","MetaTrader 5":"MT5"})[p.broker]||"DERIV";profileInstrument.value=p.instrument;profileStrategy.value=p.strategy||"MULTI_CONFIRMATION_V1";profileRisk.value=p.max_risk_per_trade_pct;profileDaily.value=p.max_daily_loss_pct;profileGiveback.value=p.profit_giveback_pct;}
     applyModeRiskLimits();
-    profileMessage.textContent=profileMode.value+" preferences loaded. "+(profileMode.value==="REAL"?"Real execution remains locked.":"DEMO risk hard caps are enforced by the database.");
+    profileMessage.textContent=profileMode.value+" preferences loaded. "+(profileMode.value==="REAL"?"Live order placement remains unavailable until the broker execution adapter is provisioned and approved.":"DEMO risk hard caps are enforced by the database.");
    }catch(e){profileMessage.textContent="Mode profiles will be available after the dual-mode database migration is applied. "+e.message;}
   }
   profileMode.addEventListener("change",loadModeProfile);
@@ -1725,7 +1732,7 @@ calculateRisk();
      },{onConflict:"user_id"});
      if(botSettingsError)throw botSettingsError;
     }
-    profileMessage.textContent=profileMode.value+" profile saved with "+profileStrategy.selectedOptions[0].text+". "+(profileMode.value==="REAL"?"Live execution is still locked; this saves preferences only.":"The DEMO bot setting now uses this strategy, subject to existing safety controls.");
+    profileMessage.textContent=profileMode.value+" profile saved with "+profileStrategy.selectedOptions[0].text+". "+(profileMode.value==="REAL"?"Saved to the REAL profile only; no DEMO settings or paper ledger are changed. Live orders require a verified execution adapter.":"The DEMO bot setting now uses this strategy, subject to existing safety controls.");
    }catch(e){profileMessage.textContent="Could not save profile: "+e.message;}
    finally{button.disabled=false;}
   });
