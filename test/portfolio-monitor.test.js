@@ -148,7 +148,7 @@ test("partial broker close failures are reported per position", async () => {
   assert.deepEqual(result.retryPositionIds, ["p2"]);
 });
 
-test("REAL execution gate is checked only after a valid trailing trigger", async () => {
+test("REAL monitoring remains read-only even with account authorization until each close has explicit confirmation", async () => {
   const realScope = { ...scope, accountMode: "REAL" };
   const realPositions = positions.map(p => ({ ...p, accountMode: "REAL", profitUsd: 30 }));
   const a = adapters({
@@ -157,8 +157,9 @@ test("REAL execution gate is checked only after a valid trailing trigger", async
     isRealExecutionAuthorized: async () => true
   });
   const result = await monitorPortfolio(realScope, a, { now: 1_005_000 });
-  assert.equal(result.status, "CLOSE_REQUESTED");
-  assert.equal(a.calls.closed.length, 2);
+  assert.equal(result.status, "CLOSE_BLOCKED");
+  assert.equal(result.reason, "REAL_CLOSE_REQUIRES_PER_ACTION_CONFIRMATION");
+  assert.equal(a.calls.closed.length, 0);
 });
 
 test("broker disconnect blocks portfolio close requests before state persistence", async () => {
