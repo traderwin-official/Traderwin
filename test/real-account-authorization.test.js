@@ -44,6 +44,9 @@ test("REAL authorization is bound to a fresh verified broker account and paid me
   assert.equal(result.authorization.accountRef, scope.accountRef);
   assert.equal(validateRealAuthorization(result.authorization, scope, now).ok, true);
   assert.equal(validateRealAuthorization(result.authorization, { ...scope, accountRef: "other" }, now).ok, false);
+  assert.equal(validateRealAuthorization(result.authorization, { ...scope, userId: "" }, now).ok, false);
+  assert.equal(validateRealAuthorization(result.authorization, { ...scope, broker: "" }, now).ok, false);
+  assert.equal(validateRealAuthorization({ ...result.authorization, userId: "" }, scope, now).ok, false);
 });
 
 test("inactive, expired or future membership is rejected", () => {
