@@ -106,7 +106,10 @@ export default async function handler(req, res) {
     const risk = calculateDerivOptionsOpenStakeRisk(snapshot);
     if (!risk.ok) return res.status(502).json({ error: "REAL open-position risk data is incomplete." });
 
-    const usdVerified = snapshot.currency === "USD";
+    // This endpoint reads Deriv OPTIONS contracts, not forex/CFD positions.
+    // A USD options snapshot must never satisfy the platform's generic REAL
+    // trading valuation gate for a forex/CFD execution adapter.
+    const optionsUsdVerified = snapshot.currency === "USD";
     const verifiedAt = new Date().toISOString();
     const previous = connection.capabilities && typeof connection.capabilities === "object" ? connection.capabilities : {};
     const { error: updateError } = await db.from("broker_connections").update({
@@ -116,8 +119,9 @@ export default async function handler(req, res) {
         ...previous,
         accountDiscoveryVerified: true,
         realPortfolioReadVerified: true,
-        liveValuationVerified: usdVerified,
-        verifiedUsdValuation: usdVerified,
+        liveValuationVerified: false,
+        verifiedUsdValuation: false,
+        realOptionsValuationVerified: optionsUsdVerified,
         liveOrdersEnabled: false
       },
       updated_at: verifiedAt
@@ -134,13 +138,14 @@ export default async function handler(req, res) {
         open_stake_at_risk: risk.openStakeAtRisk,
         open_unrealized_profit: risk.openUnrealizedProfit,
         open_stake_risk_ratio: risk.balanceRatio, risk_basis: risk.riskBasis,
-        usd_valuation_verified: usdVerified
+        options_usd_valuation_verified: optionsUsdVerified,
+        live_fx_usd_valuation_verified: false
       },
       live_execution_enabled: false,
       execution_authorized: false,
-      note: usdVerified
-        ? "REAL account read-only valuation verified. Live orders remain disabled and require separate subscription, release approval, risk authorization and execution tests."
-        : "REAL account read-only valuation obtained in its native currency. USD conversion is not verified, so REAL authorization and orders remain blocked."
+      note: optionsUsdVerified
+        ? "Deriv REAL options-account valuation is read-only and USD-denominated. It does not verify forex/CFD valuation; generic REAL trading authorization and live orders remain blocked."
+        : "Deriv REAL options-account valuation is read-only in its native currency. USD conversion is not verified; generic REAL trading authorization and live orders remain blocked."
     });
   } catch (error) {
     console.error("Deriv REAL account snapshot failed:", { name: error?.name || null, message: error?.message || null });
