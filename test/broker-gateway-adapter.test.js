@@ -72,7 +72,7 @@ test("gateway portfolio snapshots are scoped and DEMO/REAL close paths fail clos
   await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountRef: "other" }), /rejected/);
 });
 
-test("gateway close rejects unknown account modes before any network request", async () => {
+test("gateway close rejects unknown modes and malformed position identity before network access", async () => {
   let requests = 0;
   const adapter = createBrokerGatewayAdapter({
     brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test", apiToken: token,
@@ -82,14 +82,20 @@ test("gateway close rejects unknown account modes before any network request", a
       return { ok: true, status: 200, json: async () => ({ closed: true }) };
     }
   });
-  const position = {
-    userId, accountMode: "PAPER_PLUS", broker: "BROKER_API", accountRef: "acct-1",
+  const validPosition = {
+    userId, accountMode: "DEMO", broker: "BROKER_API", accountRef: "acct-1",
     id: "position-1", source: "BOT"
   };
-  await assert.rejects(() => adapter.closePosition(position, {
-    scope: { userId, broker: "BROKER_API", accountRef: "acct-1", accountMode: "PAPER_PLUS" },
-    idempotencyKey: "close-invalid-mode"
-  }), /close scope is invalid/);
+  const scope = { userId, broker: "BROKER_API", accountRef: "acct-1", accountMode: "DEMO" };
+  await assert.rejects(() => adapter.closePosition({ ...validPosition, accountMode: "PAPER_PLUS" }, {
+    scope: { ...scope, accountMode: "PAPER_PLUS" }, idempotencyKey: "close-invalid-mode"
+  }), /close scope or position identity is invalid/);
+  await assert.rejects(() => adapter.closePosition({ ...validPosition, source: "UNTRUSTED" }, {
+    scope, idempotencyKey: "close-invalid-source"
+  }), /close scope or position identity is invalid/);
+  await assert.rejects(() => adapter.closePosition({ ...validPosition, userId: "not-a-uuid" }, {
+    scope: { ...scope, userId: "not-a-uuid" }, idempotencyKey: "close-invalid-user"
+  }), /close scope or position identity is invalid/);
   assert.equal(requests, 0);
 });
 
