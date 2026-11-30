@@ -94,7 +94,7 @@ test("API/FIX gateway snapshots validate the same prop-firm telemetry contract",
     now: () => now,
     fetchImpl: async () => ({ ok: true, status: 200, json: async () => portfolio })
   });
-  assert.equal((await adapter.loadSnapshot(scope)).propFirmRisk.userId, "user-1");
+  assert.equal((await adapter.loadSnapshot(scope)).propFirmRisk.userId, scope.userId);
 
   const invalid = createBrokerGatewayAdapter({
     brokerCode: "BROKER_API", transport: "API",
