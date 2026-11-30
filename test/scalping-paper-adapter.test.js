@@ -47,6 +47,17 @@ test("batch size scales with signal confidence instead of always filling every s
  }
 });
 
+test("adaptive batch size never exceeds remaining portfolio slots",async()=>{
+ for(const [alreadyOpen,expected] of [[13,2],[14,1],[15,0]]){
+  let rpcCalled=false,args;
+  const rows=Array.from({length:alreadyOpen},()=>({risk_amount_usd:1,quantity:1,remaining_quantity:1}));
+  const db=paperDb(async(name,value)=>{rpcCalled=true;args=value;return {data:{ok:true,trade_ids:Array.from({length:value.p_entries.length},(_,i)=>"cap-"+i),opened_count:value.p_entries.length,batch_key:value.p_entry_key},error:null};},rows);
+  const result=await openScalpingPaperPosition({db,session,preference,signal:{...signal,positionScaleScore:90},tick,candleEpoch:Math.floor(now/60000)*60,quoteToUsd:1,leaseToken:"lease-token-1",now});
+  if(expected===0){assert.equal(result.reason,"SCALPING_MAX_OPEN_POSITIONS");assert.equal(rpcCalled,false);}
+  else {assert.equal(result.ok,true);assert.equal(args.p_entries.length,expected);assert.ok(alreadyOpen+args.p_entries.length<=15);}
+ }
+});
+
 test("paper adapter refuses a non-opted-in or REAL session without calling the database",async()=>{
  let called=false;
  const db=paperDb(async()=>{called=true;return {data:{ok:true},error:null};});
