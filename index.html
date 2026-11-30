@@ -1703,7 +1703,7 @@ calculateRisk();
     profileDaily.value=String(Math.min(Number(profileDaily.value)||1,1));
     profileRiskHint.textContent="DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. The database enforces these limits even if a saved preference is higher.";
    }else{
-    profileRiskHint.textContent="REAL risk profile: up to 2% per trade and 10% daily loss setting. The server applies stricter broker, account, margin and authorization checks before any live order.";
+    profileRiskHint.textContent="REAL settings are preferences only until a broker execution adapter is provisioned. The REAL profile supports up to 2% per trade and 10% daily loss settings, subject to stricter broker, account, margin and authorization checks.";
    }
   }
   async function loadModeProfile(){
