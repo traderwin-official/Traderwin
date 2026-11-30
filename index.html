@@ -874,9 +874,10 @@ smartButton.addEventListener("click",async()=>{
   const fib=ind.fibonacci? " · Fib 50% "+fmt(ind.fibonacci["50"])+", 61.8% "+fmt(ind.fibonacci["61.8"])+", 78.6% "+fmt(ind.fibonacci["78.6"]):"";
   const plan=r.tradePlan||{};
   const mtf=r.multiTimeframe||{};
-  const planText=plan.status==="INDICATIVE_ONLY"
-   ?" · Indicative plan (not executable): "+plan.direction+" entry "+fmt(plan.entry)+" ("+plan.entrySide+") · SL "+fmt(plan.stopLoss)+" · TP1 "+fmt(plan.takeProfit1)+" (1.5R) · TP2 "+fmt(plan.takeProfit2)+" (2R)"
-   :" · Trade plan unavailable: "+(plan.reason||plan.status||"no directional setup");
+  const recommendation=result.researchSummary?.recommendation||{};
+  const planText= recommendation.action==="BUY"||recommendation.action==="SELL"
+   ?" · FINAL ANALYST DECISION: "+recommendation.action+" · Entry "+fmt(recommendation.entry)+" · Stop Loss "+fmt(recommendation.stopLoss)+" · TP1 "+fmt(recommendation.tp1)+" · TP2 "+fmt(recommendation.tp2)+" · TP3 "+fmt(recommendation.tp3)+" · Indicative research levels only; no order executed."
+   :" · FINAL ANALYST DECISION: WAIT · Entry/SL/TP1/TP2/TP3 withheld. "+(recommendation.reason||"The market-intelligence gate or validated price-level checks did not approve a trade.");
   const extra=r.strategy==="TIGER_FIBONACCI_PSYCHOLOGY_V1"
    ?" · Higher-timeframe trend "+(ind.higherTimeframeTrend||ind.h1Trend||"n/a")+" · Psychological level "+fmt(ind.psychologicalLevel)+" · Liquidity "+(ind.liquiditySweep||"none")+" · Rejection "+(ind.rejection||"none")+" · Structure "+(ind.structureConfirmation||"none")+fib
    :"";
