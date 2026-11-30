@@ -7,7 +7,7 @@ export function validateRuleProfile(p) {
       !["INITIAL_BALANCE","HIGH_WATER_EQUITY"].includes(p.overallBasis) ||
       !Number.isSafeInteger(p.maxPositions) || p.maxPositions < 1 || p.maxPositions > 100 ||
       !["allowEA","allowScalping","allowNews","allowWeekend"].every(k=>typeof p[k]==="boolean") ||
-      typeof p.rulesVersion!=="string" || !p.rulesVersion.trim()) return {ok:false,reason:"INCOMPLETE_RULE_PROFILE"};
+      typeof p.rulesVersion!=="string" || !p.rulesVersion.trim() || typeof p.rulesSource!=="string" || !/^https:\/\//i.test(p.rulesSource.trim())) return {ok:false,reason:"INCOMPLETE_RULE_PROFILE"};
   if (p.riskPerTrade > p.dailyLoss || p.totalRisk > p.overallLoss) return {ok:false,reason:"INCONSISTENT_LIMITS"};
   return {ok:true};
 }
