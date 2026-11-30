@@ -16,7 +16,7 @@
 - Repository: `traderwin-official/Traderwin`
 - Development branch: `feature/extensible-forex-broker-adapters`
 - Consolidation PR: https://github.com/traderwin-official/Traderwin/pull/67
-- Latest recorded commit at manifest creation: `8be69f8ed46cc651da1ba6a3e2f419d22d99f9ec`
+- Latest recorded commit: `edf9231c7649129c620695a2085a52f2127cded8`
 - Production URL (do not change until approved): https://traderwin-naq2.vercel.app/
 
 ## Included workstreams
@@ -28,6 +28,7 @@
 - Validates fresh Deriv bid/ask, positive ATR and positive directional stop/target prices.
 - Analyst trade plan now supplies Entry, Stop Loss, TP1 (1.5R), TP2 (2R), TP3 (3R) for BUY/SELL.
 - Consolidated recommendation contract: `recommendation.action` is BUY, SELL, or WAIT. Entry/SL/TP1/TP2/TP3 are populated only when the market-intelligence gate approves the same direction and all levels are valid; otherwise WAIT with null levels.
+- Analyst dashboard output renders the final gated decision prominently as BUY/SELL with Entry, Stop Loss, TP1, TP2 and TP3, or WAIT with levels withheld.
 - AI commentary remains explanatory only; it cannot change direction, confidence, levels, risk, or execution authorization.
 - Research output never authorizes orders.
 
@@ -64,6 +65,7 @@ The current PR branch also contains the earlier broker, DEMO-history, scalping, 
 - `4911c06a81eca8ae76a8d8ba72745d68cb4a0199` — suppress trade levels when gate returns WAIT.
 - `fe59f6c2d867f1a2ea8bdfa64ff21aa3cf6ef73d` — explicit gated recommendation in research summary.
 - `8be69f8ed46cc651da1ba6a3e2f419d22d99f9ec` — recommendation contract regression tests.
+- `edf9231c7649129c620695a2085a52f2127cded8` — Analyst UI displays the final BUY/SELL levels or WAIT decision.
 
 ## Release blockers / verification queue
 
