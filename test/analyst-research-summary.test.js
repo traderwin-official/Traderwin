@@ -154,7 +154,7 @@ test("rejects directionally invalid price ladders even when every level is posit
     instrument: "EURUSD",
     tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.11,
       takeProfit1: 1.12, takeProfit2: 1.13, takeProfit3: 1.14 },
-    marketIntelligence: { direction: "BUY" }
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "BUY" }
   });
   assert.equal(buyWithWrongStop.recommendation.action, "WAIT");
   assert.equal(buyWithWrongStop.recommendation.entry, null);
@@ -163,7 +163,7 @@ test("rejects directionally invalid price ladders even when every level is posit
     instrument: "EURUSD",
     tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
       takeProfit1: 1.08, takeProfit2: 1.09, takeProfit3: 1.07 },
-    marketIntelligence: { direction: "SELL" }
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" }
   });
   assert.equal(sellWithWrongTargetOrder.recommendation.action, "WAIT");
   assert.equal(sellWithWrongTargetOrder.recommendation.tp1, null);
@@ -174,7 +174,7 @@ test("publishes a directionally ordered SELL recommendation", () => {
     instrument: "EURUSD",
     tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
       takeProfit1: 1.085, takeProfit2: 1.08, takeProfit3: 1.07 },
-    marketIntelligence: { direction: "SELL" }
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" }
   });
   assert.equal(summary.recommendation.action, "SELL");
   assert.deepEqual(
