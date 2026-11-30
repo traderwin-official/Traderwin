@@ -506,11 +506,39 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <p class="muted">Authorization is separate from bot activation. Choose a verified DEMO account before starting a session. Connecting alone never places trades; REAL accounts remain locked.</p>
   </div>
 
-  <div class="card">
-   <h3>MT5 Demo Bot</h3>
-   <p class="muted">Future integration for MetaTrader 5 through a secure trading service.</p>
-   <p class="status">Connection: Not connected</p>
-   <button class="secondary" disabled>MT5 integration pending</button>
+  <div class="card" id="universalBrokerConnection">
+   <h3>Connect a Broker</h3>
+   <p class="muted">Request setup for a broker using MT4, MT5, an official API or FIX. Enter the broker brand and connection type; do not enter a trading password, API key or secret here.</p>
+   <form id="brokerConnectionRequestForm">
+    <div class="field">
+     <label for="brokerRequestBrand">Broker brand</label>
+     <input id="brokerRequestBrand" maxlength="80" placeholder="e.g. Exness, FxPro, JustMarkets or another broker" required>
+    </div>
+    <div class="grid">
+     <div class="field">
+      <label for="brokerRequestTransport">Connection type</label>
+      <select id="brokerRequestTransport" required>
+       <option value="MT5">MetaTrader 5</option>
+       <option value="MT4">MetaTrader 4</option>
+       <option value="API">Official broker API</option>
+       <option value="FIX">FIX connection</option>
+      </select>
+     </div>
+     <div class="field">
+      <label for="brokerRequestMode">Account mode</label>
+      <select id="brokerRequestMode" required>
+       <option value="DEMO">DEMO</option>
+       <option value="REAL">REAL (verification only)</option>
+      </select>
+     </div>
+    </div>
+    <div class="field">
+     <label for="brokerRequestServer">Broker server name (optional)</label>
+     <input id="brokerRequestServer" maxlength="120" placeholder="Use the exact server name shown by your broker">
+    </div>
+    <button type="submit" id="brokerRequestSubmit">Request Broker Setup</button>
+    <p id="brokerRequestMessage" class="muted" role="status" aria-live="polite">Setup requests are reviewed and verified before a connection is enabled. Saving a request does not connect an account or enable trading.</p>
+   </form>
   </div>
 
  </div>
@@ -2091,6 +2119,40 @@ calculateRisk();
   accountLink.style.cssText="position:fixed;top:12px;left:12px;z-index:99999;max-width:calc(100vw - 125px);padding:9px 12px;background:#172337;color:#f5bd45;border:1px solid #52627a;border-radius:8px;font-size:12px;font-weight:bold;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
   accountLink.textContent=(data.session.user.email||"My Account")+" · "+selectedAccountMode+" · Account & Risk";
   document.body.appendChild(accountLink);
+
+  // UNIVERSAL BROKER SETUP REQUEST — metadata only; never collect broker credentials here.
+  const brokerRequestForm=document.getElementById("brokerConnectionRequestForm");
+  if(brokerRequestForm){
+   const brokerRequestSubmit=document.getElementById("brokerRequestSubmit");
+   const brokerRequestMessage=document.getElementById("brokerRequestMessage");
+   brokerRequestForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    brokerRequestSubmit.disabled=true;
+    brokerRequestMessage.textContent="Saving your broker setup request...";
+    try{
+     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+     if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+     const response=await fetch("/api/brokers/request-connection",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+      credentials:"same-origin",cache:"no-store",
+      body:JSON.stringify({
+       brokerBrand:document.getElementById("brokerRequestBrand").value,
+       transport:document.getElementById("brokerRequestTransport").value,
+       accountMode:document.getElementById("brokerRequestMode").value,
+       serverName:document.getElementById("brokerRequestServer").value
+      })
+     });
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(result.error||"Could not save the broker setup request.");
+     brokerRequestMessage.textContent=result.note||"Broker setup request saved; connection is not yet verified.";
+    }catch(error){
+     brokerRequestMessage.textContent=error.message||"Could not save the broker setup request.";
+    }finally{
+     brokerRequestSubmit.disabled=false;
+    }
+   });
+  }
 
   // SIGN OUT BUTTON
   const logout=document.createElement("button");
