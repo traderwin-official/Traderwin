@@ -24,6 +24,7 @@ test("API/FIX gateway discovery sends authenticated identity in a private POST b
     assert.equal(accounts[0].accountRef, "demo-1");
     assert.equal(captured.url, "https://gateway.example.test/v1/accounts");
     assert.equal(captured.options.method, "POST");
+    assert.equal(captured.options.redirect, "error");
     assert.deepEqual(JSON.parse(captured.options.body), { userId, accountMode: "DEMO" });
     assert.equal(captured.options.headers.Authorization, "Bearer " + token);
   }
@@ -69,6 +70,39 @@ test("gateway portfolio snapshots are scoped and DEMO/REAL close paths fail clos
     scope, idempotencyKey: "close-1"
   }), /DEMO closes are disabled/);
   await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountRef: "other" }), /rejected/);
+});
+
+test("gateway close rejects unknown account modes before any network request", async () => {
+  let requests = 0;
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test", apiToken: token,
+    allowDemoClose: true, allowRealClose: true,
+    fetchImpl: async () => {
+      requests++;
+      return { ok: true, status: 200, json: async () => ({ closed: true }) };
+    }
+  });
+  const position = {
+    userId, accountMode: "PAPER_PLUS", broker: "BROKER_API", accountRef: "acct-1",
+    id: "position-1", source: "BOT"
+  };
+  await assert.rejects(() => adapter.closePosition(position, {
+    scope: { userId, broker: "BROKER_API", accountRef: "acct-1", accountMode: "PAPER_PLUS" },
+    idempotencyKey: "close-invalid-mode"
+  }), /close scope is invalid/);
+  assert.equal(requests, 0);
+});
+
+test("gateway rejects credential-bearing, query-string and fragment base URLs", () => {
+  for (const baseUrl of [
+    "https://user:password@gateway.example.test",
+    "https://gateway.example.test?token=leak",
+    "https://gateway.example.test#fragment"
+  ]) {
+    assert.throws(() => createBrokerGatewayAdapter({
+      brokerCode: "BROKER_API", transport: "API", baseUrl, apiToken: token
+    }), /clean HTTPS URL/);
+  }
 });
 
 test("server registry provisions only explicitly configured API and FIX gateways", () => {
