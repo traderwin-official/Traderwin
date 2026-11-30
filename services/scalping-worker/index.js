@@ -410,11 +410,11 @@ async function reconcile(){
    const {data:claimed,error:leaseError}=await db.rpc("claim_traderwin_scalping_worker",{p_lease_token:leaseToken,p_lease_seconds:90});
    if(leaseError)throw leaseError;
    leaseOwned=claimed===true;state.leaseOwned=leaseOwned;
-   if(!leaseOwned){tradeStateReady=false;state.leaseLastError="LEASE_HELD_BY_ANOTHER_SCALPING_WORKER";closeSocket();state.socket="LEASE_HELD_BY_ANOTHER_SCALPING_WORKER";return;}
+   if(!leaseOwned){tradeStateReady=false;state.leaseLastError="LEASE_HELD_BY_ANOTHER_SCALPING_WORKER";console.warn("Scalping worker waiting for exclusive lease; DEMO entries paused.");closeSocket();state.socket="LEASE_HELD_BY_ANOTHER_SCALPING_WORKER";return;}
    state.leaseLastRenewedAt=new Date().toISOString();state.leaseLastError=null;
    // Rehydrate the durable open-position ledger before reconnecting market data.
    await refreshOpenTrades();
-   const desired=await eligibleSymbols();await subscribeSet(desired);state.lastError=null;
+   const desired=await eligibleSymbols();await subscribeSet(desired);state.lastError=null;console.info("Scalping worker lease acquired; eligible DEMO instruments:",desired.map(x=>x.instrument).join(",")||"none");
   }catch(e){leaseOwned=false;state.leaseOwned=false;tradeStateReady=false;state.leaseLastError=String(e?.message||e).slice(0,180);closeSocket();logError(e);scheduleReconnect();}
  })();
  try{return await reconcileInFlight;}
