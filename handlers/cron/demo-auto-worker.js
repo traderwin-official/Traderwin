@@ -99,8 +99,6 @@ async function processManualDemoBracketExits(db){
  * side. The SQL RPC inserts all child paper positions in one transaction.
  */
 async function processPendingManualEntryBatches(db){
- const {data:expiredPreviousDay,error:rolloverError}=await db.rpc("expire_previous_day_demo_manual_entry_batches");
- if(rolloverError)return {processed:0,activated:0,expiredPreviousDay:0,results:[],error:"DAILY_RESET_FAILED"};
  const {data:batches,error}=await db.from("demo_manual_entry_batches")
   .select("id,user_id,session_id,instrument,side,entry_type,entry_price,expires_at,status")
   .eq("status","PENDING").order("updated_at",{ascending:true}).limit(8);
@@ -169,7 +167,7 @@ async function processPendingManualEntryBatches(db){
    results.push({batchId:batch.id,action:"ERROR",reason:"PENDING_BATCH_CHECK_FAILED",detail:safeError(e)});
   }
  }
- return {processed:results.length,activated:results.filter(r=>r.action==="ACTIVATED").length,expiredPreviousDay:Number(expiredPreviousDay||0),results};
+ return {processed:results.length,activated:results.filter(r=>r.action==="ACTIVATED").length,results};
 }
 
 async function processSession(db,raw){
