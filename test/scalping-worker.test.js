@@ -27,6 +27,10 @@ test("continuous worker executes only opted-in DEMO paper trades and never sends
  assert.match(s,/if\(!leaseOwned\|\|stopping\)return;/);
  assert.match(s,/openScalpingPaperPosition\(\{db,leaseToken,/);
  assert.match(s,/manageScalpingPaperPosition/);
+ assert.match(s,/paperExitLatencySamples:0/);
+ assert.match(s,/paperExitLatencyMsAverage:null/);
+ assert.match(s,/result.exitConfirmed===true/);
+ assert.match(s,/state.paperExitRpcDurationMsLast=rpcDuration/);
  assert.match(s,/manageScalpingPaperPosition\(\{db,trade,tick,leaseToken,/);
  assert.match(s,/mark_demo_scalping_paper_trade_with_lease/);
  assert.match(s,/p_lease_token:leaseToken/);
