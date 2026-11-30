@@ -9,7 +9,8 @@ A prop firm is an account programme and rule set, not a broker transport. The me
 - `lib/forex-broker-registry.js` registers only explicitly configured MT4/MT5 bridge adapters and trusted API/FIX gateway adapters.
 - `handlers/brokers/request-connection.js` records a member's non-secret setup request. A request is not a verified connection.
 - `handlers/brokers/discover-accounts.js` discovers accounts through a configured server-side adapter and authenticated member scope.
-- `lib/prop-firm-policy.js` normalizes programme-specific risk rules and evaluates a proposed trade against a verified account snapshot.
+- `lib/prop-firm-policy.js` normalizes programme-specific risk rules and evaluates a proposed trade against a fresh, verified account snapshot.
+- `lib/prop-firm-order-preflight.js` resolves the exact configured broker adapter, fetches a server-side account snapshot and passes only its account-bound prop-firm risk metrics to the policy evaluator. Missing adapters, failed snapshots, mismatched account/firm identity or unverified risk metrics fail closed.
 - `lib/prop-firm-evaluation.js` contains a pure challenge-evaluation function for future progress tracking; it does not create a separate challenge product or grant execution rights.
 
 Broker brands (FxPro, Exness, JustMarkets and others) are not hard-coded as supported merely because the member can type their names. Each brand/server needs a real bridge or official API, verified account identity, instrument metadata, valuation and DEMO lifecycle tests.
@@ -25,7 +26,7 @@ The policy gate checks:
 - Whether EAs, scalping, restricted-news trading and weekend holding are allowed.
 - Unknown policy, missing rule flags, unverified account snapshots, stale/future-dated snapshots and mismatched account modes fail closed.
 
-The policy evaluator is a tested reusable module. It is not yet wired into every broker order-submission route, so it must not be described as active funded-account protection until that wiring and end-to-end tests are complete. It does not automatically read or interpret a firm's website or agreement.
+The policy evaluator and broker-backed preflight helper are tested reusable modules. The helper is not yet called by every broker order-submission route, and the currently deployed MT4/MT5 bridge contracts do not yet guarantee the required `propFirmRisk` block. Until those bridge payloads and all relevant order routes are upgraded and end-to-end tested, it must not be described as active funded-account protection. It does not automatically read or interpret a firm's website or agreement.
 
 ## Required integration before enabling a prop-firm account
 
