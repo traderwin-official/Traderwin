@@ -39,6 +39,10 @@ test("continuous worker executes only opted-in DEMO paper trades and never sends
  assert.match(s,/const managementPromise=manageOpenTrades/);
  assert.match(s,/void managementPromise/);
  assert.doesNotMatch(s,/await managementPromise/);
+ const exitDispatch=s.indexOf("const managementPromise=manageOpenTrades");
+ const entryAnalysis=s.indexOf("await runInstrumentEntryAnalysis",exitDispatch);
+ assert.ok(exitDispatch>=0&&entryAnalysis>exitDispatch,
+  "open-position exits must be dispatched without blocking new-entry analysis");
  assert.doesNotMatch(s,/managementHealthy/);
  assert.match(s,/Promise\.all\(ready\.map\(async item/);
  const refresh=await readFile(new URL("../lib/scalping-trade-refresh.js",import.meta.url),"utf8");
