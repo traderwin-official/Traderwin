@@ -12,7 +12,8 @@ create table if not exists public.prop_desk_accounts (
   challenge_progress numeric(6,3) not null default 0 check (challenge_progress between 0 and 100),
   connection_state text not null default 'NOT_CONNECTED' check (connection_state in ('NOT_CONNECTED','REQUESTED','PENDING_VERIFICATION','VERIFIED','REJECTED')),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id,user_id)
 );
 create table if not exists public.prop_desk_rule_profiles (
   id uuid primary key default gen_random_uuid(),
