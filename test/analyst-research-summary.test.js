@@ -113,3 +113,38 @@ test("source audit preserves provider status, timestamps, age and incomplete-fee
   assert.ok(calendar.limitations[0].includes("completeness watermark"));
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("publishes a complete BUY recommendation only when gate and all five price levels agree", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.09,
+      takeProfit1: 1.115, takeProfit2: 1.12, takeProfit3: 1.13,
+      riskReward1: 1.5, riskReward2: 2, riskReward3: 3, quoteAsOf: "2026-11-30T10:00:00Z" },
+    marketIntelligence: { decision: "TRADE", direction: "BUY", confidence: 80 }
+  });
+  assert.deepEqual(
+    [summary.recommendation.action, summary.recommendation.entry, summary.recommendation.stopLoss,
+      summary.recommendation.tp1, summary.recommendation.tp2, summary.recommendation.tp3],
+    ["BUY", 1.1, 1.09, 1.115, 1.12, 1.13]
+  );
+});
+
+test("forces WAIT with null levels when gate blocks or trade levels are incomplete", () => {
+  const blocked = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.09,
+      takeProfit1: 1.115, takeProfit2: 1.12, takeProfit3: 1.13 },
+    marketIntelligence: { direction: "WAIT" }
+  });
+  assert.equal(blocked.recommendation.action, "WAIT");
+  assert.equal(blocked.recommendation.entry, null);
+  const incomplete = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.08, takeProfit2: 1.07 },
+    marketIntelligence: { direction: "SELL" }
+  });
+  assert.equal(incomplete.recommendation.action, "WAIT");
+  assert.equal(incomplete.recommendation.tp3, null);
+});
