@@ -29,3 +29,4 @@ Run `npm test` from this directory. Serve the directory as static files (for exa
 
 ## Broker connection request contract
 `lib/connection-contract.js` validates only non-secret firm/program/account metadata. It rejects passwords, API keys, tokens and secrets supplied by a browser. A request starts as `REQUESTED` with execution disabled. Server-side adapters must keep credentials in secret storage and prove adapter identity, account identity, current firm terms and a passing DEMO lifecycle before any execution is considered. REAL accounts additionally require explicit live authorization. This contract is a gate specification, not a deployed broker integration.
+\n- A user-scoped payout journal schema and payout accounting utilities that keep paid amounts separate from requested/approved amounts.\n
