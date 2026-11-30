@@ -37,7 +37,7 @@ The policy gate checks:
 - Whether EAs, scalping, restricted-news trading and weekend holding are allowed.
 - Unknown policy, missing rule flags, unverified account snapshots, stale/future-dated snapshots and mismatched account modes fail closed.
 
-The policy evaluator and broker-backed preflight helper are tested reusable modules. The helper is not yet called by every broker order-submission route, and the currently deployed MT4/MT5 bridge contracts do not yet guarantee the required `propFirmRisk` block. Until those bridge payloads and all relevant order routes are upgraded and end-to-end tested, it must not be described as active funded-account protection. It does not automatically read or interpret a firm's website or agreement.
+The policy evaluator and broker-backed preflight helper are tested reusable modules, but the helper is not yet wired into an order-execution route. In the current API router, broker endpoints cover connection requests, reviewer workflow and account discovery; there is not yet a generic MT4/MT5/API/FIX order-submission endpoint. The existing manual DEMO pending-batch route is paper-only and is not a broker order route. The currently deployed bridge services also do not yet guarantee the required `propFirmRisk` block. Until a trusted policy-profile store, all relevant execution paths, bridge telemetry and end-to-end DEMO lifecycle tests exist, this must not be described as active funded-account protection. Account discovery alone is not connection verification or trading readiness. It does not automatically read or interpret a firm's website or agreement.
 
 ## Required integration before enabling a prop-firm account
 
