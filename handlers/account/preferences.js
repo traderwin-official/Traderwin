@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { validateAccountPreferences } from "../../lib/account-preferences.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store");
@@ -21,17 +22,9 @@ export default async function handler(req, res) {
   }
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-    const mode = String(body.accountMode || "").toUpperCase();
-    const risk = Number(body.maxRiskPerTradePct);
-    const daily = Number(body.maxDailyLossPct);
-    if (!["DEMO", "REAL"].includes(mode) ||
-        !Number.isFinite(risk) || risk < 0.1 || risk > 2 ||
-        !Number.isFinite(daily) || daily < 0.5 || daily > 10) {
-      return res.status(400).json({ error: "Choose DEMO or REAL and valid risk limits (0.1–2% per trade; 0.5–10% daily)." });
-    }
-    if (mode === "REAL" && body.acknowledgeRealRisk !== true) {
-      return res.status(400).json({ error: "REAL risk acknowledgement is required." });
-    }
+    const preferences = validateAccountPreferences(body);
+    if (!preferences.ok) return res.status(400).json({ error: preferences.error });
+    const { mode, risk, daily } = preferences;
     const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
