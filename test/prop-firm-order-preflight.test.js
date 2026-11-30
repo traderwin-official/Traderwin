@@ -28,7 +28,7 @@ const snapshot = {
   connected: true, broker: scope.broker, accountRef: scope.accountRef,
   accountMode: scope.accountMode,
   propFirmRisk: {
-    verified: true, broker: scope.broker, accountRef: scope.accountRef,
+    verified: true, userId: scope.userId, broker: scope.broker, accountRef: scope.accountRef,
     accountMode: scope.accountMode, dailyDrawdownPct: 1,
     overallDrawdownPct: 2, openRiskPct: 0.5, openPositions: 1,
     asOf: new Date(now - 1000).toISOString(), maxAgeMs: 30_000
