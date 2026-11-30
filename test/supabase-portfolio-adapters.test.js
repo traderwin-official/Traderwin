@@ -171,7 +171,7 @@ test("portfolio adapter resolves broker snapshots and DEMO closes through the co
       return { closed: true, status: "DONE" };
     }
   };
-  const registry = { get: code => code === "EXNESS_MT5" ? brokerAdapter : null };
+  const registry = { get: code => code === "EXNESS_MT5" ? brokerAdapter : null, list: () => ["EXNESS_MT5"] };
   const adapter = createSupabasePortfolioAdapters(fakeDb(), { brokerRegistry: registry });
   const brokerScope = { ...scope, broker: "EXNESS_MT5" };
   await adapter.loadSnapshot(brokerScope);
@@ -241,8 +241,20 @@ test("REAL portfolio snapshots receive only a freshly revalidated persisted auth
     async loadSnapshot() { called = true; return {}; }
   };
   const blocked = createSupabasePortfolioAdapters(fakeDb({ rows: staleRows }), {
-    brokerRegistry: { get: () => staleAdapter }, now: () => now
+    brokerRegistry: { get: () => staleAdapter, list: () => ["EXNESS_MT5"] }, now: () => now
   });
   await assert.rejects(() => blocked.loadSnapshot(realScope), /current account-bound authorization/);
   assert.equal(called, false);
 });
+
+test("rejects malformed broker registry dependencies immediately", () => {
+  assert.throws(
+    () => createSupabasePortfolioAdapters(fakeDb(), { brokerRegistry: { get: () => null } }),
+    /valid server-side broker adapter registry/
+  );
+  assert.throws(
+    () => createSupabasePortfolioAdapters(fakeDb(), { now: 123 }),
+    /clock must be a function/
+  );
+});
+
