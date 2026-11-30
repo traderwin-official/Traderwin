@@ -52,12 +52,13 @@ canonical symbol and verified metadata.
 
 The MT4 contract in `lib/mt4-bridge-contract.js` validates both DEMO and REAL
 account identity, fresh quote and heartbeat timestamps, kill-switch state,
-position identity and verified USD P&L. REAL monitoring and close validation
-require short-lived server-side authorization; live closes also require explicit
-confirmation. It is currently a validation boundary only; no MT4
-terminal host, protocol client, broker login or order path is provisioned.
-See `docs/MT4_BRIDGE_CONTRACT.md` for the expected bridge payload and
-end-to-end acceptance gates.
+position identity and verified USD P&L. The server-side HTTP client in
+`lib/mt4-bridge-adapter.js` sends scoped, idempotent close requests to a
+separately hosted bridge. REAL monitoring and close validation require
+short-lived server-side authorization; live closes also require explicit
+confirmation. The client is implemented, but no MT4 terminal host, broker
+login or end-to-end order path is provisioned. See `docs/MT4_BRIDGE_CONTRACT.md`
+for the expected bridge payload and end-to-end acceptance gates.
 
 
 ## Unified MT4/MT5 adapter registry
