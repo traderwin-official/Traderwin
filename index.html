@@ -540,6 +540,23 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
     <p id="brokerRequestMessage" class="muted" role="status" aria-live="polite">Setup requests are reviewed and verified before a connection is enabled. Saving a request does not connect an account or enable trading.</p>
     <div id="brokerRequestHistory" class="muted" role="status" aria-live="polite">Loading your broker setup requests…</div>
    </form>
+   <div style="margin-top:16px;padding-top:14px;border-top:1px solid #334155">
+    <h4>Discover an available broker account</h4>
+    <p class="muted">Use this only after Young Tiger FX has provisioned the broker bridge. Enter the adapter code supplied during setup, not your password or account credentials. Discovery does not verify trading permissions or place orders.</p>
+    <div class="grid">
+     <div class="field">
+      <label for="brokerDiscoveryCode">Broker adapter code</label>
+      <input id="brokerDiscoveryCode" maxlength="32" placeholder="e.g. EXNESS_MT5">
+     </div>
+     <div class="field">
+      <label for="brokerDiscoveryMode">Account mode</label>
+      <select id="brokerDiscoveryMode"><option value="DEMO">DEMO</option><option value="REAL">REAL (read-only discovery)</option></select>
+     </div>
+    </div>
+    <button type="button" id="brokerDiscoverySubmit">Discover My Accounts</button>
+    <p id="brokerDiscoveryMessage" class="muted" role="status" aria-live="polite">No account discovery has been run.</p>
+    <div id="brokerDiscoveryResults" class="muted" aria-live="polite"></div>
+   </div>
   </div>
 
  </div>
@@ -2173,6 +2190,45 @@ calculateRisk();
     }
    });
    refreshBrokerRequestHistory();
+  }
+
+  // Account discovery is metadata-only and returns accounts scoped to this member.
+  const brokerDiscoveryButton=document.getElementById("brokerDiscoverySubmit");
+  if(brokerDiscoveryButton){
+   brokerDiscoveryButton.addEventListener("click",async()=>{
+    const message=document.getElementById("brokerDiscoveryMessage");
+    const results=document.getElementById("brokerDiscoveryResults");
+    brokerDiscoveryButton.disabled=true;
+    message.textContent="Checking the configured broker bridge...";
+    results.replaceChildren();
+    try{
+     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+     if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+     const response=await fetch("/api/brokers/discover-accounts",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+      credentials:"same-origin",cache:"no-store",
+      body:JSON.stringify({
+       brokerCode:document.getElementById("brokerDiscoveryCode").value,
+       accountMode:document.getElementById("brokerDiscoveryMode").value
+      })
+     });
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(result.error||"Broker account discovery is unavailable.");
+     if(!Array.isArray(result.accounts))throw new Error("Broker returned an invalid account list.");
+     if(!result.accounts.length){message.textContent="No accounts were returned for this member and account mode.";return;}
+     message.textContent="Found "+result.accounts.length+" account(s). Discovery is not connection verification; trading remains disabled.";
+     for(const account of result.accounts){
+      const item=document.createElement("p");
+      item.textContent=account.serverName+" · "+account.accountMode+" · "+account.currency+" · "+account.accountRef;
+      results.appendChild(item);
+     }
+    }catch(error){
+     message.textContent=error.message||"Broker account discovery is unavailable.";
+    }finally{
+     brokerDiscoveryButton.disabled=false;
+    }
+   });
   }
 
   // SIGN OUT BUTTON
