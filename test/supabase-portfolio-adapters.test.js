@@ -86,28 +86,63 @@ test("REAL portfolio authorization uses the exact active 15-minute account-bound
     expires_at: new Date(now + 14 * 60 * 1000).toISOString(),
     subscription_id: "sub-1"
   };
+  const prerequisiteRows = {
+    real_trading_authorizations: record,
+    user_subscriptions: {
+      id: "sub-1", service_code: "REAL_TRADING", status: "ACTIVE",
+      starts_at: new Date(now - 60_000).toISOString(),
+      ends_at: new Date(now + 86_400_000).toISOString()
+    },
+    broker_connections: {
+      provider: realScope.broker, external_account_id: realScope.accountRef,
+      account_mode: "REAL", connection_status: "CONNECTED",
+      verified_at: stamp, account_currency: "USD",
+      capabilities: { liveValuationVerified: true }
+    }
+  };
   const previous = process.env.REAL_EXECUTION_ENABLED;
   try {
     delete process.env.REAL_EXECUTION_ENABLED;
-    const complete = createSupabasePortfolioAdapters(fakeDb({
-      rows: { real_trading_authorizations: record }
-    }));
+    const complete = createSupabasePortfolioAdapters(fakeDb({ rows: prerequisiteRows }));
     assert.equal(await complete.isRealExecutionAuthorized(realScope), false);
 
     process.env.REAL_EXECUTION_ENABLED = "true";
     assert.equal(await complete.isRealExecutionAuthorized(realScope), true);
 
     const expired = createSupabasePortfolioAdapters(fakeDb({
-      rows: { real_trading_authorizations: {
+      rows: { ...prerequisiteRows, real_trading_authorizations: {
         ...record, expires_at: new Date(now - 1).toISOString()
       } }
     }));
     assert.equal(await expired.isRealExecutionAuthorized(realScope), false);
 
     const wrongAccount = createSupabasePortfolioAdapters(fakeDb({
-      rows: { real_trading_authorizations: { ...record, account_ref: "other-account" } }
+      rows: { ...prerequisiteRows, real_trading_authorizations: { ...record, account_ref: "other-account" } }
     }));
     assert.equal(await wrongAccount.isRealExecutionAuthorized(realScope), false);
+
+    const cancelledSubscription = createSupabasePortfolioAdapters(fakeDb({
+      rows: { ...prerequisiteRows, user_subscriptions: {
+        ...prerequisiteRows.user_subscriptions, status: "CANCELLED"
+      } }
+    }));
+    assert.equal(await cancelledSubscription.isRealExecutionAuthorized(realScope), false);
+
+    const staleConnection = createSupabasePortfolioAdapters(fakeDb({
+      rows: { ...prerequisiteRows, broker_connections: {
+        ...prerequisiteRows.broker_connections,
+        verified_at: new Date(now - 25 * 60 * 60 * 1000).toISOString()
+      } }
+    }));
+    assert.equal(await staleConnection.isRealExecutionAuthorized(realScope), false);
+
+    const unverifiedValuation = createSupabasePortfolioAdapters(fakeDb({
+      rows: { ...prerequisiteRows, broker_connections: {
+        ...prerequisiteRows.broker_connections,
+        capabilities: { liveValuationVerified: false }
+      } }
+    }));
+    assert.equal(await unverifiedValuation.isRealExecutionAuthorized(realScope), false);
 
     const legacyOnly = createSupabasePortfolioAdapters(fakeDb({
       rows: { real_execution_authorizations: {
