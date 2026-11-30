@@ -113,6 +113,10 @@ test("REAL gateway close requires server gate, fresh account authorization and p
     scope, idempotencyKey: "real-close-1", realAuthorization: authorization,
     liveActionConfirmed: true, killSwitchActive: true
   }), /per-action confirmation/);
+  await assert.rejects(() => adapter.closePosition(position, {
+    scope, idempotencyKey: "real-close-1", realAuthorization: authorization,
+    liveActionConfirmed: true
+  }), /per-action confirmation/);
   const result = await adapter.closePosition(position, {
     scope, idempotencyKey: "real-close-1", realAuthorization: authorization,
     liveActionConfirmed: true, killSwitchActive: false
