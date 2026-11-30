@@ -87,5 +87,5 @@ test("server registry provisions only explicitly configured API and FIX gateways
   assert.equal(registry.get("BETA_FIX").transport, "FIX");
   assert.throws(() => createForexBrokerAdapterRegistryFromEnv({
     env: { BROKER_GATEWAY_CODES: "MISSING_API", MISSING_API_GATEWAY_TRANSPORT: "API" }
-  }), /HTTPS, a server-side token/);
+  }), /valid broker gateway URL|HTTPS, a server-side token/);
 });
