@@ -64,3 +64,10 @@ The current policy module does not yet model profit targets, minimum trading day
 - REAL execution remains locked until all ordinary REAL gates and prop-firm-specific checks pass.
 - No profit, challenge pass, funded account or payout is promised.
 - Production migrations and deployment require explicit owner approval.
+
+
+## Account-profile persistence foundation
+
+Migration `202611300004_prop_firm_account_profiles.sql` adds one account-scoped profile per user/broker account/mode/firm/program. It stores the program stage, rule JSON, source URL and terms version, plus reviewer identity and timestamp. Authenticated members can read only their own profile status; they cannot insert, update, or mark a profile verified through direct table access. Server-side handlers using the service role must authenticate the member, validate the rules with `normalizePropFirmPolicy`, and create a PENDING profile. Only a separately authorized reviewer workflow may transition it to VERIFIED, REJECTED or SUSPENDED. A verified profile must be revalidated against the latest source terms and exact broker account identity before any order preflight.
+
+This migration is a schema foundation only. It has not been applied to Supabase, and there is not yet a member submission or reviewer API route for these profiles. It does not enable prop-firm trading or certify any firm/account.
