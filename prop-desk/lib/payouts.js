@@ -2,7 +2,7 @@ const statuses=new Set(["REQUESTED","APPROVED","PAID","REJECTED"]);
 export function validatePayoutRecord(p){
  if(!p||typeof p!=="object"||typeof p.accountId!=="string"||!p.accountId.trim()||
     typeof p.amount!=="number"||!Number.isFinite(p.amount)||p.amount<=0||
-    !statuses.has(p.status)||typeof p.date!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(p.date))
+    !statuses.has(p.status)||typeof p.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.date))
   return {ok:false,reason:"INVALID_PAYOUT_RECORD"};
  return {ok:true};
 }
