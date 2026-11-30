@@ -35,7 +35,9 @@ are identifiers, not evidence that a brand is connected or supported.
 
 The server validates broker/account identity, freshness of both quote and
 heartbeat timestamps, kill-switch state, position identity and verified USD
-valuation. A bridge must not label a conversion VERIFIED unless it has an
+valuation. Every position ticket must be unique within the snapshot; duplicate
+tickets are rejected to prevent double-counted exposure or ambiguous close
+requests. A bridge must not label a conversion VERIFIED unless it has an
 auditable conversion source and timestamp. Unknown contract sizes or currency
 conversions must fail closed.
 
