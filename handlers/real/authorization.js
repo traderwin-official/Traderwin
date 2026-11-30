@@ -64,13 +64,9 @@ export default async function handler(req, res) {
         return res.status(503).json({ error: "Could not verify current REAL authorization prerequisites." });
       }
       const now = Date.now();
-      const restored = restoreRealTradingAuthorization(authorization, scope, now);
-      const active = restored.ok === true &&
-        isActiveMembership(subscription, now) &&
-        subscription.id === authorization.subscription_id &&
-        isFreshRealBrokerConnection(connection, scope, now) &&
-        connection.capabilities?.liveValuationVerified === true &&
-        (connection.account_currency === "USD" || connection.capabilities?.verifiedUsdValuation === true);
+      const active = isCurrentRealTradingAuthorization({
+        record: authorization, subscription, connection, scope, now
+      });
       return res.status(200).json({
         ok: true, authorized: active,
         expiresAt: active ? authorization.expires_at : null,
