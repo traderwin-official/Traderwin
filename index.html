@@ -393,7 +393,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   </div>
 
   <div class="card" id="demoTradeHistory" style="margin-top:14px">
-   <div class="dashboard-head"><h4>DEMO Trade History</h4><button type="button" class="secondary" id="refreshDemoTradeHistory">Refresh History</button></div>
+   <div class="dashboard-head"><h4>Today&#39;s DEMO Trade History</h4><button type="button" class="secondary" id="refreshDemoTradeHistory">Refresh History</button></div>
    <p class="muted" id="demoHistorySummary">Loading your saved DEMO trades…</p>
    <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;min-width:680px;font-size:13px">
@@ -401,7 +401,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
      <tbody id="demoHistoryRows"><tr><td colspan="7" style="padding:10px">Loading…</td></tr></tbody>
     </table>
    </div>
-   <p class="muted">History includes trades from previous DEMO sessions. Your virtual account balance carries forward: USD 10,000 starting funds plus all realised DEMO profit or loss. Your balance and history belong to the signed-in email shown at the top-left; use the same email on every device.</p>
+   <p class="muted">This history view resets at 00:00 EAT (Africa/Nairobi) and shows today&#39;s trades plus any still-open positions. Only the history display resets: pending entries and open/live positions remain active and are not cancelled, closed, or deleted. Your account balance is unchanged. Previous-day audit records are retained securely for reconciliation.</p>
   </div>
   <div class="grid">
    <p class="muted">The scheduled DEMO worker checks the combined portfolio using fresh market quotes and USD-normalised profit. Protection activates at USD 20 peak unrealised profit and protects 80% of that peak. The check runs on the worker schedule, so fast price moves, quote gaps and slippage can affect exit timing. Your manual DEMO positions remain virtual and are never sent to a broker.</p>
@@ -1802,7 +1802,7 @@ calculateRisk();
      if(!response.ok)throw new Error(result.error||"Could not load DEMO history.");
      const money=n=>"USD "+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
      demoBalance.textContent="Virtual balance: "+money(result.accountBalance);
-     summary.textContent="Account realised P/L: "+money(result.realizedPnl)+" · "+(result.trades||[]).length+" recorded trades · Balance carries across sessions.";
+     summary.textContent="Today's realised P/L: "+money(result.realizedPnl)+" · "+(result.trades||[]).length+" trades shown · History resets at 00:00 EAT. Active positions and pending entries are preserved.";
      rows.replaceChildren();
      const trades=result.trades||[];
      if(!trades.length){
