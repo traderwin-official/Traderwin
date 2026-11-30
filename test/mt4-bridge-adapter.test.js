@@ -73,7 +73,9 @@ test("discovers only authenticated-user MT4 accounts with verified identity meta
   fetchImpl:async (url,options)=>{capturedUrl=url;capturedOptions=options;return {ok:true,status:200,json:async()=>discovery};}});
  const accounts=await adapter.discoverAccounts({userId:"11111111-1111-4111-8111-111111111111",accountMode:"DEMO"});
  assert.equal(accounts[0].accountRef,"demo-42");
- assert.match(capturedUrl,/userId=11111111-1111-4111-8111-111111111111&accountMode=DEMO/);
+ assert.equal(capturedUrl,"https://bridge.example.test/v1/accounts");
+ assert.equal(capturedOptions.method,"POST");
+ assert.deepEqual(JSON.parse(capturedOptions.body),{userId:"11111111-1111-4111-8111-111111111111",accountMode:"DEMO"});
  await assert.rejects(()=>adapter.discoverAccounts({userId:"",accountMode:"DEMO"}),/authenticated user ID/);
  const mismatch=createMt4BridgeAdapter({baseUrl:"https://bridge.example.test",
   apiToken:"server-side-mt4-token-long-enough",brokerCode:"FXPRO_MT4",
