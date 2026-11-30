@@ -10,6 +10,7 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 - Account/mode identity checks before accepting portfolio data.
 - Strictly verified USD-normalized P&L; unknown conversion blocks protection.
 - Position source classification (`BOT` / `MANUAL`) supplied by the trusted bridge.
+- Exact per-position broker identity and unique ticket validation; duplicate or cross-broker positions are rejected.
 - Idempotency key on close requests.
 - Shared broker-neutral snapshot validation and adapter registry.
 - Unit tests for account mismatch, valuation failure, HTTPS, quote freshness, DEMO-only mode, default-disabled close requests and server-environment configuration.
@@ -24,7 +25,7 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 
 - `GET /v1/accounts/{accountRef}/portfolio`
   - Must authenticate the account and return `accountRef`, `accountMode`, `connected`, `quoteSource`, `asOf`, `maxQuoteAgeMs`, `emergency`, and all open positions.
-  - Each position must include `ticket`, `source`, `valuationStatus`, `unrealizedProfitUsd`, `accountRef`, `accountMode`, `symbol`, `direction`, and `volume`.
+  - Each position must include `ticket`, `broker`, `source`, `valuationStatus`, `unrealizedProfitUsd`, `accountRef`, `accountMode`, `symbol`, `direction`, and `volume`. The `broker` must exactly match the configured adapter code, and every ticket must be unique within the snapshot.
   - Only return `valuationStatus: VERIFIED` when the terminal's account-currency profit and a fresh, verified currency conversion produce USD P&L. Never guess contract size or FX conversion.
 - `POST /v1/accounts/{accountRef}/positions/{ticket}/close`
   - Require the idempotency header, verify account and mode again, confirm the current position still matches the ticket and expected source, and return the broker's actual execution result.
