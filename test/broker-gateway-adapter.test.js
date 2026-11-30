@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createBrokerGatewayAdapter } from "../lib/broker-gateway-adapter.js";
+import { createForexBrokerAdapterRegistryFromEnv } from "../lib/forex-broker-registry.js";
+
+const token = "server-side-broker-gateway-token-long-enough";
+const userId = "11111111-1111-4111-8111-111111111111";
+
+test("API/FIX gateway discovery sends authenticated identity in a private POST body", async () => {
+  for (const transport of ["API", "FIX"]) {
+    let captured;
+    const adapter = createBrokerGatewayAdapter({
+      brokerCode: transport === "API" ? "BROKER_API" : "BROKER_FIX",
+      transport, baseUrl: "https://gateway.example.test", apiToken: token,
+      fetchImpl: async (url, options) => {
+        captured = { url, options };
+        return { ok: true, status: 200, json: async () => ({
+          broker: transport === "API" ? "BROKER_API" : "BROKER_FIX", userId,
+          accounts: [{ accountRef: "demo-1", accountMode: "DEMO", serverName: "Broker-Demo", currency: "USD", connected: true }]
+        }) };
+      }
+    });
+    const accounts = await adapter.discoverAccounts({ userId, accountMode: "DEMO" });
+    assert.equal(accounts[0].accountRef, "demo-1");
+    assert.equal(captured.url, "https://gateway.example.test/v1/accounts");
+    assert.equal(captured.options.method, "POST");
+    assert.deepEqual(JSON.parse(captured.options.body), { userId, accountMode: "DEMO" });
+    assert.equal(captured.options.headers.Authorization, "Bearer " + token);
+  }
+});
+
+test("API/FIX gateway discovery rejects cross-user and duplicate account responses", async () => {
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test", apiToken: token,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
+      broker: "BROKER_API", userId: "22222222-2222-4222-8222-222222222222", accounts: []
+    }) })
+  });
+  await assert.rejects(() => adapter.discoverAccounts({ userId, accountMode: "DEMO" }), /response identity/);
+  const duplicate = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test", apiToken: token,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
+      broker: "BROKER_API", userId, accounts: [
+        { accountRef: "demo-1", accountMode: "DEMO", serverName: "Demo", currency: "USD", connected: true },
+        { accountRef: "demo-1", accountMode: "DEMO", serverName: "Demo", currency: "USD", connected: true }
+      ]
+    }) })
+  });
+  await assert.rejects(() => duplicate.discoverAccounts({ userId, accountMode: "DEMO" }), /unverified or duplicate/);
+});
+
+test("gateway portfolio snapshots are scoped and DEMO/REAL close paths fail closed by default", async () => {
+  const now = Date.now();
+  const snapshot = {
+    source: "broker-gateway", asOf: new Date(now).toISOString(), maxAgeMs: 5000,
+    positions: [{
+      userId, accountMode: "DEMO", broker: "BROKER_API", accountRef: "demo-1",
+      id: "position-1", source: "BOT", status: "OPEN", profitUsd: 2.5, profitCurrency: "USD"
+    }]
+  };
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test", apiToken: token,
+    now: () => now,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => snapshot })
+  });
+  const scope = { userId, broker: "BROKER_API", accountRef: "demo-1", accountMode: "DEMO" };
+  assert.equal((await adapter.loadSnapshot(scope)).positions.length, 1);
+  await assert.rejects(() => adapter.closePosition(snapshot.positions[0], {
+    scope, idempotencyKey: "close-1"
+  }), /DEMO closes are disabled/);
+  await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountRef: "other" }), /rejected/);
+});
+
+test("server registry provisions only explicitly configured API and FIX gateways", () => {
+  const env = {
+    BROKER_GATEWAY_CODES: "ALPHA_API,BETA_FIX",
+    ALPHA_API_GATEWAY_TRANSPORT: "API",
+    ALPHA_API_GATEWAY_URL: "https://alpha.example.test",
+    ALPHA_API_GATEWAY_API_TOKEN: token,
+    BETA_FIX_GATEWAY_TRANSPORT: "FIX",
+    BETA_FIX_GATEWAY_URL: "https://beta.example.test",
+    BETA_FIX_GATEWAY_API_TOKEN: token
+  };
+  const registry = createForexBrokerAdapterRegistryFromEnv({ env });
+  assert.deepEqual(registry.list(), ["ALPHA_API", "BETA_FIX"]);
+  assert.equal(registry.get("ALPHA_API").transport, "API");
+  assert.equal(registry.get("BETA_FIX").transport, "FIX");
+  assert.throws(() => createForexBrokerAdapterRegistryFromEnv({
+    env: { BROKER_GATEWAY_CODES: "MISSING_API", MISSING_API_GATEWAY_TRANSPORT: "API" }
+  }), /HTTPS, a server-side token/);
+});
