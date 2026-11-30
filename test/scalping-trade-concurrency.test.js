@@ -56,6 +56,31 @@ test("one failed position does not block sibling exits and releases every lock",
  assert.equal(locks.size,0);
 });
 
+test("a slow position cannot delay a sibling exit or prevent later ticks for other positions",async()=>{
+ const locks=new Set(),slow=deferred(),slowStarted=deferred(),siblingClosed=deferred();
+ const first=manageTradesIndependently({
+  trades:[{id:"slow"},{id:"fast"}],locks,
+  manage:async trade=>{
+   if(trade.id==="slow"){slowStarted.resolve();await slow.promise;}
+   else siblingClosed.resolve();
+  }
+ });
+ await Promise.all([slowStarted.promise,siblingClosed.promise]);
+ assert.equal(locks.has("slow"),true);
+ assert.equal(locks.has("fast"),false);
+ let fastTickManaged=false;
+ const second=await manageTradesIndependently({
+  trades:[{id:"slow"},{id:"fast"}],locks,
+  manage:async trade=>{if(trade.id==="fast")fastTickManaged=true;}
+ });
+ assert.equal(second,true);
+ assert.equal(fastTickManaged,true);
+ assert.equal(locks.has("slow"),true);
+ slow.resolve();
+ assert.equal(await first,true);
+ assert.equal(locks.size,0);
+});
+
 test("pre-existing lock skips a position without disturbing its owner",async()=>{
  const locks=new Set(["p1"]);let calls=0;
  const ok=await manageTradesIndependently({
