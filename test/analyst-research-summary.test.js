@@ -148,3 +148,37 @@ test("forces WAIT with null levels when gate blocks or trade levels are incomple
   assert.equal(incomplete.recommendation.action, "WAIT");
   assert.equal(incomplete.recommendation.tp3, null);
 });
+
+test("rejects directionally invalid price ladders even when every level is positive", () => {
+  const buyWithWrongStop = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.12, takeProfit2: 1.13, takeProfit3: 1.14 },
+    marketIntelligence: { direction: "BUY" }
+  });
+  assert.equal(buyWithWrongStop.recommendation.action, "WAIT");
+  assert.equal(buyWithWrongStop.recommendation.entry, null);
+
+  const sellWithWrongTargetOrder = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.08, takeProfit2: 1.09, takeProfit3: 1.07 },
+    marketIntelligence: { direction: "SELL" }
+  });
+  assert.equal(sellWithWrongTargetOrder.recommendation.action, "WAIT");
+  assert.equal(sellWithWrongTargetOrder.recommendation.tp1, null);
+});
+
+test("publishes a directionally ordered SELL recommendation", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.085, takeProfit2: 1.08, takeProfit3: 1.07 },
+    marketIntelligence: { direction: "SELL" }
+  });
+  assert.equal(summary.recommendation.action, "SELL");
+  assert.deepEqual(
+    [summary.recommendation.tp1, summary.recommendation.tp2, summary.recommendation.tp3],
+    [1.085, 1.08, 1.07]
+  );
+});
