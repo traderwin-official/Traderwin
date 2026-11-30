@@ -247,6 +247,20 @@ test("REAL portfolio snapshots receive only a freshly revalidated persisted auth
   assert.equal(called, false);
 });
 
+test("custom portfolio snapshot overrides still pass the shared identity validator", async () => {
+  const adapter = createSupabasePortfolioAdapters(fakeDb(), {
+    loadSnapshot: async () => ({
+      positions: [{
+        id: "p1", userId: "someone-else", accountMode: "DEMO", broker: "DERIV",
+        accountRef: "acc-1", source: "BOT", status: "OPEN",
+        profitUsd: 2, profitCurrency: "USD"
+      }],
+      source: "custom", asOf: new Date().toISOString(), maxAgeMs: 5000
+    })
+  });
+  await assert.rejects(() => adapter.loadSnapshot(scope), /snapshot rejected: UNVERIFIED_POSITION_OR_USD_VALUATION/);
+});
+
 test("rejects malformed broker registry dependencies immediately", () => {
   assert.throws(
     () => createSupabasePortfolioAdapters(fakeDb(), { brokerRegistry: { get: () => null } }),
