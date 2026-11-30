@@ -11,6 +11,10 @@ test("Deriv REAL snapshot uses a verified REAL OTP session and remains read-only
   assert.match(source, /\/trading\/v1\/options\/ws\/real/);
   assert.match(source, /accountMode: "REAL"/);
   assert.match(source, /liveOrdersEnabled: false/);
+  assert.match(source, /liveValuationVerified: false/);
+  assert.match(source, /verifiedUsdValuation: false/);
+  assert.match(source, /realOptionsValuationVerified: optionsUsdVerified/);
+  assert.match(source, /live_fx_usd_valuation_verified: false/);
   assert.match(source, /execution_authorized: false/);
   assert.doesNotMatch(source, /placeOrder|submitOrder|buy\(/i);
 });
