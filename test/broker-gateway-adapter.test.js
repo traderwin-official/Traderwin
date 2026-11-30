@@ -137,7 +137,7 @@ test("REAL gateway close requires server gate, fresh account authorization and p
   const now = Date.now();
   const position = {
     userId, accountMode: "REAL", broker: "BROKER_API", accountRef: "real-1",
-    id: "position-9", source: "MANUAL"
+    id: "position-9", source: "MANUAL", status: "OPEN"
   };
   const scope = { userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL" };
   const authorization = {
