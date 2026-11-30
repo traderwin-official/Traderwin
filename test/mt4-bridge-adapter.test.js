@@ -62,3 +62,25 @@ test("constructs MT4 adapters from broker-specific server secrets only",()=>{
  assert.equal(registry.get("FXPRO_MT4").broker,"FXPRO_MT4");
  assert.throws(()=>createMt4BridgeAdapterRegistryFromEnv({env:{MT4_BRIDGE_BROKER_CODES:"FXPRO_MT4"}}),/incomplete/);
 });
+
+test("discovers only authenticated-user MT4 accounts with verified identity metadata",async()=>{
+ const discovery={broker:"FXPRO_MT4",userId:"user-1",accounts:[{
+  accountRef:"demo-42",accountMode:"DEMO",serverName:"FxPro-MT4-Demo",currency:"USD",connected:true
+ }]};
+ let capturedUrl;
+ const adapter=createMt4BridgeAdapter({baseUrl:"https://bridge.example.test",
+  apiToken:"server-side-mt4-token-long-enough",brokerCode:"FXPRO_MT4",
+  fetchImpl:async url=>{capturedUrl=url;return {ok:true,status:200,json:async()=>discovery};}});
+ const accounts=await adapter.discoverAccounts({userId:"user-1",accountMode:"DEMO"});
+ assert.equal(accounts[0].accountRef,"demo-42");
+ assert.match(capturedUrl,/userId=user-1&accountMode=DEMO/);
+ await assert.rejects(()=>adapter.discoverAccounts({userId:"",accountMode:"DEMO"}),/authenticated user ID/);
+ const mismatch=createMt4BridgeAdapter({baseUrl:"https://bridge.example.test",
+  apiToken:"server-side-mt4-token-long-enough",brokerCode:"FXPRO_MT4",
+  fetchImpl:async()=>({ok:true,status:200,json:async()=>({...discovery,broker:"OTHER_MT4"})})});
+ await assert.rejects(()=>mismatch.discoverAccounts({userId:"user-1",accountMode:"DEMO"}),/response identity/);
+ const badAccount=createMt4BridgeAdapter({baseUrl:"https://bridge.example.test",
+  apiToken:"server-side-mt4-token-long-enough",brokerCode:"FXPRO_MT4",
+  fetchImpl:async()=>({ok:true,status:200,json:async()=>({...discovery,accounts:[{...discovery.accounts[0],currency:"USDT"}]})})});
+ await assert.rejects(()=>badAccount.discoverAccounts({userId:"user-1",accountMode:"DEMO"}),/unverified or duplicate/);
+});
