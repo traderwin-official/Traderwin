@@ -71,6 +71,30 @@ API/FIX adapters to be injected by trusted server code. The registry does not
 guess transport from a broker brand and never treats an unconfigured broker as
 connected.
 
+
+## Member broker setup requests
+
+The dashboard exposes a broker-neutral setup request for any broker brand and
+one of four connection transports: MT4, MT5, official API or FIX. The member
+provides only the broker brand, transport, DEMO/REAL preference and optional
+server label. The request API deliberately rejects additional fields, so it
+does not accept broker passwords, API tokens, investor passwords or other
+credentials from the browser.
+
+The endpoint POST /api/brokers/request-connection authenticates the member with
+the existing Supabase session and writes a REQUESTED row to
+broker_connection_requests. Members can read only their own requests; only
+the server service role can create or update them. Repeated requests for the
+same broker adapter, account mode and server are idempotently reused.
+
+A setup request is not a broker_connections record and never sets
+connection_status=CONNECTED, verified_at, or trading permissions. An operator
+must provision the correct bridge/API/FIX transport, verify the broker-returned
+account identity and server, configure exact instrument and contract metadata,
+and pass DEMO lifecycle tests before a separate trusted connection flow may
+mark an account verified. REAL requests remain informational and cannot
+authorize or execute live trades.
+
 ## Portfolio-monitor integration
 
 The server-only `createSupabasePortfolioAdapters(db, { brokerRegistry })`
