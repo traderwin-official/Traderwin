@@ -15,7 +15,7 @@ const paperDb=(rpc,rows=[])=>({
  })
 });
 const tick={source:"DERIV",instrument:"XAUUSD",bid:2000,ask:2000.1,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
-const signal={instrument:"XAUUSD",direction:"BUY",entry:2000.1,stopLoss:1990,takeProfit:2016};
+const signal={instrument:"XAUUSD",direction:"BUY",entry:2000.1,stopLoss:1990,takeProfit:2016,confidence:90};
 
 test("paper adapter opens all 15 available positions through one atomic DEMO batch RPC",async()=>{
  let call;
@@ -34,6 +34,17 @@ test("paper adapter opens all 15 available positions through one atomic DEMO bat
  assert.equal(call.args.p_entry_as_of,new Date(now).toISOString());
  assert.equal(call.args.p_entry_key,`quantum-batch:${session.id}:${signal.instrument}:${signal.direction}:${Math.floor(now/60000)*60}`);
  assert.equal(call.args.p_entries[0].candle_as_of,new Date(Math.floor(now/60000)*60*1000).toISOString());
+});
+
+test("batch size scales with signal confidence instead of always filling every slot",async()=>{
+ for(const [confidence,expected] of [[65,1],[77.5,8],[90,15]]){
+  let args;
+  const db=paperDb(async(name,value)=>{args=value;return {data:{ok:true,trade_ids:Array.from({length:value.p_entries.length},(_,i)=>"t-"+i),opened_count:value.p_entries.length,batch_key:value.p_entry_key},error:null};});
+  const result=await openScalpingPaperPosition({db,session,preference,signal:{...signal,confidence},tick,candleEpoch:Math.floor(now/60000)*60,quoteToUsd:1,leaseToken:"lease-token-1",now});
+  assert.equal(result.ok,true);
+  assert.equal(args.p_entries.length,expected);
+  assert.ok(args.p_entries.reduce((sum,row)=>sum+row.risk_amount,0)<=100.01);
+ }
 });
 
 test("paper adapter refuses a non-opted-in or REAL session without calling the database",async()=>{
