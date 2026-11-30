@@ -320,16 +320,18 @@ test("discovers only authenticated-user MT5 accounts with verified identity meta
     broker: "EXNESS_MT5", userId: "11111111-1111-4111-8111-111111111111",
     accounts: [{ accountRef: "demo-7", accountMode: "DEMO", serverName: "Exness-MT5Trial", currency: "USD", connected: true }]
   };
-  let capturedUrl;
+  let capturedUrl, capturedOptions;
   const adapter = createMt5BridgeAdapter({
     baseUrl: "https://bridge.example.test", apiToken: "server-side-test-token-long-enough",
     brokerCode: "EXNESS_MT5", now: () => 1_000_000,
-    fetchImpl: async url => { capturedUrl = url; return { ok: true, status: 200, json: async () => discovery }; }
+    fetchImpl: async (url, options) => { capturedUrl = url; capturedOptions = options; return { ok: true, status: 200, json: async () => discovery }; }
   });
   const accounts = await adapter.discoverAccounts({ userId: "11111111-1111-4111-8111-111111111111", accountMode: "DEMO" });
   assert.equal(accounts.length, 1);
   assert.equal(accounts[0].accountRef, "demo-7");
-  assert.match(capturedUrl, /userId=11111111-1111-4111-8111-111111111111&accountMode=DEMO/);
+  assert.equal(capturedUrl, "https://bridge.example.test/v1/accounts");
+ assert.equal(capturedOptions.method, "POST");
+ assert.deepEqual(JSON.parse(capturedOptions.body), { userId: "11111111-1111-4111-8111-111111111111", accountMode: "DEMO" });
   await assert.rejects(() => adapter.discoverAccounts({ userId: "", accountMode: "DEMO" }), /authenticated user ID/);
   await assert.rejects(() => adapter.discoverAccounts({ userId: "11111111-1111-4111-8111-111111111111", accountMode: "LIVE" }), /authenticated user ID/);
   const mismatched = createMt5BridgeAdapter({
