@@ -34,3 +34,11 @@ test("builds SELL plan from bid and rejects stale, missing-side and future quote
 test("does not create a directional plan for WAIT", () => {
   assert.equal(buildAnalystTradePlan({ direction: "WAIT", quote, atr: 2 }).status, "NO_DIRECTIONAL_SETUP");
 });
+
+test("rejects nonpositive stop or target prices and invalid quote-age configuration", () => {
+  const common = { quote, instrument: "XAUUSD", timeframe: "M15", now: 1_001_000 };
+  assert.equal(buildAnalystTradePlan({ ...common, direction: "BUY", atr: 2000 }).status, "UNAVAILABLE");
+  assert.equal(buildAnalystTradePlan({ ...common, direction: "SELL", atr: 2000 }).status, "UNAVAILABLE");
+  assert.equal(buildAnalystTradePlan({ ...common, direction: "BUY", atr: 2, maxQuoteAgeMs: 0 }).status, "UNAVAILABLE");
+  assert.equal(buildAnalystTradePlan({ ...common, direction: "BUY", atr: 2, maxQuoteAgeMs: NaN }).status, "UNAVAILABLE");
+});
