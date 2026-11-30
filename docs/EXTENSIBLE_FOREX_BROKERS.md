@@ -70,3 +70,29 @@ rejects duplicate adapter codes, and permits separately implemented official
 API/FIX adapters to be injected by trusted server code. The registry does not
 guess transport from a broker brand and never treats an unconfigured broker as
 connected.
+
+## Portfolio-monitor integration
+
+The server-only `createSupabasePortfolioAdapters(db, { brokerRegistry })`
+factory now resolves account snapshots and DEMO close requests through the
+same normalized broker registry used by the MT4/MT5 bridge clients. The
+monitoring caller supplies the exact authenticated account scope; an unknown
+or unconfigured broker fails closed rather than falling back to a default
+adapter. Custom snapshot/close adapters can still be injected by trusted
+server code for separately validated transports.
+
+For REAL read-only snapshots, the portfolio adapter loads the persisted
+authorization, current `REAL_TRADING` subscription and exact broker/account
+connection from Supabase. It rechecks the authorization expiry, subscription
+identity and active dates, 24-hour connection freshness, and verified USD
+valuation before restoring the short-lived authorization object for the
+broker adapter. This read path does not submit orders. The portfolio profit
+monitor still blocks automatic REAL closes because it has no trusted
+per-action confirmation channel. REAL close execution remains unavailable
+through this monitor.
+
+The registry integration is application code only. A broker is not
+operational until its bridge host, credentials, server identity, instrument
+metadata, verified USD valuation, quote/heartbeat path and DEMO lifecycle
+have been provisioned and tested. No environment secrets or database changes
+are applied by this code change.
