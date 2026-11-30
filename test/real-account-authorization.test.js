@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createRealTradingAuthorization,
   isActiveMembership,
+  isCurrentRealTradingAuthorization,
   isFreshRealBrokerConnection,
   restoreRealTradingAuthorization,
   validateRealAuthorization
