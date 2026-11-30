@@ -89,3 +89,33 @@ test("server registry provisions only explicitly configured API and FIX gateways
     env: { BROKER_GATEWAY_CODES: "MISSING_API", MISSING_API_GATEWAY_TRANSPORT: "API" }
   }), /valid broker gateway URL|HTTPS, a server-side token/);
 });
+
+test("REAL gateway close requires server gate, fresh account authorization and per-action confirmation", async () => {
+  const now = Date.now();
+  const position = {
+    userId, accountMode: "REAL", broker: "BROKER_API", accountRef: "real-1",
+    id: "position-9", source: "MANUAL"
+  };
+  const scope = { userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL" };
+  const authorization = {
+    userId, broker: "BROKER_API", accountRef: "real-1",
+    expiresAt: new Date(now + 60_000).toISOString()
+  };
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
+    apiToken: token, allowRealClose: true, now: () => now,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ closed: true, status: "CLOSED" }) })
+  });
+  await assert.rejects(() => adapter.closePosition(position, {
+    scope, idempotencyKey: "real-close-1", realAuthorization: authorization
+  }), /per-action confirmation/);
+  await assert.rejects(() => adapter.closePosition(position, {
+    scope, idempotencyKey: "real-close-1", realAuthorization: authorization,
+    liveActionConfirmed: true, killSwitchActive: true
+  }), /per-action confirmation/);
+  const result = await adapter.closePosition(position, {
+    scope, idempotencyKey: "real-close-1", realAuthorization: authorization,
+    liveActionConfirmed: true, killSwitchActive: false
+  });
+  assert.equal(result.closed, true);
+});
