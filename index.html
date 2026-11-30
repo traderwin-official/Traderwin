@@ -1087,10 +1087,10 @@ calculateRisk();
     const title=link.closest('.card')?.querySelector('h4')?.textContent||"";
     if(isReal){
      link.href=title.includes("Manual Review")?"#smart-analyst":"#dualModeProfiles";
-     link.textContent=title.includes("Scalping")?"Scalping is DEMO-only":title.includes("Manual Review")?"Open market analyst →":title.includes("Manual")?"Open REAL workspace →":"Configure REAL profile →";
+     link.textContent=title.includes("Scalping")?"Scalping is DEMO-only":title.includes("Manual Review")?"Open market analyst →":(title.includes("Manual")&&!title.includes("Manual Review"))?"Open REAL workspace →":"Configure REAL profile →";
     }else{
-     link.href=title.includes("Manual Trading")?"#demoSimulator":title.includes("Scalping")?"#demoScalpingPanel":title.includes("Manual Review")?"#smart-analyst":"#botSetupForm";
-     link.textContent=title.includes("Manual Trading")?"Open DEMO terminal →":title.includes("Scalping")?"Open scalping controls →":title.includes("Manual Review")?"Open market analyst →":"Configure strategy →";
+     link.href=(title.includes("Manual")&&!title.includes("Manual Review"))?"#demoSimulator":title.includes("Scalping")?"#demoScalpingPanel":title.includes("Manual Review")?"#smart-analyst":"#botSetupForm";
+     link.textContent=(title.includes("Manual")&&!title.includes("Manual Review"))?"Open DEMO terminal →":title.includes("Scalping")?"Open scalping controls →":title.includes("Manual Review")?"Open market analyst →":"Configure strategy →";
     }
    });
    const modeSafety=document.getElementById("botModeSafetyNotice");
