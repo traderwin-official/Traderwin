@@ -1,63 +1,54 @@
-# Prop-firm account compatibility
+# Prop-firm account compatibility inside Young Tiger FX
 
-Young Tiger FX connects prop-firm accounts through the same broker-neutral
-MT4/MT5/API/FIX adapter layer used for personal broker accounts. A prop firm is
-an account program and rule set, not a broker transport: the actual trading
-account still has to be connected through its broker/server and verified
-account identity.
+**Product boundary:** Prop-firm support is a capability of the existing Young Tiger FX platform. There is no separate Young Tiger Prop Desk application or separate Young Tiger prop-firm business in this release.
+
+A prop firm is an account programme and rule set, not a broker transport. The member's actual trading account still connects through its broker/server using an explicitly provisioned MT4, MT5, official API or FIX adapter. The same Young Tiger FX dashboard, account controls, strategies and risk services should manage ordinary broker accounts and supported prop-firm accounts.
+
+## Existing foundation
+
+- `lib/forex-broker-registry.js` registers only explicitly configured MT4/MT5 bridge adapters and trusted API/FIX gateway adapters.
+- `handlers/brokers/request-connection.js` records a member's non-secret setup request. A request is not a verified connection.
+- `handlers/brokers/discover-accounts.js` discovers accounts through a configured server-side adapter and authenticated member scope.
+- `lib/prop-firm-policy.js` normalizes programme-specific risk rules and evaluates a proposed trade against a verified account snapshot.
+- `lib/prop-firm-evaluation.js` contains a pure challenge-evaluation function for future progress tracking; it does not create a separate challenge product or grant execution rights.
+
+Broker brands (FxPro, Exness, JustMarkets and others) are not hard-coded as supported merely because the member can type their names. Each brand/server needs a real bridge or official API, verified account identity, instrument metadata, valuation and DEMO lifecycle tests.
 
 ## Rule profiles
 
-lib/prop-firm-policy.js provides a fail-closed policy normalizer and
-pre-trade evaluation function. It deliberately has no hard-coded FTMO,
-FundedNext, The5ers, Funding Pips or other firm limits. Rules vary by program,
-account size, evaluation/funded stage, purchase date and agreement revision.
-A profile must be transcribed from the member's current firm dashboard and
-terms, reviewed, and versioned before it can be trusted.
+No firm-specific limits are hard-coded. Rules vary by programme, account size, evaluation/funded stage, agreement revision and sometimes the member's purchase date. A profile must be transcribed from the member's current firm dashboard and written terms, reviewed, and versioned before it can be trusted.
 
-The current policy gate checks:
-- Account mode (DEMO or REAL) and a verified, fresh server-side account state.
-- Daily and overall drawdown percentages, with explicit loss-basis labels.
+The policy gate checks:
+- Account mode and a verified, fresh server-side account state.
+- Daily and overall drawdown percentages with explicit loss-basis labels.
 - Per-trade and aggregate open-risk limits and maximum concurrent positions.
 - Whether EAs, scalping, restricted-news trading and weekend holding are allowed.
-- Unknown policy, missing rule flags, unverified account snapshots and mismatched
-  account modes fail closed.
+- Unknown policy, missing rule flags, unverified account snapshots, stale/future-dated snapshots and mismatched account modes fail closed.
 
-The gate is a reusable policy module with unit tests. It is not yet connected to
-the broker order-submission path or member-facing policy editor, and must not be
-presented as active prop-firm protection until that integration and end-to-end
-tests are complete. It does not itself read or interpret a firm's website or
-agreement.
+The policy evaluator is a tested reusable module. It is not yet wired into every broker order-submission route, so it must not be described as active funded-account protection until that wiring and end-to-end tests are complete. It does not automatically read or interpret a firm's website or agreement.
 
 ## Required integration before enabling a prop-firm account
 
-1. Member selects the prop firm, program/stage and broker server/transport.
-2. Member enters only non-secret rule details and confirms the current agreement
-   revision; broker credentials remain in the trusted broker connection flow.
-3. A trusted server-side review verifies the policy against the firm's current
-   rules. Save a versioned, account-bound policy; do not trust browser-submitted
-   limits as authoritative.
-4. Connect and verify the exact DEMO/evaluation or funded account identity,
-   currency, symbol/contract metadata, quote freshness and risk valuation.
-5. Pass DEMO lifecycle tests for entry, fill, cancel, close, reconnect and
-   reconciliation. Only then can the policy gate be called immediately before
-   each order and rechecked against current account state.
-6. Keep REAL trading behind the existing subscription, authorization,
-   account-verification, risk-acknowledgement and owner-release gates. A prop
-   firm connection never unlocks REAL execution by itself.
+1. Member chooses the firm, exact programme/stage, broker/server and transport in the existing Young Tiger FX account workflow.
+2. Member enters non-secret rule details and confirms the current agreement revision; broker credentials remain in the trusted broker connection flow.
+3. A trusted server-side review verifies and versions the policy against the current firm rules. Browser-submitted limits are never authoritative.
+4. Connect and verify the exact evaluation/funded account identity, account mode, currency, symbol/contract metadata, quote freshness and risk valuation.
+5. Run DEMO lifecycle tests for entry, fill, cancel, close, reconnect and reconciliation.
+6. Call the policy gate immediately before every supported order, using a fresh server-side account snapshot; repeat checks when orders or positions change.
+7. Keep REAL trading behind existing subscription, account verification, risk acknowledgement, explicit live authorization and owner-release gates. A prop-firm connection never unlocks REAL execution by itself.
 
-## Important restrictions
+## Firm-specific restrictions
 
-Each firm's current rules may restrict EAs, latency-sensitive scalping, copy
-trading, news trading, weekend holding, minimum trading days, consistency,
-lot sizes, prohibited strategies or payout eligibility. These are not
-interchangeable across firms or programs. Young Tiger FX must default to
-blocking an unverified strategy or restriction and must never promise that a
-firm permits a particular bot or scalping technique without checking its
-current written rules.
+Current terms may restrict EAs, latency-sensitive scalping, copy trading, news trading, weekend holding, minimum trading days, consistency, lot sizes, prohibited strategies or payout eligibility. These are not interchangeable across firms or programmes. Unknown restrictions block the affected strategy by default. Do not claim that a firm permits a particular bot or scalping method without checking its current written rules.
 
-The initial policy module does not yet model profit targets, minimum trading
-days, consistency formulas, news blackout schedules, inactivity deadlines,
-payout conditions or firm-specific prohibited-strategy definitions. Those
-must be added only with an explicit, versioned rule specification and tests.
-No prop-firm account has been connected or certified by this code change.
+The current policy module does not yet model profit targets, minimum trading days, consistency formulas, news blackout schedules, inactivity deadlines, payout conditions or firm-specific prohibited-strategy definitions. Add these only with an explicit, versioned rule specification and tests.
+
+## Release and safety boundary
+
+- One product only: Young Tiger FX.
+- No separate Prop Desk app, deployment, database or payment flow.
+- No prop-firm account is connected or certified by this code change.
+- No credentials are collected in browser forms or localStorage.
+- REAL execution remains locked until all ordinary REAL gates and prop-firm-specific checks pass.
+- No profit, challenge pass, funded account or payout is promised.
+- Production migrations and deployment require explicit owner approval.
