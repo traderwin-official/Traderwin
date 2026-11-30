@@ -122,12 +122,14 @@ test("server registry provisions only explicitly configured API and FIX gateways
     ALPHA_API_GATEWAY_API_TOKEN: token,
     BETA_FIX_GATEWAY_TRANSPORT: "FIX",
     BETA_FIX_GATEWAY_URL: "https://beta.example.test",
-    BETA_FIX_GATEWAY_API_TOKEN: token
+    BETA_FIX_GATEWAY_API_TOKEN: token,
+    ALPHA_API_ALLOW_REAL_OPEN: "true"
   };
   const registry = createForexBrokerAdapterRegistryFromEnv({ env });
   assert.deepEqual(registry.list(), ["ALPHA_API", "BETA_FIX"]);
   assert.equal(registry.get("ALPHA_API").transport, "API");
   assert.equal(registry.get("BETA_FIX").transport, "FIX");
+  assert.equal(typeof registry.get("ALPHA_API").placeRealOrder, "function");
   assert.throws(() => createForexBrokerAdapterRegistryFromEnv({
     env: { BROKER_GATEWAY_CODES: "MISSING_API", MISSING_API_GATEWAY_TRANSPORT: "API" }
   }), /valid broker gateway URL|HTTPS, a server-side token/);
@@ -165,4 +167,93 @@ test("REAL gateway close requires server gate, fresh account authorization and p
     liveActionConfirmed: true, killSwitchActive: false
   });
   assert.equal(result.closed, true);
+});
+
+test("REAL broker order placement requires exact account, risk approval, fresh authorization and per-order confirmation", async () => {
+  const now = Date.now();
+  let captured;
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
+    apiToken: token, allowRealOpen: true, now: () => now,
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return { ok: true, status: 200, json: async () => ({
+        accepted: true, orderId: "broker-order-1", clientOrderId: "ytfx-order-1",
+        status: "FILLED", filledVolume: 0.1, accountMode: "REAL"
+      }) };
+    }
+  });
+  const scope = { userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL" };
+  const order = {
+    userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL",
+    symbol: "XAUUSD", side: "BUY", orderType: "MARKET", volume: 0.1,
+    expectedPrice: 2300, quoteAsOf: new Date(now - 1000).toISOString(),
+    stopLoss: 2290, takeProfit: 2320, clientOrderId: "ytfx-order-1"
+  };
+  const authorization = {
+    userId, broker: "BROKER_API", accountRef: "real-1",
+    expiresAt: new Date(now + 60_000).toISOString()
+  };
+  const riskApproval = {
+    approved: true, userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL",
+    symbol: "XAUUSD", side: "BUY", volume: 0.1, stopLoss: 2290,
+    maxLossUsd: 10, maxRiskPct: 0.5, expiresAt: new Date(now + 30_000).toISOString()
+  };
+  const opts = {
+    scope, idempotencyKey: "idempotency-order-1", realAuthorization: authorization,
+    liveActionConfirmed: true, killSwitchActive: false, riskApproval
+  };
+  await assert.rejects(() => adapter.placeRealOrder(order, { ...opts, liveActionConfirmed: false }), /per-order confirmation/);
+  await assert.rejects(() => adapter.placeRealOrder(order, { ...opts, killSwitchActive: true }), /per-order confirmation/);
+  await assert.rejects(() => adapter.placeRealOrder(order, { ...opts, riskApproval: { ...riskApproval, approved: false } }), /risk assessment/);
+  await assert.rejects(() => adapter.placeRealOrder({ ...order, accountMode: "DEMO" }, opts), /request or account scope/);
+  await assert.rejects(() => adapter.placeRealOrder({ ...order, quoteAsOf: new Date(now - 10_000).toISOString() }, opts), /request or account scope/);
+  assert.equal(captured, undefined);
+  const result = await adapter.placeRealOrder(order, opts);
+  assert.equal(result.accepted, true);
+  assert.equal(result.status, "FILLED");
+  assert.equal(result.orderId, "broker-order-1");
+  assert.equal(captured.url, "https://gateway.example.test/v1/accounts/real-1/orders");
+  assert.equal(captured.options.method, "POST");
+  assert.equal(captured.options.headers["Idempotency-Key"], "idempotency-order-1");
+  const sent = JSON.parse(captured.options.body);
+  assert.equal(sent.accountMode, "REAL");
+  assert.equal(sent.symbol, "XAUUSD");
+  assert.equal(sent.riskApproval.maxLossUsd, 10);
+});
+
+test("REAL broker order placement is disabled by default and rejects unsafe response echoes", async () => {
+  let requests = 0;
+  const order = {
+    userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL",
+    symbol: "XAUUSD", side: "BUY", orderType: "LIMIT", entryPrice: 2300,
+    volume: 0.1, stopLoss: 2290, takeProfit: 2320, clientOrderId: "ytfx-order-2"
+  };
+  const adapter = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
+    apiToken: token, fetchImpl: async () => { requests++; return { ok: true, status: 200, json: async () => ({
+      accepted: true, orderId: "wrong", clientOrderId: "different", status: "FILLED", accountMode: "DEMO"
+    }) }; }
+  });
+  await assert.rejects(() => adapter.placeRealOrder(order, {}), /disabled by server configuration/);
+  assert.equal(requests, 0);
+  const enabled = createBrokerGatewayAdapter({
+    brokerCode: "BROKER_API", transport: "API", baseUrl: "https://gateway.example.test",
+    apiToken: token, allowRealOpen: true, fetchImpl: async () => { requests++; return { ok: true, status: 200, json: async () => ({
+      accepted: true, orderId: "wrong", clientOrderId: "different", status: "FILLED", accountMode: "DEMO"
+    }) }; }
+  });
+  const now = Date.now();
+  const scope = { userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL" };
+  await assert.rejects(() => enabled.placeRealOrder(order, {
+    scope, idempotencyKey: "idempotency-order-2",
+    realAuthorization: { userId, broker: "BROKER_API", accountRef: "real-1", expiresAt: new Date(now + 60000).toISOString() },
+    liveActionConfirmed: true, killSwitchActive: false,
+    riskApproval: {
+      approved: true, userId, broker: "BROKER_API", accountRef: "real-1", accountMode: "REAL",
+      symbol: "XAUUSD", side: "BUY", volume: 0.1, stopLoss: 2290,
+      maxLossUsd: 10, maxRiskPct: 0.5, expiresAt: new Date(now + 30000).toISOString()
+    }
+  }), /did not confirm the exact REAL order request/);
+  assert.equal(requests, 1);
 });
