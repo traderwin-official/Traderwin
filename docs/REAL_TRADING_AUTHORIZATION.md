@@ -31,7 +31,7 @@ The endpoint does not accept or trust client-supplied profile, subscription, con
 6. The exact broker/account pair is a CONNECTED REAL broker connection, verified within the previous 24 hours.
 7. The request includes explicit confirmation.
 
-The resulting authorization is stored in `real_trading_authorizations`, is bound to one user/broker/account, and expires after 15 minutes. The table is inaccessible to browser roles. Before a portfolio risk action, the server-side portfolio adapter reloads that exact authorization row and rechecks the current REAL_TRADING subscription, the exact broker/account connection's 24-hour verification freshness, and its verified USD-valuation capability. A previously issued authorization therefore cannot keep portfolio actions enabled after its subscription lapses, broker connection becomes stale, or valuation verification is withdrawn.
+The resulting authorization is stored in `real_trading_authorizations`, is bound to one user/broker/account, and expires after 15 minutes. The table is inaccessible to browser roles. The authorization STATUS endpoint and server-side portfolio adapter both reload that exact authorization row and recheck the current REAL_TRADING subscription, the exact broker/account connection's 24-hour verification freshness, and its verified USD-valuation capability. A previously issued authorization therefore cannot continue to appear active or keep portfolio actions enabled after its subscription lapses, broker connection becomes stale, or valuation verification is withdrawn.
 
 ## Verified Deriv REAL account registration
 
