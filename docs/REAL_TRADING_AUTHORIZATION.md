@@ -59,10 +59,14 @@ and per-contract valuations through the authenticated account session. It
 checks account identity, same-currency consistency, timestamps, and open
 contract IDs before returning the snapshot.
 
-This is a read-only verification step. It records
-`realPortfolioReadVerified` and only sets `liveValuationVerified` /
-`verifiedUsdValuation` when the account and all open positions are denominated
-in USD. Non-USD accounts remain blocked until a trusted, timestamped conversion
-source is implemented. `liveOrdersEnabled` remains false regardless of the
-snapshot result. This endpoint does not create a REAL trading authorization or
-submit, close, or modify orders.
+This is a read-only **Deriv options-account** verification step: the
+endpoint uses Deriv's `/trading/v1/options` account and WebSocket resources.
+It records `realPortfolioReadVerified` and, when denominated in USD, the
+options-specific `realOptionsValuationVerified` capability. It deliberately
+never sets the generic `liveValuationVerified` or `verifiedUsdValuation`
+capabilities: options contract valuation is not proof of forex/CFD account
+valuation and must not unlock the platform's generic REAL trading gate.
+Non-USD options accounts also remain unverified for USD valuation until a
+trusted, timestamped conversion source is implemented. `liveOrdersEnabled`
+remains false regardless of the snapshot result. This endpoint does not create
+a REAL trading authorization or submit, close, or modify orders.
