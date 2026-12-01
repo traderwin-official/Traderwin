@@ -78,10 +78,34 @@ const ROUTES = {
   "/api/subscriptions/status": h30
 };
 
+const RETIRED_DEMO_PAPER_ROUTES = new Set([
+  "/api/bots/demo/close",
+  "/api/bots/demo/history",
+  "/api/bots/demo/positions",
+  "/api/bots/demo/pending-batches",
+  "/api/bots/demo/scalping-feed",
+  "/api/bots/demo/scalping-preferences",
+  "/api/bots/demo/control",
+  "/api/bots/demo/mark",
+  "/api/bots/demo/portfolio-permissions",
+  "/api/bots/demo/trade",
+  "/api/demo/sessions",
+  "/api/demo/identity-sync",
+  "/api/cron/demo-auto-worker"
+]);
+
 export default async function handler(req, res) {
   const routeParam = req.query?.__vercel_route;
   const routePath = Array.isArray(routeParam) ? routeParam.join("/") : String(routeParam || "");
   const pathname = routePath ? "/api/" + routePath.split("/").filter(Boolean).join("/") : "";
+  if (RETIRED_DEMO_PAPER_ROUTES.has(pathname)) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(410).json({
+      error: "Website DEMO paper trading has been retired. Use the broker-connected DEMO terminal; no simulated fallback is available.",
+      code: "WEBSITE_DEMO_PAPER_RETIRED",
+      execution: "BROKER_CONNECTED_DEMO_ONLY"
+    });
+  }
   const route = ROUTES[pathname];
   if (!route) return res.status(404).json({ error: "API route not found." });
   return route(req, res);
