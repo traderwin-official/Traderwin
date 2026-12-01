@@ -25,7 +25,7 @@ const candidate = {
   duringRestrictedNews: false, holdsOverWeekend: false
 };
 const snapshot = {
-  connected: true, broker: scope.broker, accountRef: scope.accountRef,
+  connected: true, userId: scope.userId, broker: scope.broker, accountRef: scope.accountRef,
   accountMode: scope.accountMode,
   propFirmRisk: {
     verified: true, userId: scope.userId, broker: scope.broker, accountRef: scope.accountRef,
@@ -62,4 +62,20 @@ test("blocks stale risk snapshots and disallowed strategies", async () => {
   const stale = { ...snapshot, propFirmRisk: { ...snapshot.propFirmRisk, asOf: new Date(now - 31_000).toISOString() } };
   assert.deepEqual((await preflightPropFirmOrder({ brokerRegistry: registryFor({ loadSnapshot: async () => stale }), scope, policy, candidate, now })).reasons, ["STALE_ACCOUNT_SNAPSHOT"]);
   assert.ok((await preflightPropFirmOrder({ brokerRegistry: registryFor({ loadSnapshot: async () => snapshot }), scope, policy, candidate: { ...candidate, strategy: "SCALPING" }, now })).reasons.includes("SCALPING_NOT_PERMITTED"));
+});
+
+test("fails closed when a custom adapter returns telemetry for a different top-level account", async () => {
+  for (const mismatch of [
+    { userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+    { broker: "OTHER_MT5" },
+    { accountRef: "another-account" },
+    { accountMode: "REAL" },
+    { connected: false }
+  ]) {
+    const result = await preflightPropFirmOrder({
+      brokerRegistry: registryFor({ loadSnapshot: async () => ({ ...snapshot, ...mismatch }) }),
+      scope, policy, candidate, now
+    });
+    assert.deepEqual(result.reasons, ["BROKER_SNAPSHOT_ACCOUNT_IDENTITY_MISMATCH"]);
+  }
 });
