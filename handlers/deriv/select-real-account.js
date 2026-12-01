@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getServerSupabaseConfig } from "../../lib/server-supabase-config.js";
 import { decryptToken } from "../../lib/encryption.js";
 import { normalizeVerifiedDerivAccounts } from "../../lib/deriv-accounts.js";
 
@@ -9,8 +10,9 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TOKEN_ENCRYPTION_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !TOKEN_ENCRYPTION_KEY) {
+  const supabase = getServerSupabaseConfig();
+  const { TOKEN_ENCRYPTION_KEY } = process.env;
+  if (!supabase.ok || !TOKEN_ENCRYPTION_KEY) {
     return res.status(503).json({ error: "Secure Deriv account verification is not configured." });
   }
   const header = req.headers.authorization || "";
@@ -23,7 +25,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    const admin = createClient(supabase.url, supabase.serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: auth, error: authError } = await admin.auth.getUser(header.slice(7).trim());
