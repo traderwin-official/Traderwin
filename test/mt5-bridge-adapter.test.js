@@ -86,9 +86,16 @@ test("sends idempotent close request to the correct MT5 account and ticket", asy
   assert.equal(JSON.parse(captured.options.body).expectedPositionSource, "MANUAL");
 });
 
-test("rejects REAL snapshots and stale or future-dated DEMO quotes", async () => {
-  const adapter = makeAdapter();
-  await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountMode: "REAL" }), /DEMO-only/);
+test("supports REAL read-only snapshots while rejecting stale or future-dated quotes", async () => {
+  const realPortfolio = {
+    ...portfolio,
+    accountMode: "REAL",
+    positions: portfolio.positions.map(position => ({ ...position, accountMode: "REAL" }))
+  };
+  const adapter = makeAdapter(realPortfolio);
+  const realSnapshot = await adapter.loadSnapshot({ ...scope, accountMode: "REAL" });
+  assert.equal(realSnapshot.accountMode, "REAL");
+  assert.equal(realSnapshot.positions[0].accountMode, "REAL");
   await assert.rejects(() => makeAdapter({ ...portfolio, asOf: new Date(990_000).toISOString() }).loadSnapshot(scope), /stale/);
   await assert.rejects(() => makeAdapter({ ...portfolio, asOf: new Date(1_000_001).toISOString() }).loadSnapshot(scope), /stale/);
 });
