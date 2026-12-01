@@ -195,3 +195,12 @@ The current bridge process holds one terminal/account snapshot in memory. It is 
 - DEMO scalping broker execution is not yet enabled; the next milestone is the signed command queue and terminal-side order lifecycle, followed by MetaEditor compilation and broker DEMO end-to-end acceptance.
 
 Connection must be labelled as read-only until those execution milestones pass. Never display a successful broker-connected scalping state based only on a saved login/server form.
+
+
+### Server-side application adapter configuration
+
+The application can instantiate independent read-only adapters from server-side environment variables:
+- DEMO: MT5_DEMO_BRIDGE_URL and MT5_DEMO_BRIDGE_API_TOKEN.
+- REAL: MT5_REAL_BRIDGE_URL and MT5_REAL_BRIDGE_API_TOKEN.
+
+Each pair must point to its own bridge instance and token. A partial pair is a configuration error. The legacy MT5_BRIDGE_URL and MT5_BRIDGE_API_TOKEN pair remains a DEMO-only fallback and never configures REAL. The REAL adapter supports portfolio monitoring only; market-order preparation and close requests remain DEMO-only.
