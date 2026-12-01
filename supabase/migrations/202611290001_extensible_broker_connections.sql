@@ -17,12 +17,24 @@ alter table public.broker_connections
 update public.broker_connections
    set provider = coalesce(nullif(provider, ''), upper(broker)),
        broker_brand = coalesce(nullif(broker_brand, ''), upper(broker)),
+       verified_at = coalesce(verified_at, last_verified_at),
        transport = coalesce(transport, case
          when upper(broker) = 'DERIV' then 'API'
          when upper(broker) = 'MT5' then 'MT5'
          else null
        end)
- where provider is null or provider = '' or broker_brand is null or transport is null;
+ where provider is null or provider = '' or broker_brand is null or
+       transport is null or verified_at is null;
+
+do $
+begin
+  if exists (
+    select 1 from public.broker_connections
+     where upper(provider) <> upper(broker)
+  ) then
+    raise exception 'broker_connections contains conflicting legacy broker/provider identities; reconcile these rows before applying the adapter migration';
+  end if;
+end $;
 
 alter table public.broker_connections
   alter column provider set not null;
