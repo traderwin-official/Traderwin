@@ -46,3 +46,11 @@ test("portfolio validation rejects malformed broker identifiers", () => {
   const invalidScope = { ...scope, broker: "Exness" };
   assert.equal(validateBrokerPortfolioSnapshot(snapshot, invalidScope, 1_001_000).reason, "INVALID_ACCOUNT_SCOPE");
 });
+
+
+test("requires top-level identity even when a portfolio has no open positions", () => {
+  const empty = { ...snapshot, positions: [] };
+  assert.equal(validateBrokerPortfolioSnapshot(empty, scope, 1_001_000).ok, true);
+  assert.equal(validateBrokerPortfolioSnapshot({ ...empty, userId: "other-user" }, scope, 1_001_000).reason, "INVALID_MARKET_SNAPSHOT");
+  assert.equal(validateBrokerPortfolioSnapshot({ ...empty, accountRef: "other-account" }, scope, 1_001_000).reason, "INVALID_MARKET_SNAPSHOT");
+});
