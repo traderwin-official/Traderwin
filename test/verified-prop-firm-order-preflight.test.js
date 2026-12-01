@@ -30,7 +30,7 @@ const candidate = {
   duringRestrictedNews: false, holdsOverWeekend: false
 };
 const snapshot = {
-  connected: true, broker: scope.broker, accountRef: scope.accountRef,
+  connected: true, userId: scope.userId, broker: scope.broker, accountRef: scope.accountRef,
   accountMode: scope.accountMode,
   propFirmRisk: {
     verified: true, userId: scope.userId, broker: scope.broker,
