@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getServerSupabaseConfig } from "../../lib/server-supabase-config.js";
 import { normalizeBrokerRequestReview, parseBrokerRequestReviewers } from "../../lib/broker-request-review.js";
 
 const noStore = res => {
@@ -12,8 +13,9 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, BROKER_REQUEST_REVIEWER_IDS } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  const { BROKER_REQUEST_REVIEWER_IDS } = process.env;
+  const supabase = getServerSupabaseConfig();
+  if (!supabase.ok) {
     return res.status(503).json({ error: "Broker request review is not configured." });
   }
   const bearer = req.headers.authorization || "";
@@ -29,7 +31,7 @@ export default async function handler(req, res) {
     );
     if (!normalized.ok) return res.status(400).json({ error: normalized.reason });
 
-    const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    const db = createClient(supabase.url, supabase.serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: auth, error: authError } = await db.auth.getUser(bearer.slice(7).trim());
