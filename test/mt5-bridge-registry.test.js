@@ -34,6 +34,7 @@ test("shared server options can inject a test clock and fetch implementation", a
         ok: true,
         status: 200,
         json: async () => ({
+          userId: "user-1",
           broker: "EXNESS_MT5",
           accountRef: "acct-1",
           accountMode: "DEMO",
