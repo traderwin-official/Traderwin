@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createMt4BridgeAdapter } from "../lib/mt4-bridge-adapter.js";
 import { createMt5BridgeAdapter } from "../lib/mt5-bridge-adapter.js";
 import { createBrokerGatewayAdapter } from "../lib/broker-gateway-adapter.js";
+import { createBrokerAdapterRegistry } from "../lib/broker-adapter-contract.js";
 
 const token = "server-side-test-token-that-is-long-enough";
 const inertFetch = async () => {
@@ -58,4 +59,26 @@ test("API/FIX gateway REAL opening remains opt-in and requires an explicit serve
   });
   assert.equal(enabled.capabilities.openReal, true);
   assert.equal(typeof enabled.placeRealOrder, "function");
+});
+
+test("registry only advertises REAL opening when both adapter flag and method exist", () => {
+  const adapter = {
+    broker: "BROKER_API",
+    capabilities: { readDemo: true, openReal: true },
+    loadSnapshot: async () => ({}),
+    closePosition: async () => ({}),
+    placeRealOrder: async () => ({ accepted: false })
+  };
+  const registry = createBrokerAdapterRegistry({ BROKER_API: adapter });
+  assert.equal(registry.getCapabilities("BROKER_API").openReal, true);
+
+  const incomplete = createBrokerAdapterRegistry({
+    BROKER_API: {
+      broker: "BROKER_API",
+      capabilities: { openReal: true },
+      loadSnapshot: async () => ({}),
+      closePosition: async () => ({})
+    }
+  });
+  assert.equal(incomplete.getCapabilities("BROKER_API").openReal, false);
 });
