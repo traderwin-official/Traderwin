@@ -204,7 +204,11 @@ test("higher timeframe context requires contiguous M15 H1 and H4 candles",()=>{
  const context=higherTimeframeTrendContext({M15:make(900,100,0.2),H1:make(3600,100,0.3),H4:make(14400,100,0.4)});
  assert.equal(context.M15.direction,"BUY");assert.equal(context.H1.direction,"BUY");assert.equal(context.H4.direction,"BUY");
  const broken=make(3600,100,0.3);broken[10].epoch+=3600;
- assert.equal(higherTimeframeTrendContext({M15:make(900,100,0.2),H1:broken,H4:make(14400,100,0.4)}),null);
+ const withBrokenH1=higherTimeframeTrendContext({M15:make(900,100,0.2),H1:broken,H4:make(14400,100,0.4)});
+ assert.equal(withBrokenH1.M15.direction,"BUY");
+ assert.equal(withBrokenH1.H1.direction,"UNKNOWN");
+ assert.equal(withBrokenH1.H1.status,"INVALID");
+ assert.equal(withBrokenH1.H4.direction,"BUY");
 });
 
 test("scalping engine fails closed when M15 H1 or H4 context is missing",()=>{
@@ -214,14 +218,19 @@ test("scalping engine fails closed when M15 H1 or H4 context is missing",()=>{
  assert.equal(result.reason,"HIGHER_TIMEFRAME_CONTEXT_UNAVAILABLE");
 });
 
-test("higher timeframe context becomes unavailable when its latest completed candle is stale",()=>{
+test("stale M15 blocks a scalp while stale H1/H4 are retained as unavailable context",()=>{
  const make=(interval)=>Array.from({length:30},(_,i)=>{const close=100+i;return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open:close-0.1,high:close+0.2,low:close-0.2,close};});
  const context={M15:make(900),H1:make(3600),H4:make(14400)};
  assert.ok(higherTimeframeTrendContext(context,now));
- assert.equal(higherTimeframeTrendContext(context,now+900*3000),null);
+ const staleSlow=higherTimeframeTrendContext(context,now+900*3000);
+ assert.equal(staleSlow.M15.direction,"UNKNOWN");
+ assert.equal(staleSlow.H1.direction,"UNKNOWN");
+ assert.equal(staleSlow.H4.direction,"UNKNOWN");
+ const freshM15={...context,M15:make(900)};
+ assert.equal(higherTimeframeTrendContext(freshM15,now),null);
 });
 
-test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY",()=>{
+test("scalping engine accepts M1 and M5 BUY when M15 agrees and only H4 is counter-trend",()=>{
  const rows=[];let price=2000;
  for(let i=0;i<60;i++){
   const open=price;price+=i===59?0.05:(i%2===0?0.05:-0.03);
@@ -236,8 +245,8 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
   return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open,high:Math.max(open,close)+0.5,low:Math.min(open,close)-0.5,close};
  });
  const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
- assert.equal(result.direction,"WAIT");
- assert.equal(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+ assert.equal(result.direction,"BUY");
+ assert.equal(result.reason,"M1_MOMENTUM_BREAKOUT_WITH_TREND_AND_FIBONACCI_EXTENSION_TARGET");
 });
 
 
