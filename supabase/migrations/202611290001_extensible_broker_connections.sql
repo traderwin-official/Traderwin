@@ -15,7 +15,8 @@ alter table public.broker_connections
   add column if not exists capabilities jsonb not null default '{}'::jsonb;
 
 update public.broker_connections
-   set provider = coalesce(nullif(provider, ''), upper(broker)),
+   set broker = upper(broker),
+       provider = upper(coalesce(nullif(provider, ''), upper(broker))),
        broker_brand = coalesce(nullif(broker_brand, ''), upper(broker)),
        verified_at = coalesce(verified_at, last_verified_at),
        transport = coalesce(transport, case
@@ -187,6 +188,7 @@ begin
      where attrelid = 'public.bot_emergency_controls'::regclass
        and attname = 'broker' and not attisdropped;
     if broker_att is not null then
+      execute 'update public.bot_emergency_controls set broker = upper(broker)';
       for c in
         select conname from pg_constraint
          where conrelid = 'public.bot_emergency_controls'::regclass
