@@ -102,3 +102,13 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d traderwin_payment_compat_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611260013_real_trading_subscription_catalogue.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_payment_compat_test -v ON_ERROR_STOP=1 -f test/sql/payment_schema_compatibility_integration.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_payment_compat_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611260006_payment_schema_compatibility.sql
+
+      - name: Validate broker and prop-firm migrations against production-shaped legacy schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h 127.0.0.1 -U postgres traderwin_broker_compat_test
+          psql -h 127.0.0.1 -U postgres -d traderwin_broker_compat_test -v ON_ERROR_STOP=1 -f test/sql/broker_prop_firm_migration_bootstrap.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_broker_compat_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611290001_extensible_broker_connections.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_broker_compat_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611300004_prop_firm_account_profiles.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_broker_compat_test -v ON_ERROR_STOP=1 -f test/sql/broker_prop_firm_migration_integration.sql
