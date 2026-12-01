@@ -1,94 +1,167 @@
--- Extensible broker connection metadata. Additive and safe for existing DERIV/MT5 rows.
--- This expands connection identity only; it does not create a live broker transport
--- or authorize any broker orders.
+-- Expand the production legacy broker_connections schema without discarding
+-- its existing broker/account_mode/account_identifier_masked fields.
+-- Canonical aliases keep older handlers and the new broker-neutral adapters aligned.
 begin;
 
 alter table public.broker_connections
+  add column if not exists provider text,
+  add column if not exists external_account_id text,
+  add column if not exists account_label text,
+  add column if not exists verified_at timestamptz,
   add column if not exists broker_brand text,
   add column if not exists transport text,
   add column if not exists server_name text,
   add column if not exists account_currency text,
-  add column if not exists last_verified_at timestamptz,
   add column if not exists capabilities jsonb not null default '{}'::jsonb;
 
 update public.broker_connections
-   set transport = case
-     when provider = 'MT5' then 'MT5'
-     when provider = 'DERIV' then 'API'
-     else transport
-   end
- where transport is null;
+   set provider = coalesce(nullif(provider, ''), upper(broker)),
+       broker_brand = coalesce(nullif(broker_brand, ''), upper(broker)),
+       transport = coalesce(transport, case
+         when upper(broker) = 'DERIV' then 'API'
+         when upper(broker) = 'MT5' then 'MT5'
+         else null
+       end)
+ where provider is null or provider = '' or broker_brand is null or transport is null;
 
+alter table public.broker_connections
+  alter column provider set not null;
+
+-- Remove legacy single-broker and provider allow-list checks, while retaining
+-- account_mode and connection_status constraints.
 do $$
 declare
-  v_constraint record;
-  v_attnum smallint;
+  c record;
+  broker_att smallint;
+  provider_att smallint;
 begin
-  select attnum into v_attnum
-    from pg_attribute
+  select attnum into broker_att from pg_attribute
    where attrelid = 'public.broker_connections'::regclass
-     and attname = 'provider'
-     and not attisdropped;
-  if v_attnum is null then
-    raise exception 'broker_connections.provider column is required';
-  end if;
-  for v_constraint in
-    select c.conname from pg_constraint c
-     where c.conrelid = 'public.broker_connections'::regclass
-       and c.contype = 'c'
-       and array_length(c.conkey, 1) = 1
-       and v_attnum = any(c.conkey)
+     and attname = 'broker' and not attisdropped;
+  select attnum into provider_att from pg_attribute
+   where attrelid = 'public.broker_connections'::regclass
+     and attname = 'provider' and not attisdropped;
+  for c in
+    select conname from pg_constraint
+     where conrelid = 'public.broker_connections'::regclass
+       and contype = 'c'
+       and (
+         broker_att = any(conkey)
+         or provider_att = any(conkey)
+       )
   loop
-    execute format('alter table public.broker_connections drop constraint %I',v_constraint.conname);
+    execute format('alter table public.broker_connections drop constraint %I', c.conname);
   end loop;
 end $$;
 
 alter table public.broker_connections
+  add constraint broker_connections_broker_code_check
+    check (broker ~ '^[A-Z][A-Z0-9_]{1,31}$'),
   add constraint broker_connections_provider_code_check
-  check (provider ~ '^[A-Z][A-Z0-9_]{1,31}$'),
+    check (provider ~ '^[A-Z][A-Z0-9_]{1,31}$'),
   add constraint broker_connections_transport_check
-  check (transport is null or transport in ('MT4','MT5','API','FIX')),
+    check (transport is null or transport in ('MT4','MT5','API','FIX')),
   add constraint broker_connections_capabilities_object_check
-  check (jsonb_typeof(capabilities) = 'object');
+    check (jsonb_typeof(capabilities) = 'object');
 
-create index if not exists broker_connections_user_status_idx
-  on public.broker_connections(user_id,connection_status,updated_at desc);
-
-comment on column public.broker_connections.provider is
-  'Normalized adapter code such as DERIV, MT5, EXNESS_MT5, FXPRO_MT4 or JUSTMARKETS_MT5. Registration does not imply connectivity.';
-comment on column public.broker_connections.broker_brand is
-  'Display brand supplied by the verified server-side connection flow; never use this label as proof of broker identity.';
-comment on column public.broker_connections.transport is
-  'Connection transport: MT4, MT5, official API or FIX. Each requires a concrete server-side adapter.';
-comment on column public.broker_connections.server_name is
-  'Broker trading-server identifier returned by verified account discovery. Not a credential.';
-comment on column public.broker_connections.capabilities is
-  'Server-verified non-secret capabilities such as supported order types and instruments.';
-
+-- Older deployments allowed only one account per user/broker/mode. Replace
+-- that restriction with exact account identity so multiple accounts can coexist.
 do $$
 declare
-  v_constraint record;
-  v_attnum smallint;
+  c record;
+  user_att smallint;
+  broker_att smallint;
+  mode_att smallint;
+begin
+  select attnum into user_att from pg_attribute
+   where attrelid = 'public.broker_connections'::regclass and attname = 'user_id' and not attisdropped;
+  select attnum into broker_att from pg_attribute
+   where attrelid = 'public.broker_connections'::regclass and attname = 'broker' and not attisdropped;
+  select attnum into mode_att from pg_attribute
+   where attrelid = 'public.broker_connections'::regclass and attname = 'account_mode' and not attisdropped;
+  for c in
+    select conname from pg_constraint
+     where conrelid = 'public.broker_connections'::regclass
+       and contype = 'u' and conkey = array[user_att, broker_att, mode_att]::smallint[]
+  loop
+    execute format('alter table public.broker_connections drop constraint %I', c.conname);
+  end loop;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid = 'public.broker_connections'::regclass
+       and conname = 'broker_connections_user_provider_account_uidx'
+  ) then
+    alter table public.broker_connections
+      add constraint broker_connections_user_provider_account_uidx
+      unique (user_id, provider, external_account_id);
+  end if;
+end $$;
+
+-- Keep legacy broker and canonical provider values synchronized for older
+-- routes which still write broker and newer routes which write provider.
+create or replace function public.sync_broker_connection_identity()
+returns trigger language plpgsql as $$
+begin
+  if new.provider is null or new.provider = '' then
+    new.provider := upper(new.broker);
+  end if;
+  if new.broker is null or new.broker = '' then
+    new.broker := upper(new.provider);
+  end if;
+  if upper(new.provider) <> upper(new.broker) then
+    raise exception 'broker/provider identity mismatch';
+  end if;
+  new.provider := upper(new.provider);
+  new.broker := upper(new.broker);
+  return new;
+end;
+$$;
+
+drop trigger if exists broker_connections_sync_identity on public.broker_connections;
+create trigger broker_connections_sync_identity
+before insert or update of broker, provider on public.broker_connections
+for each row execute function public.sync_broker_connection_identity();
+
+create index if not exists broker_connections_user_status_idx
+  on public.broker_connections(user_id, connection_status, updated_at desc);
+
+comment on column public.broker_connections.provider is
+  'Canonical adapter code (DERIV, MT5, EXNESS_MT5, FXPRO_MT4, JUSTMARKETS_MT5, etc.); a code is not proof that an adapter is provisioned.';
+comment on column public.broker_connections.external_account_id is
+  'Exact non-secret broker account reference returned by a trusted broker verification flow.';
+comment on column public.broker_connections.account_identifier_masked is
+  'Legacy display-only masked identifier. Never use it for account identity or authorization.';
+comment on column public.broker_connections.transport is
+  'Connection transport: MT4, MT5, official API or FIX. Each requires a concrete server-side adapter.';
+comment on column public.broker_connections.capabilities is
+  'Server-verified non-secret capabilities. Browser input is never authoritative.';
+
+-- Emergency controls also need broker-neutral adapter codes.
+do $$
+declare
+  c record;
+  broker_att smallint;
 begin
   if to_regclass('public.bot_emergency_controls') is not null then
-    select attnum into v_attnum from pg_attribute
+    select attnum into broker_att from pg_attribute
      where attrelid = 'public.bot_emergency_controls'::regclass
        and attname = 'broker' and not attisdropped;
-    if v_attnum is null then
-      raise exception 'bot_emergency_controls.broker column is required';
+    if broker_att is not null then
+      for c in
+        select conname from pg_constraint
+         where conrelid = 'public.bot_emergency_controls'::regclass
+           and contype = 'c' and broker_att = any(conkey)
+      loop
+        execute format('alter table public.bot_emergency_controls drop constraint %I', c.conname);
+      end loop;
+      alter table public.bot_emergency_controls
+        add constraint bot_emergency_controls_broker_code_check
+        check (broker ~ '^[A-Z][A-Z0-9_]{1,31}$');
     end if;
-    for v_constraint in
-      select c.conname from pg_constraint c
-       where c.conrelid = 'public.bot_emergency_controls'::regclass
-         and c.contype = 'c'
-         and array_length(c.conkey, 1) = 1
-         and v_attnum = any(c.conkey)
-    loop
-      execute format('alter table public.bot_emergency_controls drop constraint %I',v_constraint.conname);
-    end loop;
-    alter table public.bot_emergency_controls
-      add constraint bot_emergency_controls_broker_code_check
-      check (broker ~ '^[A-Z][A-Z0-9_]{1,31}$');
   end if;
 end $$;
 
