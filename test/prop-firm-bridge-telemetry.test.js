@@ -13,7 +13,7 @@ const risk = scope => ({
   openPositions: 1, asOf: new Date(now).toISOString(), maxAgeMs: 3000
 });
 const mt4Payload = {
-  broker: "FXPRO_MT4", accountRef: "demo-42", accountMode: "DEMO", connected: true,
+  userId: "user-1", broker: "FXPRO_MT4", accountRef: "demo-42", accountMode: "DEMO", connected: true,
   quoteSource: "MT4_TERMINAL", asOf: new Date(now).toISOString(), maxQuoteAgeMs: 3000,
   emergency: {
     marketDataConnected: true, brokerConnected: true, killSwitchActive: false,
