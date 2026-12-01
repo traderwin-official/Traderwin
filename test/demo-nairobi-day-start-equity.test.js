@@ -51,3 +51,9 @@ test("migration preserves DEMO-only service-role access and does not grant authe
   assert.match(migration, /grant execute on function public\.get_demo_paper_day_start_balance\(uuid\)[\s\S]*to service_role/i);
   assert.doesNotMatch(migration, /grant execute on function public\.get_demo_paper_day_start_balance\(uuid\)[\s\S]*to authenticated/i);
 });
+
+test("daily loss lock uses net drawdown from day-start equity, not gross losing deltas", async () => {
+  const migration = await readFile(migrationPath, "utf8");
+  assert.match(migration, /v_daily_loss := greatest\(0, round\(public\.get_demo_paper_day_start_balance\(new\.user_id\) - public\.get_demo_paper_account_balance\(new\.user_id\), 2\)\)/);
+  assert.match(migration, /Could not patch realized-event net daily drawdown/);
+});
