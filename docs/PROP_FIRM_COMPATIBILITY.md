@@ -11,7 +11,7 @@ A prop firm is an account programme and rule set, not a broker transport. The me
 - `handlers/brokers/discover-accounts.js` discovers accounts through a configured server-side adapter and authenticated member scope.
 - `lib/prop-firm-policy.js` normalizes programme-specific risk rules and evaluates a proposed trade against a fresh, verified account snapshot.
 - `lib/prop-firm-order-preflight.js` resolves the exact configured broker adapter, fetches a server-side account snapshot and passes only its account-bound prop-firm risk metrics to the policy evaluator. Missing adapters, failed snapshots, mismatched account/firm identity or unverified risk metrics fail closed.
-- `lib/verified-prop-firm-order-preflight.js` is the trusted entry point for execution services: it loads a `VERIFIED` profile from Supabase using the exact authenticated user, broker, account reference, mode, firm and programme, validates reviewer/source metadata and stored rules, then invokes the broker-snapshot preflight. It accepts no caller-supplied policy object. The lower-level pure helper remains useful for unit tests, but execution services must use the verified-profile wrapper.
+- `lib/verified-prop-firm-order-preflight.js` is the trusted entry point for execution services: it loads a `VERIFIED` profile from Supabase using the exact authenticated user, broker, account reference, mode, firm, programme and account stage, validates reviewer/source metadata and stored rules, then invokes the broker-snapshot preflight. It accepts no caller-supplied policy object. The lower-level pure helper remains useful for unit tests, but execution services must use the verified-profile wrapper.
 - `lib/prop-firm-evaluation.js` contains a pure challenge-evaluation function for future progress tracking; it does not create a separate challenge product or grant execution rights.
 
 Broker brands (FxPro, Exness, JustMarkets and others) are not hard-coded as supported merely because the member can type their names. Each brand/server needs a real bridge or official API, verified account identity, instrument metadata, valuation and DEMO lifecycle tests.
@@ -20,7 +20,7 @@ Broker brands (FxPro, Exness, JustMarkets and others) are not hard-coded as supp
 
 For a prop-firm account, the trusted MT4/MT5/API/FIX bridge must include a `propFirmRisk` object in its authenticated portfolio response:
 
-- `verified: true`, `userId`, `broker`, `accountRef`, and `accountMode` must match the exact authenticated account scope.
+- `userId`, `broker`, `accountRef`, and `accountMode` must match the exact authenticated account scope. The top-level portfolio response must also echo all four identity fields, even when there are zero open positions.
 - `dailyDrawdownPct`, `overallDrawdownPct`, and `openRiskPct` are finite percentages from 0 to 100.
 - `openPositions` is a non-negative integer.
 - `asOf` is a timestamp and `maxAgeMs` is a positive freshness limit capped at 60 seconds.
@@ -69,7 +69,7 @@ The current policy module does not yet model profit targets, minimum trading day
 
 ## Account-profile persistence foundation
 
-Migration `202611300004_prop_firm_account_profiles.sql` adds one account-scoped profile per user/broker account/mode/firm/program. It stores the program stage, rule JSON, source URL and terms version, plus reviewer identity and timestamp. Authenticated members can read only their own profile status; they cannot insert, update, or mark a profile verified through direct table access. Server-side handlers using the service role must authenticate the member, validate the rules with `normalizePropFirmPolicy`, and create a PENDING profile. Only a separately authorized reviewer workflow may transition it to VERIFIED, REJECTED or SUSPENDED. A verified profile must be revalidated against the latest source terms and exact broker account identity before any order preflight.
+Migration `202611300004_prop_firm_account_profiles.sql` adds one account-scoped profile per user/broker account/mode/firm/program/stage. It stores the program stage, rule JSON, source URL and terms version, plus reviewer identity and timestamp. Authenticated members can read only their own profile status; they cannot insert, update, or mark a profile verified through direct table access. Server-side handlers using the service role must authenticate the member, validate the rules with `normalizePropFirmPolicy`, and create a PENDING profile. Only a separately authorized reviewer workflow may transition it to VERIFIED, REJECTED or SUSPENDED. A verified profile must be revalidated against the latest source terms and exact broker account identity before any order preflight.
 
 This migration is a schema foundation only. It has not been applied to Supabase, and there is not yet a member submission or reviewer API route for these profiles. It does not enable prop-firm trading or certify any firm/account.
 
@@ -86,3 +86,8 @@ Both endpoints are registered in the single API router. They require migration `
 ## Production database compatibility
 
 The production `broker_connections` table uses legacy `broker`, `account_identifier_masked` and `last_verified_at` fields. Migration `202611290001_extensible_broker_connections.sql` has been aligned to that schema: it adds canonical `provider` and exact `external_account_id` aliases, preserves masked display identifiers, backfills verification timestamps, synchronizes broker/provider identity, allows validated adapter codes, and moves uniqueness to the exact user/provider/account identity. It fails safely if existing broker/provider values conflict and keeps all connection metadata server-owned. The migration has not been applied to production Supabase.
+
+
+## Portfolio identity hardening
+
+MT4, MT5 and generic API/FIX portfolio adapters now require the top-level response to echo the exact authenticated `userId`, broker adapter code, account reference and account mode. This check runs even when the account has no open positions; an empty positions array is not accepted as proof of account ownership. Each open position is independently checked against the same account scope. Bridge services must update their portfolio response contract accordingly before discovery or monitoring can be considered verified.
