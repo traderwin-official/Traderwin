@@ -34,6 +34,10 @@ test("accepts normalized broker codes without claiming the brand is connected", 
   assert.equal(registry.supports("EXNESS_MT5"), true);
   assert.equal(registry.supports("DERIV"), false);
   assert.deepEqual(registry.list(), ["EXNESS_MT5"]);
+  assert.deepEqual(registry.getCapabilities("EXNESS_MT5"), {
+    readDemo: true, readReal: false, closeDemo: false, closeReal: false, openReal: false
+  });
+  assert.equal(registry.getCapabilities("MISSING"), null);
 });
 
 test("registry requires complete, correctly named adapters", () => {
