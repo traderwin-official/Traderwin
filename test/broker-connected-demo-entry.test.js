@@ -11,7 +11,7 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.match(demo,/MT5 terminal not connected/);
  assert.match(demo,/No paper-trading fallback is used/);
  assert.match(demo,/id="startBot" disabled/);
- assert.match(demo,/id="stopBot" disabled/);
+ assert.match(demo,/id="stopBot" class="secondary" disabled/);
  assert.doesNotMatch(demo,/virtual balance|paper position|paper trading/i);
 });
 
