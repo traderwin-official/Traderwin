@@ -60,7 +60,7 @@ function dbFor(data = profile) {
   const q = { select() { return this; }, eq() { return this; }, async maybeSingle() { return { data }; } };
   return { from(table) { assert.equal(table, "prop_firm_account_profiles"); return q; } };
 }
-function setup({ policySnapshot = snapshot, submissionResult = { accepted: true, orderId: "broker-order-1" } } = {}) {
+function setup({ policySnapshot = snapshot, submissionResult = { accepted: true, accountMode: "REAL", orderId: "broker-order-1", clientOrderId: "client-1", status: "ACCEPTED" } } = {}) {
   let submitted = 0;
   let riskCalls = 0;
   const adapter = {
@@ -135,5 +135,38 @@ test("does not submit if the trusted risk service rejects or returns mismatched 
     ...base, brokerRegistry: f.registry, buildRiskApproval: async () => null
   });
   assert.deepEqual(rejected.reasons, ["SERVER_RISK_APPROVAL_INVALID"]);
+  assert.equal(f.submitted(), 0);
+});
+
+test("requires the full persisted authorization shape and an explicitly enabled adapter capability", async () => {
+  const f = setup();
+  const noUserConfirmation = await executeVerifiedPropFirmRealOrder({
+    ...base, realAuthorization: { ...realAuthorization, userConfirmed: false },
+    brokerRegistry: f.registry, buildRiskApproval: f.buildRiskApproval
+  });
+  assert.equal(noUserConfirmation.accepted, false);
+  const disabledRegistry = {
+    get: code => f.registry.get(code),
+    getCapabilities: () => ({ openReal: false })
+  };
+  const disabled = await executeVerifiedPropFirmRealOrder({
+    ...base, brokerRegistry: disabledRegistry, buildRiskApproval: f.buildRiskApproval
+  });
+  assert.deepEqual(disabled.reasons, ["BROKER_REAL_ORDER_TRANSPORT_NOT_CONFIGURED"]);
+  assert.equal(f.submitted(), 0);
+});
+
+test("rejects mismatched or expired server risk approvals before submission", async () => {
+  const f = setup();
+  const mismatched = await executeVerifiedPropFirmRealOrder({
+    ...base, brokerRegistry: f.registry,
+    buildRiskApproval: async () => ({ ...approval, volume: 9 })
+  });
+  assert.deepEqual(mismatched.reasons, ["SERVER_RISK_APPROVAL_INVALID"]);
+  const expired = await executeVerifiedPropFirmRealOrder({
+    ...base, brokerRegistry: f.registry,
+    buildRiskApproval: async () => ({ ...approval, expiresAt: new Date(now).toISOString() })
+  });
+  assert.deepEqual(expired.reasons, ["SERVER_RISK_APPROVAL_INVALID"]);
   assert.equal(f.submitted(), 0);
 });
