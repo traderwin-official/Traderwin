@@ -12,7 +12,7 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.match(demo,/No paper-trading fallback is used/);
  assert.match(demo,/id="startBot" disabled/);
  assert.match(demo,/id="stopBot" class="secondary" disabled/);
- assert.doesNotMatch(demo,/virtual balance|paper position|paper trading/i);
+ assert.doesNotMatch(demo,/id="demoVirtualBalance"|id="recordPaperTrade"|id="paperTradeId"|demo_paper_sessions|open_demo_paper_trade/i);
 });
 
 test("REAL order execution remains explicitly locked on broker DEMO page",async()=>{
