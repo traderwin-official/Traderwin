@@ -168,8 +168,7 @@ mode in the request body. Portfolio snapshots use
 `GET /v1/accounts/{accountRef}/portfolio`; close requests use an
 idempotent `POST /v1/accounts/{accountRef}/positions/{positionId}/close`.
 
-The shared adapter validates exact broker/account scope, fresh portfolio
-timestamps, per-position member/mode/account identity and verified USD P&L.
+The shared adapter validates exact top-level authenticated user, broker, account reference and mode (including empty portfolios), fresh portfolio timestamps, per-position member/mode/account identity and verified USD P&L.
 DEMO and REAL remain separate. API/FIX close permissions default off, and
 REAL reads/closes require separately configured server gates and an
 account-bound authorization; REAL close additionally requires fresh per-action
