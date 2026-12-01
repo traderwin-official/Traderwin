@@ -70,6 +70,16 @@ begin
   v_oid := to_regprocedure('public.record_demo_paper_realized_event()');
   if v_oid is null then raise exception 'Missing realized-event trigger function'; end if;
   v_before := pg_get_functiondef(v_oid);
+  -- Use net account drawdown from today's opening balance. Gross losses alone
+  -- would ignore same-day gains and could lock a recovered account too early.
+  v_after := regexp_replace(
+    v_before,
+    'select\s+greatest\(0,-coalesce\(sum\(least\(realized_pnl_delta_usd,0\)\),0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*new\.user_id\s+and\s+realized_at\s*>=\s*v_day_start\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
+    'gi'
+  );
+  if v_after = v_before then raise exception 'Could not patch realized-event net daily drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(
     v_before,
     'starting_balance\s*\*\s*max_daily_loss_pct\s*/\s*100',
