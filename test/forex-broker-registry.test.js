@@ -17,6 +17,9 @@ test("unifies explicitly configured MT4 and MT5 broker adapters",()=>{
  assert.deepEqual(registry.list(),["FXPRO_MT4","EXNESS_MT5","JUSTMARKETS_MT5"]);
  assert.equal(registry.get("FXPRO_MT4").broker,"FXPRO_MT4");
  assert.equal(registry.get("EXNESS_MT5").broker,"EXNESS_MT5");
+ assert.deepEqual(registry.getCapabilities("FXPRO_MT4"),{
+  readDemo:true,readReal:false,closeDemo:false,closeReal:false,openReal:false
+ });
 });
 test("rejects duplicate codes and malformed extra adapters",()=>{
  const adapter={broker:"EXNESS_MT5",loadSnapshot:async()=>({}),closePosition:async()=>({})};
