@@ -104,8 +104,17 @@ end $$;
 -- Keep legacy broker and canonical provider values synchronized for older
 -- routes which still write broker and newer routes which write provider.
 create or replace function public.sync_broker_connection_identity()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql as $
 begin
+  if tg_op = 'UPDATE' then
+    if new.broker is distinct from old.broker
+       and new.provider is not distinct from old.provider then
+      new.provider := upper(new.broker);
+    elsif new.provider is distinct from old.provider
+       and new.broker is not distinct from old.broker then
+      new.broker := upper(new.provider);
+    end if;
+  end if;
   if new.provider is null or new.provider = '' then
     new.provider := upper(new.broker);
   end if;
@@ -119,7 +128,7 @@ begin
   new.broker := upper(new.broker);
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists broker_connections_sync_identity on public.broker_connections;
 create trigger broker_connections_sync_identity
