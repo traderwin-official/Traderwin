@@ -161,3 +161,37 @@ This module is deliberately not connected to an order endpoint, durable ledger o
 ### Shared DEMO + REAL engineering track
 
 DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable preparation only; broker submission, modification and close actions are blocked. The same lifecycle state machine now creates both DEMO and REAL preparation records; REAL records remain permanently blocked at PREPARED and cannot accept broker lifecycle events. This ensures DEMO acceptance exercises the shared implementation without creating a second REAL codebase. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
+
+
+## DEMO and REAL account linking (shared read-only terminal protocol)
+
+The MT5 telemetry bridge and EA now share one account-mode-aware protocol. The EA detects the broker-reported MT5 account trade mode directly from the logged-in terminal and reports either DEMO or REAL; it does not accept a browser-supplied mode as proof. The bridge is configured with the expected mode and rejects any heartbeat or snapshot that reports a different mode.
+
+Configure one isolated bridge instance per connected MT5 terminal/account using:
+- MT5_BRIDGE_API_TOKEN: a unique high-entropy secret for this terminal/account.
+- MT5_EXPECTED_ACCOUNT_REF: the platform-generated opaque account reference.
+- MT5_EXPECTED_LOGIN: the exact numeric login reported by MT5.
+- MT5_EXPECTED_SERVER: the exact broker server string reported by MT5.
+- MT5_EXPECTED_COMPANY: optional exact broker company check.
+- MT5_EXPECTED_ACCOUNT_MODE: DEMO or REAL (defaults to DEMO; must be explicit for REAL).
+
+A user logs into the broker account inside their own MT5 terminal. The EA does not collect or transmit the broker master password. It sends account identity, terminal/broker connectivity, account mode, account metrics, quotes and positions to the authenticated bridge. Keep DEMO and REAL on separate bridge instances, tokens, account references, queues and risk state. Do not reuse the DEMO bridge token for a REAL terminal. Do not store MT5 passwords in the website, Supabase or ChatGPT.
+
+The current bridge process holds one terminal/account snapshot in memory. It is therefore a single-account connection endpoint, not yet a multi-tenant broker connection service. Multiple accounts require separately configured bridge instances until durable per-account connection storage and routing are implemented.
+
+### What this enables now
+
+- Link and verify a broker MT5 DEMO account for read-only account/position monitoring.
+- Link and verify a broker MT5 REAL account for read-only account/position monitoring, with a distinct REAL mode binding.
+- Display the broker-confirmed account mode, exact server/login binding, connection heartbeat, balance/equity and MT5 positions.
+- Monitor the same broker positions in the user's MT5 terminal and MT5 mobile app.
+
+### What this does not enable
+
+- No broker order submission, modification or close is exposed by the telemetry bridge.
+- The EA contains no OrderSend, CTrade, PositionClose or PositionModify calls.
+- The bridge health response reports orderSubmissionEnabled=false for both account modes.
+- REAL scalping execution remains locked. A connected REAL account is not permission to trade it.
+- DEMO scalping broker execution is not yet enabled; the next milestone is the signed command queue and terminal-side order lifecycle, followed by MetaEditor compilation and broker DEMO end-to-end acceptance.
+
+Connection must be labelled as read-only until those execution milestones pass. Never display a successful broker-connected scalping state based only on a saved login/server form.
