@@ -10,7 +10,7 @@ test("broker extension migration adds canonical aliases to the production legacy
   assert.match(migration, /add column if not exists account_label text/i);
   assert.match(migration, /add column if not exists verified_at timestamptz/i);
   assert.match(migration, /account_identifier_masked/i);
-  assert.match(migration, /set provider = coalesce\(nullif\(provider, ''\), upper\(broker\)\)/i);
+  assert.match(migration, /provider = upper\(coalesce\(nullif\(provider, ''\), upper\(broker\)\)\)/i);
 });
 
 test("broker extension migration preserves exact account identity and multi-account uniqueness", () => {
