@@ -31,6 +31,9 @@ create table if not exists public.prop_firm_account_profiles (
   )
 );
 
+alter table public.prop_firm_account_profiles
+  add column if not exists rules_source_reviewed boolean not null default false;
+
 create index if not exists prop_firm_profiles_user_status_idx
   on public.prop_firm_account_profiles(user_id, status, account_mode);
 
