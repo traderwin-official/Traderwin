@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getServerSupabaseConfig } from "../../lib/server-supabase-config.js";
 import { normalizePropFirmProfileSubmission } from "../../lib/prop-firm-profile.js";
 
 export default async function handler(req, res) {
@@ -13,7 +14,7 @@ export default async function handler(req, res) {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const normalized = normalizePropFirmProfileSubmission(body);
     if (!normalized.ok) return res.status(400).json({ error: normalized.reason });
-    const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const db = createClient(supabase.url, supabase.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: auth, error: authError } = await db.auth.getUser(bearer.slice(7).trim());
     if (authError || !auth.user) return res.status(401).json({ error: "Your login session is invalid." });
     const p = normalized.profile;
