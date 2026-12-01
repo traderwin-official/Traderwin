@@ -46,6 +46,7 @@ import h42 from "../handlers/brokers/review-connection-request.js";
 import h43 from "../handlers/brokers/discover-accounts.js";
 import h44 from "../handlers/prop-firm/submit-profile.js";
 import h45 from "../handlers/prop-firm/review-profile.js";
+import h46 from "../handlers/brokers/capabilities.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -78,6 +79,7 @@ const ROUTES = {
   "/api/brokers/request-connection": h41,
   "/api/brokers/review-connection-request": h42,
   "/api/brokers/discover-accounts": h43,
+  "/api/brokers/capabilities": h46,
   "/api/prop-firm/submit-profile": h44,
   "/api/prop-firm/review-profile": h45,
   "/api/deriv/account-snapshot": h17,
