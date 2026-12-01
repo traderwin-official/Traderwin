@@ -62,7 +62,8 @@ begin
     'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
     'gi'
   );
-  v_before := coalesce(v_after, v_before);
+  if v_after = v_before then raise exception 'Could not patch DEMO net day-start drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(
     v_before,
     'new\.starting_balance\s*\*\s*new\.max_daily_loss_pct\s*/\s*100',
@@ -107,7 +108,8 @@ begin
     'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
     'gi'
   );
-  v_before := coalesce(v_after, v_before);
+  if v_after = v_before then raise exception 'Could not patch DEMO net day-start drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(
     v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_session\.max_total_open_risk_pct,\s*1\.00\)\s*/\s*100',
@@ -126,7 +128,8 @@ begin
     'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
     'gi'
   );
-  v_before := coalesce(v_after, v_before);
+  if v_after = v_before then raise exception 'Could not patch DEMO net day-start drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(
     v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_session\.max_total_open_risk_pct,\s*1\.00\)\s*/\s*100',
@@ -147,7 +150,8 @@ begin
     'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(p_user_id) - public.get_demo_paper_account_balance(p_user_id), 2));',
     'gi'
   );
-  v_before := coalesce(v_after, v_before);
+  if v_after = v_before then raise exception 'Could not patch DEMO net day-start drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(
     v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
@@ -188,7 +192,8 @@ begin
     'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(p_user_id) - public.get_demo_paper_account_balance(p_user_id), 2));',
     'gi'
   );
-  v_before := coalesce(v_after, v_before);
+  if v_after = v_before then raise exception 'Could not patch DEMO net day-start drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
@@ -207,7 +212,8 @@ begin
     'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(p_user_id) - public.get_demo_paper_account_balance(p_user_id), 2));',
     'gi'
   );
-  v_before := coalesce(v_after, v_before);
+  if v_after = v_before then raise exception 'Could not patch DEMO net day-start drawdown'; end if;
+  v_before := v_after;
   v_after := regexp_replace(v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
