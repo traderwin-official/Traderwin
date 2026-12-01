@@ -348,3 +348,11 @@ test("discovers only authenticated-user MT5 accounts with verified identity meta
   });
   await assert.rejects(() => duplicate.discoverAccounts({ userId: "11111111-1111-4111-8111-111111111111", accountMode: "DEMO" }), /unverified or duplicate/);
 });
+
+
+test("rejects MT5 portfolio responses bound to another user even when account and broker match", async () => {
+  await assert.rejects(
+    () => makeAdapter({ ...portfolio, userId: "another-user" }).loadSnapshot(scope),
+    /account identity or connection status could not be verified/
+  );
+});
