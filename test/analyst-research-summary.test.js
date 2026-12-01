@@ -113,3 +113,84 @@ test("source audit preserves provider status, timestamps, age and incomplete-fee
   assert.ok(calendar.limitations[0].includes("completeness watermark"));
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("publishes a complete BUY recommendation only when gate and all five price levels agree", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.09,
+      takeProfit1: 1.115, takeProfit2: 1.12, takeProfit3: 1.13,
+      riskReward1: 1.5, riskReward2: 2, riskReward3: 3, quoteAsOf: "2026-11-30T10:00:00Z" },
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "BUY", confidence: 80 }
+  });
+  assert.deepEqual(
+    [summary.recommendation.action, summary.recommendation.entry, summary.recommendation.stopLoss,
+      summary.recommendation.tp1, summary.recommendation.tp2, summary.recommendation.tp3],
+    ["BUY", 1.1, 1.09, 1.115, 1.12, 1.13]
+  );
+});
+
+test("forces WAIT with null levels when gate blocks or trade levels are incomplete", () => {
+  const blocked = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.09,
+      takeProfit1: 1.115, takeProfit2: 1.12, takeProfit3: 1.13 },
+    marketIntelligence: { direction: "WAIT" }
+  });
+  assert.equal(blocked.recommendation.action, "WAIT");
+  assert.equal(blocked.recommendation.entry, null);
+  const incomplete = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.08, takeProfit2: 1.07 },
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" }
+  });
+  assert.equal(incomplete.recommendation.action, "WAIT");
+  assert.equal(incomplete.recommendation.tp3, null);
+});
+
+test("rejects directionally invalid price ladders even when every level is positive", () => {
+  const buyWithWrongStop = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.12, takeProfit2: 1.13, takeProfit3: 1.14 },
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "BUY" }
+  });
+  assert.equal(buyWithWrongStop.recommendation.action, "WAIT");
+  assert.equal(buyWithWrongStop.recommendation.entry, null);
+
+  const sellWithWrongTargetOrder = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.08, takeProfit2: 1.09, takeProfit3: 1.07 },
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" }
+  });
+  assert.equal(sellWithWrongTargetOrder.recommendation.action, "WAIT");
+  assert.equal(sellWithWrongTargetOrder.recommendation.tp1, null);
+});
+
+test("publishes a directionally ordered SELL recommendation", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "SELL", entry: 1.1, stopLoss: 1.11,
+      takeProfit1: 1.085, takeProfit2: 1.08, takeProfit3: 1.07 },
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" }
+  });
+  assert.equal(summary.recommendation.action, "SELL");
+  assert.deepEqual(
+    [summary.recommendation.tp1, summary.recommendation.tp2, summary.recommendation.tp3],
+    [1.085, 1.08, 1.07]
+  );
+});
+
+test("does not publish levels when gate decision is NO_TRADE even if direction is malformed as BUY", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "EURUSD",
+    tradePlan: { status: "INDICATIVE_ONLY", direction: "BUY", entry: 1.1, stopLoss: 1.09,
+      takeProfit1: 1.115, takeProfit2: 1.12, takeProfit3: 1.13 },
+    marketIntelligence: { decision: "NO_TRADE", direction: "BUY" }
+  });
+  assert.equal(summary.recommendation.action, "WAIT");
+  assert.equal(summary.recommendation.entry, null);
+  assert.equal(summary.recommendation.status, "NO_APPROVED_DIRECTION");
+});

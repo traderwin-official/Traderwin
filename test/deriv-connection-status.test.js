@@ -16,6 +16,7 @@ const base = {
 test("Deriv status is connected only for an unexpired token and matching active verified DEMO account", () => {
   const status = evaluateDerivConnectionStatus(base, Date.parse("2026-11-26T00:00:00.000Z"));
   assert.equal(status.connected, true);
+  assert.equal(status.oauthConnected, true);
   assert.equal(status.connectionState, "CONNECTED");
   assert.equal(status.demoAccountVerified, true);
   assert.equal(status.demoAccountId, "VRTC123");
@@ -62,4 +63,19 @@ test("Deriv dashboard renders verified REAL-account availability without relying
   assert.match(html, /result\.connectionState/);
   assert.match(html, /result\.hasConnection\?"inline-block":"none"/);
   assert.doesNotMatch(html, /result\.realAccountId/);
+});
+
+test("Deriv OAuth can remain connected for a verified REAL-only account while DEMO stays unavailable", () => {
+  const status = evaluateDerivConnectionStatus({
+    demo_account_id: null,
+    token_expires_at: future,
+    connected_at: "2026-11-26T00:00:00.000Z",
+    accounts: [{ account_id: "CR123", account_type: "real", status: "active" }]
+  }, Date.parse("2026-11-26T00:00:00.000Z"));
+  assert.equal(status.oauthConnected, true);
+  assert.equal(status.connected, false);
+  assert.equal(status.demoAccountVerified, false);
+  assert.equal(status.demoAccountId, null);
+  assert.equal(status.realAccountAvailable, true);
+  assert.equal(status.realTradingEnabled, false);
 });

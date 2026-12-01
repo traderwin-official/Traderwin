@@ -141,8 +141,8 @@ export default async function handler(req, res) {
     });
     const accountsPayload = await accountsResponse.json().catch(() => ({}));
     const accounts = normalizeVerifiedDerivAccounts(accountsPayload);
-    if (!accountsResponse.ok || !accounts.some((account) => account.account_type === "demo" && account.status === "active")) {
-      console.error("Deriv account verification failed or no active DEMO account was returned.");
+    if (!accountsResponse.ok || accounts.length === 0) {
+      console.error("Deriv account verification failed or no active DEMO/REAL account was returned.");
       return finish("error");
     }
 

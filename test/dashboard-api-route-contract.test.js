@@ -21,3 +21,15 @@ test("every API endpoint referenced by the dashboard is registered in the server
   const missing = [...dashboardRoutes].filter(route => !registeredRoutes.has(route));
   assert.deepEqual(missing, [], "dashboard routes missing from api/router.js");
 });
+
+test("broker capability panel reads authenticated server configuration without exposing secrets", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const handler = await readFile(new URL("../handlers/brokers/capabilities.js", import.meta.url), "utf8");
+  assert.match(html, /id="brokerCapabilityStatus"/);
+  assert.match(html, /fetch\("\/api\/brokers\/capabilities"/);
+  assert.match(html, /"Authorization":"Bearer "\+sessionData\.session\.access_token/);
+  assert.match(handler, /auth\.getUser/);
+  assert.match(handler, /createForexBrokerAdapterRegistryFromEnv/);
+  assert.match(handler, /realOrderExecutionEnabled: false/);
+  assert.doesNotMatch(handler, /apiToken|serviceRoleKey.*json/i);
+});

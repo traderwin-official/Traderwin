@@ -155,11 +155,11 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <canvas class="dashboard-neural-canvas" aria-hidden="true"></canvas>
   <div class="dashboard-head">
    <h2>Young Tiger <span>Trading Dashboard</span></h2>
-   <span class="dashboard-mode">DEMO PRACTICE · REAL LOCKED</span>
+   <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap"><label for="accountModeSwitcher" class="muted">Trading environment</label><select id="accountModeSwitcher" aria-label="Select trading environment" style="background:#0a1220;border:1px solid #52627a;color:#fff;padding:9px 12px;border-radius:8px"><option value="DEMO">DEMO · Paper trading</option><option value="REAL">REAL · Broker account</option></select><span class="dashboard-mode" id="dashboardModeBadge">DEMO · VIRTUAL FUNDS</span></div>
   </div>
   <div class="dashboard-actions">
    <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open the virtual trading terminal</small></a>
-   <a class="dashboard-action" href="/demo-sandbox.html" target="_blank" rel="noopener"><span class="dashboard-icon">🧪</span><strong>Practice Sandbox</strong><small>Standalone virtual practice · illustrative prices</small></a>
+   <a class="dashboard-action" data-environment="DEMO" href="/demo-sandbox.html" target="_blank" rel="noopener"><span class="dashboard-icon">🧪</span><strong>Practice Sandbox</strong><small>Standalone virtual practice · illustrative prices</small></a>
    <a class="dashboard-action" href="#strategyCentre"><span class="dashboard-icon">🧭</span><strong>Strategy Centre</strong><small>Explore independent trading approaches</small></a>
    <a class="dashboard-action" href="#livePositionsMonitor"><span class="dashboard-icon">🗂️</span><strong>Portfolio</strong><small>Review open positions and exposure</small></a>
    <a class="dashboard-action" href="#analysis"><span class="dashboard-icon">📈</span><strong>Market Analysis</strong><small>Charts, live prices and analysis tools</small></a>
@@ -171,7 +171,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <a class="dashboard-action" href="#derivCard"><span class="dashboard-icon">🔗</span><strong>Broker Connections</strong><small>Manage supported account links</small></a>
    <a class="dashboard-action" href="/onboarding.html"><span class="dashboard-icon">🛡️</span><strong>Account &amp; Risk</strong><small>Review account mode and risk limits</small></a>
   </div>
-  <p class="dashboard-foot">Your key trading tools are gathered here. DEMO uses virtual funds; live broker execution remains locked and requires separate approval.</p>
+  <p class="dashboard-foot" id="dashboardModeFoot">DEMO is a separate virtual environment. REAL uses only a verified broker account and never falls back to paper trading.</p>
  </div>
 </section>
 
@@ -252,6 +252,21 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  </div>
 </section>
 
+<section id="realTradingWorkspace" hidden>
+ <h2 class="section-title">REAL <span>Trading Workspace</span></h2>
+ <div class="card">
+  <div class="dashboard-head"><h3>Live broker environment</h3><span class="dashboard-mode" style="background:#3b1d25;color:#ff9ca5;border-color:#8e3b49">REAL MONEY · NO PAPER FALLBACK</span></div>
+  <p class="muted">You selected REAL. This workspace never uses the DEMO virtual balance, paper ledger, simulated entries or simulated profit/loss. Account balance, positions and execution must come from your verified broker.</p>
+  <p class="notice" id="realWorkspaceStatus" role="status" aria-live="polite">Checking your verified REAL broker connection and live-trading readiness…</p>
+  <div class="grid">
+   <div class="card"><h4>Broker account</h4><p class="muted">Select and verify the actual REAL account you intend to trade.</p><a href="#derivCard" class="gold">Connect / verify broker →</a></div>
+   <div class="card"><h4>Live account &amp; authorization</h4><p class="muted">Review broker-sourced account valuation and the separate live authorization gate.</p><a href="#realAuthorizationPanel" class="gold">Open REAL authorization →</a></div>
+   <div class="card"><h4>REAL strategy profile</h4><p class="muted">Your REAL strategy and risk preferences are stored separately from DEMO settings.</p><a href="#dualModeProfiles" class="gold">Configure REAL profile →</a></div>
+  </div>
+  <p class="muted">A REAL login or mode selection is not proof that a live order route is provisioned. Forex/CFD order placement is not yet enabled for this account unless the selected broker's live execution adapter has passed server-side verification and release checks. Until then, the platform blocks orders rather than simulating them.</p>
+ </div>
+</section>
+
 <section id="smart-analyst">
  <h2 class="section-title">Smart Strategy <span>Analyst</span></h2>
  <div class="card">
@@ -279,24 +294,24 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <div class="dashboard-head"><h3>Young Tiger FX <span class="gold">Strategy Centre</span></h3><span class="dashboard-mode">STRATEGIES ARE OPTIONAL</span></div>
   <p class="muted">Choose how you want to trade. Young Tiger FX remains the main platform: each strategy is an independent tool, and you can keep using manual trading, portfolio controls, charts, education and other services without enabling any bot.</p>
   <div class="grid">
-   <div class="card"><h4>Manual Trading</h4><p class="muted">You choose entries and manage your own positions in the DEMO terminal. Automated strategy permissions do not apply to your manual positions unless you separately authorize a specific portfolio permission.</p><a href="#demoSimulator" class="gold">Open DEMO terminal →</a></div>
+   <div class="card" data-environment="DEMO"><h4>Manual DEMO Trading</h4><p class="muted">You choose entries and manage your own positions in the DEMO terminal. Automated strategy permissions do not apply to your manual positions unless you separately authorize a specific portfolio permission.</p><a href="#demoSimulator" class="gold">Open DEMO terminal →</a></div>
    <div class="card"><h4>Smart Multi-Confirmation</h4><p class="muted">A configurable strategy preference using EMA, RSI, ATR and breakout confirmation. Automated execution depends on a compatible, healthy and authorized DEMO worker.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
    <div class="card"><h4>Auto-select</h4><p class="muted">Compares the supported strategy choices and should wait when evidence conflicts or confirmation is insufficient. It is not a guarantee of profitable signals.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
    <div class="card"><h4>Tiger Fibonacci Psychology</h4><p class="muted">A separate strategy preference based on higher-timeframe trend, Fibonacci levels, support/resistance and liquidity context. Availability depends on worker validation.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
-   <div class="card"><h4>Quantum Scalping</h4><p class="muted">An optional fast-trading strategy module. Its current implementation is restricted to verified Deriv DEMO data and virtual paper execution. It does not replace other strategies or manual trading.</p><a href="#demoScalpingPanel" class="gold">Open scalping controls →</a></div>
+   <div class="card" data-environment="DEMO"><h4>Quantum Scalping</h4><p class="muted">An optional fast-trading strategy module. Its current implementation is restricted to verified Deriv DEMO data and virtual paper execution. It does not replace other strategies or manual trading.</p><a href="#demoScalpingPanel" class="gold">Open scalping controls →</a></div>
    <div class="card"><h4>Manual Review</h4><p class="muted">Use analysis and candidate signals for review without automatic entries. You remain responsible for deciding whether to place a manual DEMO trade.</p><a href="#smart-analyst" class="gold">Open market analyst →</a></div>
   </div>
   <p class="notice" style="margin-top:14px">A saved strategy preference is not proof that a strategy is currently running. Check the DEMO worker status and strategy-specific controls before relying on automation. REAL execution remains separately locked.</p>
  </div>
 
- <div class="card" id="demoSimulator" style="margin-top:15px">
+ <div class="card" id="demoSimulator" data-environment="DEMO" data-account-mode="DEMO" style="margin-top:15px">
   <h3>Website DEMO Trading</h3>
   <p class="muted">Practise directly on Young Tiger Forex Platform. The chart uses verified live Deriv market data where available; your DEMO balance, entries and profit/loss are virtual. Choose an approved instrument, set your stop-loss and three take-profit levels with allocations for your manual DEMO setup, then open or close positions here. No external bot, broker order or real money is involved. DEMO trading is free.</p>
   <p class="status" id="demoSessionStatus">Session: Not started</p>
   <div class="field"><label for="demoExecutionMode">How should your DEMO account trade?</label><select id="demoExecutionMode"><option value="MANUAL">Manual — I choose and manage each trade</option><option value="AUTO">Automated — bot trades my saved strategy</option></select></div>
   <p class="muted" id="demoWorkerHealth">Choose Manual or Automated DEMO. Automated mode needs saved Deriv strategy settings and a healthy scheduled worker.</p>
   <button type="button" id="refreshDemoWorkerStatus" class="secondary">Refresh DEMO status</button>
-  <div class="card" id="demoScalpingPanel" style="margin-top:14px">
+  <div class="card" id="demoScalpingPanel" data-environment="DEMO" style="margin-top:14px">
    <h4>Quantum Scalping — Optional DEMO Strategy</h4>
    <p class="muted">An optional fast M1 strategy using a continuous Deriv tick stream, M5 trend confirmation and verified bid/ask spread. It is one strategy inside Young Tiger FX, not a replacement for manual trading or other strategies. Enabling this feed only displays signals; automatic DEMO paper entries require a separate confirmation below.</p>
    <p class="status" id="demoScalpingStatus">Scalping is OFF. Start a verified Deriv DEMO session before enabling it.</p>
@@ -378,7 +393,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   </div>
 
   <div class="card" id="demoTradeHistory" style="margin-top:14px">
-   <div class="dashboard-head"><h4>DEMO Trade History</h4><button type="button" class="secondary" id="refreshDemoTradeHistory">Refresh History</button></div>
+   <div class="dashboard-head"><h4>Today&#39;s DEMO Trade History</h4><button type="button" class="secondary" id="refreshDemoTradeHistory">Refresh History</button></div>
    <p class="muted" id="demoHistorySummary">Loading your saved DEMO trades…</p>
    <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;min-width:680px;font-size:13px">
@@ -386,7 +401,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
      <tbody id="demoHistoryRows"><tr><td colspan="7" style="padding:10px">Loading…</td></tr></tbody>
     </table>
    </div>
-   <p class="muted">History includes trades from previous DEMO sessions. Your virtual account balance carries forward: USD 10,000 starting funds plus all realised DEMO profit or loss. Your balance and history belong to the signed-in email shown at the top-left; use the same email on every device.</p>
+   <p class="muted">This history view resets at 00:00 EAT (Africa/Nairobi) and shows today&#39;s trades plus any still-open positions. Only the history display resets: pending entries and open/live positions remain active and are not cancelled, closed, or deleted. Your account balance is unchanged. Previous-day audit records are retained securely for reconciliation.</p>
   </div>
   <div class="grid">
    <p class="muted">The scheduled DEMO worker checks the combined portfolio using fresh market quotes and USD-normalised profit. Protection activates at USD 20 peak unrealised profit and protects 80% of that peak. The check runs on the worker schedule, so fast price moves, quote gaps and slippage can affect exit timing. Your manual DEMO positions remain virtual and are never sent to a broker.</p>
@@ -405,8 +420,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   </div>
  </div>
 
- <div class="card" style="margin-top:15px">
-  <h3>⚙️ Personal Trading Preferences</h3>
+ <div class="card" id="demoBotSettings" data-environment="DEMO" style="margin-top:15px">
+  <h3>⚙️ DEMO Bot Settings</h3>
   <p class="muted">Set your DEMO market, timeframe and strategy. You can trade manually on the website or let the DEMO paper bot execute your saved strategy automatically. The standalone MT5 bot is a separate product.</p>
 
   <form id="botSetupForm">
@@ -462,8 +477,8 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  </div>
 
  <div class="card" id="dualModeProfiles" style="margin-top:15px">
-  <h3>DEMO + REAL Bot Profiles</h3>
-  <p class="muted">Keep separate preferences for both account modes. REAL settings are saved as preferences only; live execution remains locked until broker verification, server authorization and full safety testing are complete.</p>
+  <h3>Separate DEMO + REAL Strategy Profiles</h3>
+  <p class="muted">DEMO and REAL have separate strategy and risk profiles. REAL execution uses broker-owned funds only and stays blocked until a verified broker execution route, account-bound authorization and risk approval are available.</p>
   <div class="grid">
    <div class="field"><label for="profileMode">Profile to edit</label><select id="profileMode"><option value="DEMO">DEMO profile</option><option value="REAL">REAL profile (locked)</option></select></div>
    <div class="field"><label for="profileStrategy">Strategy for this mode</label><select id="profileStrategy"><option value="MULTI_CONFIRMATION_V1">Smart Multi-Confirmation</option><option value="AUTO_SELECT_V1">Auto-select best validated strategy</option><option value="TIGER_FIBONACCI_PSYCHOLOGY_V1">Tiger Fibonacci Psychology</option><option value="MANUAL_REVIEW">Manual review only</option></select></div>
@@ -475,7 +490,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <div class="field"><label for="profileDailyLoss">Daily loss limit (%)</label><input id="profileDailyLoss" type="number" min="0.1" max="1" step="0.1" value="1"></div>
    <div class="field"><label for="profileGiveback">Profit giveback limit (%)</label><input id="profileGiveback" type="number" min="1" max="50" step="1" value="20"></div>
   </div>
-  <p class="muted" id="profileRiskHint">DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. REAL settings are preferences only; live execution remains locked.</p>
+  <p class="muted" id="profileRiskHint">DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. REAL settings are separate and are checked against live account risk limits.</p>
   <p class="muted">Profit protection default: once a trade has been profitable, the protective level follows its peak profit. A 20% giveback means the bot aims to retain 80% of the highest unrealised profit, subject to spread, slippage, gaps and broker stop rules.</p>
   <button type="button" id="saveModeProfile">Save This Mode's Settings</button>
   <p id="modeProfileMessage" class="muted" role="status" aria-live="polite"></p>
@@ -495,16 +510,73 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
     <label for="derivDemoAccountSelect">Verified DEMO account</label>
     <select id="derivDemoAccountSelect" style="width:100%;margin-top:6px"><option value="">Load verified DEMO accounts</option></select>
     <button id="saveDerivDemoAccount" type="button" style="margin-top:8px">Save DEMO Account</button>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid #334155">
+     <label for="derivRealAccountSelect">Verified REAL account (separate from DEMO)</label>
+     <select id="derivRealAccountSelect" style="width:100%;margin-top:6px"><option value="">Load verified REAL accounts</option></select>
+     <button id="saveDerivRealAccount" type="button" style="margin-top:8px">Register REAL Account</button>
+     <p class="muted" id="derivRealAccountMessage" aria-live="polite">Registration verifies account ownership only. Live trading remains locked until valuation and safety checks pass.</p>
+    </div>
     <p class="muted" id="derivAccountPickerMessage" aria-live="polite"></p>
    </div>
    <p class="muted">Authorization is separate from bot activation. Choose a verified DEMO account before starting a session. Connecting alone never places trades; REAL accounts remain locked.</p>
   </div>
 
-  <div class="card">
-   <h3>MT5 Demo Bot</h3>
-   <p class="muted">Future integration for MetaTrader 5 through a secure trading service.</p>
-   <p class="status">Connection: Not connected</p>
-   <button class="secondary" disabled>MT5 integration pending</button>
+  <div class="card" id="universalBrokerConnection">
+   <h3>Connect a Broker</h3>
+   <p class="muted">Request setup for a broker using MT4, MT5, an official API or FIX. Enter the broker brand and connection type; do not enter a trading password, API key or secret here.</p>
+   <form id="brokerConnectionRequestForm">
+    <div class="field">
+     <label for="brokerRequestBrand">Broker brand</label>
+     <input id="brokerRequestBrand" maxlength="80" placeholder="e.g. Exness, FxPro, JustMarkets or another broker" required>
+    </div>
+    <div class="grid">
+     <div class="field">
+      <label for="brokerRequestTransport">Connection type</label>
+      <select id="brokerRequestTransport" required>
+       <option value="MT5">MetaTrader 5</option>
+       <option value="MT4">MetaTrader 4</option>
+       <option value="API">Official broker API</option>
+       <option value="FIX">FIX connection</option>
+      </select>
+     </div>
+     <div class="field">
+      <label for="brokerRequestMode">Account mode</label>
+      <select id="brokerRequestMode" required>
+       <option value="DEMO">DEMO</option>
+       <option value="REAL">REAL (verification only)</option>
+      </select>
+     </div>
+    </div>
+    <div class="field">
+     <label for="brokerRequestServer">Broker server name (optional)</label>
+     <input id="brokerRequestServer" maxlength="120" placeholder="Use the exact server name shown by your broker">
+    </div>
+    <button type="submit" id="brokerRequestSubmit">Request Broker Setup</button>
+    <p id="brokerRequestMessage" class="muted" role="status" aria-live="polite">Setup requests are reviewed and verified before a connection is enabled. Saving a request does not connect an account or enable trading.</p>
+    <div id="brokerRequestHistory" class="muted" role="status" aria-live="polite">Loading your broker setup requests…</div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid #334155">
+     <h4>Configured broker transports</h4>
+     <p id="brokerCapabilityStatus" class="muted" role="status" aria-live="polite">Checking server-configured broker capabilities…</p>
+     <div id="brokerCapabilityList" class="muted" aria-live="polite"></div>
+    </div>
+   </form>
+   <div style="margin-top:16px;padding-top:14px;border-top:1px solid #334155">
+    <h4>Discover an available broker account</h4>
+    <p class="muted">Use this only after Young Tiger FX has provisioned the broker bridge. Enter the adapter code supplied during setup, not your password or account credentials. Discovery does not verify trading permissions or place orders.</p>
+    <div class="grid">
+     <div class="field">
+      <label for="brokerDiscoveryCode">Broker adapter code</label>
+      <input id="brokerDiscoveryCode" maxlength="32" placeholder="e.g. EXNESS_MT5">
+     </div>
+     <div class="field">
+      <label for="brokerDiscoveryMode">Account mode</label>
+      <select id="brokerDiscoveryMode"><option value="DEMO">DEMO</option><option value="REAL">REAL (read-only discovery)</option></select>
+     </div>
+    </div>
+    <button type="button" id="brokerDiscoverySubmit">Discover My Accounts</button>
+    <p id="brokerDiscoveryMessage" class="muted" role="status" aria-live="polite">No account discovery has been run.</p>
+    <div id="brokerDiscoveryResults" class="muted" aria-live="polite"></div>
+   </div>
   </div>
 
  </div>
@@ -563,7 +635,20 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <div class="card"><h3>Young Tiger FX Course</h3><p class="muted">Education is a separate service with its own price and delivery. Course pricing will be published before checkout is enabled.</p></div>
  </div>
  <p class="muted">Renewal is manual by default. Automatic renewal will only be enabled after explicit consent and a supported recurring-payment arrangement are configured. M-Pesa checkout also requires verified merchant credentials.</p>
- <p class="status" id="realSubscriptionStatus">Checking your REAL subscription status...</p>
+   <p class="status" id="realSubscriptionStatus">Checking your REAL subscription status...</p>
+  <div class="card" id="realAuthorizationPanel" style="margin-top:14px">
+   <h3>REAL account authorization</h3>
+   <p class="muted">Select a broker account already verified by Young Tiger FX. Authorization lasts 15 minutes and does not itself place an order. Each live order still needs separate confirmation and risk checks.</p>
+   <label for="realBrokerAccount">Verified REAL broker account</label>
+   <select id="realBrokerAccount"><option value="">Loading verified REAL accounts...</option></select>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+    <button type="button" id="refreshRealValuation" class="secondary">Refresh read-only valuation</button>
+    <button type="button" id="authorizeRealTrading">Request 15-minute authorization</button>
+    <button type="button" id="revokeRealTrading" class="secondary">Revoke authorization</button>
+   </div>
+   <p class="muted" id="realValuationStatus" role="status" aria-live="polite">REAL valuation has not been refreshed yet. This check is read-only.</p>
+   <p class="status" id="realAuthorizationStatus" role="status" aria-live="polite">REAL execution remains locked unless every server-side release check passes.</p>
+  </div>
 </section>
 
 <section id="payments">
@@ -794,9 +879,10 @@ smartButton.addEventListener("click",async()=>{
   const fib=ind.fibonacci? " · Fib 50% "+fmt(ind.fibonacci["50"])+", 61.8% "+fmt(ind.fibonacci["61.8"])+", 78.6% "+fmt(ind.fibonacci["78.6"]):"";
   const plan=r.tradePlan||{};
   const mtf=r.multiTimeframe||{};
-  const planText=plan.status==="INDICATIVE_ONLY"
-   ?" · Indicative plan (not executable): "+plan.direction+" entry "+fmt(plan.entry)+" ("+plan.entrySide+") · SL "+fmt(plan.stopLoss)+" · TP1 "+fmt(plan.takeProfit1)+" (1.5R) · TP2 "+fmt(plan.takeProfit2)+" (2R)"
-   :" · Trade plan unavailable: "+(plan.reason||plan.status||"no directional setup");
+  const recommendation=result.researchSummary?.recommendation||{};
+  const planText= recommendation.action==="BUY"||recommendation.action==="SELL"
+   ?" · FINAL ANALYST DECISION: "+recommendation.action+" · Entry "+fmt(recommendation.entry)+" · Stop Loss "+fmt(recommendation.stopLoss)+" · TP1 "+fmt(recommendation.tp1)+" · TP2 "+fmt(recommendation.tp2)+" · TP3 "+fmt(recommendation.tp3)+" · Indicative research levels only; no order executed."
+   :" · FINAL ANALYST DECISION: WAIT · Entry/SL/TP1/TP2/TP3 withheld. "+(recommendation.reason||"The market-intelligence gate or validated price-level checks did not approve a trade.");
   const extra=r.strategy==="TIGER_FIBONACCI_PSYCHOLOGY_V1"
    ?" · Higher-timeframe trend "+(ind.higherTimeframeTrend||ind.h1Trend||"n/a")+" · Psychological level "+fmt(ind.psychologicalLevel)+" · Liquidity "+(ind.liquiditySweep||"none")+" · Rejection "+(ind.rejection||"none")+" · Structure "+(ind.structureConfirmation||"none")+fib
    :"";
@@ -977,6 +1063,84 @@ calculateRisk();
 
   selectedAccountMode=profile.account_mode;
   document.getElementById("botAccountMode").value=selectedAccountMode;
+  const modeSwitcher=document.getElementById("accountModeSwitcher");
+  const modeBadge=document.getElementById("dashboardModeBadge");
+  const modeFoot=document.getElementById("dashboardModeFoot");
+  const realWorkspace=document.getElementById("realTradingWorkspace");
+  const realWorkspaceStatus=document.getElementById("realWorkspaceStatus");
+  const demoTerminal=document.getElementById("demoSimulator");
+  const tradeNav=[...document.querySelectorAll('nav a[href="#demoSimulator"]')];
+  const tradeShortcut=document.querySelector('.dashboard-action[href="#demoSimulator"]');
+  const sandboxShortcut=document.querySelector('.dashboard-action[href="/demo-sandbox.html"]');
+  const environmentSections=[...document.querySelectorAll('[data-environment="DEMO"]')];
+  function applyTradingEnvironment(mode){
+   selectedAccountMode=mode;
+   document.body.dataset.accountMode=mode;
+   modeSwitcher.value=mode;
+   document.getElementById("botAccountMode").value=mode;
+   const isReal=mode==="REAL";
+   demoTerminal.hidden=isReal;
+   environmentSections.forEach(section=>{section.hidden=isReal;});
+   realWorkspace.hidden=!isReal;
+   modeBadge.textContent=isReal?"REAL · LIVE BROKER ONLY":"DEMO · VIRTUAL FUNDS";
+   modeFoot.textContent=isReal
+    ?"REAL mode uses broker-owned funds and positions only. If a verified live execution route is unavailable, trading is blocked; no paper fallback is allowed."
+    :"DEMO mode uses virtual funds and simulated paper positions. It cannot send orders to a live broker.";
+   tradeNav.forEach(a=>{a.textContent=isReal?"Trade REAL":"Trade DEMO";a.href=isReal?"#realTradingWorkspace":"#demoSimulator";});
+   if(tradeShortcut){tradeShortcut.href=isReal?"#realTradingWorkspace":"#demoSimulator";tradeShortcut.querySelector("strong").textContent=isReal?"Trade REAL":"Trade DEMO";tradeShortcut.querySelector("small").textContent=isReal?"Open the live broker workspace":"Open the virtual trading terminal";}
+   if(sandboxShortcut)sandboxShortcut.hidden=isReal;
+   document.querySelectorAll('#strategyCentre a').forEach(link=>{
+    const title=link.closest('.card')?.querySelector('h4')?.textContent||"";
+    if(isReal){
+     link.href=title.includes("Manual Review")?"#smart-analyst":"#dualModeProfiles";
+     link.textContent=title.includes("Scalping")?"Scalping is DEMO-only":title.includes("Manual Review")?"Open market analyst →":(title.includes("Manual")&&!title.includes("Manual Review"))?"Open REAL workspace →":"Configure REAL profile →";
+    }else{
+     link.href=(title.includes("Manual")&&!title.includes("Manual Review"))?"#demoSimulator":title.includes("Scalping")?"#demoScalpingPanel":title.includes("Manual Review")?"#smart-analyst":"#botSetupForm";
+     link.textContent=(title.includes("Manual")&&!title.includes("Manual Review"))?"Open DEMO terminal →":title.includes("Scalping")?"Open scalping controls →":title.includes("Manual Review")?"Open market analyst →":"Configure strategy →";
+    }
+   });
+   const modeSafety=document.getElementById("botModeSafetyNotice");
+   if(modeSafety)modeSafety.textContent=isReal
+    ?"REAL mode selected. All DEMO paper-trading controls are hidden. Live orders must use the selected verified broker account and are blocked until execution provisioning and authorization pass."
+    :"DEMO mode selected. Website trades use virtual funds and the DEMO paper ledger only. REAL broker execution is separate.";
+   if(isReal)realWorkspaceStatus.textContent="REAL selected. Paper trading is disabled on this page. Verify your broker account and subscription below. Live forex/CFD orders remain blocked unless the broker execution adapter is fully provisioned and approved.";
+  }
+  applyTradingEnvironment(selectedAccountMode);
+  modeSwitcher.addEventListener("change",async()=>{
+   const next=modeSwitcher.value;
+   if(next===selectedAccountMode)return;
+   if(next==="REAL"&&!window.confirm("Switch this account to REAL mode? The DEMO paper terminal will be hidden. REAL mode is for actual broker funds; losses are real. Switching mode does not by itself authorize or place a trade.")){
+    modeSwitcher.value=selectedAccountMode;return;
+   }
+   modeSwitcher.disabled=true;
+   try{
+    const {data:sessionState,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!sessionState.session)throw new Error("Sign in again before changing your trading environment.");
+    const response=await fetch("/api/account/preferences",{
+     method:"POST",credentials:"same-origin",cache:"no-store",
+     headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionState.session.access_token},
+     body:JSON.stringify({
+      accountMode:next,
+      maxRiskPerTradePct:next==="REAL"?Math.max(0.1,Math.min(2,Number(profile.max_risk_per_trade_pct)||0.5)):Math.max(0.1,Math.min(2,Number(profile.max_risk_per_trade_pct)||0.25)),
+      maxDailyLossPct:next==="REAL"?Math.max(0.5,Math.min(10,Number(profile.max_daily_loss_pct)||2)):Math.max(0.5,Math.min(10,Number(profile.max_daily_loss_pct)||1)),
+      acknowledgeRealRisk:next==="REAL"
+     })
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Could not save the selected trading environment.");
+    applyTradingEnvironment(next);
+    const safety=document.getElementById("botModeSafetyNotice");
+    if(safety)safety.textContent=next==="REAL"
+     ?"REAL MODE SELECTED. Only verified broker balances, quotes, orders and positions may be used. Paper trading is hidden and blocked. Live orders remain unavailable until the broker execution route and authorization gates pass."
+     :"DEMO MODE SELECTED. Website trading uses virtual funds and the DEMO paper ledger only.";
+    const accountLink=document.querySelector('a[aria-label="Open account mode and risk settings"]');
+    if(accountLink)accountLink.textContent=(data.session.user.email||"My Account")+" · "+selectedAccountMode+" · Account & Risk";
+   }catch(error){
+    modeSwitcher.value=selectedAccountMode;
+    alert(error.message||"Could not change trading environment.");
+   }finally{modeSwitcher.disabled=false;}
+  });
+
   document.getElementById("botModeSafetyNotice").textContent=
    selectedAccountMode==="REAL"
     ? "REAL MODE SELECTED. Live trading remains LOCKED; no broker orders can be placed from this setting. Broker verification, explicit live authorization and risk controls are still required."
@@ -992,6 +1156,9 @@ calculateRisk();
   const derivAccountPicker=document.getElementById("derivAccountPicker");
   const derivDemoAccountSelect=document.getElementById("derivDemoAccountSelect");
   const saveDerivDemoAccount=document.getElementById("saveDerivDemoAccount");
+  const derivRealAccountSelect=document.getElementById("derivRealAccountSelect");
+  const saveDerivRealAccount=document.getElementById("saveDerivRealAccount");
+  const derivRealAccountMessage=document.getElementById("derivRealAccountMessage");
   const derivAccountPickerMessage=document.getElementById("derivAccountPickerMessage");
 
   async function refreshDerivAccounts(accessToken){
@@ -1001,9 +1168,22 @@ calculateRisk();
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok) throw new Error(result.error||"Could not load verified Deriv accounts.");
-   const demos=(Array.isArray(result.accounts)?result.accounts:[]).filter(a=>
+   const allAccounts=Array.isArray(result.accounts)?result.accounts:[];
+   const demos=allAccounts.filter(a=>
     a&&String(a.account_type||"").toLowerCase()==="demo"&&String(a.status||"active").toLowerCase()==="active"
    );
+   const reals=allAccounts.filter(a=>
+    a&&String(a.account_type||"").toLowerCase()==="real"&&String(a.status||"active").toLowerCase()==="active"
+   );
+   derivRealAccountSelect.replaceChildren(new Option(
+    reals.length?"Choose a verified REAL account":"No verified active REAL account found",""
+   ));
+   reals.forEach(a=>derivRealAccountSelect.add(new Option(
+    "REAL · "+a.account_id+(a.currency?" · "+a.currency:""),a.account_id
+   )));
+   derivRealAccountMessage.textContent=reals.length
+    ? "Deriv returned "+reals.length+" active REAL account(s). Registering one records verification only; live execution stays locked."
+    : "No active REAL account was returned by Deriv for this connection.";
    derivDemoAccountSelect.replaceChildren();
    if(!demos.length){
     derivDemoAccountSelect.add(new Option("No verified active DEMO account found",""));
@@ -1040,6 +1220,30 @@ calculateRisk();
    finally{saveDerivDemoAccount.disabled=false;}
   });
 
+  saveDerivRealAccount.addEventListener("click",async()=>{
+   const accountId=derivRealAccountSelect.value;
+   if(!accountId){derivRealAccountMessage.textContent="Choose a verified REAL account first.";return;}
+   if(!window.confirm("Register this verified Deriv REAL account with Young Tiger FX? This records the account connection only and does not enable live orders."))return;
+   saveDerivRealAccount.disabled=true;
+   derivRealAccountMessage.textContent="Rechecking account ownership directly with Deriv...";
+   try{
+    const {data:session,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!session.session)throw new Error("Please sign in again.");
+    const response=await fetch("/api/deriv/select-real-account",{
+     method:"POST",
+     headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.session.access_token},
+     credentials:"same-origin",cache:"no-store",
+     body:JSON.stringify({account_id:accountId})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Could not register the REAL account.");
+    derivRealAccountMessage.textContent=result.message||"REAL account verified and registered. Live orders remain locked.";
+    await loadVerifiedRealAccounts();
+   }catch(error){
+    derivRealAccountMessage.textContent=error.message||"Could not verify the REAL account.";
+   }finally{saveDerivRealAccount.disabled=false;}
+  });
+
   const disconnectButton=document.createElement("button");
   disconnectButton.type="button";
   disconnectButton.textContent="Disconnect Deriv";
@@ -1058,8 +1262,11 @@ calculateRisk();
     });
     const result=await response.json().catch(()=>({}));
     if(!response.ok) throw new Error(result.error||"Status unavailable");
-    if(result.connected){
-     derivStatus.textContent="Deriv connected · verified DEMO account "+String(result.demoAccountId||"").replace(/.(?=.{4})/g,"•")+" · token expires "+(result.tokenExpiresAt?new Date(result.tokenExpiresAt).toLocaleDateString():"unknown")+". "+(result.realAccountAvailable?"A REAL account exists but remains locked.":"No active REAL account detected.")+" Token storage is encrypted server-side.";
+    if(result.oauthConnected){
+     const demoSummary=result.demoAccountVerified
+      ?"verified DEMO account "+String(result.demoAccountId||"").replace(/.(?=.{4})/g,"•")
+      :"no verified DEMO account selected";
+     derivStatus.textContent="Deriv OAuth connected · "+demoSummary+" · token expires "+(result.tokenExpiresAt?new Date(result.tokenExpiresAt).toLocaleDateString():"unknown")+". "+(result.realAccountAvailable?"An active REAL account is available for separate verification; live orders remain locked.":"No active REAL account detected.")+" Token storage is encrypted server-side.";
      connectButton.disabled=true;connectButton.textContent="Deriv Connected";disconnectButton.style.display="inline-block";
      await refreshDerivAccounts(session.session.access_token);
     }else{
@@ -1123,6 +1330,134 @@ calculateRisk();
    }catch(error){subscriptionStatusLabel.textContent=error.message||"Could not load subscription status.";}
   }
   refreshRealSubscriptionStatus();
+
+  // REAL authorization UI uses only server-verified broker metadata. The
+  // endpoint rechecks every prerequisite; browser values are never trusted.
+  const realBrokerAccount=document.getElementById("realBrokerAccount");
+  const authorizeRealTrading=document.getElementById("authorizeRealTrading");
+  const refreshRealValuation=document.getElementById("refreshRealValuation");
+  const realValuationStatus=document.getElementById("realValuationStatus");
+  const revokeRealTrading=document.getElementById("revokeRealTrading");
+  const realAuthorizationStatus=document.getElementById("realAuthorizationStatus");
+  let verifiedRealAccounts=[];
+
+  async function realAuthorizationRequest(action, account, extra={}){
+   const {data:sessionData,error:sessionError}=await client.auth.getSession();
+   if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+   const response=await fetch("/api/real/authorization",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+    credentials:"same-origin",cache:"no-store",
+    body:JSON.stringify({action,broker:account.provider,accountRef:account.external_account_id,...extra})
+   });
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"REAL authorization request was rejected.");
+   return result;
+  }
+
+  async function loadVerifiedRealAccounts(){
+   realBrokerAccount.replaceChildren(new Option("Loading verified REAL accounts...",""));
+   try{
+    const {data,error}=await client.from("broker_connections")
+     .select("provider,external_account_id,account_label,account_mode,connection_status,verified_at,last_verified_at")
+     .eq("account_mode","REAL").eq("connection_status","CONNECTED");
+    if(error)throw error;
+    verifiedRealAccounts=(Array.isArray(data)?data:[]).filter(a=>
+     a&&a.provider&&a.external_account_id&&a.verified_at
+    );
+    realBrokerAccount.replaceChildren();
+    if(!verifiedRealAccounts.length){
+     realBrokerAccount.add(new Option("No verified REAL broker accounts found",""));
+     realAuthorizationStatus.textContent="Connect and verify a REAL broker account first. DEMO account links cannot authorize REAL trading.";
+     return;
+    }
+    realBrokerAccount.add(new Option("Choose a verified REAL account",""));
+    verifiedRealAccounts.forEach((a,i)=>{
+     const label=(a.account_label||a.provider)+" · "+String(a.external_account_id).replace(/.(?=.{4})/g,"•");
+     realBrokerAccount.add(new Option(label,String(i)));
+    });
+    realAuthorizationStatus.textContent="Found "+verifiedRealAccounts.length+" server-recorded REAL account connection(s). Authorization is still subject to server-side checks.";
+   }catch(error){
+    verifiedRealAccounts=[];
+    realBrokerAccount.replaceChildren(new Option("Could not load verified REAL accounts",""));
+    realAuthorizationStatus.textContent=error.message||"Could not load verified REAL broker accounts.";
+   }
+  }
+
+  function selectedVerifiedRealAccount(){
+   if(realBrokerAccount.value==="")return null;
+   const index=Number(realBrokerAccount.value);
+   return Number.isInteger(index)&&index>=0?verifiedRealAccounts[index]||null:null;
+  }
+
+  async function refreshRealAuthorizationStatus(){
+   const account=selectedVerifiedRealAccount();
+   if(!account){realAuthorizationStatus.textContent="Select a verified REAL broker account to check authorization.";return;}
+   try{
+    const result=await realAuthorizationRequest("STATUS",account);
+    realAuthorizationStatus.textContent=result.authorized
+     ?"REAL authorization active until "+new Date(result.expiresAt).toLocaleTimeString()+". Live orders still require individual confirmation."
+     :"REAL trading is not authorized for this account.";
+   }catch(error){
+    realAuthorizationStatus.textContent=error.message||"Could not check REAL authorization.";
+   }
+  }
+
+  refreshRealValuation.addEventListener("click",async()=>{
+   const account=selectedVerifiedRealAccount();
+   if(!account){realValuationStatus.textContent="Choose a verified REAL account first.";return;}
+   if(account.provider!=="DERIV"){realValuationStatus.textContent="Read-only valuation refresh is currently available for Deriv accounts. Other broker adapters require their own verified bridge.";return;}
+   refreshRealValuation.disabled=true;
+   realValuationStatus.textContent="Opening the authenticated Deriv REAL session and verifying balance and open positions...";
+   try{
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+    const query=new URLSearchParams({account_id:account.external_account_id});
+    const response=await fetch("/api/deriv/real-account-snapshot?"+query.toString(),{
+     method:"GET",headers:{"Authorization":"Bearer "+sessionData.session.access_token},
+     credentials:"same-origin",cache:"no-store"
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Could not verify the REAL account valuation.");
+    const a=result.account||{};
+    realValuationStatus.textContent="Read-only REAL options snapshot · "+a.currency+" "+Number(a.balance).toFixed(2)+" balance · "+Number(a.open_contract_count||0)+" open positions · options USD valuation "+(a.options_usd_valuation_verified?"verified":"not verified")+" · forex/CFD USD valuation not verified. "+(result.note||"");
+    await loadVerifiedRealAccounts();
+    realBrokerAccount.value=String(verifiedRealAccounts.findIndex(x=>x.provider===account.provider&&x.external_account_id===account.external_account_id));
+    await refreshRealAuthorizationStatus();
+   }catch(error){realValuationStatus.textContent=error.message||"Could not refresh REAL valuation.";}
+   finally{refreshRealValuation.disabled=false;}
+  });
+
+  authorizeRealTrading.addEventListener("click",async()=>{
+   const account=selectedVerifiedRealAccount();
+   if(!account){realAuthorizationStatus.textContent="Choose a verified REAL account first.";return;}
+   const confirmed=window.confirm("You are requesting 15-minute REAL trading authorization for the selected broker account. Real-money losses are possible. This request does not place an order. Continue?");
+   if(!confirmed)return;
+   authorizeRealTrading.disabled=true;
+   realAuthorizationStatus.textContent="Checking subscription, account verification and safety gates...";
+   try{
+    const result=await realAuthorizationRequest("AUTHORIZE",account,{confirmLiveTrading:true});
+    realAuthorizationStatus.textContent=result.note||("REAL authorization active until "+new Date(result.expiresAt).toLocaleTimeString()+".");
+   }catch(error){
+    realAuthorizationStatus.textContent=error.message||"REAL authorization was not granted.";
+   }finally{authorizeRealTrading.disabled=false;}
+  });
+
+  revokeRealTrading.addEventListener("click",async()=>{
+   const account=selectedVerifiedRealAccount();
+   if(!account){realAuthorizationStatus.textContent="Choose a verified REAL account first.";return;}
+   if(!window.confirm("Revoke the current REAL authorization for this account?"))return;
+   revokeRealTrading.disabled=true;
+   try{
+    const result=await realAuthorizationRequest("REVOKE",account);
+    realAuthorizationStatus.textContent=result.note||"REAL authorization revoked.";
+   }catch(error){
+    realAuthorizationStatus.textContent=error.message||"Could not revoke REAL authorization.";
+   }finally{revokeRealTrading.disabled=false;}
+  });
+
+  realBrokerAccount.addEventListener("change",refreshRealAuthorizationStatus);
+  loadVerifiedRealAccounts();
 
   let paymentServices=[];
   let activePaymentOrderId=null;
@@ -1374,7 +1709,7 @@ calculateRisk();
     profileDaily.value=String(Math.min(Number(profileDaily.value)||1,1));
     profileRiskHint.textContent="DEMO hard caps: 0.25% maximum risk per trade and 1% maximum daily loss. The database enforces these limits even if a saved preference is higher.";
    }else{
-    profileRiskHint.textContent="REAL settings are preferences only. Live execution remains locked; these values cannot authorize or place broker orders.";
+    profileRiskHint.textContent="REAL settings are preferences only until a broker execution adapter is provisioned. The REAL profile supports up to 2% per trade and 10% daily loss settings, subject to stricter broker, account, margin and authorization checks.";
    }
   }
   async function loadModeProfile(){
@@ -1387,7 +1722,7 @@ calculateRisk();
     if(error)throw error;
     if(p){profileBroker.value=({"DERIV":"DERIV","Deriv":"DERIV","MT5":"MT5","MetaTrader 5":"MT5"})[p.broker]||"DERIV";profileInstrument.value=p.instrument;profileStrategy.value=p.strategy||"MULTI_CONFIRMATION_V1";profileRisk.value=p.max_risk_per_trade_pct;profileDaily.value=p.max_daily_loss_pct;profileGiveback.value=p.profit_giveback_pct;}
     applyModeRiskLimits();
-    profileMessage.textContent=profileMode.value+" preferences loaded. "+(profileMode.value==="REAL"?"Real execution remains locked.":"DEMO risk hard caps are enforced by the database.");
+    profileMessage.textContent=profileMode.value+" preferences loaded. "+(profileMode.value==="REAL"?"Live order placement remains unavailable until the broker execution adapter is provisioned and approved.":"DEMO risk hard caps are enforced by the database.");
    }catch(e){profileMessage.textContent="Mode profiles will be available after the dual-mode database migration is applied. "+e.message;}
   }
   profileMode.addEventListener("change",loadModeProfile);
@@ -1412,7 +1747,7 @@ calculateRisk();
      },{onConflict:"user_id"});
      if(botSettingsError)throw botSettingsError;
     }
-    profileMessage.textContent=profileMode.value+" profile saved with "+profileStrategy.selectedOptions[0].text+". "+(profileMode.value==="REAL"?"Live execution is still locked; this saves preferences only.":"The DEMO bot setting now uses this strategy, subject to existing safety controls.");
+    profileMessage.textContent=profileMode.value+" profile saved with "+profileStrategy.selectedOptions[0].text+". "+(profileMode.value==="REAL"?"Saved to the REAL profile only; no DEMO settings or paper ledger are changed. Live orders require a verified execution adapter.":"The DEMO bot setting now uses this strategy, subject to existing safety controls.");
    }catch(e){profileMessage.textContent="Could not save profile: "+e.message;}
    finally{button.disabled=false;}
   });
@@ -1473,7 +1808,7 @@ calculateRisk();
      if(!response.ok)throw new Error(result.error||"Could not load DEMO history.");
      const money=n=>"USD "+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
      demoBalance.textContent="Virtual balance: "+money(result.accountBalance);
-     summary.textContent="Account realised P/L: "+money(result.realizedPnl)+" · "+(result.trades||[]).length+" recorded trades · Balance carries across sessions.";
+     summary.textContent="Today's realised P/L: "+money(result.realizedPnl)+" · "+(result.trades||[]).length+" trades shown · History resets at 00:00 EAT. Active positions and pending entries are preserved.";
      rows.replaceChildren();
      const trades=result.trades||[];
      if(!trades.length){
@@ -1901,6 +2236,139 @@ calculateRisk();
   accountLink.style.cssText="position:fixed;top:12px;left:12px;z-index:99999;max-width:calc(100vw - 125px);padding:9px 12px;background:#172337;color:#f5bd45;border:1px solid #52627a;border-radius:8px;font-size:12px;font-weight:bold;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
   accountLink.textContent=(data.session.user.email||"My Account")+" · "+selectedAccountMode+" · Account & Risk";
   document.body.appendChild(accountLink);
+
+  // Show only this signed-in member's own broker setup requests (enforced by RLS).
+  async function refreshBrokerRequestHistory(){
+   const history=document.getElementById("brokerRequestHistory");
+   if(!history)return;
+   const {data:rows,error}=await client.from("broker_connection_requests")
+    .select("broker_brand,transport,account_mode,server_name,status,created_at")
+    .order("created_at",{ascending:false}).limit(8);
+   if(error){history.textContent="Broker request history is unavailable until the broker request migration is applied.";return;}
+   history.replaceChildren();
+   if(!rows||!rows.length){history.textContent="No broker setup requests yet.";return;}
+   const heading=document.createElement("strong");heading.textContent="Your setup requests";history.appendChild(heading);
+   for(const row of rows){
+    const item=document.createElement("p");
+    const server=row.server_name?" · "+row.server_name:"";
+    item.textContent=row.broker_brand+" · "+row.transport+" · "+row.account_mode+server+" — "+row.status;
+    history.appendChild(item);
+   }
+  }
+  // Read-only view of broker adapters provisioned by server configuration.
+   async function refreshBrokerCapabilities(){
+    const status=document.getElementById("brokerCapabilityStatus");
+    const list=document.getElementById("brokerCapabilityList");
+    if(!status||!list)return;
+    list.replaceChildren();
+    try{
+     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+     if(sessionError||!sessionData.session)throw new Error("Sign in to view configured broker transports.");
+     const response=await fetch("/api/brokers/capabilities",{
+      headers:{"Authorization":"Bearer "+sessionData.session.access_token},
+      credentials:"same-origin",cache:"no-store"
+     });
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(result.error||"Broker capabilities are unavailable.");
+     const brokers=Array.isArray(result.brokers)?result.brokers:[];
+     if(!brokers.length){
+      status.textContent="No broker bridge or official API/FIX gateway is currently provisioned on the server.";
+      return;
+     }
+     status.textContent="Server-configured adapters only. Account verification and trade authorization are separate.";
+     for(const broker of brokers){
+      const flags=broker.capabilities||{};
+      const enabled=[
+       flags.readDemo?"DEMO monitoring":"",
+       flags.readReal?"REAL monitoring":"",
+       flags.closeDemo?"DEMO close":"",
+       flags.closeReal?"REAL close":"",
+       flags.openReal?"REAL order transport configured":""
+      ].filter(Boolean);
+      const item=document.createElement("p");
+      item.textContent=String(broker.brokerCode||"Unknown adapter")+" — "+(enabled.length?enabled.join(", "):"registered; no trading actions enabled");
+      list.appendChild(item);
+     }
+    }catch(error){
+     status.textContent=error.message||"Could not load configured broker capabilities.";
+    }
+   }
+   refreshBrokerCapabilities();
+
+   // UNIVERSAL BROKER SETUP REQUEST — metadata only; never collect broker credentials here.
+  const brokerRequestForm=document.getElementById("brokerConnectionRequestForm");
+  if(brokerRequestForm){
+   const brokerRequestSubmit=document.getElementById("brokerRequestSubmit");
+   const brokerRequestMessage=document.getElementById("brokerRequestMessage");
+   brokerRequestForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    brokerRequestSubmit.disabled=true;
+    brokerRequestMessage.textContent="Saving your broker setup request...";
+    try{
+     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+     if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+     const response=await fetch("/api/brokers/request-connection",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+      credentials:"same-origin",cache:"no-store",
+      body:JSON.stringify({
+       brokerBrand:document.getElementById("brokerRequestBrand").value,
+       transport:document.getElementById("brokerRequestTransport").value,
+       accountMode:document.getElementById("brokerRequestMode").value,
+       serverName:document.getElementById("brokerRequestServer").value
+      })
+     });
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(result.error||"Could not save the broker setup request.");
+     brokerRequestMessage.textContent=result.note||"Broker setup request saved; connection is not yet verified.";
+     await refreshBrokerRequestHistory();
+    }catch(error){
+     brokerRequestMessage.textContent=error.message||"Could not save the broker setup request.";
+    }finally{
+     brokerRequestSubmit.disabled=false;
+    }
+   });
+   refreshBrokerRequestHistory();
+  }
+
+  // Account discovery is metadata-only and returns accounts scoped to this member.
+  const brokerDiscoveryButton=document.getElementById("brokerDiscoverySubmit");
+  if(brokerDiscoveryButton){
+   brokerDiscoveryButton.addEventListener("click",async()=>{
+    const message=document.getElementById("brokerDiscoveryMessage");
+    const results=document.getElementById("brokerDiscoveryResults");
+    brokerDiscoveryButton.disabled=true;
+    message.textContent="Checking the configured broker bridge...";
+    results.replaceChildren();
+    try{
+     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+     if(sessionError||!sessionData.session)throw new Error("Please sign in again.");
+     const response=await fetch("/api/brokers/discover-accounts",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},
+      credentials:"same-origin",cache:"no-store",
+      body:JSON.stringify({
+       brokerCode:document.getElementById("brokerDiscoveryCode").value,
+       accountMode:document.getElementById("brokerDiscoveryMode").value
+      })
+     });
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(result.error||"Broker account discovery is unavailable.");
+     if(!Array.isArray(result.accounts))throw new Error("Broker returned an invalid account list.");
+     if(!result.accounts.length){message.textContent="No accounts were returned for this member and account mode.";return;}
+     message.textContent="Found "+result.accounts.length+" account(s). Discovery is not connection verification; trading remains disabled.";
+     for(const account of result.accounts){
+      const item=document.createElement("p");
+      item.textContent=account.serverName+" · "+account.accountMode+" · "+account.currency+" · "+account.accountRef;
+      results.appendChild(item);
+     }
+    }catch(error){
+     message.textContent=error.message||"Broker account discovery is unavailable.";
+    }finally{
+     brokerDiscoveryButton.disabled=false;
+    }
+   });
+  }
 
   // SIGN OUT BUTTON
   const logout=document.createElement("button");

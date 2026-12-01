@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { isBrokerCode } from "../../../lib/broker-adapter-contract.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store");
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
     const broker = String(body.broker || "").toUpperCase();
     const accountRef = String(body.accountRef || "").trim();
     const action = String(body.action || "STATUS").toUpperCase();
-    if (!["DEMO", "REAL"].includes(accountMode) || !["DERIV", "MT5"].includes(broker) ||
+    if (!["DEMO", "REAL"].includes(accountMode) || !isBrokerCode(broker) ||
         !validRef(accountRef) || !["STATUS", "STOP_ENTRIES", "CLEAR_STOP"].includes(action)) {
       return res.status(400).json({ error: "Provide a valid account mode, broker, account reference and action." });
     }

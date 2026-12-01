@@ -169,3 +169,15 @@ test("a caller cannot self-assert adapter verification with a plain boolean", ()
   assert.equal(result.independentSources, 1);
   assert.equal(result.executionAuthorized, false);
 });
+
+test("analyst API and dashboard agree on the top-level research recommendation contract", async () => {
+  const [analyst, page] = await Promise.all([
+    readFile(new URL("../handlers/analysis/market.js", import.meta.url), "utf8"),
+    readFile(new URL("../index.html", import.meta.url), "utf8")
+  ]);
+  assert.match(analyst, /result:\s*gatedResult/);
+  assert.match(analyst, /researchSummary,/);
+  assert.match(page, /const r=result\.result/);
+  assert.match(page, /const recommendation=result\.researchSummary\?\.recommendation/);
+  assert.match(page, /FINAL ANALYST DECISION:/);
+});

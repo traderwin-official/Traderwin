@@ -36,6 +36,17 @@ import h32 from "../handlers/bots/demo/positions.js";
 import h33 from "../handlers/bots/demo/pending-batches.js";
 import h34 from "../handlers/bots/demo/scalping-feed.js";
 import h35 from "../handlers/bots/demo/scalping-preferences.js";
+import h36 from "../handlers/demo/identity-sync.js";
+import h37 from "../handlers/real/authorization.js";
+import h38 from "../handlers/account/preferences.js";
+import h39 from "../handlers/deriv/select-real-account.js";
+import h40 from "../handlers/deriv/real-account-snapshot.js";
+import h41 from "../handlers/brokers/request-connection.js";
+import h42 from "../handlers/brokers/review-connection-request.js";
+import h43 from "../handlers/brokers/discover-accounts.js";
+import h44 from "../handlers/prop-firm/submit-profile.js";
+import h45 from "../handlers/prop-firm/review-profile.js";
+import h46 from "../handlers/brokers/capabilities.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -60,6 +71,17 @@ const ROUTES = {
   "/api/cron/bot-license-delivery": h14,
   "/api/cron/demo-auto-worker": h15,
   "/api/demo/sessions": h16,
+  "/api/demo/identity-sync": h36,
+  "/api/real/authorization": h37,
+  "/api/account/preferences": h38,
+  "/api/deriv/select-real-account": h39,
+  "/api/deriv/real-account-snapshot": h40,
+  "/api/brokers/request-connection": h41,
+  "/api/brokers/review-connection-request": h42,
+  "/api/brokers/discover-accounts": h43,
+  "/api/brokers/capabilities": h46,
+  "/api/prop-firm/submit-profile": h44,
+  "/api/prop-firm/review-profile": h45,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
