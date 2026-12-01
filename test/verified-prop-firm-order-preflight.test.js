@@ -6,7 +6,7 @@ const now = Date.now();
 const scope = {
   userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   broker: "EXAMPLE_MT5", accountRef: "funded-123",
-  accountMode: "DEMO", firmName: "Example Funding", programName: "Two Phase"
+  accountMode: "DEMO", firmName: "Example Funding", programName: "Two Phase", accountStage: "EVALUATION"
 };
 const policy = {
   firmName: scope.firmName, accountMode: scope.accountMode,
@@ -19,7 +19,7 @@ const policy = {
 const profile = {
   id: "profile-1", user_id: scope.userId, broker_code: scope.broker,
   broker_account_ref: scope.accountRef, account_mode: scope.accountMode,
-  firm_name: scope.firmName, program_name: scope.programName,
+  firm_name: scope.firmName, program_name: scope.programName, account_stage: scope.accountStage,
   policy_rules: policy, rules_source_url: "https://firm.example/rules",
   rules_terms_version: "terms-2026-11", status: "VERIFIED", rules_source_reviewed: true,
   reviewed_at: new Date(now - 1000).toISOString(),
@@ -57,7 +57,7 @@ test("uses only the verified profile matching the exact member, broker, account,
   for (const [key, value] of Object.entries({
     user_id: scope.userId, broker_code: scope.broker,
     broker_account_ref: scope.accountRef, account_mode: scope.accountMode,
-    firm_name: scope.firmName, program_name: scope.programName, status: "VERIFIED"
+    firm_name: scope.firmName, program_name: scope.programName, account_stage: scope.accountStage, status: "VERIFIED"
   })) assert.ok(filters.some(([actualKey, actualValue]) => actualKey === key && actualValue === value));
 });
 
@@ -66,6 +66,7 @@ test("fails closed when the profile is pending, missing, stale in review metadat
     null,
     { ...profile, status: "PENDING" },
     { ...profile, broker_account_ref: "different-account" },
+    { ...profile, account_stage: "FUNDED" },
     { ...profile, reviewed_by: null },
     { ...profile, rules_source_reviewed: false },
     { ...profile, reviewed_at: null },
