@@ -24,7 +24,7 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 ## Required bridge endpoints
 
 - `GET /v1/accounts/{accountRef}/portfolio`
-  - Must authenticate the account and return `accountRef`, `accountMode`, `connected`, `quoteSource`, `asOf`, `maxQuoteAgeMs`, `emergency`, and all open positions.
+  - Must authenticate the account and return the exact `userId`, `broker`, `accountRef`, `accountMode`, `connected`, `quoteSource`, `asOf`, `maxQuoteAgeMs`, `emergency`, and all open positions. The user/account identity fields are mandatory even when `positions` is empty.
   - Each position must include `ticket`, `broker`, `source`, `valuationStatus`, `unrealizedProfitUsd`, `accountRef`, `accountMode`, `symbol`, `direction`, and `volume`. The `broker` must exactly match the configured adapter code, and every ticket must be unique within the snapshot.
   - Only return `valuationStatus: VERIFIED` when the terminal's account-currency profit and a fresh, verified currency conversion produce USD P&L. Never guess contract size or FX conversion.
 - `POST /v1/accounts/{accountRef}/positions/{ticket}/close`
