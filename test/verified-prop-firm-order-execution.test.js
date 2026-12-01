@@ -90,7 +90,12 @@ const base = {
     duringRestrictedNews: false, holdsOverWeekend: false
   },
   realAuthorization, liveActionConfirmed: true, killSwitchActive: false,
-  idempotencyKey: "idempotent-1", now
+  idempotencyKey: "idempotent-1",
+  loadCurrentExecutionGuards: async () => ({
+    realAuthorization, subscriptionActive: true, connectionVerified: true,
+    liveValuationVerified: true, killSwitchActive: false
+  }),
+  now
 };
 
 test("runs verified account policy preflight before trusted risk approval and broker submission", async () => {
@@ -168,5 +173,27 @@ test("rejects mismatched or expired server risk approvals before submission", as
     buildRiskApproval: async () => ({ ...approval, expiresAt: new Date(now).toISOString() })
   });
   assert.deepEqual(expired.reasons, ["SERVER_RISK_APPROVAL_INVALID"]);
+  assert.equal(f.submitted(), 0);
+});
+
+test("rechecks entitlement, broker verification, valuation and kill switch immediately before submission", async () => {
+  const f = setup();
+  const changed = await executeVerifiedPropFirmRealOrder({
+    ...base, brokerRegistry: f.registry, buildRiskApproval: f.buildRiskApproval,
+    loadCurrentExecutionGuards: async () => ({
+      realAuthorization, subscriptionActive: true, connectionVerified: true,
+      liveValuationVerified: true, killSwitchActive: true
+    })
+  });
+  assert.deepEqual(changed.reasons, ["REAL_EXECUTION_GUARDS_CHANGED_OR_UNAVAILABLE"]);
+  const expiredDuringRiskCheck = await executeVerifiedPropFirmRealOrder({
+    ...base, brokerRegistry: f.registry, buildRiskApproval: f.buildRiskApproval,
+    loadCurrentExecutionGuards: async () => ({
+      realAuthorization: { ...realAuthorization, expiresAt: new Date(now - 1).toISOString() },
+      subscriptionActive: true, connectionVerified: true,
+      liveValuationVerified: true, killSwitchActive: false
+    })
+  });
+  assert.deepEqual(expiredDuringRiskCheck.reasons, ["REAL_EXECUTION_GUARDS_CHANGED_OR_UNAVAILABLE"]);
   assert.equal(f.submitted(), 0);
 });
