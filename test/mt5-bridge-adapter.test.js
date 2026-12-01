@@ -4,6 +4,7 @@ import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv } from "../lib/mt
 
 const scope = { userId: "user-1", accountMode: "DEMO", broker: "MT5", accountRef: "acct-7" };
 const portfolio = {
+  userId: "user-1",
   broker: "MT5",
   accountRef: "acct-7",
   accountMode: "DEMO",
