@@ -84,6 +84,8 @@ test("API/FIX gateway snapshots validate the same prop-firm telemetry contract",
     accountRef: "funded-api-1", accountMode: "DEMO"
   };
   const portfolio = {
+    userId: scope.userId, broker: scope.broker,
+    accountRef: scope.accountRef, accountMode: scope.accountMode,
     source: "BROKER_GATEWAY", asOf: new Date(now).toISOString(),
     maxAgeMs: 3000, positions: [], propFirmRisk: risk(scope)
   };
