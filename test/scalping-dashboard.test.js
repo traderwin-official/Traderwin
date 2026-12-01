@@ -24,4 +24,7 @@ test("Trade DEMO opens one focused workspace without repeated dashboard sections
  assert.match(html,/body\.demo-focus-mode #bots> :not\(#demoSimulator\)/);
  assert.match(html,/Back to dashboard/);
  assert.match(html,/syncDemoFocus/);
+ assert.match(html,/body\.demo-focus-mode #demoSimulator> :not\(\.demo-focus-back\):not\(#demoScalpingPanel\)/);
+ assert.match(html,/currentSession\?\.instrument\|\|"XAUUSD"/);
+ assert.match(html,/action:"START",instrument:currentSession/);
 });
