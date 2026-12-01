@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv } from "../lib/mt5-bridge-adapter.js";
+import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv, createMt5BridgeAdaptersFromEnv } from "../lib/mt5-bridge-adapter.js";
 
 const scope = { userId: "user-1", accountMode: "DEMO", broker: "MT5", accountRef: "acct-7" };
 const portfolio = {
@@ -308,4 +308,36 @@ test("MT5 adapter exposes USD risk-budget sizing from broker tick value without 
   assert.ok(intent.bufferedLossAccountCurrency <= 10);
   assert.equal(intent.executionAuthorized, false);
   assert.ok(requests.every(item => item.options.method === "GET"));
+});
+
+
+test("builds separate DEMO and REAL MT5 bridge adapters with distinct server-side tokens", () => {
+  const adapters = createMt5BridgeAdaptersFromEnv({
+    env: {
+      MT5_DEMO_BRIDGE_URL: "https://demo-bridge.example.test",
+      MT5_DEMO_BRIDGE_API_TOKEN: "demo-server-token-long-enough-123",
+      MT5_REAL_BRIDGE_URL: "https://real-bridge.example.test",
+      MT5_REAL_BRIDGE_API_TOKEN: "real-server-token-long-enough-456",
+      MT5_DEMO_CLOSE_ENABLED: "true"
+    }
+  });
+  assert.equal(adapters.DEMO.broker, "MT5");
+  assert.equal(adapters.REAL.broker, "MT5");
+  assert.throws(() => createMt5BridgeAdaptersFromEnv({
+    env: {
+      MT5_DEMO_BRIDGE_URL: "https://demo-bridge.example.test",
+      MT5_REAL_BRIDGE_API_TOKEN: "real-server-token-long-enough-456"
+    }
+  }), /configuration is incomplete/);
+});
+
+test("legacy single MT5 bridge environment variables configure DEMO only", () => {
+  const adapters = createMt5BridgeAdaptersFromEnv({
+    env: {
+      MT5_BRIDGE_URL: "https://demo-bridge.example.test",
+      MT5_BRIDGE_API_TOKEN: "demo-server-token-long-enough-123"
+    }
+  });
+  assert.equal(adapters.DEMO.broker, "MT5");
+  assert.equal(adapters.REAL, undefined);
 });
