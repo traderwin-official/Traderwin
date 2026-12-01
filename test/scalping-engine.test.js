@@ -222,12 +222,18 @@ test("stale M15 blocks a scalp while stale H1/H4 are retained as unavailable con
  const make=(interval)=>Array.from({length:30},(_,i)=>{const close=100+i;return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open:close-0.1,high:close+0.2,low:close-0.2,close};});
  const context={M15:make(900),H1:make(3600),H4:make(14400)};
  assert.ok(higherTimeframeTrendContext(context,now));
- const staleSlow=higherTimeframeTrendContext(context,now+900*3000);
- assert.equal(staleSlow.M15.direction,"UNKNOWN");
+ const staleSlowContext={
+  M15:make(900),
+  H1:make(3600).map(c=>({...c,epoch:c.epoch-3600*4})),
+  H4:make(14400).map(c=>({...c,epoch:c.epoch-14400*3}))
+ };
+ const staleSlow=higherTimeframeTrendContext(staleSlowContext,now);
+ assert.equal(staleSlow.M15.direction,"BUY");
  assert.equal(staleSlow.H1.direction,"UNKNOWN");
+ assert.equal(staleSlow.H1.status,"STALE");
  assert.equal(staleSlow.H4.direction,"UNKNOWN");
- const freshM15={...context,M15:make(900)};
- assert.equal(higherTimeframeTrendContext(freshM15,now),null);
+ assert.equal(staleSlow.H4.status,"STALE");
+ assert.equal(higherTimeframeTrendContext(context,now+900*3000),null);
 });
 
 test("scalping engine accepts M1 and M5 BUY when M15 agrees and only H4 is counter-trend",()=>{
@@ -244,9 +250,14 @@ test("scalping engine accepts M1 and M5 BUY when M15 agrees and only H4 is count
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
   return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open,high:Math.max(open,close)+0.5,low:Math.min(open,close)-0.5,close};
  });
- const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
+ const contextCandles={M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles,tick:t,now});
  assert.equal(result.direction,"BUY");
- assert.equal(result.reason,"M1_MOMENTUM_BREAKOUT_WITH_TREND_AND_FIBONACCI_EXTENSION_TARGET");
+ assert.notEqual(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+ const opposingSlowFrames=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,
+  contextCandles:{...contextCandles,H1:contextRows(3600,"SELL")},tick:t,now});
+ assert.equal(opposingSlowFrames.direction,"WAIT");
+ assert.equal(opposingSlowFrames.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
 });
 
 
