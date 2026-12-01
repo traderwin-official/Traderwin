@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+
+test("Trade DEMO entry opens the broker-connected terminal and legacy website paper terminal is hidden",async()=>{
+ const index=await readFile(new URL("../index.html",import.meta.url),"utf8");
+ const demo=await readFile(new URL("../demo.html",import.meta.url),"utf8");
+ assert.match(index,/href="\/demo\.html"/);
+ assert.match(index,/#demoSimulator\{display:none!important\}/);
+ assert.match(demo,/Broker-connected demo terminal/);
+ assert.match(demo,/MT5 terminal not connected/);
+ assert.match(demo,/No paper-trading fallback is used/);
+ assert.match(demo,/id="startBot" disabled/);
+ assert.match(demo,/id="stopBot" disabled/);
+ assert.doesNotMatch(demo,/virtual balance|paper position|paper trading/i);
+});
+
+test("REAL order execution remains explicitly locked on broker DEMO page",async()=>{
+ const demo=await readFile(new URL("../demo.html",import.meta.url),"utf8");
+ assert.match(demo,/REAL/);
+ assert.match(demo,/remains locked/);
+});
