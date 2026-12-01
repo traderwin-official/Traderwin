@@ -281,6 +281,7 @@ test("rejects malformed broker registry dependencies immediately", () => {
 
 test("registry-backed portfolio snapshots are normalized and rejected when identity or freshness is invalid", async () => {
   const valid = {
+    userId: "u1", accountMode: "DEMO", broker: "EXNESS_MT5", accountRef: "acc-1",
     positions: [{
       id: "p1", userId: "u1", accountMode: "DEMO", broker: "EXNESS_MT5",
       accountRef: "acc-1", source: "BOT", status: "OPEN",
