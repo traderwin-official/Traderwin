@@ -19,6 +19,7 @@ create table if not exists public.prop_firm_account_profiles (
   rules_terms_version text not null check (char_length(rules_terms_version) between 1 and 120),
   status text not null default 'PENDING'
     check (status in ('PENDING','VERIFIED','REJECTED','SUSPENDED')),
+  rules_source_reviewed boolean not null default false,
   submitted_at timestamptz not null default now(),
   reviewed_at timestamptz,
   reviewed_by uuid references auth.users(id) on delete set null,
