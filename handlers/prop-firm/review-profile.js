@@ -35,7 +35,8 @@ export default async function handler(req, res) {
     }
     const now = new Date().toISOString();
     const { data, error } = await db.from("prop_firm_account_profiles").update({
-      status: review.decision, reviewed_by: auth.user.id, reviewed_at: now, review_note: review.note || null
+      status: review.decision, reviewed_by: auth.user.id, reviewed_at: now,
+      rules_source_reviewed: review.sourceReviewed, review_note: review.note || null
     }).eq("id", review.profileId).eq("status", "PENDING")
       .select("id,firm_name,program_name,account_mode,status,reviewed_at")
       .maybeSingle();
