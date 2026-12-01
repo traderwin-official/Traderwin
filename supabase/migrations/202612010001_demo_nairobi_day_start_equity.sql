@@ -58,7 +58,7 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
-    'new\\.starting_balance\\s*\\*\\s*new\\.max_daily_loss_pct\\s*/\\s*100',
+    'new\.starting_balance\s*\*\s*new\.max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(new.user_id) * new.max_daily_loss_pct / 100',
     'gi'
   );
@@ -72,7 +72,7 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
-    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'starting_balance\s*\*\s*max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(new.user_id) * max_daily_loss_pct / 100',
     'gi'
   );
@@ -86,7 +86,7 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
-    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_session\\.max_total_open_risk_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'v_session\.starting_balance\s*\*\s*least\(v_session\.max_total_open_risk_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(new.user_id) * least(v_session.max_total_open_risk_pct, 1.00) / 100',
     'gi'
   );
@@ -98,7 +98,7 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
-    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_session\\.max_total_open_risk_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'v_session\.starting_balance\s*\*\s*least\(v_session\.max_total_open_risk_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(new.user_id) * least(v_session.max_total_open_risk_pct, 1.00) / 100',
     'gi'
   );
@@ -112,13 +112,13 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
-    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_preference\\.max_daily_loss_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100',
     'gi'
   );
   v_after := regexp_replace(
     v_after,
-    'v_session\\.starting_balance\\s*\\*\\s*0\\.01',
+    'v_session\.starting_balance\s*\*\s*0\.01',
     'public.get_demo_paper_day_start_balance(p_user_id) * 0.01',
     'gi'
   );
@@ -132,7 +132,7 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
-    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'starting_balance\s*\*\s*max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100',
     'gi'
   );
