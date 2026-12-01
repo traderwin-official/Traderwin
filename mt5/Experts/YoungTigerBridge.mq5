@@ -154,7 +154,7 @@ string BuildPositionSnapshots()
          "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
          "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
          "\"magic\":%I64d,\"sourceHint\":\"%s\","
-         "\"accountRef\":\"%s\",\"accountMode\":\"DEMO\"}",
+         "\"accountRef\":\"%s\",\"accountMode\":\"%s\"}",
          ticket, JsonEscape(symbol), direction,
          PositionGetDouble(POSITION_VOLUME),
          PositionGetDouble(POSITION_PRICE_OPEN),
@@ -171,10 +171,10 @@ string BuildPositionSnapshots()
 
 void PublishSnapshot()
 {
-   if(!g_ready || !IsDemoAccount())
+   if(!g_ready || CurrentAccountMode() == "UNKNOWN")
    {
-      g_demo = false;
-      g_last_error = "DEMO account mode verification failed; telemetry halted";
+      g_mode_ready = false;
+      g_last_error = "Unsupported MT5 account mode; telemetry halted";
       return;
    }
 
@@ -187,7 +187,7 @@ void PublishSnapshot()
    string timestamp = IsoUtcNow();
    string heartbeat = StringFormat(
       "{\"protocolVersion\":1,\"accountRef\":\"%s\","
-      "\"accountMode\":\"DEMO\",\"terminalConnected\":%s,"
+      "\"accountMode\":\"%s\",\"terminalConnected\":%s,"
       "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
       "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
       "\"expertTradeAllowed\":%s,\"killSwitchActive\":true,"
@@ -195,7 +195,7 @@ void PublishSnapshot()
       "\"server\":\"%s\",\"company\":\"%s\","
       "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
       "\"eaExecutionMode\":\"TELEMETRY_ONLY\"}",
-      JsonEscape(InpAccountRef),
+      JsonEscape(InpAccountRef), CurrentAccountMode(),
       terminal_connected ? "true" : "false",
       terminal_connected ? "true" : "false",
       terminal_trade_allowed ? "true" : "false",
@@ -212,7 +212,7 @@ void PublishSnapshot()
    bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
    string snapshot = StringFormat(
       "{\"protocolVersion\":1,\"accountRef\":\"%s\",\"login\":\"%I64d\","
-      "\"accountMode\":\"DEMO\",\"server\":\"%s\",\"timestamp\":\"%s\","
+      "\"accountMode\":\"%s\",\"server\":\"%s\",\"timestamp\":\"%s\","
       "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
       "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
       "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s}",
