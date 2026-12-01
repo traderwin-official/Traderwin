@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getServerSupabaseConfig } from "../../lib/server-supabase-config.js";
 import { normalizePropFirmPolicy } from "../../lib/prop-firm-policy.js";
 import { normalizePropFirmProfileReview, } from "../../lib/prop-firm-profile.js";
 
@@ -6,8 +7,9 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Pragma", "no-cache");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Method not allowed." }); }
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PROP_FIRM_PROFILE_REVIEWER_IDS } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ error: "Profile review is not configured." });
+  const { PROP_FIRM_PROFILE_REVIEWER_IDS } = process.env;
+  const supabase = getServerSupabaseConfig();
+  if (!supabase.ok) return res.status(503).json({ error: "Profile review is not configured." });
   const bearer = req.headers.authorization || "";
   if (!bearer.startsWith("Bearer ") || !bearer.slice(7).trim()) return res.status(401).json({ error: "Sign in is required." });
   try {
@@ -16,7 +18,7 @@ export default async function handler(req, res) {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const normalized = normalizePropFirmProfileReview(body);
     if (!normalized.ok) return res.status(400).json({ error: normalized.reason });
-    const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const db = createClient(supabase.url, supabase.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: auth, error: authError } = await db.auth.getUser(bearer.slice(7).trim());
     if (authError || !auth.user) return res.status(401).json({ error: "Your login session is invalid." });
     if (!reviewers.includes(auth.user.id)) return res.status(403).json({ error: "You are not authorized to review prop-firm profiles." });
