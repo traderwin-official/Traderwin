@@ -38,9 +38,10 @@ test("rejects mismatched rules, account modes and unsafe source URLs", () => {
 
 test("accepts only bounded reviewer decisions and valid profile IDs", () => {
   const id = "123e4567-e89b-42d3-a456-426614174000";
-  assert.deepEqual(normalizePropFirmProfileReview({ profileId: id, decision: "verified", note: "Reviewed terms" }), {
-    ok: true, review: { profileId: id, decision: "VERIFIED", note: "Reviewed terms" }
+  assert.deepEqual(normalizePropFirmProfileReview({ profileId: id, decision: "verified", note: "Reviewed terms", sourceReviewed: true }), {
+    ok: true, review: { profileId: id, decision: "VERIFIED", note: "Reviewed terms", sourceReviewed: true }
   });
+  assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "VERIFIED" }).reason, "CURRENT_RULES_SOURCE_REVIEW_CONFIRMATION_REQUIRED");
   assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "PENDING" }).reason, "INVALID_DECISION");
   assert.equal(normalizePropFirmProfileReview({ profileId: "not-a-uuid", decision: "VERIFIED" }).reason, "INVALID_PROFILE_ID");
   assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "VERIFIED", isAdmin: true }).reason, "UNSUPPORTED_FIELDS");
