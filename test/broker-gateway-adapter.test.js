@@ -53,6 +53,7 @@ test("API/FIX gateway discovery rejects cross-user and duplicate account respons
 test("gateway portfolio snapshots are scoped and DEMO/REAL close paths fail closed by default", async () => {
   const now = Date.now();
   const snapshot = {
+    userId, accountMode: "DEMO", broker: "BROKER_API", accountRef: "demo-1",
     source: "broker-gateway", asOf: new Date(now).toISOString(), maxAgeMs: 5000,
     positions: [{
       userId, accountMode: "DEMO", broker: "BROKER_API", accountRef: "demo-1",
