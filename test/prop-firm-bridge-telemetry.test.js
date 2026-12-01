@@ -26,7 +26,7 @@ const mt4Payload = {
   }]
 };
 const mt5Payload = {
-  broker: "MT5", accountRef: "acct-7", accountMode: "DEMO", connected: true,
+  userId: "user-1", broker: "MT5", accountRef: "acct-7", accountMode: "DEMO", connected: true,
   quoteSource: "MT5_TERMINAL", asOf: new Date(now).toISOString(), maxQuoteAgeMs: 3000,
   emergency: {
     marketDataConnected: true, brokerConnected: true, killSwitchActive: false,
