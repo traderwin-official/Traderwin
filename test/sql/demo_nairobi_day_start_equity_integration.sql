@@ -24,7 +24,7 @@ begin
 
   select public.open_demo_paper_trade(
     v_user,v_session,'EURUSD','BUY',1.10000,1.09000,1.13000,
-    10000,25,0.25,1,'DERIV',now(),'MANUAL'
+    2500,25,0.25,1,'DERIV',now(),'MANUAL'
   ) into v_result;
   if coalesce((v_result->>'ok')::boolean,false) is not true then
     raise exception 'Expected DEMO paper position to open: %',v_result;
