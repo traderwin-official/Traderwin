@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 
 export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
@@ -12,23 +13,25 @@ export default async function handler(req,res){
   const action=String(body.action||"").toUpperCase();
   if(!["STATUS","UPDATE"].includes(action))return res.status(400).json({error:"Choose STATUS or UPDATE."});
   const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const demoDb=createIsolatedDemoClient();
   const {data:auth,error:authError}=await db.auth.getUser(authorization.slice(7).trim());
   if(authError||!auth.user)return res.status(401).json({error:"Your login session is invalid."});
   const userId=auth.user.id,accountRef="DEMO:"+userId;
+  await syncDemoWorkerIdentity({sourceDb:db,demoDb,userId});
   const {data:profile,error:profileError}=await db.from("trader_profiles")
     .select("account_mode").eq("user_id",userId).maybeSingle();
   if(profileError||!profile)return res.status(409).json({error:"Complete your account setup first."});
   if(profile.account_mode!=="DEMO")return res.status(403).json({error:"Manual portfolio controls are DEMO-only."});
-  const {data:session,error:sessionError}=await db.from("demo_paper_sessions")
+  const {data:session,error:sessionError}=await demoDb.from("demo_paper_sessions")
     .select("id").eq("user_id",userId).eq("broker","DERIV").eq("broker_account_ref",accountRef)
     .order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(sessionError)return res.status(503).json({error:"Could not verify your DEMO account."});
   if(!session)return res.status(409).json({error:"Start a DEMO session before changing portfolio permissions."});
   if(action==="STATUS"){
    const [{data:permission,error},{data:state,error:stateError}]=await Promise.all([
-    db.from("portfolio_trade_permissions").select("manual_trade_management,bot_trade_management,close_managed_positions,close_manual_trades,auto_exit_manual_brackets")
+    demoDb.from("portfolio_trade_permissions").select("manual_trade_management,bot_trade_management,close_managed_positions,close_manual_trades,auto_exit_manual_brackets")
      .eq("user_id",userId).eq("account_mode","DEMO").eq("broker","DERIV").eq("broker_account_ref",accountRef).maybeSingle(),
-    db.from("portfolio_profit_protection_state")
+    demoDb.from("portfolio_profit_protection_state")
      .select("protection_active,peak_unrealized_profit_usd,current_unrealized_profit_usd,protected_profit_floor_usd,last_valuation_at,quote_source,quote_as_of")
      .eq("user_id",userId).eq("account_mode","DEMO").eq("broker","DERIV").eq("broker_account_ref",accountRef).maybeSingle()
    ]);
@@ -52,7 +55,7 @@ export default async function handler(req,res){
   if(body.closeManualTrades&&!body.monitorManualTrades)
    return res.status(400).json({error:"Manual closing requires manual positions to be included in portfolio monitoring."});
   const now=new Date().toISOString();
-  const {error:saveError}=await db.from("portfolio_trade_permissions").upsert({
+  const {error:saveError}=await demoDb.from("portfolio_trade_permissions").upsert({
    user_id:userId,account_mode:"DEMO",broker:"DERIV",broker_account_ref:accountRef,
    manual_trade_management:body.monitorManualTrades,bot_trade_management:true,
    close_managed_positions:true,close_manual_trades:body.closeManualTrades,

@@ -43,7 +43,7 @@ alter table public.bot_settings add column if not exists max_risk_per_trade_pct 
 alter table public.bot_settings add column if not exists updated_at timestamptz not null default now();
 -- Preserve the existing primary-key type. UUID defaults are valid only for UUID IDs;
 -- legacy BIGINT/identity keys must retain their own sequence/default.
-do $
+do $$
 declare
   v_id_type text;
 begin
@@ -57,7 +57,7 @@ begin
     alter table public.bot_settings alter column id set default gen_random_uuid();
   end if;
 end;
-$;
+$$;
 create unique index if not exists traderwin_bot_settings_user_uidx on public.bot_settings(user_id);
 alter table public.bot_settings enable row level security;
 drop policy if exists "Users manage own bot settings" on public.bot_settings;

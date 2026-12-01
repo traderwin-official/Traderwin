@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
@@ -10,13 +11,15 @@ export default async function handler(req,res){
   if(!authorization.startsWith("Bearer "))return res.status(401).json({error:"Sign in is required."});
   try{
     const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+    const demoDb=createIsolatedDemoClient();
     const {data:authData,error:authError}=await db.auth.getUser(authorization.slice(7).trim());
     if(authError||!authData.user)return res.status(401).json({error:"Your login session is invalid."});
     const userId=authData.user.id;
+    await syncDemoWorkerIdentity({sourceDb:db,demoDb,userId});
     const [{data:sessions,error:sessionError},{data:trades,error:tradeError},{data:balance,error:balanceError}]=await Promise.all([
-      db.from("demo_paper_sessions").select("id,instrument,strategy,timeframe,status,starting_balance,current_balance,started_at,stopped_at,created_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(500),
-      db.from("demo_paper_trades").select("id,session_id,instrument,side,entry_price,last_mark_price,stop_loss,take_profit,quantity,remaining_quantity,risk_amount_usd,trade_origin,status,realized_pnl_usd,opened_at,closed_at,quote_source,quote_as_of").eq("user_id",userId).order("opened_at",{ascending:false}).limit(500),
-      db.rpc("get_demo_paper_account_balance",{p_user_id:userId})
+      demoDb.from("demo_paper_sessions").select("id,instrument,strategy,timeframe,status,starting_balance,current_balance,started_at,stopped_at,created_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(500),
+      demoDb.from("demo_paper_trades").select("id,session_id,instrument,side,entry_price,last_mark_price,stop_loss,take_profit,quantity,remaining_quantity,risk_amount_usd,trade_origin,status,realized_pnl_usd,opened_at,closed_at,quote_source,quote_as_of").eq("user_id",userId).order("opened_at",{ascending:false}).limit(500),
+      demoDb.rpc("get_demo_paper_account_balance",{p_user_id:userId})
     ]);
     if(sessionError||tradeError){console.error("DEMO history lookup failed:",sessionError?.message||tradeError?.message);return res.status(503).json({error:"Could not load your DEMO trade history."});}
     if(balanceError){console.error("DEMO account balance lookup failed:",balanceError.message);return res.status(503).json({error:"Account balance upgrade is required before history can be displayed."});}

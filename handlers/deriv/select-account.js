@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../lib/isolated-demo-client.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -32,6 +33,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: "Login session is invalid or expired." });
     }
 
+    const demoDb = createIsolatedDemoClient();
     const { data: connection, error: lookupError } = await admin
       .from("deriv_connections")
       .select("accounts,token_expires_at")
@@ -64,7 +66,6 @@ export default async function handler(req, res) {
       .from("deriv_connections")
       .update({
         deriv_account_id: accountId,
-        demo_account_id: accountId,
         updated_at: new Date().toISOString()
       })
       .eq("user_id", auth.user.id);
@@ -74,6 +75,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: "Could not save selected DEMO account." });
     }
 
+    await syncDemoWorkerIdentity({ sourceDb: admin, demoDb, userId: auth.user.id });
     return res.status(200).json({
       selected_account_id: accountId,
       message: "DEMO account selected. Automation remains off and REAL trading remains locked."

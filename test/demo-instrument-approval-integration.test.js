@@ -7,9 +7,9 @@ const automated = readFileSync(new URL("../handlers/cron/demo-auto-worker.js", i
 
 test("manual DEMO pending batches check instrument approval before and after the final quote refresh", () => {
   assert.match(manual, /import \{ loadApprovedInstrument \}/);
-  assert.match(manual, /loadApprovedInstrument\(db,\{broker:"DERIV",instrument:symbol,providerSymbol:quote\.providerSymbol\}\)/);
-  assert.equal((manual.match(/loadApprovedInstrument\(db,\{broker:"DERIV",instrument:symbol,providerSymbol:quote\.providerSymbol\}\)/g)||[]).length, 2);
-  assert.ok(manual.indexOf("approval=await loadApprovedInstrument") < manual.indexOf('db.rpc("create_demo_manual_entry_batch"'));
+  assert.match(manual, /loadApprovedInstrument\(demoDb,\{broker:"DERIV",instrument:symbol,providerSymbol:quote\.providerSymbol\}\)/);
+  assert.equal((manual.match(/loadApprovedInstrument\(demoDb,\{broker:"DERIV",instrument:symbol,providerSymbol:quote\.providerSymbol\}\)/g)||[]).length, 2);
+  assert.ok(manual.indexOf("approval=await loadApprovedInstrument") < manual.indexOf('demoDb.rpc("create_demo_manual_entry_batch"'));
 });
 
 test("automated DEMO entries check instrument approval after the final quote and strategy recheck", () => {

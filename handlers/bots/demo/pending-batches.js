@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 import { validatePaperSetup, calculatePaperPosition } from "../../../lib/demo-risk.js";
 import { getDerivPublicQuote } from "../../../lib/deriv-public-quote.js";
 import { getDerivQuoteToUsd } from "../../../lib/usd-conversion.js";
@@ -21,12 +22,14 @@ export default async function handler(req,res){
  if(!authHeader.startsWith("Bearer ")||!authHeader.slice(7).trim())return res.status(401).json({error:"Sign in is required."});
  try{
   const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const demoDb=createIsolatedDemoClient();
   const {data:auth,error:authError}=await db.auth.getUser(authHeader.slice(7).trim());
   if(authError||!auth.user)return res.status(401).json({error:"Your login session is invalid."});
   const userId=auth.user.id;
+  await syncDemoWorkerIdentity({sourceDb:db,demoDb,userId});
 
   if(req.method==="GET"){
-   const {data,error}=await db.from("demo_manual_entry_batches")
+   const {data,error}=await demoDb.from("demo_manual_entry_batches")
     .select("id,instrument,side,entry_type,requested_trade_count,entry_price,stop_loss,tp1_price,tp2_price,tp3_price,tp1_percent,tp2_percent,tp3_percent,total_risk_usd,total_risk_pct,status,expires_at,activated_at,terminal_reason,child_trade_ids,created_at")
     .eq("user_id",userId).order("created_at",{ascending:false}).limit(25);
    if(error)return res.status(503).json({error:"Could not load pending manual DEMO setups."});
@@ -37,7 +40,7 @@ export default async function handler(req,res){
   if(body.action==="CANCEL"){
    const batchId=String(body.batchId||"");
    if(!/^[0-9a-f-]{36}$/i.test(batchId))return res.status(400).json({error:"Enter a valid pending batch ID."});
-   const {data,error}=await db.rpc("cancel_demo_manual_entry_batch",{p_user_id:userId,p_batch_id:batchId,p_terminal_status:"CANCELLED",p_reason:"USER_CANCELLED"});
+   const {data,error}=await demoDb.rpc("cancel_demo_manual_entry_batch",{p_user_id:userId,p_batch_id:batchId,p_terminal_status:"CANCELLED",p_reason:"USER_CANCELLED"});
    if(error)return res.status(503).json({error:"Could not cancel the pending setup safely."});
    if(!data?.ok)return res.status(409).json({error:"This setup is no longer pending and cannot be cancelled.",reason:data?.reason});
    return res.status(200).json({ok:true,status:"CANCELLED",batchId});
@@ -62,7 +65,7 @@ export default async function handler(req,res){
 
   const [{data:profile,error:profileError},{data:session,error:sessionError}]=await Promise.all([
    db.from("trader_profiles").select("account_mode,max_risk_per_trade_pct").eq("user_id",userId).maybeSingle(),
-   db.from("demo_paper_sessions").select("*").eq("user_id",userId).eq("status","RUNNING").order("created_at",{ascending:false}).limit(1).maybeSingle()
+   demoDb.from("demo_paper_sessions").select("*").eq("user_id",userId).eq("status","RUNNING").order("created_at",{ascending:false}).limit(1).maybeSingle()
   ]);
   if(profileError||!profile)return res.status(409).json({error:"Complete your account setup first."});
   if(profile.account_mode!=="DEMO")return res.status(403).json({error:"Pending batch entries are DEMO-only. REAL pending orders remain locked."});
@@ -71,7 +74,7 @@ export default async function handler(req,res){
 
   const checkEmergency=async()=>{
    const [{data:e,error:ee},{data:legacy,error:le}]=await Promise.all([
-    db.from("demo_paper_emergency_controls").select("entries_blocked").eq("user_id",userId).eq("broker","DERIV").eq("broker_account_ref",session.broker_account_ref).maybeSingle(),
+    demoDb.from("demo_paper_emergency_controls").select("entries_blocked").eq("user_id",userId).eq("broker","DERIV").eq("broker_account_ref",session.broker_account_ref).maybeSingle(),
     db.from("bot_emergency_controls").select("kill_switch_active").eq("user_id",userId).eq("account_mode","DEMO").eq("broker","DERIV").eq("broker_account_ref",session.broker_account_ref).maybeSingle()
    ]);
    if(ee||le)throw new Error("Could not verify the DEMO emergency stop.");
@@ -83,7 +86,7 @@ export default async function handler(req,res){
   try{
    quote=await getDerivPublicQuote(symbol);
    if(!freshQuote(quote,symbol))return res.status(503).json({error:"A fresh verified quote for this instrument is unavailable."});
-   approval=await loadApprovedInstrument(db,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
+   approval=await loadApprovedInstrument(demoDb,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
    if(!approval.approved)return res.status(403).json({error:"This instrument is not currently approved for DEMO entries.",reason:approval.reason});
    conversion=await getDerivQuoteToUsd(symbol,quote);
   }catch(e){return res.status(503).json({error:e.message||"Verified market quote or USD conversion unavailable."});}
@@ -105,7 +108,7 @@ export default async function handler(req,res){
   try{
    quote=await getDerivPublicQuote(symbol);
    if(!freshQuote(quote,symbol))return res.status(503).json({error:"Final verified quote is stale or unavailable."});
-   approval=await loadApprovedInstrument(db,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
+   approval=await loadApprovedInstrument(demoDb,{broker:"DERIV",instrument:symbol,providerSymbol:quote.providerSymbol});
    if(!approval.approved)return res.status(403).json({error:"Instrument approval changed; pending setup blocked.",reason:approval.reason});
    conversion=await getDerivQuoteToUsd(symbol,quote);
    await checkEmergency();
@@ -124,7 +127,7 @@ export default async function handler(req,res){
    return res.status(400).json({error:"The rounded DEMO risk is too small for the selected number of positions."});
   sizing={...sizing,riskAmount:safeRiskUsd,units:safeRiskUsd/(Math.abs(entry-stop)*conversion.rate)};
   const actualRiskPct=Number((safeRiskUsd/Number(session.current_balance)*100).toFixed(8));
-  const {data:result,error}=await db.rpc("create_demo_manual_entry_batch",{
+  const {data:result,error}=await demoDb.rpc("create_demo_manual_entry_batch",{
    p_user_id:userId,p_session_id:session.id,p_instrument:symbol,p_provider_symbol:quote.providerSymbol,p_side:direction,p_entry_type:entryType,p_trade_count:tradeCount,
    p_entry:entry,p_stop:stop,p_tp1:tp1,p_tp2:tp2,p_tp3:tp3,
    p_tp1_percent:allocations[0],p_tp2_percent:allocations[1],p_tp3_percent:allocations[2],

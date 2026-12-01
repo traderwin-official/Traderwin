@@ -1,0 +1,280 @@
+import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
+
+const PORT = Number(process.env.PORT || 8080);
+const TOKEN = process.env.MT5_BRIDGE_API_TOKEN || "";
+const ACCOUNT_REF = process.env.MT5_EXPECTED_ACCOUNT_REF || "";
+const EXPECTED_LOGIN = String(process.env.MT5_EXPECTED_LOGIN || "");
+const EXPECTED_SERVER = process.env.MT5_EXPECTED_SERVER || "";
+const EXPECTED_COMPANY = process.env.MT5_EXPECTED_COMPANY || "";
+const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
+const MAX_BODY_BYTES = 256 * 1024;
+const MAX_HEARTBEAT_AGE_MS = 5000;
+const MAX_QUOTE_AGE_MS = 3000;
+const state = { heartbeat: null, snapshot: null, updatedAt: 0 };
+
+function send(res, status, body) {
+  const data = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Length": Buffer.byteLength(data)
+  });
+  res.end(data);
+}
+
+function authorized(req) {
+  const header = req.headers.authorization || "";
+  const supplied = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!TOKEN || supplied.length !== TOKEN.length) return false;
+  return timingSafeEqual(Buffer.from(supplied), Buffer.from(TOKEN));
+}
+
+function parseAccountPath(path) {
+  const symbolMatch = path.match(/^\/v1\/accounts\/([^/]+)\/symbols\/([^/]+)\/(specification|quote)$/);
+  if (symbolMatch) return {
+    accountRef: decodeURIComponent(symbolMatch[1]),
+    symbol: decodeURIComponent(symbolMatch[2]),
+    resource: symbolMatch[3]
+  };
+  const portfolioMatch = path.match(/^\/v1\/accounts\/([^/]+)\/portfolio$/);
+  if (portfolioMatch) return { accountRef: decodeURIComponent(portfolioMatch[1]), resource: "portfolio" };
+  return null;
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", chunk => {
+      body += chunk;
+      if (Buffer.byteLength(body) > MAX_BODY_BYTES) {
+        reject(new Error("BODY_TOO_LARGE"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      try { resolve(JSON.parse(body)); }
+      catch { reject(new Error("INVALID_JSON")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+function validText(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+function positive(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+function finite(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function accountIsCurrent() {
+  return state.heartbeat && state.snapshot &&
+    state.heartbeat.accountRef === ACCOUNT_REF &&
+    state.snapshot.accountRef === ACCOUNT_REF &&
+    state.heartbeat.accountMode === "DEMO" &&
+    state.snapshot.accountMode === "DEMO" &&
+    String(state.heartbeat.login) === EXPECTED_LOGIN &&
+    state.heartbeat.server === EXPECTED_SERVER &&
+    (!EXPECTED_COMPANY || (typeof state.heartbeat.company === "string" && state.heartbeat.company.trim().toLowerCase() === EXPECTED_COMPANY.trim().toLowerCase())) &&
+    String(state.snapshot.login) === EXPECTED_LOGIN &&
+    state.snapshot.server === EXPECTED_SERVER &&
+    Date.now() - Date.parse(state.heartbeat.timestamp) >= 0 &&
+    Date.now() - Date.parse(state.heartbeat.timestamp) <= MAX_HEARTBEAT_AGE_MS &&
+    Date.now() - Date.parse(state.snapshot.timestamp) >= 0 &&
+    Date.now() - Date.parse(state.snapshot.timestamp) <= MAX_QUOTE_AGE_MS &&
+    Array.isArray(state.snapshot.symbols) &&
+    state.snapshot.symbols.some(item => symbolSnapshot(item.symbol) !== null);
+}
+function tradeModeName(value) {
+  return ({ 0: "DISABLED", 1: "LONG_ONLY", 2: "SHORT_ONLY", 3: "CLOSE_ONLY", 4: "FULL" })[value] || "DISABLED";
+}
+function symbolSnapshot(symbol) {
+  const item = state.snapshot?.symbols?.find(entry => entry.symbol === symbol);
+  if (!item || !positive(item.bid) || !positive(item.ask) || item.ask < item.bid ||
+      !validText(item.symbol) || !Number.isSafeInteger(item.quoteTimeMsc)) return null;
+  const asOf = new Date(item.quoteTimeMsc).toISOString();
+  const age = Date.now() - item.quoteTimeMsc;
+  if (age < 0 || age > MAX_QUOTE_AGE_MS) return null;
+  return { ...item, asOf, ageMs: age };
+}
+function portfolioPayload(accountRef) {
+  if (accountRef !== ACCOUNT_REF || !accountIsCurrent()) return null;
+  const hb = state.heartbeat;
+  const snap = state.snapshot;
+  const accountCurrency = snap.accountCurrency;
+  const marketDataFresh = Array.isArray(snap.symbols) && snap.symbols.some(item => symbolSnapshot(item.symbol) !== null);
+  const positions = (Array.isArray(snap.positions) ? snap.positions : []).map(p => {
+    const isUsd = accountCurrency === "USD" && p.profitCurrency === "USD";
+    return {
+      ticket: p.ticket,
+      source: Number(p.magic) === BOT_MAGIC && BOT_MAGIC !== 0 ? "BOT" : "MANUAL",
+      valuationStatus: isUsd ? "VERIFIED" : "UNAVAILABLE",
+      unrealizedProfitUsd: isUsd ? p.profitAccountCurrency : null,
+      accountRef: ACCOUNT_REF,
+      accountMode: "DEMO",
+      symbol: p.symbol,
+      direction: p.direction,
+      volume: p.volume,
+      entryPrice: p.entryPrice,
+      stopLoss: p.stopLoss,
+      takeProfit: p.takeProfit
+    };
+  });
+  return {
+    accountRef: ACCOUNT_REF,
+    accountMode: "DEMO",
+    connected: hb.terminalConnected === true && hb.brokerConnected === true && marketDataFresh,
+    quoteSource: "MT5_TERMINAL",
+    asOf: snap.timestamp,
+    maxQuoteAgeMs: MAX_QUOTE_AGE_MS,
+    balance: snap.balance,
+    equity: snap.equity,
+    freeMargin: snap.freeMargin,
+    marginLevel: snap.marginLevel,
+    leverage: snap.leverage,
+    accountCurrency,
+    positions,
+    emergency: {
+      marketDataConnected: marketDataFresh,
+      brokerConnected: hb.brokerConnected === true,
+      killSwitchActive: true,
+      brokerHeartbeatAsOf: hb.timestamp,
+      maxBrokerHeartbeatAgeMs: MAX_HEARTBEAT_AGE_MS
+    }
+  };
+}
+
+async function handler(req, res) {
+  if (!authorized(req)) return send(res, 401, { error: "UNAUTHORIZED" });
+  const path = new URL(req.url, "http://localhost").pathname;
+
+  if (req.method === "GET" && path === "/v1/health") {
+    return send(res, 200, {
+      service: "young-tiger-mt5-telemetry-bridge",
+      mode: "DEMO_TELEMETRY_ONLY",
+      connected: accountIsCurrent(),
+      orderSubmissionEnabled: false,
+      asOf: new Date().toISOString()
+    });
+  }
+
+  if (req.method === "POST" && path === "/v1/terminal/heartbeat") {
+    let body;
+    try { body = await readJson(req); }
+    catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
+    if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
+        body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN ||
+        !validText(body.timestamp) || !Number.isFinite(Date.parse(body.timestamp)) ||
+        body.broker !== "MT5" || body.server !== EXPECTED_SERVER ||
+        (EXPECTED_COMPANY && (!validText(body.company) || body.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
+        typeof body.terminalConnected !== "boolean" ||
+        typeof body.brokerConnected !== "boolean") {
+      return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
+    }
+    state.heartbeat = body;
+    return send(res, 202, { accepted: true, accountMode: "DEMO", orderSubmissionEnabled: false });
+  }
+
+  if (req.method === "POST" && path === "/v1/terminal/snapshot") {
+    let body;
+    try { body = await readJson(req); }
+    catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
+    if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
+        body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
+        !Number.isFinite(Date.parse(body.timestamp)) || body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
+        !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
+        !finite(body.freeMargin) || body.freeMargin < 0 ||
+        !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
+        !state.heartbeat || state.heartbeat.accountRef !== ACCOUNT_REF ||
+        state.heartbeat.accountMode !== "DEMO" ||
+        String(state.heartbeat.login) !== EXPECTED_LOGIN ||
+        state.heartbeat.server !== EXPECTED_SERVER ||
+        (EXPECTED_COMPANY && (!validText(state.heartbeat.company) || state.heartbeat.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
+        Date.now() - Date.parse(state.heartbeat.timestamp) < 0 ||
+        Date.now() - Date.parse(state.heartbeat.timestamp) > MAX_HEARTBEAT_AGE_MS ||
+        Date.now() - Date.parse(body.timestamp) < 0 ||
+        Date.now() - Date.parse(body.timestamp) > MAX_QUOTE_AGE_MS) {
+      return send(res, 403, { error: "MT5_DEMO_SNAPSHOT_INVALID_OR_UNVERIFIED" });
+    }
+    const positionsValid = body.positions.every(p =>
+      validText(p.ticket) && validText(p.symbol) && ["BUY", "SELL"].includes(p.direction) &&
+      positive(p.volume) && positive(p.entryPrice) &&
+      finite(p.stopLoss) && p.stopLoss >= 0 && finite(p.takeProfit) && p.takeProfit >= 0 &&
+      finite(p.profitAccountCurrency) && validText(p.profitCurrency) &&
+      Number.isSafeInteger(Number(p.magic))
+    );
+    const symbolsValid = body.symbols.every(s =>
+      validText(s.symbol) && positive(s.bid) && positive(s.ask) && s.ask >= s.bid &&
+      Number.isSafeInteger(s.quoteTimeMsc) && Number.isInteger(s.digits) && s.digits >= 0 && s.digits <= 8 && positive(s.point) &&
+      positive(s.tradeTickSize) && positive(s.tradeTickValue) &&
+      positive(s.contractSize) && positive(s.volumeMin) && positive(s.volumeMax) &&
+      positive(s.volumeStep) && s.volumeMax >= s.volumeMin && s.volumeStep <= s.volumeMax &&
+      Number.isInteger(s.stopsLevelPoints) && s.stopsLevelPoints >= 0 &&
+      Number.isInteger(s.freezeLevelPoints) && s.freezeLevelPoints >= 0 &&
+      Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4
+    );
+    if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
+    state.snapshot = body;
+    state.updatedAt = Date.now();
+    return send(res, 202, { accepted: true, accountMode: "DEMO", positions: body.positions.length, symbols: body.symbols.length });
+  }
+
+  const parsed = parseAccountPath(path);
+  if (req.method === "GET" && parsed) {
+    if (parsed.accountRef !== ACCOUNT_REF || !accountIsCurrent()) {
+      return send(res, 503, { error: "MT5_TERMINAL_OR_ACCOUNT_STALE" });
+    }
+    if (parsed.resource === "portfolio") {
+      const payload = portfolioPayload(parsed.accountRef);
+      return payload ? send(res, 200, payload) : send(res, 503, { error: "MT5_PORTFOLIO_UNAVAILABLE" });
+    }
+    const item = symbolSnapshot(parsed.symbol);
+    if (!item) return send(res, 503, { error: "MT5_SYMBOL_QUOTE_STALE_OR_MISSING" });
+    if (parsed.resource === "quote") {
+      return send(res, 200, {
+        symbol: item.symbol,
+        bid: item.bid,
+        ask: item.ask,
+        asOf: item.asOf,
+        tradeAllowed: item.tradeAllowed === true && state.heartbeat.terminalConnected === true
+      });
+    }
+    return send(res, 200, {
+      symbol: item.symbol,
+      digits: item.digits,
+      point: item.point,
+      tradeTickSize: item.tradeTickSize,
+      tradeTickValue: item.tradeTickValue,
+      contractSize: item.contractSize,
+      volumeMin: item.volumeMin,
+      volumeMax: item.volumeMax,
+      volumeStep: item.volumeStep,
+      stopsLevelPoints: item.stopsLevelPoints,
+      freezeLevelPoints: item.freezeLevelPoints,
+      tradeMode: tradeModeName(item.tradeMode),
+      currencyBase: item.currencyBase || null,
+      currencyProfit: item.currencyProfit || null,
+      currencyMargin: item.currencyMargin || null
+    });
+  }
+
+  return send(res, 404, { error: "NOT_FOUND" });
+}
+
+if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
+    !validText(EXPECTED_SERVER) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
+  throw new Error("MT5 telemetry bridge requires API token, account reference, expected DEMO login/server, optional expected broker company and valid bot magic number.");
+}
+
+const server = http.createServer((req, res) => {
+  handler(req, res).catch(() => {
+    if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
+    else res.destroy();
+  });
+});
+server.listen(PORT, "0.0.0.0", () => {
+  console.log("Young Tiger MT5 DEMO telemetry-only bridge listening on", PORT);
+});

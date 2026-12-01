@@ -11,6 +11,9 @@ import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
+import { buildAnalystWaitDiagnostics } from "../../lib/analyst-wait-diagnostics.js";
+import { assessAnalystEntryTrigger } from "../../lib/analyst-entry-trigger.js";
+import { combineAnalystNewsStatus } from "../../lib/analyst-news-status.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -48,7 +51,7 @@ export default async function handler(req, res) {
     if (!["AUTO_SELECT_V1", "MULTI_CONFIRMATION_V1", "TIGER_FIBONACCI_PSYCHOLOGY_V1", "MANUAL_REVIEW"].includes(strategy)) {
       return res.status(400).json({ error: "Choose a supported strategy." });
     }
-    const higherTimeframe = ({ M5: "M15", M15: "H1", H1: "H4" })[timeframe] || null;
+    const higherTimeframe = ({ M5: "M15", M15: "H1", H1: "H4", H4: "D1" })[timeframe] || null;
     const marketPromise = getDerivCandles(instrument, timeframe, { timeoutMs: 6000 });
     const trendPromise = higherTimeframe
       ? getDerivCandles(instrument, higherTimeframe, { timeoutMs: 6000 })
@@ -61,13 +64,13 @@ export default async function handler(req, res) {
     const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference] = await Promise.all([
       marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise
     ]);
-    const combinedNewsStatus = newsRisk.status === "BLACKOUT" || calendarRisk.status === "BLACKOUT"
-      ? "BLACKOUT" : "UNKNOWN";
+    const combinedNewsStatus = combineAnalystNewsStatus(newsRisk, calendarRisk);
     const candidate = analyseStrategy(market.candles, strategy, {
       trendCandles: trendMarket?.candles || market.candles,
       trendTimeframe: higherTimeframe || timeframe,
       instrument
     });
+    const entryTrigger = assessAnalystEntryTrigger(candidate);
     const higherResult = trendMarket ? analyseCandles(trendMarket.candles) : null;
     const mtfAgrees = Boolean(higherResult &&
       ["BUY", "SELL"].includes(candidate.direction) &&
@@ -134,7 +137,8 @@ export default async function handler(req, res) {
           ? configuredMaxSpreadBps : null,
         riskReward: tradePlan.status === "INDICATIVE_ONLY" ? tradePlan.riskReward1 : null,
         minimumRiskReward: 1.5,
-        entryTriggerConfirmed: mtfAgrees && ["BUY", "SELL"].includes(String(candidate.direction || "").toUpperCase()),
+        entryTriggerConfirmed: mtfAgrees && entryTrigger.confirmed,
+        multiTimeframeStatus: mtfStatus,
         newsStatus: combinedNewsStatus,
         highImpactNewsWindow: combinedNewsStatus === "BLACKOUT",
         independentReferenceRequired: instrument === "XAUUSD",
@@ -146,10 +150,12 @@ export default async function handler(req, res) {
     const gatedResult = {
       ...result,
       tradePlan,
+      entryTrigger,
       direction: marketIntelligence.direction,
       candidateDirection: result.direction,
       candidateConfidence: result.confidence,
       confidence: marketIntelligence.confidence,
+      explanation: marketIntelligence.waitExplanation?.summary || result.explanation,
       marketIntelligence
     };
     const analysedAt = new Date().toISOString();
@@ -164,8 +170,18 @@ export default async function handler(req, res) {
       higherTimeframeDirection: higherResult?.direction || null,
       tradePlanStatus: tradePlan.status,
       goldReferenceStatus: goldReferenceComparison?.status || "NOT_APPLICABLE",
-      goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null
+      goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null,
+      entryTriggerStatus: entryTrigger.confirmed && mtfAgrees ? "CONFIRMED" : "NOT_CONFIRMED",
+      entryTriggerType: entryTrigger.type,
+      entryTriggerReason: entryTrigger.reason
     };
+    const waitDiagnostics = buildAnalystWaitDiagnostics({
+      marketIntelligence,
+      multiTimeframeStatus: mtfStatus,
+      marketData,
+      newsRisk,
+      calendarRisk
+    });
     const researchSummary = buildAnalystResearchSummary({
       instrument: market.instrument,
       timeframe: market.timeframe,
@@ -173,11 +189,13 @@ export default async function handler(req, res) {
       tradePlan,
       marketData,
       marketIntelligence,
+      decisionExplanation: marketIntelligence.waitExplanation,
       newsContext,
       newsRisk,
       calendarRisk,
       goldReference,
       goldReferenceComparison,
+      waitDiagnostics,
       analysedAt
     });
     const aiAnalysis = await generateAiMarketCommentary({
@@ -208,12 +226,14 @@ export default async function handler(req, res) {
       goldReference,
       goldReferenceComparison,
       marketData,
+      entryTrigger,
       researchSummary,
+      waitDiagnostics,
       aiAnalysis,
       execution: "NONE",
       executionAuthorized: false,
       message: marketIntelligence.direction === "WAIT"
-        ? "WAIT: verified independent evidence, news status or spread approval is incomplete. No order was opened, modified or closed."
+        ? `${marketIntelligence.waitExplanation?.summary || "WAIT — the quality gate is not satisfied."} No order was opened, modified or closed.`
         : "Analysis passed the market-intelligence quality gate but still requires separate risk and broker authorization. No order was opened, modified or closed."
     });
   } catch (error) {

@@ -44,7 +44,7 @@ test("Deriv account listing and selection endpoints keep REAL execution disabled
   assert.match(accounts, /real_trading_enabled: false/);
   assert.doesNotMatch(accounts, /encrypted_access_token/);
   assert.match(select, /account_type.*demo/s);
-  assert.match(select, /demo_account_id: accountId/);
+  assert.match(select, /deriv_account_id: accountId/);
   assert.match(select, /REAL accounts remain locked/);
   assert.doesNotMatch(select, /real_account_id\s*:/);
 });

@@ -39,14 +39,14 @@ export default async function handler(req, res) {
 
     const { data: connection, error: dbError } = await admin
       .from("deriv_connections")
-      .select("encrypted_access_token,demo_account_id,token_expires_at,accounts")
+      .select("encrypted_access_token,deriv_account_id,token_expires_at,accounts")
       .eq("user_id", auth.user.id)
       .maybeSingle();
     if (dbError) {
       console.error("Deriv account snapshot lookup failed:", { code: dbError.code || null });
       return res.status(503).json({ error: "Account snapshot is temporarily unavailable." });
     }
-    if (!connection?.encrypted_access_token || !connection.demo_account_id) {
+    if (!connection?.encrypted_access_token || !connection.deriv_account_id) {
       return res.status(409).json({ error: "Select a verified DEMO account before requesting its account snapshot." });
     }
     const expiry = Date.parse(connection.token_expires_at || "");
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: "Deriv authorization expired. Reconnect before continuing." });
     }
 
-    const accountId = connection.demo_account_id;
+    const accountId = connection.deriv_account_id;
     const savedAccount = Array.isArray(connection.accounts) && connection.accounts.find((account) =>
       account?.account_id === accountId && String(account.account_type).toLowerCase() === "demo" &&
       String(account.status || "active").toLowerCase() === "active"

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createIsolatedDemoClient, syncDemoWorkerIdentity } from "../../../lib/isolated-demo-client.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store");
@@ -37,9 +38,11 @@ export default async function handler(req, res) {
     const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
+    const demoDb = createIsolatedDemoClient();
     const { data: auth, error: authError } = await db.auth.getUser(authorization.slice(7).trim());
     if (authError || !auth.user) return res.status(401).json({ error: "Your login session is invalid." });
     const userId = auth.user.id;
+    if (accountMode === "DEMO" && broker === "DERIV") await syncDemoWorkerIdentity({ sourceDb: db, demoDb, userId });
 
     if (accountMode === "DEMO" && accountRef !== `DEMO:${userId}`) {
       return res.status(403).json({ error: "DEMO controls must use your own server-defined demo account reference." });
@@ -68,7 +71,7 @@ export default async function handler(req, res) {
           .select("kill_switch_active,reason,changed_at")
           .match(key).maybeSingle(),
         usesDemoPaperLatch
-          ? db.from("demo_paper_emergency_controls")
+          ? demoDb.from("demo_paper_emergency_controls")
               .select("entries_blocked,updated_at")
               .match(demoKey).maybeSingle()
           : Promise.resolve({ data: null, error: null })
@@ -97,7 +100,7 @@ export default async function handler(req, res) {
       changed_at: changedAt
     }, { onConflict: "user_id,account_mode,broker,broker_account_ref" })
       .select("kill_switch_active,reason,changed_at").single();
-    const saveDemoPaper = async () => db.from("demo_paper_emergency_controls").upsert({
+    const saveDemoPaper = async () => demoDb.from("demo_paper_emergency_controls").upsert({
       ...demoKey,
       entries_blocked: active,
       updated_at: changedAt

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyseScalping, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
+import {analyseScalping, detectSweepContinuation, directionalEfficiencyRatio, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext, scalpingSignalQualityScore} from "../lib/scalping-engine.js";
 const now=Date.now();
 function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
@@ -13,6 +13,14 @@ function candles({trend="up",count=60}={}){
 function tick(side="BUY",price=2008){
  return {source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote:price,bid:price-.05,ask:price+.05,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
 }
+test("scalping batch quality score rewards confluence, not RSI extremes",()=>{
+ const base={direction:"BUY",directionalEfficiency:0.25,spread:0.1,atr:1,riskReward:1.5,sweepContinuation:null,higherTimeframes:null};
+ assert.equal(scalpingSignalQualityScore(base),65);
+ assert.equal(scalpingSignalQualityScore({...base,directionalEfficiency:0.65}),72);
+ assert.equal(scalpingSignalQualityScore({...base,sweepContinuation:{direction:"BUY"},higherTimeframes:{M15:{direction:"BUY"},H1:{direction:"BUY"},H4:{direction:"BUY"}},directionalEfficiency:0.65,spread:0.04,riskReward:2.5}),90);
+ assert.equal(scalpingSignalQualityScore({...base,direction:"SELL",sweepContinuation:{direction:"BUY"}}),65);
+});
+
 test("scalping engine blocks stale ticks",()=>{
  const t=tick();t.receivedAt=new Date(now-5000).toISOString();
  assert.equal(analyseScalping({instrument:"XAUUSD",candles:candles(),tick:t,now}).reason,"TICK_STALE");
@@ -191,12 +199,20 @@ test("scalping engine rejects malformed M5 trend candles",()=>{
  assert.equal(result.reason,"TREND_CONFIRMATION_UNAVAILABLE");
 });
 
-test("higher timeframe context requires contiguous M15 H1 and H4 candles",()=>{
+test("higher timeframe context requires contiguous M15 and treats H1/H4 as optional",()=>{
  const make=(interval,base,step)=>Array.from({length:30},(_,i)=>{const close=base+i*step;return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open:close-0.1,high:close+0.2,low:close-0.2,close};});
  const context=higherTimeframeTrendContext({M15:make(900,100,0.2),H1:make(3600,100,0.3),H4:make(14400,100,0.4)});
  assert.equal(context.M15.direction,"BUY");assert.equal(context.H1.direction,"BUY");assert.equal(context.H4.direction,"BUY");
+ const m15Only=higherTimeframeTrendContext({M15:make(900,100,0.2)});
+ assert.equal(m15Only.M15.direction,"BUY");
+ assert.equal(m15Only.H1.direction,"UNKNOWN");
+ assert.equal(m15Only.H4.direction,"UNKNOWN");
  const broken=make(3600,100,0.3);broken[10].epoch+=3600;
- assert.equal(higherTimeframeTrendContext({M15:make(900,100,0.2),H1:broken,H4:make(14400,100,0.4)}),null);
+ const withBrokenH1=higherTimeframeTrendContext({M15:make(900,100,0.2),H1:broken,H4:make(14400,100,0.4)});
+ assert.equal(withBrokenH1.M15.direction,"BUY");
+ assert.equal(withBrokenH1.H1.direction,"UNKNOWN");
+ assert.equal(withBrokenH1.H1.status,"INVALID");
+ assert.equal(withBrokenH1.H4.direction,"BUY");
 });
 
 test("scalping engine fails closed when M15 H1 or H4 context is missing",()=>{
@@ -206,14 +222,25 @@ test("scalping engine fails closed when M15 H1 or H4 context is missing",()=>{
  assert.equal(result.reason,"HIGHER_TIMEFRAME_CONTEXT_UNAVAILABLE");
 });
 
-test("higher timeframe context becomes unavailable when its latest completed candle is stale",()=>{
+test("stale M15 blocks a scalp while stale H1/H4 are retained as unavailable context",()=>{
  const make=(interval)=>Array.from({length:30},(_,i)=>{const close=100+i;return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open:close-0.1,high:close+0.2,low:close-0.2,close};});
  const context={M15:make(900),H1:make(3600),H4:make(14400)};
  assert.ok(higherTimeframeTrendContext(context,now));
+ const staleSlowContext={
+  M15:make(900),
+  H1:make(3600).map(c=>({...c,epoch:c.epoch-3600*4})),
+  H4:make(14400).map(c=>({...c,epoch:c.epoch-14400*3}))
+ };
+ const staleSlow=higherTimeframeTrendContext(staleSlowContext,now);
+ assert.equal(staleSlow.M15.direction,"BUY");
+ assert.equal(staleSlow.H1.direction,"UNKNOWN");
+ assert.equal(staleSlow.H1.status,"STALE");
+ assert.equal(staleSlow.H4.direction,"UNKNOWN");
+ assert.equal(staleSlow.H4.status,"STALE");
  assert.equal(higherTimeframeTrendContext(context,now+900*3000),null);
 });
 
-test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY",()=>{
+test("scalping engine accepts M1 and M5 BUY when M15 agrees and only H4 is counter-trend",()=>{
  const rows=[];let price=2000;
  for(let i=0;i<60;i++){
   const open=price;price+=i===59?0.05:(i%2===0?0.05:-0.03);
@@ -227,7 +254,73 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
   return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open,high:Math.max(open,close)+0.5,low:Math.min(open,close)-0.5,close};
  });
- const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
- assert.equal(result.direction,"WAIT");
- assert.equal(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+ const contextCandles={M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles,tick:t,now});
+ assert.equal(result.direction,"BUY");
+ assert.notEqual(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+ const opposingSlowFrames=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,
+  contextCandles:{...contextCandles,H1:contextRows(3600,"SELL")},tick:t,now});
+ assert.equal(opposingSlowFrames.direction,"WAIT");
+ assert.equal(opposingSlowFrames.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+});
+
+
+test("scalping engine accepts immediate bullish sweep-and-displacement without consolidation",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price,delta=i%3===0?-0.03:0.05;price+=delta;
+  rows.push({epoch:Math.floor(now/60000-60*60+i*60),open,high:Math.max(open,price)+0.02,low:Math.min(open,price)-0.02,close:price});
+ }
+ const referenceLow=Math.min(...rows.slice(-15,-3).map(c=>c.low));
+ rows[rows.length-2]={...rows.at(-2),open:referenceLow+0.12,low:referenceLow-0.08,high:referenceLow+0.16,close:referenceLow+0.04};
+ rows[rows.length-1]={...rows.at(-1),open:referenceLow+0.06,low:referenceLow+0.05,high:referenceLow+0.28,close:referenceLow+0.26};
+ const quote=rows.at(-1).close+0.001;
+ const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.001,ask:quote+0.001,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,tick:t,now});
+ assert.equal(result.direction,"BUY");
+ assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION");
+ assert.equal(result.indicators.sweepContinuation.sweep,"BULLISH");
+ assert.ok(result.stopLoss<result.entry);
+ assert.ok(result.takeProfit>result.entry);
+});
+
+test("scalping engine does not promote a swept level without displacement",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price,delta=i%3===0?-0.03:0.05;price+=delta;
+  rows.push({epoch:Math.floor(now/60000-60*60+i*60),open,high:Math.max(open,price)+0.02,low:Math.min(open,price)-0.02,close:price});
+ }
+ const referenceLow=Math.min(...rows.slice(-15,-3).map(c=>c.low));
+ rows[rows.length-2]={...rows.at(-2),open:referenceLow+0.12,low:referenceLow-0.08,high:referenceLow+0.16,close:referenceLow+0.04};
+ rows[rows.length-1]={...rows.at(-1),open:referenceLow+0.06,low:referenceLow+0.05,high:referenceLow+0.10,close:referenceLow+0.09};
+ assert.equal(detectSweepContinuation(rows,0.1,0.002),null);
+});
+
+
+test("scalping engine accepts immediate bearish sweep-and-displacement without consolidation",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price,delta=i%3===0?0.03:-0.05;price+=delta;
+  rows.push({epoch:Math.floor(now/60000-60*60+i*60),open,high:Math.max(open,price)+0.02,low:Math.min(open,price)-0.02,close:price});
+ }
+ const referenceHigh=Math.max(...rows.slice(-15,-3).map(c=>c.high));
+ rows[rows.length-2]={...rows.at(-2),open:referenceHigh-0.12,high:referenceHigh+0.08,low:referenceHigh-0.16,close:referenceHigh-0.04};
+ rows[rows.length-1]={...rows.at(-1),open:referenceHigh-0.06,high:referenceHigh-0.05,low:referenceHigh-0.28,close:referenceHigh-0.26};
+ const quote=rows.at(-1).close-0.001;
+ const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.001,ask:quote+0.001,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,tick:t,now});
+ assert.equal(result.direction,"SELL");
+ assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION");
+ assert.equal(result.indicators.sweepContinuation.sweep,"BEARISH");
+ assert.ok(result.stopLoss>result.entry);
+ assert.ok(result.takeProfit<result.entry);
+});
+
+
+test("directional efficiency distinguishes clean movement from choppy price action",()=>{
+ const trend=Array.from({length:13},(_,i)=>({close:100+i}));
+ const chop=Array.from({length:13},(_,i)=>({close:i%2===0?100:101}));
+ assert.equal(directionalEfficiencyRatio(trend,12),1);
+ assert.ok(directionalEfficiencyRatio(chop,12)<0.1);
+ assert.equal(directionalEfficiencyRatio(trend.slice(0,5),12),null);
 });

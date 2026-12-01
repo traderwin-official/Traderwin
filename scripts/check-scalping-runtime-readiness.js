@@ -11,9 +11,10 @@ const REQUIRED_TABLES = [
 const REQUIRED_RPCS = [
   "claim_traderwin_scalping_worker",
   "release_traderwin_scalping_worker",
-  "open_demo_scalping_paper_trade_with_lease",
+  "open_demo_scalping_paper_trade_batch_with_lease",
+  "get_demo_scalping_entry_batch_with_lease",
   "mark_demo_scalping_paper_trade_with_lease",
-  "manage_demo_scalping_paper_exit_with_lease"
+  "close_demo_scalping_paper_trade_with_lease"
 ];
 
 const jsonHeaders = key => ({

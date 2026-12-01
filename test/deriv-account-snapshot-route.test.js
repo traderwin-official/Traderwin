@@ -24,7 +24,7 @@ test("Deriv account snapshot route is authenticated, selected-DEMO scoped and re
   const websocket = await readFile(new URL("../lib/deriv/account-snapshot-websocket.js", import.meta.url), "utf8");
   assert.match(route, /auth\.getUser/);
   assert.match(route, /encrypted_access_token/);
-  assert.match(route, /demo_account_id/);
+  assert.match(route, /deriv_account_id/);
   assert.match(route, /\/trading\/v1\/options\/accounts/);
   assert.match(route, /\/otp/);
   assert.match(route, /ws\/demo/);

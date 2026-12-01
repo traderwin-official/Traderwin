@@ -15,7 +15,7 @@ const paperDb=(rpc,rows=[])=>({
  })
 });
 const tick={source:"DERIV",instrument:"XAUUSD",bid:2000,ask:2000.1,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
-const signal={instrument:"XAUUSD",direction:"BUY",entry:2000.1,stopLoss:1990,takeProfit:2016};
+const signal={instrument:"XAUUSD",direction:"BUY",entry:2000.1,stopLoss:1990,takeProfit:2016,confidence:90,positionScaleScore:90};
 
 test("paper adapter opens all 15 available positions through one atomic DEMO batch RPC",async()=>{
  let call;
@@ -32,8 +32,30 @@ test("paper adapter opens all 15 available positions through one atomic DEMO bat
  assert.ok(call.args.p_entries[0].tp1<call.args.p_entries[0].tp2&&call.args.p_entries[0].tp2<call.args.p_entries[0].tp3);
  assert.ok(call.args.p_entries.reduce((sum,row)=>sum+row.risk_amount,0)<=100);
  assert.equal(call.args.p_entry_as_of,new Date(now).toISOString());
- assert.equal(call.args.p_entry_key,`quantum-batch:${session.id}:${signal.instrument}:${signal.direction}:${Math.floor(Date.parse(tick.quoteAsOf)/1000)}`);
+ assert.equal(call.args.p_entry_key,`quantum-batch:${session.id}:${signal.instrument}:${signal.direction}:${Math.floor(now/60000)*60}`);
  assert.equal(call.args.p_entries[0].candle_as_of,new Date(Math.floor(now/60000)*60*1000).toISOString());
+});
+
+test("batch size scales with signal confidence instead of always filling every slot",async()=>{
+ for(const [confidence,expected] of [[65,1],[77.5,8],[90,15]]){
+  let args;
+  const db=paperDb(async(name,value)=>{args=value;return {data:{ok:true,trade_ids:Array.from({length:value.p_entries.length},(_,i)=>"t-"+i),opened_count:value.p_entries.length,batch_key:value.p_entry_key},error:null};});
+  const result=await openScalpingPaperPosition({db,session,preference,signal:{...signal,positionScaleScore:confidence},tick,candleEpoch:Math.floor(now/60000)*60,quoteToUsd:1,leaseToken:"lease-token-1",now});
+  assert.equal(result.ok,true);
+  assert.equal(args.p_entries.length,expected);
+  assert.ok(args.p_entries.reduce((sum,row)=>sum+row.risk_amount,0)<=100.01);
+ }
+});
+
+test("adaptive batch size never exceeds remaining portfolio slots",async()=>{
+ for(const [alreadyOpen,expected] of [[13,2],[14,1],[15,0]]){
+  let rpcCalled=false,args;
+  const rows=Array.from({length:alreadyOpen},()=>({risk_amount_usd:1,quantity:1,remaining_quantity:1}));
+  const db=paperDb(async(name,value)=>{rpcCalled=true;args=value;return {data:{ok:true,trade_ids:Array.from({length:value.p_entries.length},(_,i)=>"cap-"+i),opened_count:value.p_entries.length,batch_key:value.p_entry_key},error:null};},rows);
+  const result=await openScalpingPaperPosition({db,session,preference,signal:{...signal,positionScaleScore:90},tick,candleEpoch:Math.floor(now/60000)*60,quoteToUsd:1,leaseToken:"lease-token-1",now});
+  if(expected===0){assert.equal(result.reason,"SCALPING_MAX_OPEN_POSITIONS");assert.equal(rpcCalled,false);}
+  else {assert.equal(result.ok,true);assert.equal(args.p_entries.length,expected);assert.ok(alreadyOpen+args.p_entries.length<=15);}
+ }
 });
 
 test("paper adapter refuses a non-opted-in or REAL session without calling the database",async()=>{
@@ -81,6 +103,32 @@ test("paper adapter closes tagged scalping BOT positions through the single full
  assert.equal(call.name,"close_demo_scalping_paper_trade_with_lease");
  assert.equal(call.args.p_lease_token,"lease-token-1");
  assert.equal(call.args.p_reason,"TAKE_PROFIT");
+});
+
+test("paper adapter reports quote-to-ledger and RPC latency only for confirmed full exits",async()=>{
+ let call;
+ const receivedAt=new Date(now-120).toISOString();
+ const db=paperDb(async(name,args)=>{call={name,args};return {data:{ok:true,reason:args.p_reason,closed:true},error:null};});
+ const trade={id:"trade-latency",user_id:"user-1",status:"OPEN",trade_origin:"BOT",
+  metadata:{strategy:"TIGER_SCHEME_QUANTUM_SCALPING"},side:"BUY",stop_loss:1990,
+  take_profit:2016,quote_to_usd:1};
+ const result=await manageScalpingPaperPosition({db,trade,tick:{...tick,bid:2016,ask:2016.1,receivedAt},now});
+ assert.equal(result.exitConfirmed,true);
+ assert.ok(Number.isFinite(result.exitLatencyMs)&&result.exitLatencyMs>=100);
+ assert.ok(Number.isFinite(result.exitRpcDurationMs)&&result.exitRpcDurationMs>=0);
+ assert.ok(Date.parse(result.exitConfirmedAt)>=Date.parse(receivedAt));
+ assert.equal(call.name,"close_demo_scalping_paper_trade_with_lease");
+});
+
+test("paper adapter does not report a confirmed exit when the ledger rejects closure",async()=>{
+ const db=paperDb(async()=>({data:{ok:false,reason:"TRADE_NOT_OPEN",closed:false},error:null}));
+ const trade={id:"trade-not-open",user_id:"user-1",status:"OPEN",trade_origin:"BOT",
+  metadata:{strategy:"TIGER_SCHEME_QUANTUM_SCALPING"},side:"BUY",stop_loss:1990,
+  take_profit:2016,quote_to_usd:1};
+ const result=await manageScalpingPaperPosition({db,trade,tick:{...tick,bid:2016,ask:2016.1},now});
+ assert.equal(result.action,"EXIT");
+ assert.equal(result.exitConfirmed,false);
+ assert.equal("exitLatencyMs" in result,false);
 });
 
 test("paper adapter leaves other bot positions and stale quotes untouched",async()=>{

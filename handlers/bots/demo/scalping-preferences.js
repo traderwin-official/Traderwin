@@ -1,4 +1,5 @@
 import {createClient} from "@supabase/supabase-js";
+import {createIsolatedDemoClient,syncDemoWorkerIdentity} from "../../../lib/isolated-demo-client.js";
 
 export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
@@ -12,26 +13,28 @@ export default async function handler(req,res){
   const action=String(body.action||"").trim().toUpperCase();
   if(!["STATUS","ENABLE","DISABLE","ENABLE_PAPER_EXECUTION","DISABLE_PAPER_EXECUTION"].includes(action))return res.status(400).json({error:"Choose a supported scalping preference action."});
   const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const demoDb=createIsolatedDemoClient();
   const {data:auth,error:authError}=await db.auth.getUser(authorization.slice(7).trim());
   if(authError||!auth.user)return res.status(401).json({error:"Your login session is invalid."});
   const userId=auth.user.id,accountRef="DEMO:"+userId;
+  await syncDemoWorkerIdentity({sourceDb:db,demoDb,userId});
   const {data:profile,error:profileError}=await db.from("trader_profiles")
    .select("account_mode,max_risk_per_trade_pct,max_daily_loss_pct").eq("user_id",userId).maybeSingle();
   if(profileError||!profile)return res.status(409).json({error:"Complete your account setup first."});
   if(profile.account_mode!=="DEMO"&&["ENABLE","ENABLE_PAPER_EXECUTION"].includes(action))return res.status(403).json({error:"Scalping feed and automatic paper entries can only be enabled while your selected account mode is DEMO."});
-  const {data:session,error:sessionError}=await db.from("demo_paper_sessions")
+  const {data:session,error:sessionError}=await demoDb.from("demo_paper_sessions")
    .select("id,user_id,broker,broker_account_ref,instrument,status,config_snapshot")
    .eq("user_id",userId).eq("broker","DERIV").eq("broker_account_ref",accountRef)
    .order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(sessionError)return res.status(503).json({error:"Could not verify your DEMO scalping session."});
   if(!session)return res.status(409).json({error:"Start a Deriv DEMO paper session first."});
-  const {data:current,error:currentError}=await db.from("demo_scalping_preferences")
+  const {data:current,error:currentError}=await demoDb.from("demo_scalping_preferences")
    .select("enabled,paper_execution_enabled,account_mode,execution,max_risk_per_trade_pct,max_daily_loss_pct,max_open_positions")
    .eq("session_id",session.id).eq("user_id",userId).maybeSingle();
   if(currentError)return res.status(503).json({error:"Could not load your scalping preference."});
   if(action==="STATUS")return res.status(200).json({ok:true,enabled:current?.enabled===true,paperExecutionEnabled:current?.paper_execution_enabled===true,accountMode:profile.account_mode,entryModeEligible:profile.account_mode==="DEMO",execution:"WEBSITE_PAPER_ONLY",instrument:session.instrument,sessionStatus:session.status,limits:current?{riskPerTradePct:Number(current.max_risk_per_trade_pct),dailyLossPct:Number(current.max_daily_loss_pct),maxOpenPositions:Number(current.max_open_positions)}:null});
   if(action==="DISABLE"||action==="DISABLE_PAPER_EXECUTION"){
-   if(current){const {error}=await db.from("demo_scalping_preferences").update(action==="DISABLE"?{enabled:false,paper_execution_enabled:false,updated_at:new Date().toISOString()}:{paper_execution_enabled:false,updated_at:new Date().toISOString()}).eq("session_id",session.id).eq("user_id",userId);if(error)return res.status(503).json({error:"Could not disable scalping."});}
+   if(current){const {error}=await demoDb.from("demo_scalping_preferences").update(action==="DISABLE"?{enabled:false,paper_execution_enabled:false,updated_at:new Date().toISOString()}:{paper_execution_enabled:false,updated_at:new Date().toISOString()}).eq("session_id",session.id).eq("user_id",userId);if(error)return res.status(503).json({error:"Could not disable scalping."});}
    return res.status(200).json({ok:true,enabled:action==="DISABLE"?false:current?.enabled===true,paperExecutionEnabled:false,accountMode:profile.account_mode,execution:"WEBSITE_PAPER_ONLY",message:action==="DISABLE"?"DEMO scalping feed and automatic paper entries are disabled. Existing open paper positions remain managed to their exits.":"Automatic DEMO paper entries are paused. The read-only scalping feed may remain enabled; existing open paper positions remain managed to their exits."});
   }
   if(action==="ENABLE_PAPER_EXECUTION"&&current?.enabled!==true)return res.status(409).json({error:"Enable the DEMO scalping feed first; this separate switch controls automatic paper entries."});
@@ -50,17 +53,17 @@ export default async function handler(req,res){
    a?.account_id===connection.demo_account_id&&String(a.account_type||"").toLowerCase()==="demo"&&String(a.status||"active").toLowerCase()==="active");
   if(!connection?.demo_account_id||!verified||!Number.isFinite(expiry)||expiry<=Date.now())
    return res.status(409).json({error:"Connect and verify an active Deriv DEMO account before enabling scalping."});
-  const {data:approval,error:approvalError}=await db.from("trading_instrument_approvals")
+  const {data:approval,error:approvalError}=await demoDb.from("trading_instrument_approvals")
    .select("instrument,provider_symbol,status,is_active").eq("broker","DERIV").eq("instrument",String(session.instrument).toUpperCase().replace(/[\s/.-]/g,""))
    .eq("status","APPROVED").eq("is_active",true).limit(2);
   if(approvalError)return res.status(503).json({error:"Could not verify the instrument approval."});
   if(!approval||approval.length!==1||!approval[0].provider_symbol)return res.status(403).json({error:"This instrument is not currently approved for the DEMO scalping feed."});
-  const {error:sessionLimitError}=await db.from("demo_paper_sessions")
+  const {error:sessionLimitError}=await demoDb.from("demo_paper_sessions")
    .update({max_open_positions:15,updated_at:new Date().toISOString()})
    .eq("id",session.id).eq("user_id",userId);
   if(sessionLimitError)return res.status(503).json({error:"Could not safely raise the DEMO session position cap."});
   const now=new Date().toISOString();
-  const {error:saveError}=await db.from("demo_scalping_preferences").upsert({
+  const {error:saveError}=await demoDb.from("demo_scalping_preferences").upsert({
    session_id:session.id,user_id:userId,enabled:true,paper_execution_enabled:action==="ENABLE_PAPER_EXECUTION"?true:current?.paper_execution_enabled===true,account_mode:"DEMO",execution:"WEBSITE_PAPER_ONLY",
    max_risk_per_trade_pct:risk,max_daily_loss_pct:daily,max_open_positions:15,updated_at:now
   },{onConflict:"session_id"});

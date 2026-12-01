@@ -43,7 +43,7 @@ test("loads completed Deriv OHLC candles for the requested symbol and timeframe"
 test("maps every supported timeframe to the exact Deriv candle granularity", async () => {
   const now = 1_800_000_000_000;
   const nowSeconds = now / 1000;
-  for (const [timeframe, granularity] of [["M5", 300], ["H1", 3600], ["H4", 14400]]) {
+  for (const [timeframe, granularity] of [["M5", 300], ["H1", 3600], ["H4", 14400], ["D1", 86400]]) {
     const requests = [];
     const candles = Array.from({ length: 40 }, (_, i) => {
       const epoch = nowSeconds - (40 - i) * granularity;
