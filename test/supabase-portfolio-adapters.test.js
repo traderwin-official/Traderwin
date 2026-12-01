@@ -254,6 +254,8 @@ test("REAL portfolio snapshots receive only a freshly revalidated persisted auth
 test("custom portfolio snapshot overrides still pass the shared identity validator", async () => {
   const adapter = createSupabasePortfolioAdapters(fakeDb(), {
     loadSnapshot: async () => ({
+      userId: scope.userId, accountMode: scope.accountMode,
+      broker: scope.broker, accountRef: scope.accountRef,
       positions: [{
         id: "p1", userId: "someone-else", accountMode: "DEMO", broker: "DERIV",
         accountRef: "acc-1", source: "BOT", status: "OPEN",
