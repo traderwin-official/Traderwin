@@ -554,6 +554,11 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
     <button type="submit" id="brokerRequestSubmit">Request Broker Setup</button>
     <p id="brokerRequestMessage" class="muted" role="status" aria-live="polite">Setup requests are reviewed and verified before a connection is enabled. Saving a request does not connect an account or enable trading.</p>
     <div id="brokerRequestHistory" class="muted" role="status" aria-live="polite">Loading your broker setup requests…</div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid #334155">
+     <h4>Configured broker transports</h4>
+     <p id="brokerCapabilityStatus" class="muted" role="status" aria-live="polite">Checking server-configured broker capabilities…</p>
+     <div id="brokerCapabilityList" class="muted" aria-live="polite"></div>
+    </div>
    </form>
    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #334155">
     <h4>Discover an available broker account</h4>
@@ -2250,7 +2255,47 @@ calculateRisk();
     history.appendChild(item);
    }
   }
-  // UNIVERSAL BROKER SETUP REQUEST — metadata only; never collect broker credentials here.
+  // Read-only view of broker adapters provisioned by server configuration.
+   async function refreshBrokerCapabilities(){
+    const status=document.getElementById("brokerCapabilityStatus");
+    const list=document.getElementById("brokerCapabilityList");
+    if(!status||!list)return;
+    list.replaceChildren();
+    try{
+     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+     if(sessionError||!sessionData.session)throw new Error("Sign in to view configured broker transports.");
+     const response=await fetch("/api/brokers/capabilities",{
+      headers:{"Authorization":"Bearer "+sessionData.session.access_token},
+      credentials:"same-origin",cache:"no-store"
+     });
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(result.error||"Broker capabilities are unavailable.");
+     const brokers=Array.isArray(result.brokers)?result.brokers:[];
+     if(!brokers.length){
+      status.textContent="No broker bridge or official API/FIX gateway is currently provisioned on the server.";
+      return;
+     }
+     status.textContent="Server-configured adapters only. Account verification and trade authorization are separate.";
+     for(const broker of brokers){
+      const flags=broker.capabilities||{};
+      const enabled=[
+       flags.readDemo?"DEMO monitoring":"",
+       flags.readReal?"REAL monitoring":"",
+       flags.closeDemo?"DEMO close":"",
+       flags.closeReal?"REAL close":"",
+       flags.openReal?"REAL order transport configured":""
+      ].filter(Boolean);
+      const item=document.createElement("p");
+      item.textContent=String(broker.brokerCode||"Unknown adapter")+" — "+(enabled.length?enabled.join(", "):"registered; no trading actions enabled");
+      list.appendChild(item);
+     }
+    }catch(error){
+     status.textContent=error.message||"Could not load configured broker capabilities.";
+    }
+   }
+   refreshBrokerCapabilities();
+
+   // UNIVERSAL BROKER SETUP REQUEST — metadata only; never collect broker credentials here.
   const brokerRequestForm=document.getElementById("brokerConnectionRequestForm");
   if(brokerRequestForm){
    const brokerRequestSubmit=document.getElementById("brokerRequestSubmit");
