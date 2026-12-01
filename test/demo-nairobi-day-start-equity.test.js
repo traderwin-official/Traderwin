@@ -56,6 +56,8 @@ test("daily loss lock uses net drawdown from day-start equity, not gross losing 
   const migration = await readFile(migrationPath, "utf8");
   assert.match(migration, /v_daily_loss := greatest\(0, round\(public\.get_demo_paper_day_start_balance\(new\.user_id\) - public\.get_demo_paper_account_balance\(new\.user_id\), 2\)\)/);
   assert.match(migration, /Could not patch realized-event net daily drawdown/);
+  assert.match(migration, /Could not patch DEMO net day-start drawdown/);
+
   assert.match(migration, /get_demo_paper_day_start_balance\(p_user_id\) - public\.get_demo_paper_account_balance\(p_user_id\)/);
   assert.match(migration, /Could not patch new-session daily-loss baseline/);
 
