@@ -164,7 +164,9 @@ test("portfolio adapter resolves broker snapshots and DEMO closes through the co
     broker: "EXNESS_MT5",
     async loadSnapshot(receivedScope, options) {
       calls.push({ action: "snapshot", receivedScope, options });
-      return { positions: [], source: "EXNESS_MT5", asOf: new Date().toISOString(), maxAgeMs: 5000, emergency: {} };
+      return { userId: receivedScope.userId, accountMode: receivedScope.accountMode,
+        broker: receivedScope.broker, accountRef: receivedScope.accountRef,
+        positions: [], source: "EXNESS_MT5", asOf: new Date().toISOString(), maxAgeMs: 5000, emergency: {} };
     },
     async closePosition(position, options) {
       calls.push({ action: "close", position, options });
