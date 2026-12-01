@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trade DEMO | Young Tiger FX</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#102139;--line:#263c56;--gold:#e8b84d;--muted:#aab8c9;--green:#45c58a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#142c48 0,#07111f 58%);color:#f4f7fb;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px max(20px,calc((100% - 1040px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-weight:900;letter-spacing:.08em}.brand span{color:var(--gold)}a{color:var(--gold);text-decoration:none}.wrap{max-width:1040px;margin:32px auto;padding:0 18px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:8px 0 12px}.muted{color:var(--muted)}.eyebrow{color:var(--gold);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:12px}
+.card{background:linear-gradient(145deg,rgba(18,39,64,.96),rgba(10,24,42,.98));border:1px solid var(--line);border-radius:18px;padding:22px;margin:18px 0;box-shadow:0 16px 42px #0003}
+.status{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #765b2b;background:#342912;border-radius:12px;color:#ffe2a0;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:#e8b84d;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.info{border:1px solid var(--line);border-radius:12px;padding:14px}.info strong{display:block;margin-bottom:4px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+button{border:0;border-radius:11px;padding:13px 22px;font-weight:800;font-size:15px;background:var(--gold);color:#1b1608}
+button.secondary{background:#253a52;color:#dce7f4;border:1px solid #3a536f}button:disabled{opacity:.45;cursor:not-allowed}
+ol{padding-left:22px}.notice{border-left:3px solid var(--gold);padding:10px 14px;background:#182b40;border-radius:0 10px 10px 0}
+footer{padding:25px 0;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="brand">YOUNG TIGER <span>FX</span></div><nav><a href="/">Dashboard</a></nav></header>
+<main class="wrap">
+ <div class="eyebrow">Broker-connected demo terminal</div>
+ <h1>Trade DEMO through your own broker account</h1>
+ <p class="muted">Young Tiger FX will use your connected broker DEMO account. Orders must appear in the same MT5 terminal and MT5 mobile account you logged into. This page does not create virtual balances or simulated positions.</p>
+ <section class="card" aria-labelledby="connection-title">
+  <h2 id="connection-title">Broker connection</h2>
+  <div class="status" id="connectionStatus"><span class="dot"></span><span>MT5 terminal not connected — execution unavailable</span></div>
+  <div class="grid">
+   <div class="info"><strong>Account mode</strong><span id="accountMode" class="muted">Not verified</span></div>
+   <div class="info"><strong>Broker / server</strong><span id="brokerServer" class="muted">Not connected</span></div>
+   <div class="info"><strong>Account status</strong><span id="accountStatus" class="muted">Waiting for terminal heartbeat</span></div>
+  </div>
+  <h3>Connect your MT5 DEMO account</h3>
+  <ol>
+   <li>Open the MT5 terminal on your computer and sign in to your broker's DEMO account (for example, FxPro DEMO).</li>
+   <li>Install and attach the Young Tiger MT5 Bridge Expert Advisor to a chart, then enable Algo Trading and WebRequest for the bridge address.</li>
+   <li>Complete the secure account-pairing step in Young Tiger FX when it is available. The platform must verify the broker-reported DEMO mode, login and server before enabling execution.</li>
+  </ol>
+  <p class="notice">Never enter your MT5 master or investor password on this website or in ChatGPT. Sign in only inside your broker's official MT5 terminal. A saved account form alone is not a verified connection.</p>
+ </section>
+ <section class="card" id="scalping">
+  <h2>Automatic scalping</h2>
+  <p class="muted">Scalping is fully automatic. Once broker execution is verified, the bot manages its own entries, protective stop-loss, final take-profit and open positions. No manual trade-entry controls are provided here.</p>
+  <div class="status" id="botStatus"><span class="dot"></span><span>Bot stopped — broker execution bridge not yet available</span></div>
+  <div class="actions">
+   <button id="startBot" disabled title="Requires a verified broker DEMO connection and enabled order execution">Start Bot</button>
+   <button id="stopBot" class="secondary" disabled>Stop Bot</button>
+  </div>
+  <p class="muted" id="botMessage" role="status" aria-live="polite">Start Bot will remain disabled until the MT5 DEMO terminal is paired, the broker confirms DEMO mode, and the signed order lifecycle passes its safety checks. No paper-trading fallback is used.</p>
+ </section>
+ <section class="card">
+  <h2>Execution safety</h2>
+  <div class="grid">
+   <div class="info"><strong>DEMO</strong><span class="muted">Broker-side orders only, after terminal verification and end-to-end testing.</span></div>
+   <div class="info"><strong>REAL</strong><span class="muted">Connection monitoring only. Real-money order execution remains locked.</span></div>
+   <div class="info"><strong>Risk controls</strong><span class="muted">Maximum 15 concurrent positions, each independently managed with one SL and one final TP. All risk checks fail closed.</span></div>
+  </div>
+ </section>
+ <footer>Young Tiger FX · Broker-connected DEMO · No simulated orders on this page</footer>
+</main>
+<script>
+(function(){
+ const start=document.getElementById("startBot");
+ const stop=document.getElementById("stopBot");
+ start.addEventListener("click",function(){start.disabled=true;document.getElementById("botMessage").textContent="Execution is unavailable until the secure MT5 command service is deployed and verified.";});
+ stop.addEventListener("click",function(){stop.disabled=true;document.getElementById("botMessage").textContent="No broker bot session is active.";});
+})();
+</script>
+</body>
+</html>
