@@ -131,6 +131,12 @@ test("server registry provisions only explicitly configured API and FIX gateways
   assert.equal(registry.get("ALPHA_API").transport, "API");
   assert.equal(registry.get("BETA_FIX").transport, "FIX");
   assert.equal(typeof registry.get("ALPHA_API").placeRealOrder, "function");
+  assert.deepEqual(registry.getCapabilities("ALPHA_API"), {
+    readDemo: true, readReal: false, closeDemo: false, closeReal: false, openReal: true
+  });
+  assert.deepEqual(registry.getCapabilities("BETA_FIX"), {
+    readDemo: true, readReal: false, closeDemo: false, closeReal: false, openReal: false
+  });
   assert.throws(() => createForexBrokerAdapterRegistryFromEnv({
     env: { BROKER_GATEWAY_CODES: "MISSING_API", MISSING_API_GATEWAY_TRANSPORT: "API" }
   }), /valid broker gateway URL|HTTPS, a server-side token/);
