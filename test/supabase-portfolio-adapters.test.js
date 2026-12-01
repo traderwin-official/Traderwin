@@ -221,7 +221,9 @@ test("REAL portfolio snapshots receive only a freshly revalidated persisted auth
     async loadSnapshot(receivedScope, options) {
       assert.deepEqual(receivedScope, realScope);
       receivedAuthorization = options.realAuthorization;
-      return { positions: [], source: "EXNESS_MT5", asOf: new Date(now).toISOString(), maxAgeMs: 5000, emergency: {} };
+      return { userId: receivedScope.userId, accountMode: receivedScope.accountMode,
+        broker: receivedScope.broker, accountRef: receivedScope.accountRef,
+        positions: [], source: "EXNESS_MT5", asOf: new Date(now).toISOString(), maxAgeMs: 5000, emergency: {} };
     },
     async closePosition() { throw new Error("REAL monitor must not close through this read path."); }
   };
