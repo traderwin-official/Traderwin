@@ -27,7 +27,7 @@ update public.broker_connections
  where provider is null or provider = '' or broker_brand is null or
        transport is null or verified_at is null;
 
-do $
+do $$
 begin
   if exists (
     select 1 from public.broker_connections
@@ -35,7 +35,7 @@ begin
   ) then
     raise exception 'broker_connections contains conflicting legacy broker/provider identities; reconcile these rows before applying the adapter migration';
   end if;
-end $;
+end $$;
 
 alter table public.broker_connections
   alter column provider set not null;
@@ -117,7 +117,7 @@ end $$;
 -- Keep legacy broker and canonical provider values synchronized for older
 -- routes which still write broker and newer routes which write provider.
 create or replace function public.sync_broker_connection_identity()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $$
 begin
   if tg_op = 'UPDATE' then
     if new.broker is distinct from old.broker
@@ -141,7 +141,7 @@ begin
   new.broker := upper(new.broker);
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists broker_connections_sync_identity on public.broker_connections;
 create trigger broker_connections_sync_identity
