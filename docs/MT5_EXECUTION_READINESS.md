@@ -204,3 +204,14 @@ The application can instantiate independent read-only adapters from server-side 
 - REAL: MT5_REAL_BRIDGE_URL and MT5_REAL_BRIDGE_API_TOKEN.
 
 Each pair must point to its own bridge instance and token. A partial pair is a configuration error. The legacy MT5_BRIDGE_URL and MT5_BRIDGE_API_TOKEN pair remains a DEMO-only fallback and never configures REAL. The REAL adapter supports portfolio monitoring only; market-order preparation and close requests remain DEMO-only.
+
+
+## Product decision: broker-connected DEMO only
+
+The user-facing website DEMO paper terminal has been retired from the navigation and dashboard. The Trade DEMO shortcut now opens `/demo.html`, which is the broker-connected DEMO entry point. The previous `#demoSimulator` virtual-balance interface is hidden and must not be reintroduced as a fallback.
+
+The legacy `/api/bots/demo/scalping-preferences` endpoint now returns HTTP 410 (`WEBSITE_DEMO_PAPER_RETIRED`) without reading or writing the database. The legacy scalping session-eligibility policy permanently blocks new website-paper entries. It may continue to include an already-open historical virtual position for reconciliation/management while that legacy ledger is drained; it cannot create new entries.
+
+The historical paper ledger tables and records are intentionally preserved for audit/history and are not dropped by this product change. This is not a broker order path. The new `/demo.html` page does not show a virtual balance, does not create simulated positions, and has Start Bot / Stop Bot controls only. Both controls remain disabled until a verified MT5 DEMO account and a tested broker order lifecycle are actually available. An offline bridge must never trigger paper fallback.
+
+Current acceptance limitation: the MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. REAL remains telemetry-only and locked.
