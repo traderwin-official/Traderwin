@@ -138,6 +138,62 @@ begin
   );
   if v_after = v_before then raise exception 'Could not patch scalping exit daily-loss baseline'; end if;
   execute v_after;
+
+  -- Older single-position scalping RPCs remain callable by the service role;
+  -- keep their daily equity calculation consistent with the atomic batch RPC.
+  v_oid := to_regprocedure('public.open_demo_scalping_paper_trade(uuid,uuid,text,text,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,timestamptz,timestamptz)');
+  if v_oid is null then raise exception 'Missing legacy scalping entry function'; end if;
+  v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(v_before,
+    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_preference\\.max_daily_loss_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
+  v_after := regexp_replace(v_after,
+    'v_session\\.starting_balance\\s*\\*\\s*0\\.01',
+    'public.get_demo_paper_day_start_balance(p_user_id) * 0.01','gi');
+  if v_after = v_before then raise exception 'Could not patch legacy scalping entry baseline'; end if;
+  execute v_after;
+
+  v_oid := to_regprocedure('public.open_demo_scalping_paper_trade(uuid,uuid,text,text,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,timestamptz,timestamptz,timestamptz,text)');
+  if v_oid is null then raise exception 'Missing idempotent scalping entry function'; end if;
+  v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(v_before,
+    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_preference\\.max_daily_loss_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
+  v_after := regexp_replace(v_after,
+    'v_session\\.starting_balance\\s*\\*\\s*0\\.01',
+    'public.get_demo_paper_day_start_balance(p_user_id) * 0.01','gi');
+  if v_after = v_before then raise exception 'Could not patch idempotent scalping entry baseline'; end if;
+  execute v_after;
+
+  -- All paper-ledger close paths use the same daily account baseline. Manual
+  -- staged exits remain staged; this changes only the daily-loss comparison.
+  v_oid := to_regprocedure('public.close_demo_paper_trade(uuid,uuid,numeric,numeric,text,timestamptz,text)');
+  if v_oid is null then raise exception 'Missing DEMO full-close function'; end if;
+  v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(v_before,
+    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100','gi');
+  if v_after = v_before then raise exception 'Could not patch DEMO full-close baseline'; end if;
+  execute v_after;
+
+  v_oid := to_regprocedure('public.manage_demo_paper_exit(uuid,uuid,text,numeric,numeric,text,timestamptz)');
+  if v_oid is null then raise exception 'Missing BOT paper exit function'; end if;
+  v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(v_before,
+    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100','gi');
+  if v_after = v_before then raise exception 'Could not patch BOT paper exit baseline'; end if;
+  execute v_after;
+
+  v_oid := to_regprocedure('public.manage_demo_manual_partial_exit(uuid,uuid,text,numeric,numeric,text,timestamptz)');
+  if v_oid is null then raise exception 'Missing manual partial-exit function'; end if;
+  v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(v_before,
+    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100','gi');
+  if v_after = v_before then raise exception 'Could not patch manual partial-exit baseline'; end if;
+  execute v_after;
+
 end;
 $migration$;
 
