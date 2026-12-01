@@ -5,7 +5,7 @@ import {readFile} from "node:fs/promises";
 test("DEMO scalping is controlled by one automated start/stop pair",async()=>{
  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
  assert.match(html,/id="demoScalpingPanel"/);
- assert.match(html,/id="startScalpingBot">Start Bot/);
+ assert.match(html,/id="startScalpingBot" disabled>Start Bot/);
  assert.match(html,/id="stopScalpingBot" disabled>Stop Bot/);
  assert.match(html,/AUTOMATED · DEMO ONLY/);
  assert.match(html,/action:"ENABLE_PAPER_EXECUTION"/);
