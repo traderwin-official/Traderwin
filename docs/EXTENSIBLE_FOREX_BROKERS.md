@@ -259,3 +259,27 @@ are returned. Any missing or mismatched identity, or contradictory status, is
 treated as ambiguous and requires a fresh broker-state reconciliation before
 retrying; the platform must not infer success or issue a new close with a
 different idempotency key.
+
+
+## Authenticated broker capability discovery
+
+The authenticated endpoint `GET /api/brokers/capabilities` returns the
+server-configured adapter codes and their effective read/close/open capability
+flags. It requires a valid Supabase bearer session and returns no gateway URLs,
+tokens, bridge credentials or private account references. The endpoint reports
+configuration, not member-account verification or broker connectivity.
+
+The registry computes REAL-open capability only when both the adapter's
+server-side `capabilities.openReal` flag is explicitly true and the adapter
+implements `placeRealOrder`. MT4 and MT5 terminal bridge clients deliberately
+advertise REAL-open as false. The common API/FIX gateway defaults it to false
+and requires explicit server configuration to advertise it. Even an adapter
+that advertises REAL-open is not sufficient to place an order: the separate
+server-side execution flow must still validate the exact member/account,
+persisted authorization, subscription, verified connection and valuation,
+fresh quote, instrument metadata, risk approval, per-order confirmation,
+idempotency and kill switch.
+
+The capability endpoint does not execute orders and does not enable REAL
+trading. Website DEMO remains a paper ledger and must not route to broker
+order endpoints.
