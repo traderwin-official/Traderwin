@@ -42,6 +42,7 @@ test("accepts only bounded reviewer decisions and valid profile IDs", () => {
     ok: true, review: { profileId: id, decision: "VERIFIED", note: "Reviewed terms", sourceReviewed: true }
   });
   assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "VERIFIED" }).reason, "CURRENT_RULES_SOURCE_REVIEW_CONFIRMATION_REQUIRED");
+  assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "VERIFIED", sourceReviewed: true, note: "ok" }).reason, "VERIFICATION_REVIEW_NOTE_REQUIRED");
   assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "PENDING" }).reason, "INVALID_DECISION");
   assert.equal(normalizePropFirmProfileReview({ profileId: "not-a-uuid", decision: "VERIFIED" }).reason, "INVALID_PROFILE_ID");
   assert.equal(normalizePropFirmProfileReview({ profileId: id, decision: "VERIFIED", isAdmin: true }).reason, "UNSUPPORTED_FIELDS");
