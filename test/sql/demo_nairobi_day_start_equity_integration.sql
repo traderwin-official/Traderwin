@@ -56,6 +56,12 @@ begin
     raise exception 'Net -$125 must lock against the $100 daily limit, got %',v_status;
   end if;
 
+  -- Stop the locked session before creating a second active session; the
+  -- platform intentionally permits only one active session per user.
+  update public.demo_paper_sessions
+     set status='STOPPED',stopped_at=now()
+   where id=v_session;
+
   -- A new session's own old starting_balance must not inflate the daily limit:
   -- the same $10,000 account day-start equity is the shared baseline.
   insert into public.demo_paper_sessions(
