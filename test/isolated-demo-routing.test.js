@@ -57,7 +57,7 @@ test("account-mode changes require isolated sync and REAL selection blocks paper
 
 test("retired website-paper preference route no longer touches the isolated paper ledger", async () => {
  const source = await read("handlers/bots/demo/scalping-preferences.js");
- assert.match(source,/status\\(410\\)/);
+ assert.match(source,/status\(410\)/);
  assert.match(source,/WEBSITE_DEMO_PAPER_RETIRED/);
  assert.doesNotMatch(source,/createIsolatedDemoClient|demoDb\\.from\\(/);
 });
