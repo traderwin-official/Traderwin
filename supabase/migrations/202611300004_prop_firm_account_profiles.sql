@@ -24,7 +24,7 @@ create table if not exists public.prop_firm_account_profiles (
   reviewed_at timestamptz,
   reviewed_by uuid references auth.users(id) on delete set null,
   review_note text check (review_note is null or char_length(review_note) <= 500),
-  unique (user_id, broker_code, broker_account_ref, account_mode, firm_name, program_name),
+  unique (user_id, broker_code, broker_account_ref, account_mode, firm_name, program_name, account_stage),
   check (
     (status = 'PENDING' and reviewed_at is null and reviewed_by is null)
     or (status <> 'PENDING' and reviewed_at is not null and reviewed_by is not null)
