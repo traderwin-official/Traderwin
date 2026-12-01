@@ -21,7 +21,7 @@ const profile = {
   broker_account_ref: scope.accountRef, account_mode: scope.accountMode,
   firm_name: scope.firmName, program_name: scope.programName,
   policy_rules: policy, rules_source_url: "https://firm.example/rules",
-  rules_terms_version: "terms-2026-11", status: "VERIFIED",
+  rules_terms_version: "terms-2026-11", status: "VERIFIED", rules_source_reviewed: true,
   reviewed_at: new Date(now - 1000).toISOString(),
   reviewed_by: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 };
@@ -67,6 +67,7 @@ test("fails closed when the profile is pending, missing, stale in review metadat
     { ...profile, status: "PENDING" },
     { ...profile, broker_account_ref: "different-account" },
     { ...profile, reviewed_by: null },
+    { ...profile, rules_source_reviewed: false },
     { ...profile, reviewed_at: null },
     { ...profile, rules_source_url: "http://insecure.example/rules" }
   ]) {
