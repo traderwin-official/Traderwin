@@ -145,10 +145,10 @@ begin
   if v_oid is null then raise exception 'Missing legacy scalping entry function'; end if;
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(v_before,
-    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_preference\\.max_daily_loss_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
   v_after := regexp_replace(v_after,
-    'v_session\\.starting_balance\\s*\\*\\s*0\\.01',
+    'v_session\.starting_balance\s*\*\s*0\.01',
     'public.get_demo_paper_day_start_balance(p_user_id) * 0.01','gi');
   if v_after = v_before then raise exception 'Could not patch legacy scalping entry baseline'; end if;
   execute v_after;
@@ -157,10 +157,10 @@ begin
   if v_oid is null then raise exception 'Missing idempotent scalping entry function'; end if;
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(v_before,
-    'v_session\\.starting_balance\\s*\\*\\s*least\\(v_preference\\.max_daily_loss_pct,\\s*1\\.00\\)\\s*/\\s*100',
+    'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
   v_after := regexp_replace(v_after,
-    'v_session\\.starting_balance\\s*\\*\\s*0\\.01',
+    'v_session\.starting_balance\s*\*\s*0\.01',
     'public.get_demo_paper_day_start_balance(p_user_id) * 0.01','gi');
   if v_after = v_before then raise exception 'Could not patch idempotent scalping entry baseline'; end if;
   execute v_after;
@@ -171,7 +171,7 @@ begin
   if v_oid is null then raise exception 'Missing DEMO full-close function'; end if;
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(v_before,
-    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'starting_balance\s*\*\s*max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100','gi');
   if v_after = v_before then raise exception 'Could not patch DEMO full-close baseline'; end if;
   execute v_after;
@@ -180,7 +180,7 @@ begin
   if v_oid is null then raise exception 'Missing BOT paper exit function'; end if;
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(v_before,
-    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'starting_balance\s*\*\s*max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100','gi');
   if v_after = v_before then raise exception 'Could not patch BOT paper exit baseline'; end if;
   execute v_after;
@@ -189,7 +189,7 @@ begin
   if v_oid is null then raise exception 'Missing manual partial-exit function'; end if;
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(v_before,
-    'starting_balance\\s*\\*\\s*max_daily_loss_pct\\s*/\\s*100',
+    'starting_balance\s*\*\s*max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * max_daily_loss_pct / 100','gi');
   if v_after = v_before then raise exception 'Could not patch manual partial-exit baseline'; end if;
   execute v_after;
