@@ -15,7 +15,9 @@ const order = {
   stopLoss: 1.09, takeProfit: 1.12, clientOrderId: "client-1"
 };
 const realAuthorization = {
+  enabled: true, userConfirmed: true, connectionVerified: true,
   userId: scope.userId, broker: scope.broker, accountRef: scope.accountRef,
+  authorizedAt: new Date(now - 1000).toISOString(),
   expiresAt: new Date(now + 60_000).toISOString()
 };
 const approval = {
@@ -62,6 +64,7 @@ function setup({ policySnapshot = snapshot, submissionResult = { accepted: true,
   let submitted = 0;
   let riskCalls = 0;
   const adapter = {
+    capabilities: { openReal: true },
     async loadSnapshot() { return policySnapshot; },
     async placeRealOrder(value, options) {
       submitted++;
@@ -73,7 +76,10 @@ function setup({ policySnapshot = snapshot, submissionResult = { accepted: true,
   };
   return {
     submitted: () => submitted, riskCalls: () => riskCalls,
-    registry: { get: code => code === scope.broker ? adapter : null },
+    registry: {
+      get: code => code === scope.broker ? adapter : null,
+      getCapabilities: code => code === scope.broker ? { openReal: true } : null
+    },
     buildRiskApproval: async () => { riskCalls++; return approval; },
     setRiskCalls: value => { riskCalls = value; }
   };
