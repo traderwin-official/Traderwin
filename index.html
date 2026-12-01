@@ -136,6 +136,9 @@ body.demo-focus-mode .demo-focus-back{display:inline-flex}
 #stopScalpingBot{background:#26364b;color:#fff;border:1px solid #52647d}
 #demoScalpingPanel .live-feed{margin-top:14px}
 @media(max-width:600px){#demoScalpingPanel{padding:14px}.scalping-bot-actions{display:grid;grid-template-columns:1fr 1fr}.scalping-bot-actions button{min-width:0;width:100%}}
+
+/* The Trade DEMO shortcut is a focused bot workspace; manual terminal controls stay outside this view. */
+body.demo-focus-mode #demoSimulator> :not(.demo-focus-back):not(#demoScalpingPanel){display:none!important}
 </style>
 </head>
 
@@ -1724,6 +1727,14 @@ calculateRisk();
     scalpStartBot.addEventListener("click",async()=>{
      scalpStartBot.disabled=true;scalpMessage.textContent="Checking your verified Deriv DEMO session and enabling automatic paper trading...";
      try{
+      const sessionState=await callDemoApi("/api/bots/demo/control",{action:"STATUS"});
+      const currentSession=sessionState.session;
+      if(!currentSession||!["RUNNING","PAUSED"].includes(currentSession.status)){
+       await callDemoApi("/api/bots/demo/control",{action:"START",instrument:currentSession?.instrument||"XAUUSD",timeframe:currentSession?.timeframe||"M15",executionMode:"MANUAL"});
+      }else if(currentSession.status==="PAUSED"){
+       const resumeMode=currentSession.strategy==="MANUAL"?"MANUAL":"AUTO";
+       await callDemoApi("/api/bots/demo/control",{action:"START",instrument:currentSession.instrument,timeframe:currentSession.timeframe,executionMode:resumeMode});
+      }
       await callDemoApi("/api/bots/demo/scalping-preferences",{action:"ENABLE"});
       const result=await callDemoApi("/api/bots/demo/scalping-preferences",{action:"ENABLE_PAPER_EXECUTION"});
       scalpMessage.textContent=result.message||"Bot started. All entries and exits are managed automatically in the DEMO paper ledger.";
