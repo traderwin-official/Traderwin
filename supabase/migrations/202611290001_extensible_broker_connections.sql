@@ -161,6 +161,21 @@ comment on column public.broker_connections.transport is
 comment on column public.broker_connections.capabilities is
   'Server-verified non-secret capabilities. Browser input is never authoritative.';
 
+-- Keep all broker identity and verification metadata server-owned, including
+-- the newly added aliases. Authenticated members retain read-only visibility.
+revoke insert, update, delete on table public.broker_connections from anon, authenticated;
+revoke insert (
+  user_id, broker, provider, external_account_id, account_label, account_mode,
+  broker_brand, transport, server_name, account_currency, verified_at,
+  last_verified_at, capabilities, connection_status
+) on table public.broker_connections from anon, authenticated;
+revoke update (
+  broker, provider, external_account_id, account_label, account_mode,
+  broker_brand, transport, server_name, account_currency, verified_at,
+  last_verified_at, capabilities, connection_status
+) on table public.broker_connections from anon, authenticated;
+grant select on table public.broker_connections to authenticated;
+
 -- Emergency controls also need broker-neutral adapter codes.
 do $$
 declare
