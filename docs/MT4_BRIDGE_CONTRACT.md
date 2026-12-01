@@ -24,7 +24,7 @@ are identifiers, not evidence that a brand is connected or supported.
 
 `GET /v1/accounts/{accountRef}/portfolio` returns JSON with:
 
-- `broker`, `accountRef`, `accountMode: "DEMO" | "REAL"`, `connected: true`
+- `userId` (the exact authenticated Supabase user UUID), `broker`, `accountRef`, `accountMode: "DEMO" | "REAL"`, `connected: true`
 - `quoteSource`, ISO-8601 `asOf`, positive `maxQuoteAgeMs`
 - `emergency.marketDataConnected`, `brokerConnected`,
   `killSwitchActive`, `brokerHeartbeatAsOf`
