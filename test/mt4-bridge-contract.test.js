@@ -6,7 +6,7 @@ const scope = {
   userId: "user-1", accountMode: "DEMO", broker: "FXPRO_MT4", accountRef: "demo-42"
 };
 const payload = {
-  broker: "FXPRO_MT4", accountRef: "demo-42", accountMode: "DEMO",
+  userId: "user-1", broker: "FXPRO_MT4", accountRef: "demo-42", accountMode: "DEMO",
   connected: true, quoteSource: "MT4_TERMINAL",
   asOf: new Date(1_000_000).toISOString(), maxQuoteAgeMs: 3000,
   emergency: {
