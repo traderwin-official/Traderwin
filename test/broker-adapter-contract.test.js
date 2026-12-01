@@ -4,6 +4,7 @@ import { createBrokerAdapterRegistry, isBrokerCode, validateBrokerPortfolioSnaps
 
 const scope = { userId: "u1", accountMode: "DEMO", broker: "MT5", accountRef: "a1" };
 const snapshot = {
+  userId: "u1", accountMode: "DEMO", broker: "MT5", accountRef: "a1",
   source: "verified-mt5",
   asOf: new Date(1_000_000).toISOString(),
   maxAgeMs: 5000,
