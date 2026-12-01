@@ -21,7 +21,7 @@ export default async function handler(req, res) {
       user_id: auth.user.id, broker_code: p.brokerCode, broker_account_ref: p.brokerAccountRef,
       account_mode: p.accountMode, firm_name: p.firmName, program_name: p.programName,
       account_stage: p.accountStage, policy_rules: p.policyRules, rules_source_url: p.rulesSourceUrl,
-      rules_terms_version: p.rulesTermsVersion, status: "PENDING", reviewed_at: null,
+      rules_terms_version: p.rulesTermsVersion, status: "PENDING", rules_source_reviewed: false, reviewed_at: null,
       reviewed_by: null, review_note: null
     }, { onConflict: "user_id,broker_code,broker_account_ref,account_mode,firm_name,program_name" })
       .select("id,broker_code,broker_account_ref,account_mode,firm_name,program_name,account_stage,status,submitted_at")
