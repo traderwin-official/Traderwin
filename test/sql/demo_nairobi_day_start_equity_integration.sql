@@ -19,7 +19,7 @@ begin
     starting_balance,current_balance,risk_per_trade_pct,max_daily_loss_pct
   ) values (
     v_user,'DERIV','DAYSTART:'||v_user,'EURUSD','MULTI_CONFIRMATION_V1','M15','RUNNING',
-    10000,10000,0.25,2.00
+    10000,10000,0.25,1.00
   ) returning id into v_session;
 
   select public.open_demo_paper_trade(
@@ -31,29 +31,29 @@ begin
   end if;
   v_trade := (v_result->>'trade_id')::uuid;
 
-  -- A +$150 realization followed by a -$300 realization is a net -$150
-  -- day drawdown, not a gross -$300 loss. A 2% limit on $10,000 is $200.
-  update public.demo_paper_trades set realized_pnl_usd=150 where id=v_trade;
-  update public.demo_paper_trades set realized_pnl_usd=-150 where id=v_trade;
+  -- A +$75 realization followed by a -$150 realization is a net -$75
+  -- day drawdown, not a gross -$150 loss. A 1% limit on $10,000 is $100.
+  update public.demo_paper_trades set realized_pnl_usd=75 where id=v_trade;
+  update public.demo_paper_trades set realized_pnl_usd=-75 where id=v_trade;
 
   select status into v_status from public.demo_paper_sessions where id=v_session;
   if v_status <> 'RUNNING' then
-    raise exception 'Net -$150 should remain below the $200 daily limit, got %',v_status;
+    raise exception 'Net -$75 should remain below the $100 daily limit, got %',v_status;
   end if;
 
   select public.get_demo_paper_day_start_balance(v_user) into v_day_start_balance;
   select public.get_demo_paper_account_balance(v_user) into v_account_balance;
-  if v_day_start_balance <> 10000 or v_account_balance <> 9850 then
+  if v_day_start_balance <> 10000 or v_account_balance <> 9925 then
     raise exception 'Incorrect reconstructed DEMO balances: day_start %, current %',
       v_day_start_balance,v_account_balance;
   end if;
 
-  -- A further -$100 realization takes the net day drawdown to $250 and must
+  -- A further -$50 realization takes the net day drawdown to $125 and must
   -- lock the session atomically.
-  update public.demo_paper_trades set realized_pnl_usd=-250 where id=v_trade;
+  update public.demo_paper_trades set realized_pnl_usd=-125 where id=v_trade;
   select status into v_status from public.demo_paper_sessions where id=v_session;
   if v_status <> 'RISK_LOCKED' then
-    raise exception 'Net -$250 must lock against the $200 daily limit, got %',v_status;
+    raise exception 'Net -$125 must lock against the $100 daily limit, got %',v_status;
   end if;
 
   -- A new session's own old starting_balance must not inflate the daily limit:
