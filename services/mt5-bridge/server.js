@@ -7,6 +7,7 @@ const ACCOUNT_REF = process.env.MT5_EXPECTED_ACCOUNT_REF || "";
 const EXPECTED_LOGIN = String(process.env.MT5_EXPECTED_LOGIN || "");
 const EXPECTED_SERVER = process.env.MT5_EXPECTED_SERVER || "";
 const EXPECTED_COMPANY = process.env.MT5_EXPECTED_COMPANY || "";
+const EXPECTED_MODE = process.env.MT5_EXPECTED_ACCOUNT_MODE || "DEMO";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
@@ -74,8 +75,8 @@ function accountIsCurrent() {
   return state.heartbeat && state.snapshot &&
     state.heartbeat.accountRef === ACCOUNT_REF &&
     state.snapshot.accountRef === ACCOUNT_REF &&
-    state.heartbeat.accountMode === "DEMO" &&
-    state.snapshot.accountMode === "DEMO" &&
+    state.heartbeat.accountMode === EXPECTED_MODE &&
+    state.snapshot.accountMode === EXPECTED_MODE &&
     String(state.heartbeat.login) === EXPECTED_LOGIN &&
     state.heartbeat.server === EXPECTED_SERVER &&
     (!EXPECTED_COMPANY || (typeof state.heartbeat.company === "string" && state.heartbeat.company.trim().toLowerCase() === EXPECTED_COMPANY.trim().toLowerCase())) &&
@@ -114,7 +115,7 @@ function portfolioPayload(accountRef) {
       valuationStatus: isUsd ? "VERIFIED" : "UNAVAILABLE",
       unrealizedProfitUsd: isUsd ? p.profitAccountCurrency : null,
       accountRef: ACCOUNT_REF,
-      accountMode: "DEMO",
+      accountMode: EXPECTED_MODE,
       symbol: p.symbol,
       direction: p.direction,
       volume: p.volume,
@@ -125,7 +126,7 @@ function portfolioPayload(accountRef) {
   });
   return {
     accountRef: ACCOUNT_REF,
-    accountMode: "DEMO",
+    accountMode: EXPECTED_MODE,
     connected: hb.terminalConnected === true && hb.brokerConnected === true && marketDataFresh,
     quoteSource: "MT5_TERMINAL",
     asOf: snap.timestamp,
@@ -154,7 +155,7 @@ async function handler(req, res) {
   if (req.method === "GET" && path === "/v1/health") {
     return send(res, 200, {
       service: "young-tiger-mt5-telemetry-bridge",
-      mode: "DEMO_TELEMETRY_ONLY",
+      mode: EXPECTED_MODE + "_TELEMETRY_ONLY",
       connected: accountIsCurrent(),
       orderSubmissionEnabled: false,
       asOf: new Date().toISOString()
@@ -166,7 +167,7 @@ async function handler(req, res) {
     try { body = await readJson(req); }
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
-        body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN ||
+        body.accountMode !== EXPECTED_MODE || String(body.login) !== EXPECTED_LOGIN ||
         !validText(body.timestamp) || !Number.isFinite(Date.parse(body.timestamp)) ||
         body.broker !== "MT5" || body.server !== EXPECTED_SERVER ||
         (EXPECTED_COMPANY && (!validText(body.company) || body.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
@@ -175,7 +176,7 @@ async function handler(req, res) {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
     }
     state.heartbeat = body;
-    return send(res, 202, { accepted: true, accountMode: "DEMO", orderSubmissionEnabled: false });
+    return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, orderSubmissionEnabled: false });
   }
 
   if (req.method === "POST" && path === "/v1/terminal/snapshot") {
@@ -183,13 +184,13 @@ async function handler(req, res) {
     try { body = await readJson(req); }
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
-        body.accountMode !== "DEMO" || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
+        body.accountMode !== EXPECTED_MODE || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
         !Number.isFinite(Date.parse(body.timestamp)) || body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
         !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
         !finite(body.freeMargin) || body.freeMargin < 0 ||
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
         !state.heartbeat || state.heartbeat.accountRef !== ACCOUNT_REF ||
-        state.heartbeat.accountMode !== "DEMO" ||
+        state.heartbeat.accountMode !== EXPECTED_MODE ||
         String(state.heartbeat.login) !== EXPECTED_LOGIN ||
         state.heartbeat.server !== EXPECTED_SERVER ||
         (EXPECTED_COMPANY && (!validText(state.heartbeat.company) || state.heartbeat.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
@@ -219,7 +220,7 @@ async function handler(req, res) {
     if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
     state.snapshot = body;
     state.updatedAt = Date.now();
-    return send(res, 202, { accepted: true, accountMode: "DEMO", positions: body.positions.length, symbols: body.symbols.length });
+    return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, positions: body.positions.length, symbols: body.symbols.length });
   }
 
   const parsed = parseAccountPath(path);
@@ -265,8 +266,8 @@ async function handler(req, res) {
 }
 
 if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
-    !validText(EXPECTED_SERVER) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
-  throw new Error("MT5 telemetry bridge requires API token, account reference, expected DEMO login/server, optional expected broker company and valid bot magic number.");
+    !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
+  throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
 }
 
 const server = http.createServer((req, res) => {
@@ -276,5 +277,5 @@ const server = http.createServer((req, res) => {
   });
 });
 server.listen(PORT, "0.0.0.0", () => {
-  console.log("Young Tiger MT5 DEMO telemetry-only bridge listening on", PORT);
+  console.log("Young Tiger MT5 " + EXPECTED_MODE + " telemetry-only bridge listening on", PORT);
 });
