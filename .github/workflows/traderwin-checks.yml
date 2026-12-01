@@ -2,7 +2,7 @@ name: Traderwin checks
 # The SQL contract step intentionally validates every overload of worker RPCs.
 on:
   pull_request:
-    branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**"]
+    branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**", "fix/**"]
   push:
     branches: [main, upgrade/full-platform-build, integration/young-tiger-platform, "feature/**", "fix/**"]
 permissions:
@@ -98,6 +98,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_execution_command_ledger_integration.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611290003_mt5_prepare_delivery_leases.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_prepare_delivery_leases_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612010001_demo_nairobi_day_start_equity.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/demo_nairobi_day_start_equity_integration.sql
       - name: Validate legacy M-Pesa schema compatibility on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
