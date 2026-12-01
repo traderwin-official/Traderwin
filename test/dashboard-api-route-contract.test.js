@@ -27,7 +27,7 @@ test("broker capability panel reads authenticated server configuration without e
   const handler = await readFile(new URL("../handlers/brokers/capabilities.js", import.meta.url), "utf8");
   assert.match(html, /id="brokerCapabilityStatus"/);
   assert.match(html, /fetch\("\/api\/brokers\/capabilities"/);
-  assert.match(html, /Authorization:"Bearer "\+sessionData\.session\.access_token/);
+  assert.match(html, /"Authorization":"Bearer "\+sessionData\.session\.access_token/);
   assert.match(handler, /auth\.getUser/);
   assert.match(handler, /createForexBrokerAdapterRegistryFromEnv/);
   assert.match(handler, /realOrderExecutionEnabled: false/);
