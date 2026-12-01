@@ -199,12 +199,20 @@ test("scalping engine rejects malformed M5 trend candles",()=>{
  assert.equal(result.reason,"TREND_CONFIRMATION_UNAVAILABLE");
 });
 
-test("higher timeframe context requires contiguous M15 H1 and H4 candles",()=>{
+test("higher timeframe context requires contiguous M15 and treats H1/H4 as optional",()=>{
  const make=(interval,base,step)=>Array.from({length:30},(_,i)=>{const close=base+i*step;return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open:close-0.1,high:close+0.2,low:close-0.2,close};});
  const context=higherTimeframeTrendContext({M15:make(900,100,0.2),H1:make(3600,100,0.3),H4:make(14400,100,0.4)});
  assert.equal(context.M15.direction,"BUY");assert.equal(context.H1.direction,"BUY");assert.equal(context.H4.direction,"BUY");
+ const m15Only=higherTimeframeTrendContext({M15:make(900,100,0.2)});
+ assert.equal(m15Only.M15.direction,"BUY");
+ assert.equal(m15Only.H1.direction,"UNKNOWN");
+ assert.equal(m15Only.H4.direction,"UNKNOWN");
  const broken=make(3600,100,0.3);broken[10].epoch+=3600;
- assert.equal(higherTimeframeTrendContext({M15:make(900,100,0.2),H1:broken,H4:make(14400,100,0.4)}),null);
+ const withBrokenH1=higherTimeframeTrendContext({M15:make(900,100,0.2),H1:broken,H4:make(14400,100,0.4)});
+ assert.equal(withBrokenH1.M15.direction,"BUY");
+ assert.equal(withBrokenH1.H1.direction,"UNKNOWN");
+ assert.equal(withBrokenH1.H1.status,"INVALID");
+ assert.equal(withBrokenH1.H4.direction,"BUY");
 });
 
 test("scalping engine fails closed when M15 H1 or H4 context is missing",()=>{
@@ -214,14 +222,25 @@ test("scalping engine fails closed when M15 H1 or H4 context is missing",()=>{
  assert.equal(result.reason,"HIGHER_TIMEFRAME_CONTEXT_UNAVAILABLE");
 });
 
-test("higher timeframe context becomes unavailable when its latest completed candle is stale",()=>{
+test("stale M15 blocks a scalp while stale H1/H4 are retained as unavailable context",()=>{
  const make=(interval)=>Array.from({length:30},(_,i)=>{const close=100+i;return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open:close-0.1,high:close+0.2,low:close-0.2,close};});
  const context={M15:make(900),H1:make(3600),H4:make(14400)};
  assert.ok(higherTimeframeTrendContext(context,now));
+ const staleSlowContext={
+  M15:make(900),
+  H1:make(3600).map(c=>({...c,epoch:c.epoch-3600*4})),
+  H4:make(14400).map(c=>({...c,epoch:c.epoch-14400*3}))
+ };
+ const staleSlow=higherTimeframeTrendContext(staleSlowContext,now);
+ assert.equal(staleSlow.M15.direction,"BUY");
+ assert.equal(staleSlow.H1.direction,"UNKNOWN");
+ assert.equal(staleSlow.H1.status,"STALE");
+ assert.equal(staleSlow.H4.direction,"UNKNOWN");
+ assert.equal(staleSlow.H4.status,"STALE");
  assert.equal(higherTimeframeTrendContext(context,now+900*3000),null);
 });
 
-test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY",()=>{
+test("scalping engine accepts M1 and M5 BUY when M15 agrees and only H4 is counter-trend",()=>{
  const rows=[];let price=2000;
  for(let i=0;i<60;i++){
   const open=price;price+=i===59?0.05:(i%2===0?0.05:-0.03);
@@ -235,9 +254,14 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
   return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,open,high:Math.max(open,close)+0.5,low:Math.min(open,close)-0.5,close};
  });
- const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
- assert.equal(result.direction,"WAIT");
- assert.equal(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+ const contextCandles={M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles,tick:t,now});
+ assert.equal(result.direction,"BUY");
+ assert.notEqual(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+ const opposingSlowFrames=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,
+  contextCandles:{...contextCandles,H1:contextRows(3600,"SELL")},tick:t,now});
+ assert.equal(opposingSlowFrames.direction,"WAIT");
+ assert.equal(opposingSlowFrames.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
 });
 
 

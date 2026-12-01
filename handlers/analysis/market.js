@@ -13,6 +13,7 @@ import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
 import { buildAnalystWaitDiagnostics } from "../../lib/analyst-wait-diagnostics.js";
 import { assessAnalystEntryTrigger } from "../../lib/analyst-entry-trigger.js";
+import { combineAnalystNewsStatus } from "../../lib/analyst-news-status.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -63,8 +64,7 @@ export default async function handler(req, res) {
     const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference] = await Promise.all([
       marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise
     ]);
-    const combinedNewsStatus = newsRisk.status === "BLACKOUT" || calendarRisk.status === "BLACKOUT"
-      ? "BLACKOUT" : "UNKNOWN";
+    const combinedNewsStatus = combineAnalystNewsStatus(newsRisk, calendarRisk);
     const candidate = analyseStrategy(market.candles, strategy, {
       trendCandles: trendMarket?.candles || market.candles,
       trendTimeframe: higherTimeframe || timeframe,
