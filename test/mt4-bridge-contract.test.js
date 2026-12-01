@@ -138,3 +138,9 @@ test("REAL close requires account-bound authorization and explicit live action c
     ...args, liveActionConfirmed: true, killSwitchActive: true
   }).ok, false);
 });
+
+
+test("rejects MT4 snapshots returned for a different authenticated user", () => {
+  assert.equal(validateMt4PortfolioPayload({ ...payload, userId: "another-user" }, scope, { now: 1_000_000 }).reason,
+    "UNVERIFIED_MT4_ACCOUNT_OR_SNAPSHOT");
+});
