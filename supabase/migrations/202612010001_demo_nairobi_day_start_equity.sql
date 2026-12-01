@@ -58,6 +58,13 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
+    'select\s+greatest\(0,\s*-coalesce\(sum\(least\(realized_pnl_delta_usd,\s*0\)\),\s*0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*new\.user_id\s+and\s+realized_at\s*>=\s*v_day_start\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
+    'gi'
+  );
+  v_before := coalesce(v_after, v_before);
+  v_after := regexp_replace(
+    v_before,
     'new\.starting_balance\s*\*\s*new\.max_daily_loss_pct\s*/\s*100',
     'public.get_demo_paper_day_start_balance(new.user_id) * new.max_daily_loss_pct / 100',
     'gi'
@@ -96,6 +103,13 @@ begin
   v_before := pg_get_functiondef(v_oid);
   v_after := regexp_replace(
     v_before,
+    'select\s+greatest\(0,\s*-coalesce\(sum\(least\(realized_pnl_delta_usd,\s*0\)\),\s*0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*new\.user_id\s+and\s+realized_at\s*>=\s*v_day_start\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
+    'gi'
+  );
+  v_before := coalesce(v_after, v_before);
+  v_after := regexp_replace(
+    v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_session\.max_total_open_risk_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(new.user_id) * least(v_session.max_total_open_risk_pct, 1.00) / 100',
     'gi'
@@ -106,6 +120,13 @@ begin
   v_oid := to_regprocedure('public.guard_demo_manual_batch_risk_budget()');
   if v_oid is null then raise exception 'Missing manual batch risk guard'; end if;
   v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(
+    v_before,
+    'select\s+greatest\(0,\s*-coalesce\(sum\(least\(realized_pnl_delta_usd,\s*0\)\),\s*0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*new\.user_id\s+and\s+realized_at\s*>=\s*v_day_start\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(new.user_id) - public.get_demo_paper_account_balance(new.user_id), 2));',
+    'gi'
+  );
+  v_before := coalesce(v_after, v_before);
   v_after := regexp_replace(
     v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_session\.max_total_open_risk_pct,\s*1\.00\)\s*/\s*100',
@@ -120,6 +141,13 @@ begin
   v_oid := to_regprocedure('public.open_demo_scalping_paper_trade_batch(uuid,uuid,jsonb,timestamptz,text)');
   if v_oid is null then raise exception 'Missing atomic scalping batch entry function'; end if;
   v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(
+    v_before,
+    'select\s+greatest\(0,\s*-coalesce\(sum\(least\(realized_pnl_delta_usd,\s*0\)\),\s*0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*p_user_id\s+and\s+realized_at\s*>=\s*date_trunc\(''day'',\s*now\(\)\s+at\s+time\s+zone\s+''Africa/Nairobi''\)\s+at\s+time\s+zone\s+''Africa/Nairobi''\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(p_user_id) - public.get_demo_paper_account_balance(p_user_id), 2));',
+    'gi'
+  );
+  v_before := coalesce(v_after, v_before);
   v_after := regexp_replace(
     v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
@@ -154,6 +182,13 @@ begin
   v_oid := to_regprocedure('public.open_demo_scalping_paper_trade(uuid,uuid,text,text,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,timestamptz,timestamptz)');
   if v_oid is null then raise exception 'Missing legacy scalping entry function'; end if;
   v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(
+    v_before,
+    'select\s+greatest\(0,\s*-coalesce\(sum\(least\(realized_pnl_delta_usd,\s*0\)\),\s*0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*p_user_id\s+and\s+realized_at\s*>=\s*date_trunc\(''day'',\s*now\(\)\s+at\s+time\s+zone\s+''Africa/Nairobi''\)\s+at\s+time\s+zone\s+''Africa/Nairobi''\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(p_user_id) - public.get_demo_paper_account_balance(p_user_id), 2));',
+    'gi'
+  );
+  v_before := coalesce(v_after, v_before);
   v_after := regexp_replace(v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
@@ -166,6 +201,13 @@ begin
   v_oid := to_regprocedure('public.open_demo_scalping_paper_trade(uuid,uuid,text,text,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,numeric,timestamptz,timestamptz,timestamptz,text)');
   if v_oid is null then raise exception 'Missing idempotent scalping entry function'; end if;
   v_before := pg_get_functiondef(v_oid);
+  v_after := regexp_replace(
+    v_before,
+    'select\s+greatest\(0,\s*-coalesce\(sum\(least\(realized_pnl_delta_usd,\s*0\)\),\s*0\)\)\s+into\s+v_daily_loss\s+from\s+public\.demo_paper_realized_events\s+where\s+user_id\s*=\s*p_user_id\s+and\s+realized_at\s*>=\s*date_trunc\(''day'',\s*now\(\)\s+at\s+time\s+zone\s+''Africa/Nairobi''\)\s+at\s+time\s+zone\s+''Africa/Nairobi''\s*;',
+    'v_daily_loss := greatest(0, round(public.get_demo_paper_day_start_balance(p_user_id) - public.get_demo_paper_account_balance(p_user_id), 2));',
+    'gi'
+  );
+  v_before := coalesce(v_after, v_before);
   v_after := regexp_replace(v_before,
     'v_session\.starting_balance\s*\*\s*least\(v_preference\.max_daily_loss_pct,\s*1\.00\)\s*/\s*100',
     'public.get_demo_paper_day_start_balance(p_user_id) * least(v_preference.max_daily_loss_pct, 1.00) / 100','gi');
