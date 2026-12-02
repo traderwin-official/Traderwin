@@ -22,6 +22,10 @@ test("MT5 pairing is a separate authenticated DEMO-only setup page",async()=>{
  assert.doesNotMatch(page,/localStorage|sessionStorage/);
  assert.match(page,/No broker password requested/);
  assert.match(page,/does not place trades or enable the bot/);
+ assert.match(page,/Your paired DEMO terminals/);
+ assert.match(page,/action:"REVOKE"|action:\\"REVOKE\\"/);
+ assert.match(page,/window\.confirm\(/);
+ assert.match(page,/refreshBindings\(\)/);
  assert.match(dashboard,/sb_publishable_EsWQFeqMpYC6ZVexRkCV7Q_qC1tvKJI/);
  assert.match(page,/sb_publishable_EsWQFeqMpYC6ZVexRkCV7Q_qC1tvKJI/);
  assert.equal((trade.match(/<button\b/g)||[]).length,2,"Trade DEMO page must retain only Start Bot and Stop Bot controls");
