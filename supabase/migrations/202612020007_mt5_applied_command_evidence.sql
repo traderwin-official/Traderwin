@@ -97,12 +97,15 @@ begin
 
   if p_outcome = 'APPLIED' then
     if v_command.command_type = 'START_BOT' then
-      v_applied_evidence_valid := v_evidence->>'botState' = 'RUNNING';
+      v_applied_evidence_valid := v_evidence->>'terminalStatus' = 'CONFIRMED'
+        and v_evidence->>'botState' = 'RUNNING';
     elsif v_command.command_type = 'STOP_BOT' then
-      v_applied_evidence_valid := v_evidence->>'botState' = 'STOPPED';
+      v_applied_evidence_valid := v_evidence->>'terminalStatus' = 'CONFIRMED'
+        and v_evidence->>'botState' = 'STOPPED';
     elsif v_command.command_type = 'PLACE_MARKET_ORDER' then
       v_applied_evidence_valid :=
-        v_evidence->>'brokerConfirmed' = 'true'
+        v_evidence->>'terminalStatus' = 'CONFIRMED'
+        and v_evidence->>'brokerConfirmed' = 'true'
         and length(coalesce(v_evidence->>'brokerOrderId','')) > 0
         and case when jsonb_typeof(v_evidence->'filledVolume') = 'number'
                  then (v_evidence->>'filledVolume')::numeric > 0 else false end
@@ -110,7 +113,8 @@ begin
                  then (v_evidence->>'averageFillPrice')::numeric > 0 else false end;
     elsif v_command.command_type = 'MODIFY_PROTECTION' then
       v_applied_evidence_valid :=
-        v_evidence->>'brokerConfirmed' = 'true'
+        v_evidence->>'terminalStatus' = 'CONFIRMED'
+        and v_evidence->>'brokerConfirmed' = 'true'
         and length(coalesce(v_evidence->>'positionTicket','')) > 0
         and case when jsonb_typeof(v_evidence->'confirmedStopLoss') = 'number'
                  then (v_evidence->>'confirmedStopLoss')::numeric > 0 else false end
