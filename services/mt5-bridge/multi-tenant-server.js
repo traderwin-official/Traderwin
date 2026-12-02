@@ -237,7 +237,12 @@ export function createMultiTenantMt5BridgeHandler({
         service: "young-tiger-mt5-multi-tenant-bridge",
         accountRef: binding.accountRef,
         accountMode: binding.accountMode,
-        connected: accountIsCurrent(accountState, binding),
+        connected: accountIsCurrent(accountState, binding) &&
+          accountState.heartbeat.terminalConnected === true &&
+          accountState.heartbeat.brokerConnected === true,
+        terminalConnected: accountState.heartbeat?.terminalConnected === true,
+        brokerConnected: accountState.heartbeat?.brokerConnected === true,
+        marketDataFresh: Boolean(accountIsCurrent(accountState, binding)),
         commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
         terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
         orderSubmissionEnabled: false,
