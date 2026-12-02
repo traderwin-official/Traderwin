@@ -217,3 +217,17 @@ The historical paper ledger tables and records must be preserved for audit/histo
 
 
 Lifecycle evidence is now bound to the exact account mode, account reference and client order ID. Broker events must identify a trusted broker or reconciliation source; events from another account/order are rejected before state changes.
+
+
+## Durable DEMO terminal command outbox (schema foundation)
+
+Migration `202612020001_mt5_demo_command_queue.sql` adds a server-owned terminal binding registry, a durable DEMO-only command outbox and an append-only terminal acknowledgement log.
+
+- A command is bound by a composite foreign key to the exact account reference, user and account mode. The command table's CHECK constraint permits DEMO only; a REAL command cannot be inserted.
+- Idempotency keys are unique per terminal account. Client order IDs are unique per account when present. Command payloads and terminal evidence have strict size limits.
+- Every command expires within five minutes. Polling is permitted only while the terminal binding is marked CONNECTED and its server-recorded heartbeat is no older than five seconds.
+- The claim RPC uses row locks with `SKIP LOCKED` so concurrent bridge polls do not claim the same QUEUED row twice. An unacknowledged DELIVERED command is returned again with the same stable ID; it is never re-enqueued as a new order.
+- The acknowledgement RPC is service-role-only, account-scoped, deduplicates terminal event IDs, and refuses to rewrite terminal REJECTED/UNKNOWN states.
+- RLS is enabled and browser roles have no table or RPC privileges. Only the server service role may read or mutate bindings, commands and events.
+
+This is storage and database RPC groundwork only. It does not yet provision terminal bindings, expose a user command API, connect the bridge poller, or execute MT5 orders. The queue migration has not been applied to the production Supabase project. No Start Bot control or REAL execution is enabled by this change.
