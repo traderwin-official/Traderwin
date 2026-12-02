@@ -272,5 +272,25 @@ begin
   if v_count <> 1 then
     raise exception 'terminal token revocation did not clear its stored hash';
   end if;
+
+  select count(*) into v_count
+    from public.mt5_execution_commands
+   where account_ref = 'mt5-demo-account-075'
+     and state = 'CANCELLED';
+  if v_count <> 1 then
+    raise exception 'terminal revocation did not cancel its queued command';
+  end if;
+
+  -- Re-pairing a revoked account must not revive a stale command.
+  update public.mt5_terminal_bindings
+     set connection_status = 'PENDING'
+   where account_ref = 'mt5-demo-account-075';
+  select count(*) into v_count
+    from public.mt5_execution_commands
+   where account_ref = 'mt5-demo-account-075'
+     and state = 'CANCELLED';
+  if v_count <> 1 then
+    raise exception 'terminal re-pair unexpectedly revived a cancelled command';
+  end if;
 end;
-$$;
+$;
