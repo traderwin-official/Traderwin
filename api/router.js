@@ -7,16 +7,9 @@ import h3 from "../handlers/analysis/strategy.js";
 import h4 from "../handlers/bot-license/activate.js";
 import h5 from "../handlers/bot-shop-status.js";
 import h6 from "../handlers/bot-shop.js";
-import h7 from "../handlers/bots/demo/close.js";
-import h8 from "../handlers/bots/demo/control.js";
-import h9 from "../handlers/bots/demo/mark.js";
-import h10 from "../handlers/bots/demo/portfolio-permissions.js";
-import h11 from "../handlers/bots/demo/trade.js";
 import h12 from "../handlers/bots/emergency/control.js";
 import h13 from "../handlers/callback.js";
 import h14 from "../handlers/cron/bot-license-delivery.js";
-import h15 from "../handlers/cron/demo-auto-worker.js";
-import h16 from "../handlers/demo/sessions.js";
 import h17 from "../handlers/deriv/account-snapshot.js";
 import h18 from "../handlers/deriv/accounts.js";
 import h19 from "../handlers/deriv/active-symbols.js";
@@ -31,11 +24,6 @@ import h27 from "../handlers/payments/mpesa/callback.js";
 import h28 from "../handlers/payments/mpesa/status.js";
 import h29 from "../handlers/payments/mpesa/stk-push.js";
 import h30 from "../handlers/subscriptions/status.js";
-import h31 from "../handlers/bots/demo/history.js";
-import h32 from "../handlers/bots/demo/positions.js";
-import h33 from "../handlers/bots/demo/pending-batches.js";
-import h34 from "../handlers/bots/demo/scalping-feed.js";
-import h35 from "../handlers/bots/demo/scalping-preferences.js";
 import h36 from "../handlers/mt5/pairing.js";
 
 const retiredDemoPaper = (_req, res) => {
