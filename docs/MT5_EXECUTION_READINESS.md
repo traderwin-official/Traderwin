@@ -256,3 +256,15 @@ The authenticated `POST /api/mt5/pairing` route creates or revokes a server-owne
 - The new token-hash columns are additive and the table remains inaccessible to browser roles.
 
 This API is a pairing-record foundation, not a live connection flow yet. The multi-tenant bridge must authenticate the per-account token hash and validate the terminal heartbeat against the stored login/server before the UI should expose the pairing controls. Until that bridge mode is deployed and tested, the API safely returns a bridge-not-configured response and creates no binding.
+
+## Multi-tenant bridge authentication (implementation under test)
+
+The bridge now has a separate opt-in multi-tenant mode intended for a single secured Railway service serving multiple member-owned MT5 terminals:
+
+- `MT5_MULTI_TENANT_MODE=true` selects the multi-tenant server. It requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; the static single-account token/login/server environment variables are not used in this mode.
+- Each terminal sends its account reference in `X-MT5-Account-Ref` and its one-time pairing token as a Bearer credential. The bridge looks up the server-owned binding and compares the SHA-256 token hash using a constant-time comparison.
+- Heartbeat updates are fenced by account reference, mode, exact broker login and server, and cannot reactivate a REVOKED binding. The terminal's raw token is never stored in Supabase.
+- Telemetry state is isolated per account reference. DEMO and REAL can both send telemetry, but only DEMO can poll the control queue.
+- The container health check uses a minimal `/healthz` endpoint that returns no account data or secrets.
+
+This mode is code-only until deployed and verified on Railway. Keep `MT5_MULTI_TENANT_BRIDGE_ENABLED` false in the website environment and do not issue member pairing tokens yet. The EA now sends the account-reference header but still does not poll commands or submit orders. REAL remains telemetry-only; the command queue returns START_BOT/STOP_BOT controls only and never enables order submission.
