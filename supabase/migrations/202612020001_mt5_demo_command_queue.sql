@@ -47,6 +47,7 @@ create table if not exists public.mt5_execution_commands (
   terminal_result jsonb,
   error_code text,
   unique (account_ref, idempotency_key),
+  unique (id, account_ref),
   foreign key (account_ref, user_id, account_mode)
     references public.mt5_terminal_bindings(account_ref, user_id, account_mode) on delete cascade,
   check (expires_at > created_at and expires_at <= created_at + interval '5 minutes'),
@@ -67,8 +68,10 @@ create index if not exists mt5_execution_commands_expiry_idx
 
 create table if not exists public.mt5_execution_command_events (
   id uuid primary key default gen_random_uuid(),
-  command_id uuid not null references public.mt5_execution_commands(id) on delete cascade,
-  account_ref text not null references public.mt5_terminal_bindings(account_ref) on delete cascade,
+  command_id uuid not null,
+  account_ref text not null,
+  foreign key (command_id, account_ref)
+    references public.mt5_execution_commands(id, account_ref) on delete cascade,
   event_id text not null check (length(event_id) between 16 and 128),
   event_type text not null check (event_type in ('RECEIVED','REJECTED','UNKNOWN')),
   evidence jsonb not null default '{}'::jsonb check (
