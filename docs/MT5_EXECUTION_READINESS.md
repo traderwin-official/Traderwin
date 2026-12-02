@@ -88,6 +88,7 @@ Require idempotency, account and mode revalidation, expected symbol/side/volume/
 The repository now includes:
 
 - `mt5/Experts/YoungTigerBridge.mq5`: a MetaTrader 5 Expert Advisor that reports terminal/account heartbeat, account metrics, open positions and configured symbol specifications/quotes.
+- `mt5/Include/YoungTigerHmac.mqh` and `mt5/Scripts/YoungTigerHmacConformance.mq5`: an isolated HMAC-SHA256 primitive and fixed cross-language test vector. This helper is not integrated into the EA and has not yet been compiled or run in MetaEditor.
 - `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
 - `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
 - `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, exact account identity/mode, stale-data gating and the absence of an order endpoint.
