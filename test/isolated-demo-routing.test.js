@@ -4,61 +4,57 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-test("all website DEMO paper-ledger routes use the isolated DEMO data plane", async () => {
-  const routes = [
-    ["handlers/bots/demo/control.js", ["demo_paper_sessions", "demo_paper_trades", "demo_paper_worker_heartbeats", "demo_paper_emergency_controls", "get_demo_paper_account_balance"]],
-    ["handlers/bots/demo/pending-batches.js", ["demo_manual_entry_batches", "demo_paper_sessions", "demo_paper_emergency_controls", "create_demo_manual_entry_batch", "cancel_demo_manual_entry_batch"]],
-    ["handlers/bots/demo/close.js", ["demo_paper_trades", "close_demo_paper_trade"]],
-    ["handlers/bots/demo/mark.js", ["demo_paper_trades", "demo_paper_sessions", "portfolio_trade_permissions", "mark_demo_paper_trade"]],
-    ["handlers/bots/demo/positions.js", ["demo_paper_trades"]],
-    ["handlers/bots/demo/history.js", ["demo_paper_sessions", "demo_paper_trades", "get_demo_paper_account_balance"]],
-    ["handlers/bots/demo/portfolio-permissions.js", ["demo_paper_sessions", "portfolio_trade_permissions", "portfolio_profit_protection_state"]],
-    ["handlers/bots/demo/scalping-feed.js", ["demo_paper_sessions", "demo_scalping_preferences", "scalping_market_ticks", "scalping_signal_events"]],
-    ["handlers/bots/emergency/control.js", ["demo_paper_emergency_controls"]]
+test("website paper DEMO APIs are explicitly retired and cannot fall through to legacy handlers", async () => {
+  const router = await read("api/router.js");
+  const retired = [
+    "/api/bots/demo/close",
+    "/api/bots/demo/history",
+    "/api/bots/demo/positions",
+    "/api/bots/demo/pending-batches",
+    "/api/bots/demo/scalping-feed",
+    "/api/bots/demo/scalping-preferences",
+    "/api/bots/demo/control",
+    "/api/bots/demo/mark",
+    "/api/bots/demo/portfolio-permissions",
+    "/api/bots/demo/trade",
+    "/api/cron/demo-auto-worker",
+    "/api/demo/sessions",
+    "/api/demo/identity-sync"
   ];
-
-  for (const [path, names] of routes) {
-    const source = await read(path);
-    assert.match(source, /createIsolatedDemoClient/, path + " must create the isolated data client");
-    for (const name of names) {
-      assert.match(source, new RegExp("demoDb\\.(?:from|rpc)\\([\"']" + name + "[\"']"), path + " must route " + name + " to isolated DEMO");
-      assert.doesNotMatch(source, new RegExp("(?<!demo)db\\.(?:from|rpc)\\([\"']" + name + "[\"']"), path + " must not use production for " + name);
-    }
+  for (const path of retired) {
+    assert.ok(router.includes('"' + path + '": retiredDemoPaper'), path + " must return the explicit retirement response");
   }
+  assert.match(router, /WEBSITE_DEMO_PAPER_RETIRED/);
+  assert.match(router, /BROKER_CONNECTED_DEMO_ONLY/);
+  assert.ok(router.includes('"/api/mt5/pairing": h36'));
 });
 
-test("Deriv connection lifecycle mirrors only sanitized metadata into isolated DEMO", async () => {
-  for (const path of ["handlers/deriv/callback.js", "handlers/deriv/select-account.js", "handlers/deriv/disconnect.js"]) {
-    const source = await read(path);
-    assert.match(source, /createIsolatedDemoClient/);
-    assert.match(source, /syncDemoWorkerIdentity/);
-  }
-  const callback = await read("handlers/deriv/callback.js");
-  assert.match(callback, /demoDb[\s\S]*?demo_scalping_preferences/);
-  const disconnect = await read("handlers/deriv/disconnect.js");
-  assert.match(disconnect, /await demoDb[\s\S]*?demo_scalping_preferences/);
+test("Deriv account connection endpoints remain registered independently of retired paper trading", async () => {
+  const router = await read("api/router.js");
+  for (const route of [
+    '"/api/deriv/callback": h20',
+    '"/api/deriv/select-account": h23',
+    '"/api/deriv/status": h25'
+  ]) assert.ok(router.includes(route), "missing active broker connection route " + route);
 });
 
-test("account-mode changes require isolated sync and REAL selection blocks paper entries", async () => {
-  const onboarding = await read("onboarding.html");
-  assert.match(onboarding, /fetch\("\/api\/demo\/identity-sync"/);
-  assert.doesNotMatch(onboarding, /client\.from\("trader_profiles"\)\.update\(values\)/);
-
-  const route = await read("handlers/demo/identity-sync.js");
-  assert.match(route, /createIsolatedDemoClient/);
-  assert.match(route, /entries_blocked: true/);
-  assert.match(route, /realTradingEnabled: false/);
-
-  const bridge = await read("lib/isolated-demo-client.js");
-  assert.match(bridge, /profile\.account_mode !== "DEMO"/);
-  assert.match(bridge, /paper_execution_enabled: false/);
-  assert.match(bridge, /entries_blocked: true/);
+test("broker-connected DEMO page exposes only disabled automated controls and keeps REAL locked", async () => {
+  const page = await read("demo.html");
+  assert.match(page, /id="startBot" disabled/);
+  assert.match(page, /id="stopBot"[^>]*disabled/);
+  assert.match(page, /Start Bot/);
+  assert.match(page, /Stop Bot/);
+  assert.match(page, /Maximum 15 concurrent positions/);
+  assert.match(page, /Real-money order execution remains locked/);
+  assert.doesNotMatch(page, /Virtual balance|paper positions|simulated positions/i);
+  const sandbox = await read("demo-sandbox.html");
+  assert.match(sandbox, /window\.location\.replace\("\/demo\.html"\)/);
 });
 
-test("retired website-paper preference route no longer touches the isolated paper ledger", async () => {
- const source = await read("handlers/bots/demo/scalping-preferences.js");
- assert.match(source,/status\(410\)/);
- assert.match(source,/WEBSITE_DEMO_PAPER_RETIRED/);
- assert.doesNotMatch(source,/createIsolatedDemoClient/);
- assert.equal(source.includes("demoDb.from("),false);
+test("retired website-paper preference handler returns 410 without database access", async () => {
+  const source = await read("handlers/bots/demo/scalping-preferences.js");
+  assert.match(source, /status\(410\)/);
+  assert.match(source, /WEBSITE_DEMO_PAPER_RETIRED/);
+  assert.doesNotMatch(source, /createIsolatedDemoClient/);
+  assert.equal(source.includes("demoDb.from("), false);
 });
