@@ -11,7 +11,7 @@ const validAccountRef = value => typeof value === "string" &&
 const validBrokerLogin = value => typeof value === "string" && /^[0-9]{1,32}$/.test(value);
 const safeBrokerLabel = value => typeof value === "string" &&
   value.trim().length > 0 && value.length <= 128 &&
-  !/[\\x00-\\x1f\\x7f]/.test(value);
+  !/[\x00-\x1f\x7f]/.test(value);
 const HEARTBEAT_MAX_AGE_MS = 5000;
 
 export function createMt5StatusHandler({
@@ -56,8 +56,7 @@ export function createMt5StatusHandler({
       }
       const accounts = rows.filter(row => row && validMt5AccountRef(row.account_ref) &&
         typeof row.broker_login === "string" && /^\d{3,24}$/.test(row.broker_login) &&
-        typeof row.broker_server === "string" && row.broker_server.trim().length >= 2 &&
-        row.broker_server.length <= 160 && !/[\r\n\0]/.test(row.broker_server)
+        safeBrokerLabel(row.broker_server) && row.broker_server.trim().length >= 2
       ).map(row => {
         const heartbeatMs = Date.parse(row.last_heartbeat_at || "");
         const heartbeatAgeMs = observedNow - heartbeatMs;
