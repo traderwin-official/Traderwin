@@ -323,3 +323,30 @@ test("MT5 command store refuses unknown acknowledgement outcomes before RPC", as
   }), /Invalid MT5 terminal acknowledgement/);
   assert.equal(calls, 0);
 });
+
+
+test("MT5 command claim rejects duplicate IDs, duplicate idempotency keys and invalid delivery attempts", async () => {
+  const validRow = {
+    id: commandId, account_ref: accountRef, account_mode: "DEMO",
+    command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+    payload: {}, state: "DELIVERED",
+    expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+  };
+  const invalidBatches = [
+    [{ ...validRow }, { ...validRow, id: "22222222-2222-4222-8222-222222222222" }],
+    [{ ...validRow }, { ...validRow, idempotency_key: "idempotency-key-0002" }],
+    [{ ...validRow, delivery_attempts: 0 }],
+    [{ ...validRow, delivery_attempts: 1.5 }],
+    [{ ...validRow, idempotency_key: "x".repeat(129) }]
+  ];
+  for (const rows of invalidBatches) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      now: () => nowMs, fetchImpl: async () => response(rows)
+    });
+    await assert.rejects(
+      () => store.claimCommands(accountRef),
+      /invalid, expired, duplicated or cross-account/
+    );
+  }
+});
