@@ -17,6 +17,15 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.doesNotMatch(demo,/id="demoVirtualBalance"|id="recordPaperTrade"|id="paperTradeId"|demo_paper_sessions|open_demo_paper_trade/i);
 });
 
+test("retired browser-only practice sandbox redirects to broker-connected DEMO",async()=>{
+ const index=await readFile(new URL("../index.html",import.meta.url),"utf8");
+ const sandbox=await readFile(new URL("../demo-sandbox.html",import.meta.url),"utf8");
+ assert.doesNotMatch(index,/href="\/demo-sandbox\.html"/);
+ assert.match(sandbox,/window\.location\.replace\("\/demo\.html"\)/);
+ assert.match(sandbox,/http-equiv="refresh" content="0;url=\/demo\.html"/);
+ assert.doesNotMatch(sandbox,/virtual balance|Open virtual position|reset practice account/i);
+});
+
 test("REAL order execution remains explicitly locked on broker DEMO page",async()=>{
  const demo=await readFile(new URL("../demo.html",import.meta.url),"utf8");
  assert.match(demo,/REAL/);
