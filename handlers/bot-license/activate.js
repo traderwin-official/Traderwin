@@ -13,9 +13,9 @@ export default async function handler(req,res) {
     const body=typeof req.body==="string"?JSON.parse(req.body):(req.body||{});
     const key=String(body.licenseKey||"").trim().toUpperCase();
     const mt5Login=String(body.mt5Login||"").trim();
-    const mt5Server=String(body.mt5Server||"").trim().slice(0,100);
+    const mt5Server=String(body.mt5Server||"");
     const action=String(body.action||"ACTIVATE").toUpperCase();
-    if(!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(key)||!validLogin(mt5Login)||mt5Server.length<2||!["ACTIVATE","VERIFY"].includes(action)){
+    if(!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(key)||!validLogin(mt5Login)||!validServer(mt5Server)||!["ACTIVATE","VERIFY"].includes(action)){
       return res.status(400).json({valid:false,error:"Provide a valid Traderwin license key, MT5 account number, broker server and action."});
     }
     const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -25,6 +25,9 @@ export default async function handler(req,res) {
     if(license.expires_at&&new Date(license.expires_at).getTime()<=Date.now()){
       await db.from("bot_licenses").update({status:"EXPIRED"}).eq("id",license.id);
       return res.status(403).json({valid:false,error:"This license has expired."});
+    }
+    if(action==="VERIFY"&&!license.bound_mt5_login){
+      return res.status(403).json({valid:false,error:"This license has not been activated on an MT5 account yet."});
     }
     if(license.bound_mt5_login&&(license.bound_mt5_login!==mt5Login||license.bound_mt5_server!==mt5Server)){
       return res.status(403).json({valid:false,error:"This license is already bound to a different MT5 account. Request a license transfer from Traderwin."});
