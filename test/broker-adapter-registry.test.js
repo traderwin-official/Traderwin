@@ -34,6 +34,7 @@ test("fails closed when broker permission or evidence is missing",()=>{
 });
 test("blocks expired, denied and review-required approvals",()=>{
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,expiresAt:"2026-12-03T11:59:59.000Z"}}).reason,"BROKER_APPROVAL_EXPIRED");
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,reviewedAt:"2026-12-03T12:00:01.000Z"}}).reason,"BROKER_APPROVAL_EXPIRED");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,status:"DENIED"}}).reason,"BROKER_DENIED");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,status:"REVIEW_REQUIRED"}}).reason,"BROKER_REVIEW_REQUIRED");
 });
