@@ -429,6 +429,11 @@ export function startMultiTenantMt5Bridge({
       else res.destroy();
     });
   });
+  // Bound slow request bodies and header delivery so authenticated terminals
+  // cannot hold bridge connections open indefinitely.
+  server.requestTimeout = 15_000;
+  server.headersTimeout = 10_000;
+  server.keepAliveTimeout = 5_000;
   server.listen(port, "0.0.0.0", () => {
     console.log("Young Tiger MT5 multi-tenant telemetry bridge listening on", port);
   });
