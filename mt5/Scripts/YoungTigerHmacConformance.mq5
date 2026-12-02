@@ -26,7 +26,16 @@ void OnStart()
    ArrayResize(key, key_bytes - 1);
    ArrayResize(message, message_bytes - 1);
 
-   if(!YoungTigerHmacSha256(key, message, mac))
+   string message_base64 = "eyJhY2NvdW50TW9kZSI6IkRFTU8iLCJhY2NvdW50UmVmIjoibXQ1LWRlbW8tMSIsImFjdGlvbiI6IlBSRVBBUkUiLCJzZXF1ZW5jZSI6N30=";
+   uchar decoded_message[];
+   if(!YoungTigerBase64ToBytes(message_base64, decoded_message) ||
+      !YoungTigerConstantTimeEqual(message, decoded_message))
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: signed payload Base64 decode mismatch.");
+      return;
+   }
+
+   if(!YoungTigerHmacSha256(key, decoded_message, mac))
    {
       Print("YOUNG TIGER HMAC TEST FAILED: SHA-256 calculation failed. Error=", GetLastError());
       return;
@@ -41,13 +50,13 @@ void OnStart()
 
    uchar expected_mac[];
    if(!YoungTigerLowerHexToBytes(expected, expected_mac) ||
-      !YoungTigerVerifyHmacSha256(key, message, expected_mac))
+      !YoungTigerVerifyHmacSha256(key, decoded_message, expected_mac))
    {
       Print("YOUNG TIGER HMAC TEST FAILED: signature verifier rejected the valid vector.");
       return;
    }
    expected_mac[0] = (uchar)(expected_mac[0] ^ 0x01);
-   if(YoungTigerVerifyHmacSha256(key, message, expected_mac))
+   if(YoungTigerVerifyHmacSha256(key, decoded_message, expected_mac))
    {
       Print("YOUNG TIGER HMAC TEST FAILED: signature verifier accepted a tampered MAC.");
       return;
