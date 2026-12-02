@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 const noStore=res=>{res.setHeader("Cache-Control","no-store");res.setHeader("Pragma","no-cache");};
 const hashKey=key=>crypto.createHash("sha256").update(key).digest("hex");
 const validLogin=v=>/^\d{4,20}$/.test(String(v||""));
+const validServer=v=>typeof v==="string"&&v.length>=2&&v.length<=100&&v.trim()===v&&/^[\\x20-\\x7E]+$/.test(v);
 export default async function handler(req,res) {
   noStore(res);
   if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed."});}
