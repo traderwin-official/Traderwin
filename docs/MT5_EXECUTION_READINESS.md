@@ -251,7 +251,7 @@ The authenticated `POST /api/mt5/pairing` route creates or revokes a server-owne
 - The member signs in with the existing Supabase Auth session. The handler uses the authenticated user ID and a server-side service-role client; browser-supplied user IDs are never trusted.
 - Pairing accepts the exact numeric MT5 login, broker server and optional broker company. DEMO and REAL identities can be registered separately; this is account identity only, not REAL trading authorization.
 - A 256-bit random terminal bearer token is generated once. Only its SHA-256 hash is stored in `mt5_terminal_bindings`; the raw token is returned once with `Cache-Control: no-store`.
-- The API refuses to create a binding until `MT5_BRIDGE_PUBLIC_URL` is configured as a clean HTTPS origin. It never asks for, stores or forwards an MT5 master/investor password.
+- The API refuses to create a binding until both `MT5_MULTI_TENANT_BRIDGE_ENABLED=true` and `MT5_BRIDGE_PUBLIC_URL` is configured as a clean HTTPS origin. The flag must not be enabled until the dynamic bridge token-hash authentication is deployed and tested. It never asks for, stores or forwards an MT5 master/investor password.
 - Existing active bindings cannot be silently replaced. A member must revoke the old binding first; revocation clears the token hash and marks the binding REVOKED.
 - The new token-hash columns are additive and the table remains inaccessible to browser roles.
 
