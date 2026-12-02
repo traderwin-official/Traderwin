@@ -85,7 +85,7 @@ test("MT5 pairing returns the terminal token once and persists only its hash", a
     body: { accountMode: "DEMO", brokerLogin: "12345678", brokerServer: "Broker-Demo" }
   }, res);
   assert.equal(res.statusCode, 201);
-  assert.equal(res.body.accountRef, ACCOUNT_REF);
+  assert.match(res.body.accountRef, /^[0-9a-f-]{36}$/i);
   assert.equal(res.body.accountMode, "DEMO");
   assert.equal(res.body.bridgeUrl, "https://mt5-bridge.example.test");
   assert.equal(res.body.passwordRequired, false);
@@ -93,6 +93,7 @@ test("MT5 pairing returns the terminal token once and persists only its hash", a
   assert.equal(res.body.orderSubmissionEnabled, false);
   const insert = fake.calls.find(call => call.type === "insert");
   assert.ok(insert);
+  assert.equal(insert.values.account_ref, res.body.accountRef);
   assert.equal(insert.values.user_id, USER_ID);
   assert.equal(insert.values.account_mode, "DEMO");
   assert.equal(insert.values.broker_login, "12345678");
