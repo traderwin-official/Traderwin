@@ -154,6 +154,31 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
   assert.ok(dbRequests.some(item => item.path === "/rest/v1/mt5_terminal_bindings" && item.method === "PATCH"));
   assert.ok(dbRequests.some(item => item.path === "/rest/v1/rpc/mt5_claim_execution_commands"));
   assert.ok(dbRequests.some(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command"));
+
+  // A previously fresh terminal heartbeat must not authorize acknowledgements
+  // once the broker or terminal has reported a disconnect.
+  const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...heartbeat,
+      terminalConnected: false,
+      brokerConnected: false,
+      timestamp: new Date(Date.now() + 1).toISOString()
+    })
+  });
+  assert.equal(disconnectedHeartbeat.status, 202);
+  const ackWhileDisconnected = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "terminal-event-disconnect-0002",
+      outcome: "RECEIVED",
+      evidence: { terminalBuild: "1.03" }
+    })
+  });
+  assert.equal(ackWhileDisconnected.status, 503);
+  assert.equal(dbRequests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 1);
 });
 
 test("MT5 command queue is refused for REAL bridge instances at startup", async () => {
