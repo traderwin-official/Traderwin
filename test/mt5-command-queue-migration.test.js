@@ -10,7 +10,7 @@ test("MT5 command queue stores only DEMO execution commands and binds them to an
   assert.match(sql, /account_ref text primary key/i);
   assert.match(sql, /user_id uuid not null references auth\.users\(id\)/i);
   assert.match(sql, /create table if not exists public\.mt5_execution_commands/i);
-  assert.match(sql, /account_ref text not null references public\.mt5_terminal_bindings\(account_ref\)/i);
+  assert.match(sql, /foreign key \\(account_ref, user_id, account_mode\\)\\s+references public\\.mt5_terminal_bindings\\(account_ref, user_id, account_mode\\)/i);
   assert.match(sql, /account_mode text not null default 'DEMO' check \(account_mode = 'DEMO'\)/i);
   assert.match(sql, /unique \(account_ref, idempotency_key\)/i);
   assert.match(sql, /unique index if not exists mt5_execution_commands_client_order_uidx/i);
