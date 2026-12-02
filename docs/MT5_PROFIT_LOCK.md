@@ -6,7 +6,7 @@ Every bot-owned open position retains its original take-profit (TP). The positio
 
 Direction comes from the open MT5 position type, not an AI guess. For BUY, use Bid and keep the moving SL strictly above entry and strictly below TP. For SELL, use Ask and keep the moving SL strictly below entry and strictly above TP. At positive favourable price movement, target a lock of 70% of that movement: BUY SL = entry + 0.70 × (Bid − entry); SELL SL = entry − 0.70 × (entry − Ask).
 
-Re-evaluate each bot-owned position on fresh quotes. As profit increases, ratchet SL in the profitable direction. Never loosen an existing SL on retracement. Respect tick size, stop/freeze levels and broker acceptance. If the broker cannot accept a tighter SL, retain the existing SL and retry later. The TP remains unchanged, so either TP or SL can independently close the trade.
+Re-evaluate each bot-owned position on fresh quotes. As profit increases, ratchet SL in the profitable direction. Never loosen an existing SL on retracement. Respect tick size and both broker stop-level and freeze-level distance constraints before requesting a modification. If the broker cannot accept a tighter SL, retain the existing SL and retry later. The TP remains unchanged, so either TP or SL can independently close the trade.
 
 ## Engine isolation
 
@@ -18,4 +18,4 @@ The confirmed SL must be visible on the MT5 chart and Trade/Positions panel. The
 
 ## Implementation status
 
-The calculation helper and deterministic tests define the policy and strict TP boundary. The EA source is still telemetry-only and has not yet been wired to call CTrade::PositionModify, compiled in MetaEditor or tested against a broker DEMO account. Therefore this feature is not active yet. Keep Start Bot disabled and REAL locked until full terminal execution and regression validation pass.
+The calculation helper and deterministic tests define the policy, strict TP boundary, and conservative stop/freeze-distance checks. The EA source is still telemetry-only and has not yet been wired to call CTrade::PositionModify, compiled in MetaEditor or tested against a broker DEMO account. Therefore this feature is not active yet. Keep Start Bot disabled and REAL locked until full terminal execution and regression validation pass.
