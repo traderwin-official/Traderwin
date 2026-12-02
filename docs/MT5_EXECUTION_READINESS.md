@@ -284,3 +284,7 @@ The current multi-tenant bridge has a DEMO-only durable command queue for `START
 ## Loss-side tick-value requirement
 
 The terminal must report both `SYMBOL_TRADE_TICK_VALUE` and `SYMBOL_TRADE_TICK_VALUE_LOSS`. The execution preflight uses only the latter to estimate adverse loss per tick. If the broker/terminal does not provide a positive loss-side tick value, order-intent validation fails closed and no order intent is prepared. The account's read-only telemetry can still be accepted so a missing risk value does not hide account/position monitoring. The generic tick value remains telemetry/specification context; it is not a fallback for risk sizing.
+
+## Terminal trade-permission gate
+
+A fresh broker quote is marked tradeable only when the symbol itself allows trading and the terminal reports all of `terminalConnected`, `brokerConnected`, `terminalTradeAllowed`, `mqlTradeAllowed`, `accountTradeAllowed` and `expertTradeAllowed` as true. A healthy network/quote alone is not authorization to open an order. Disabling MT5 AutoTrading, account trading permission or Expert Advisor trading permission makes the quote non-tradeable and blocks order-intent preparation.
