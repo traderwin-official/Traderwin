@@ -7,7 +7,7 @@
 - The only supported command action in this module is `PREPARE`. It is a signed, non-executable intent—not a broker order.
 - The database migration persists the PREPARE envelope and a matching `PREPARED` audit event in one transaction. Both command rows and audit events reject UPDATE/DELETE; future lifecycle transitions require a separately reviewed append-only event API.
 - Envelopes bind protocol version, command ID, idempotency key, account mode, account reference, exact numeric login, exact broker server, account-scoped sequence, creation/expiry timestamps and payload.
-- Canonical JSON SHA-256 hashing and per-account HMAC-SHA256 signatures protect the exact payload. Secrets must be at least 32 bytes; verification uses constant-time signature comparison.
+- Canonical JSON SHA-256 hashing and per-account HMAC-SHA256 signatures protect the exact payload. The envelope also carries `signedPayloadBase64`, a transport copy of the exact canonical signed bytes; the server verifies that its decoded bytes equal the canonical object before accepting the signature. The terminal can Base64-decode those bytes and verify HMAC without reimplementing Node's JSON key sorting/number serialization. Secrets must be at least 32 bytes; verification uses constant-time signature comparison.
 - The database stores each prepared command as immutable evidence and records an append-only `PREPARED` audit event. Browser roles cannot read or mutate the ledger.
 - Expiry is capped at 120 seconds. Expired, future-dated, malformed, tampered, cross-account and cross-mode envelopes fail closed.
 - A duplicate command/idempotency key is acceptable only when the account binding and payload digest are identical.
@@ -23,7 +23,7 @@
 - Acknowledgement requires an explicit terminal-local PREPARE-storage attestation and re-verifies the exact signed envelope. The resulting database event means local storage only, not broker acceptance, submission, fill or execution.
 - DEMO and REAL share the same PREPARE transport. REAL remains hard-locked and no executable action is represented by this adapter.
 
-The adapter is not yet wired to an authenticated HTTP polling route or the MT5 EA. The EA still needs a verified MQL5 HMAC implementation and durable local command store before any acknowledgement can be trusted. The existing bridge remains telemetry-only.
+The adapter is not yet wired to an authenticated HTTP polling route or the MT5 EA. The MQL5 helper now supports canonical Base64 decoding and HMAC verification, but it still needs integration into a parser that verifies the decoded signed bytes before extracting command fields, plus durable local command storage. The helper has not been compiled in MetaEditor. The existing bridge remains telemetry-only.
 
 ## Deliberate current limitation
 

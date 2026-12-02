@@ -14,10 +14,10 @@ test("continuous worker executes only opted-in DEMO paper trades and never sends
  assert.match(dockerfile,/COPY lib\/scalping-session-eligibility\.js \.\/lib\/scalping-session-eligibility\.js/);
  assert.match(dockerfile,/COPY lib\/scalping-trade-concurrency\.js \.\/lib\/scalping-trade-concurrency\.js/);
  assert.match(s,/hasOpenTrade:openSessionSet\.has\(session\.id\)/);
- assert.match(permissions,/preference\?\.paper_execution_enabled === true/);
- assert.match(permissions,/preference\?\.account_mode === "DEMO"/);
- assert.match(permissions,/preference\?\.execution === "WEBSITE_PAPER_ONLY"/);
- assert.match(permissions,/profile\?\.account_mode === "DEMO"/);
+ assert.match(permissions,/const entryEnabled = false/);
+ assert.match(permissions,/const manageOpen = hasOpenTrade === true/);
+ assert.match(permissions,/include: manageOpen/);
+ assert.match(permissions,/New entries are always disabled/);
  assert.match(s,/trading_instrument_approvals/);
  assert.match(s,/\["M1",60,180\]/);
  assert.match(s,/scalping_signal_events/);

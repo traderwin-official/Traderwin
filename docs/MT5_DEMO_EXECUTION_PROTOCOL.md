@@ -1,11 +1,11 @@
 # Shared MT5 DEMO + REAL execution protocol — design and acceptance gates
 
-**Status: shared design only. No order-capable endpoint or EA execution code is enabled.** DEMO and REAL use the same protocol, command envelope, queue, EA, lifecycle, reconciliation and monitoring implementation. DEMO is the first acceptance environment; REAL is a separately locked release profile, not a second build. The existing bridge remains telemetry-only and its kill switch remains active.
+**Status: shared design only. No order-capable endpoint or EA execution code is enabled.** DEMO and REAL are intended to use one shared protocol, command envelope, queue, EA, lifecycle, reconciliation and monitoring implementation. At present, only the account-mode policy, signed PREPARE envelope, immutable PREPARE database ledger, read-only telemetry bridge and isolated HMAC helper exist. There is no terminal poll/ack transport or broker order lifecycle. DEMO is the first acceptance environment; REAL is a separately locked release profile, not a second build. The existing bridge remains telemetry-only and its kill switch remains active.
 
 ## Goals and non-goals
 
 - MT5 is the primary broker integration. The terminal is the authority for account identity, symbol rules, executable prices, margin, fills, positions and trade-server results.
-- The shared MT5 terminal protocol supports both `DEMO` and `REAL` account modes. The first broker execution target is one explicitly configured MT5 DEMO account. The website DEMO remains paper-only and is a separate product mode.
+- The shared MT5 terminal protocol supports both `DEMO` and `REAL` account modes. The first broker execution target is one explicitly configured MT5 DEMO account. The legacy website paper DEMO is being retired in draft PR #71; the intended user-facing DEMO is broker-connected, but that replacement is not live until the PR is merged and deployed.
 - The same EA binary and server protocol must support both modes through explicit account-mode policy and strict account binding. Do not fork the codebase or require a second REAL implementation after DEMO acceptance.
 - REAL preparation, identity validation, telemetry, command serialization and lifecycle tests are included in the shared build now. REAL submission, modification and close remain hard-disabled until a separate release review and explicit per-account authorization.
 - Support up to 15 independently managed DEMO scalping positions, subject to account, broker, strategy and risk limits. Fifteen is a ceiling, never a target or entitlement.
@@ -31,6 +31,18 @@ Every command is created server-side and contains:
 - A canonical payload digest and authenticated signature. The terminal verifies the signature using a per-account secret for that exact account mode; secrets are never committed or returned to browser code.
 
 The command is immutable after signing. Any change to price, volume, SL/TP, account, expiry or risk limits creates a new command ID and signature. Reject unknown protocol versions, malformed fields, duplicate IDs with different payload digests, invalid signatures, expired commands, sequence replay and commands for another account.
+
+**MQL5 signature-verification constraint:** the terminal's built-in `CryptEncode(CRYPT_HASH_SHA256, ...)` calculates an unkeyed SHA-256 hash; it is not an HMAC operation. The current Node envelope uses HMAC-SHA256. Do not pass a key to `CryptEncode` and assume that it verifies HMAC. A standalone HMAC-SHA256 primitive has now been added at `mt5/Include/YoungTigerHmac.mqh`, with a non-production conformance script at `mt5/Scripts/YoungTigerHmacConformance.mq5`. The include also provides strict hex decoding, a constant-time byte comparison helper and `YoungTigerVerifyHmacSha256`; the conformance script checks valid signatures and rejects a tampered MAC. It is not yet integrated into the EA, compiled in MetaEditor or accepted on a broker terminal. The envelope now includes `signedPayloadBase64`, a Base64 transport copy of the exact canonical signed bytes. The server verifies that the decoded bytes exactly match the canonical object. The EA can decode these bytes, verify HMAC over the exact bytes, and only then parse the signed JSON; it does not need to reproduce Node's key sorting or number serialization. The EA still needs an integrated parser that performs this order of operations. Cross-language test vectors must match Node's `createHmac` byte-for-byte. Until that is complete, the terminal must not acknowledge a command as verified or store it as trusted.
+
+A fixed, non-production conformance vector for the future MQL5 verifier is:
+- Key (UTF-8): `YoungTiger-MT5-HMAC-Test-Secret-2026`
+- Message (exact UTF-8 bytes, no trailing newline): `{"accountMode":"DEMO","accountRef":"mt5-demo-1","action":"PREPARE","sequence":7}`
+- Expected HMAC-SHA256 (lowercase hex): `a0f2be2e79cbcafd4d4d0e271255831d57136d9a61b8a6bc495d6880caf5b9f9`
+
+The MQL5 conformance script also runs RFC 4231 test case 6 to exercise keys longer than SHA-256's 64-byte block:
+- Key: 131 bytes, each `0xaa`
+- Message: `Test Using Larger Than Block-Size Key - Hash Key First`
+- Expected HMAC-SHA256: `60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54`
 
 ## Queue and delivery semantics
 
@@ -126,7 +138,7 @@ The shared protocol does not mean shared trading state: never reuse a DEMO comma
 
 The shared implementation must be mode-parametric from the first commit:
 
-- Both modes use the same versioned command schema, signing/canonicalization rules, durable queue, idempotency keys, terminal polling, event ledger, reconciliation logic, EA parser and per-position manager.
+- Target architecture for both modes: one versioned command schema, signing/canonicalization rules, durable queue, idempotency keys, terminal polling, event ledger, reconciliation logic, EA parser and per-position manager. These components are not all implemented yet; the current implementation status is listed below.
 - Account mode is an immutable part of every command, signature, idempotency scope, database key and audit event. Account references, logins, broker servers, secrets and risk ledgers are never shared across modes.
 - Tests must run the same protocol conformance suite against DEMO and REAL fixtures. REAL fixture tests validate identity, schema, serialization, rejection and isolation only; they must not submit a broker request.
 - DEMO acceptance therefore validates the common transport and execution implementation. REAL activation later adds only the separate security approval, credentials, account-specific limits and explicit release authorization. If a broker-specific REAL constraint differs, represent it as configuration and validation—not a forked EA.
@@ -138,4 +150,4 @@ The isolated Supabase migration 202611290002 creates one shared DEMO/REAL comman
 
 The prepare RPC verifies the SHA-256 digest against PostgreSQL's canonical JSONB representation and checks that the payload's command ID, mode, account reference, login, server, sequence and idempotency key exactly match the ledger columns. It rejects expired envelopes, malformed digests, sequence reuse/out-of-order commands and an idempotency key reused with a different digest. A repeated identical request returns the original row. DEMO and REAL use separate account sequence spaces and separate idempotency scopes. The signature is stored as an opaque field only; cryptographic signature generation and verification are still required in the trusted service and EA before any future command delivery.
 
-This is the durable PREPARED ledger only. No terminal claim/poll RPC, HTTP command route, EA order submission, modify/close path or signature-verification endpoint has been added. The database enforces execution_authorized=false. Both account modes can be prepared for protocol testing, but neither can trade. REAL remains locked.
+This is the durable PREPARED ledger only. No terminal claim/poll RPC, delivery lease, HTTP command route, EA order submission, modify/close path or signature-verification endpoint has been added. The database enforces execution_authorized=false. Both account modes can be prepared for protocol testing, but neither can trade. REAL remains locked.

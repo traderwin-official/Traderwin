@@ -83,16 +83,18 @@ Require idempotency, account and mode revalidation, expected symbol/side/volume/
 7. Only after the above pass may separately approved DEMO order submission be enabled. REAL execution requires its own subscription, broker verification, risk acknowledgement and explicit per-account live authorization; DEMO approval never grants REAL permission.
 
 
-## Terminal telemetry implementation (DEMO only)
+## Terminal telemetry implementation (shared DEMO + REAL, read-only)
 
 The repository now includes:
 
 - `mt5/Experts/YoungTigerBridge.mq5`: a MetaTrader 5 Expert Advisor that reports terminal/account heartbeat, account metrics, open positions and configured symbol specifications/quotes.
+- `mt5/Include/YoungTigerHmac.mqh` and `mt5/Scripts/YoungTigerHmacConformance.mq5`: an isolated HMAC-SHA256 primitive, strict hex/Base64 decoders, constant-time comparison, signature-verification helper and Node/RFC 4231 conformance vectors including tamper rejection. This helper is not integrated into the EA and has not yet been compiled or run in MetaEditor.
 - `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
 - `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
-- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
+- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, exact account identity/mode, stale-data gating and the absence of an order endpoint.
+- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that do not explicitly declare the EA as telemetry-only with the kill switch active.
 
-The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It refuses to initialize on a non-DEMO account. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
+The terminal EA is intentionally telemetry-only. It detects the broker-reported account mode and supports DEMO or REAL telemetry, but has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
 
 ### Required bridge environment
 
@@ -100,14 +102,24 @@ Set these secrets only on the bridge host; do not commit them:
 
 - `MT5_BRIDGE_API_TOKEN`: unique random bearer token with at least 24 characters.
 - `MT5_EXPECTED_ACCOUNT_REF`: internal account reference.
-- `MT5_EXPECTED_LOGIN`: exact numeric MT5 DEMO login. The bridge checks this against the EA heartbeat and every snapshot.
+- `MT5_EXPECTED_LOGIN`: exact numeric MT5 login. The bridge checks this against the EA heartbeat and every snapshot.
 - `MT5_EXPECTED_SERVER`: exact MT5 broker server name shown in the terminal; mismatches are rejected.
 - `MT5_BOT_MAGIC_NUMBER`: magic number reserved for Young Tiger bot trades (default `62026001`).
 - `PORT`: service port (default `8080`).
 
-The service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. This is not a durable order ledger and must not be used as the sole record of positions.
+The telemetry service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. Separately, the Supabase command ledger stores signed, non-executable PREPARE envelopes only. It has no claim/poll RPC or delivery-lease adapter and is not connected to a terminal poller or order execution ledger. Broker positions must always be reconciled from the terminal.
 
-### Installing the EA on an MT5 DEMO terminal
+### HMAC helper conformance check (not execution enablement)
+
+Before the HMAC helper is wired into any terminal command parser:
+1. Copy `mt5/Include/YoungTigerHmac.mqh` into the terminal's `MQL5/Include` folder.
+2. Copy `mt5/Scripts/YoungTigerHmacConformance.mq5` into `MQL5/Scripts`.
+3. Open the script in MetaEditor, compile it, and run it on a demo terminal.
+4. Confirm the Experts/Journal log reports that both the Node.js and RFC 4231 HMAC vectors passed.
+
+This validates only the isolated HMAC primitive and its test vectors. It does not validate canonical JSON parsing, terminal command polling, EA integration, broker execution or REAL authorization. Do not enable command acknowledgement or trading based on this helper test alone.
+
+### Installing the EA on an MT5 terminal (DEMO acceptance first; REAL read-only only)
 
 1. Open MetaTrader 5 and sign in to the intended DEMO account.
 2. In MetaEditor, open `mt5/Experts/YoungTigerBridge.mq5`, compile it, and attach the resulting EA to one chart.
@@ -121,7 +133,7 @@ Do not paste the bearer token into chat, GitHub, screenshots or a public reposit
 
 ### Current limitations
 
-- The bridge is single-account and in-memory. It is suitable for isolated DEMO telemetry validation, not multi-user production.
+- Each bridge instance is single-account and keeps telemetry in memory. It is suitable for isolated account telemetry validation, not multi-user production.
 - The current adapter requires verified USD P&L. Accounts denominated in another currency are deliberately rejected until a timestamped, independently verified account-currency-to-USD conversion path is implemented.
 - The EA's source classification uses a configured magic number; manual trade management remains disabled.
 - The EA uses MT5's WebRequest allowlist and requires an HTTPS endpoint reachable from the terminal.
@@ -130,10 +142,12 @@ Do not paste the bearer token into chat, GitHub, screenshots or a public reposit
 
 ### Next release gates
 
-1. Deploy this telemetry-only bridge to an approved, secured host after cost/trial status is confirmed.
-2. Install the EA on the user's MT5 DEMO terminal and verify exact login, broker server, symbol names, bid/ask timestamps and account metrics.
-3. Test restart, terminal disconnect, stale quote, wrong login, wrong account reference, and non-USD account fail-closed behavior.
-4. Only after telemetry is verified, design and separately review a DEMO order-command protocol with idempotent order state and broker-side SL/TP. Do not add that protocol by simply exposing an order route on this telemetry service.
+1. Deploy the telemetry-only bridge to an approved, secured host after cost/trial status is confirmed.
+2. Pair one dedicated MT5 DEMO terminal using a short-lived, single-use pairing flow; verify exact broker-reported mode, login, server, company and symbol names.
+3. Implement a service-only, atomic claim/lease and acknowledgement ledger for signed PREPARE records, then connect it to a terminal poll/ack protocol. The terminal must verify signatures, expiry, account binding and sequence, and durably store PREPARE records without executing them.
+4. Implement broker-side order submission, initial SL/TP attachment, broker ticket/deal reconciliation, close/modify and reconnect recovery behind a DEMO-only gate.
+5. Test restart, terminal disconnect, stale quote, wrong login, wrong account reference, non-USD account fail-closed behavior, idempotency and duplicate delivery.
+6. Compile the EA in MetaEditor and complete broker DEMO end-to-end acceptance before enabling any order action. Do not add a success-shaped order route to the telemetry service.
 
 ## Non-goals
 
@@ -142,16 +156,16 @@ This contract does not create an MT5 terminal, establish broker permission, cert
 
 ## Order lifecycle guard (non-executing)
 
-The repository also contains `lib/mt5-order-lifecycle.js`, a pure DEMO-only state machine for the order protocol design. It accepts only a validated, explicitly non-executable MT5 market intent and records a stable client order ID plus idempotency key.
+The repository also contains `lib/mt5-order-lifecycle.js`, a pure shared DEMO/REAL state reducer for the order protocol design. REAL lifecycle events remain locked; DEMO transitions are modelled for validation only and are not connected to a broker transport. It accepts only a validated, explicitly non-executable MT5 market intent and records a stable client order ID plus idempotency key.
 
 - A command starts in `PREPARED`; the submission-start event may occur only once.
 - A transport timeout becomes `UNKNOWN`. It is never treated as rejection and must be reconciled by the same client order ID before any state change or retry decision.
 - Broker acceptance is not a fill. Partial fills are monotonic and bounded by requested volume; `FILLED` requires the complete requested volume and a broker average fill price.
 - Rejection requires a broker reason. Terminal states cannot be rewritten; duplicate acknowledgements are harmless.
-- Recovery policy is `SUBMIT_ONCE` only for a never-submitted `PREPARED` record, `RECONCILE_BY_CLIENT_ORDER_ID` for every nonterminal submitted state, and `NO_ACTION` for terminal states.
+- Recovery policy returns `DEMO_EXECUTION_DISABLED` for a PREPARED DEMO record, `REAL_LOCKED` for REAL, `RECONCILE_BY_CLIENT_ORDER_ID` for nonterminal modeled submissions, and `NO_ACTION` for terminal states.
 - Lifecycle evidence timestamps must be monotonic; a late or out-of-order event is rejected. Once a broker order ID is recorded, reconciliation cannot silently replace it. Broker deal-ID collections returned by transitions are immutable.
 
-This module is deliberately not connected to an order endpoint, durable ledger or terminal command poller. It does not send, retry, cancel, modify or close orders. The MT5 bridge remains telemetry-only and its kill switch remains active. A durable, account-scoped ledger and a separately reviewed terminal command protocol are still required before any DEMO order execution can be enabled.
+This reducer is not connected to an order endpoint or terminal command poller. It does not send, retry, cancel, modify or close broker orders. A durable account-scoped Supabase PREPARE ledger exists, but no at-least-once delivery-lease RPCs, claim/poll adapter or terminal acknowledgement path exists yet. Terminal polling, cryptographic terminal-side verification/acknowledgement and the broker order lifecycle remain required before DEMO execution can be enabled.
 
 
 ### Broker tick-value risk sizing (preflight only)
@@ -160,4 +174,61 @@ This module is deliberately not connected to an order endpoint, durable ledger o
 
 ### Shared DEMO + REAL engineering track
 
-DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable preparation only; broker submission, modification and close actions are blocked. The same lifecycle state machine now creates both DEMO and REAL preparation records; REAL records remain permanently blocked at PREPARED and cannot accept broker lifecycle events. This ensures DEMO acceptance exercises the shared implementation without creating a second REAL codebase. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
+DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable PREPARE only. The Supabase PREPARE ledger is mode/account scoped, but no delivery leases, terminal polling or broker submission, modification or close action is implemented. The same lifecycle state machine now creates both DEMO and REAL preparation records; REAL records remain permanently blocked at PREPARED and cannot accept broker lifecycle events. This ensures DEMO acceptance exercises the shared implementation without creating a second REAL codebase. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
+
+
+## DEMO and REAL account linking (shared read-only terminal protocol)
+
+The MT5 telemetry bridge and EA now share one account-mode-aware protocol. The EA detects the broker-reported MT5 account trade mode directly from the logged-in terminal and reports either DEMO or REAL; it does not accept a browser-supplied mode as proof. The bridge is configured with the expected mode and rejects any heartbeat or snapshot that reports a different mode.
+
+Configure one isolated bridge instance per connected MT5 terminal/account using:
+- MT5_BRIDGE_API_TOKEN: a unique high-entropy secret for this terminal/account.
+- MT5_EXPECTED_ACCOUNT_REF: the platform-generated opaque account reference.
+- MT5_EXPECTED_LOGIN: the exact numeric login reported by MT5.
+- MT5_EXPECTED_SERVER: the exact broker server string reported by MT5.
+- MT5_EXPECTED_COMPANY: optional exact broker company check.
+- MT5_EXPECTED_ACCOUNT_MODE: DEMO or REAL (defaults to DEMO; must be explicit for REAL).
+
+A user logs into the broker account inside their own MT5 terminal. The EA does not collect or transmit the broker master password. It sends account identity, terminal/broker connectivity, account mode, account metrics, quotes and positions to the authenticated bridge. Keep DEMO and REAL on separate bridge instances, tokens, account references, queues and risk state. Do not reuse the DEMO bridge token for a REAL terminal. Do not store MT5 passwords in the website, Supabase or ChatGPT.
+
+The current bridge process holds one terminal/account snapshot in memory. It is therefore a single-account connection endpoint, not yet a multi-tenant broker connection service. Multiple accounts require separately configured bridge instances until durable per-account connection storage and routing are implemented.
+
+### What this enables now
+
+- Link and verify a broker MT5 DEMO account for read-only account/position monitoring.
+- Link and verify a broker MT5 REAL account for read-only account/position monitoring, with a distinct REAL mode binding.
+- Display the broker-confirmed account mode, exact server/login binding, connection heartbeat, balance/equity and MT5 positions.
+- Monitor the same broker positions in the user's MT5 terminal and MT5 mobile app.
+
+### What this does not enable
+
+- No broker order submission, modification or close is exposed by the telemetry bridge.
+- The EA contains no OrderSend, CTrade, PositionClose or PositionModify calls.
+- The bridge health response reports orderSubmissionEnabled=false for both account modes.
+- REAL scalping execution remains locked. A connected REAL account is not permission to trade it.
+- DEMO scalping broker execution is not yet enabled; the next milestones are implementing atomic PREPARE delivery leases, then wiring the signed ledger to terminal polling and durable terminal acknowledgement, then implementing broker-side submit/protect/reconcile/close/modify, MetaEditor compilation and broker DEMO end-to-end acceptance.
+
+Connection must be labelled as read-only until those execution milestones pass. Never display a successful broker-connected scalping state based only on a saved login/server form.
+
+
+### Server-side application adapter configuration
+
+The application can instantiate independent read-only adapters from server-side environment variables:
+- DEMO: MT5_DEMO_BRIDGE_URL and MT5_DEMO_BRIDGE_API_TOKEN.
+- REAL: MT5_REAL_BRIDGE_URL and MT5_REAL_BRIDGE_API_TOKEN.
+
+Each pair must point to its own bridge instance and token. A partial pair is a configuration error. The legacy MT5_BRIDGE_URL and MT5_BRIDGE_API_TOKEN pair remains a DEMO-only fallback and never configures REAL. The REAL adapter supports portfolio monitoring only; market-order preparation and close requests remain DEMO-only.
+
+
+## Planned product decision: broker-connected DEMO only
+
+In this feature branch, the user-facing website DEMO paper terminal and browser-only practice sandbox are retired from navigation and dashboard. The Trade DEMO shortcut opens `/demo.html`, the broker-connected DEMO entry point; `/demo-sandbox.html` redirects there. This transition is not live until draft PR #71 is merged and deployed. The previous `#demoSimulator` virtual-balance interface must not be reintroduced as a fallback.
+
+The API router now returns HTTP 410 (`WEBSITE_DEMO_PAPER_RETIRED`) for every legacy website-paper trade, close, control, positions, history, pending-batch, scalping, portfolio-permission, session, identity-sync and scheduled paper-worker route. The retired scalping-preferences endpoint also returns HTTP 410 without reading or writing the database. The legacy scalping session-eligibility policy permanently blocks new website-paper entries. It may continue to include an already-open historical virtual position for reconciliation/management while that legacy ledger is drained; it cannot create new entries.
+
+The historical paper ledger tables and records are intentionally preserved for audit/history and are not dropped by this product change. This is not a broker order path. The new `/demo.html` page does not show a virtual balance, does not create simulated positions, and has Start Bot / Stop Bot controls only. Both controls remain disabled until a verified MT5 DEMO account and a tested broker order lifecycle are actually available. An offline bridge must never trigger paper fallback.
+
+Current acceptance limitation: the MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. REAL remains telemetry-only and locked. The secured bridge host and user-facing pairing flow are not deployed yet; users must not guess a bridge URL, install the EA or provide MT5 credentials until the platform supplies a verified one-time pairing process.
+
+
+Lifecycle evidence is now bound to the exact account mode, account reference and client order ID. Broker events must identify a trusted broker or reconciliation source; events from another account/order are rejected before state changes.

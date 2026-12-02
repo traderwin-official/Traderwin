@@ -1,6 +1,6 @@
 #property strict
-#property version   "1.02"
-#property description "Young Tiger FX MT5 DEMO telemetry bridge. Does not place or modify trades."
+#property version   "1.03"
+#property description "Young Tiger FX MT5 DEMO/REAL telemetry bridge. Never places or modifies trades."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
@@ -11,7 +11,7 @@ input int    InpHeartbeatSeconds = 2;
 input int    InpHttpTimeoutMs = 4000;
 
 bool g_ready = false;
-bool g_demo = false;
+bool g_mode_ready = false;
 string g_last_error = "";
 
 string JsonEscape(const string value)
@@ -33,15 +33,17 @@ string IsoUtcNow()
                        dt.year, dt.mon, dt.day, dt.hour, dt.min, dt.sec);
 }
 
-bool IsDemoAccount()
+string CurrentAccountMode()
 {
-   return ((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)
-           == ACCOUNT_TRADE_MODE_DEMO);
+   ENUM_ACCOUNT_TRADE_MODE mode = (ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE);
+   if(mode == ACCOUNT_TRADE_MODE_DEMO) return "DEMO";
+   if(mode == ACCOUNT_TRADE_MODE_REAL) return "REAL";
+   return "UNKNOWN";
 }
 
 bool SendJson(const string path, const string body)
 {
-   if(!g_ready || !g_demo)
+   if(!g_ready || !g_mode_ready)
       return false;
 
    string url = InpBridgeBaseUrl + path;
@@ -152,7 +154,7 @@ string BuildPositionSnapshots()
          "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
          "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
          "\"magic\":%I64d,\"sourceHint\":\"%s\","
-         "\"accountRef\":\"%s\",\"accountMode\":\"DEMO\"}",
+         "\"accountRef\":\"%s\",\"accountMode\":\"%s\"}",
          ticket, JsonEscape(symbol), direction,
          PositionGetDouble(POSITION_VOLUME),
          PositionGetDouble(POSITION_PRICE_OPEN),
@@ -160,7 +162,7 @@ string BuildPositionSnapshots()
          PositionGetDouble(POSITION_TP),
          PositionGetDouble(POSITION_PROFIT),
          JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
-         magic, source, JsonEscape(InpAccountRef)
+         magic, source, JsonEscape(InpAccountRef), CurrentAccountMode()
       );
    }
    json += "]";
@@ -169,10 +171,10 @@ string BuildPositionSnapshots()
 
 void PublishSnapshot()
 {
-   if(!g_ready || !IsDemoAccount())
+   if(!g_ready || CurrentAccountMode() == "UNKNOWN")
    {
-      g_demo = false;
-      g_last_error = "DEMO account mode verification failed; telemetry halted";
+      g_mode_ready = false;
+      g_last_error = "Unsupported MT5 account mode; telemetry halted";
       return;
    }
 
@@ -185,7 +187,7 @@ void PublishSnapshot()
    string timestamp = IsoUtcNow();
    string heartbeat = StringFormat(
       "{\"protocolVersion\":1,\"accountRef\":\"%s\","
-      "\"accountMode\":\"DEMO\",\"terminalConnected\":%s,"
+      "\"accountMode\":\"%s\",\"terminalConnected\":%s,"
       "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
       "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
       "\"expertTradeAllowed\":%s,\"killSwitchActive\":true,"
@@ -193,7 +195,7 @@ void PublishSnapshot()
       "\"server\":\"%s\",\"company\":\"%s\","
       "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
       "\"eaExecutionMode\":\"TELEMETRY_ONLY\"}",
-      JsonEscape(InpAccountRef),
+      JsonEscape(InpAccountRef), CurrentAccountMode(),
       terminal_connected ? "true" : "false",
       terminal_connected ? "true" : "false",
       terminal_trade_allowed ? "true" : "false",
@@ -210,12 +212,12 @@ void PublishSnapshot()
    bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
    string snapshot = StringFormat(
       "{\"protocolVersion\":1,\"accountRef\":\"%s\",\"login\":\"%I64d\","
-      "\"accountMode\":\"DEMO\",\"server\":\"%s\",\"timestamp\":\"%s\","
+      "\"accountMode\":\"%s\",\"server\":\"%s\",\"timestamp\":\"%s\","
       "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
       "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
       "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s}",
       JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN),
-      JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
+      CurrentAccountMode(), JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
       AccountInfoDouble(ACCOUNT_BALANCE),
       AccountInfoDouble(ACCOUNT_EQUITY),
       AccountInfoDouble(ACCOUNT_MARGIN),
@@ -242,16 +244,16 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
    }
 
-   if(!IsDemoAccount())
+   if(CurrentAccountMode() == "UNKNOWN")
    {
-      Print("Young Tiger MT5 bridge refuses to initialize: this EA is DEMO telemetry-only.");
+      Print("Young Tiger MT5 bridge refuses to initialize: unsupported account trade mode.");
       return INIT_FAILED;
    }
 
-   g_demo = true;
+   g_mode_ready = true;
    g_ready = true;
    EventSetTimer(InpHeartbeatSeconds);
-   Print("Young Tiger MT5 DEMO telemetry bridge initialized. No order functions are enabled.");
+   Print("Young Tiger MT5 " + CurrentAccountMode() + " telemetry bridge initialized. No order functions are enabled.");
    PublishSnapshot();
    return INIT_SUCCEEDED;
 }

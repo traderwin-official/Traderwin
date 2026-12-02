@@ -25,7 +25,13 @@ function makeRecord(overrides = {}) {
   });
 }
 function event(type, extra = {}) {
-  return { type, at: "2026-11-29T18:00:01.000Z", ...extra };
+  return {
+    type, at: "2026-11-29T18:00:01.000Z",
+    accountMode: "DEMO", accountRef: "mt5-demo-1",
+    clientOrderId: "ytfx-demo-order-0001",
+    source: type.startsWith("BROKER_") ? "BROKER" : "INTERNAL",
+    ...extra
+  };
 }
 
 test("creates a non-executable DEMO order lifecycle record", () => {
@@ -125,10 +131,25 @@ test("requires reconciliation before resolving a timed-out order as rejected or 
   assert.equal(getMt5OrderRecoveryAction(rejected), "NO_ACTION");
 });
 
+test("rejects lifecycle evidence from another account or client order", () => {
+  const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
+  for (const patch of [
+    { accountMode: "REAL" },
+    { accountRef: "mt5-demo-other" },
+    { clientOrderId: "ytfx-demo-order-forged" }
+  ]) {
+    assert.throws(() => applyMt5OrderLifecycleEvent(submitting, event("TRANSPORT_TIMEOUT", patch)), /mismatch/);
+  }
+  assert.throws(() => applyMt5OrderLifecycleEvent(submitting, event("BROKER_ACCEPTED", {
+    source: "UNTRUSTED", brokerOrderId: "broker-1"
+  })), /trusted broker source/);
+});
+
 test("rejects out-of-order lifecycle evidence and changing broker order identity", () => {
   const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
   assert.throws(() => applyMt5OrderLifecycleEvent(submitting, {
-    type: "TRANSPORT_TIMEOUT", at: "2026-11-29T18:00:00.500Z"
+    ...event("TRANSPORT_TIMEOUT"),
+    at: "2026-11-29T18:00:00.500Z"
   }), /timeline backwards/);
 
   const accepted = applyMt5OrderLifecycleEvent(submitting, event("BROKER_ACCEPTED", {

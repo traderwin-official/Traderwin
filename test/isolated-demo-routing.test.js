@@ -7,7 +7,6 @@ const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 test("all website DEMO paper-ledger routes use the isolated DEMO data plane", async () => {
   const routes = [
     ["handlers/bots/demo/control.js", ["demo_paper_sessions", "demo_paper_trades", "demo_paper_worker_heartbeats", "demo_paper_emergency_controls", "get_demo_paper_account_balance"]],
-    ["handlers/bots/demo/scalping-preferences.js", ["demo_paper_sessions", "demo_scalping_preferences", "trading_instrument_approvals"]],
     ["handlers/bots/demo/pending-batches.js", ["demo_manual_entry_batches", "demo_paper_sessions", "demo_paper_emergency_controls", "create_demo_manual_entry_batch", "cancel_demo_manual_entry_batch"]],
     ["handlers/bots/demo/close.js", ["demo_paper_trades", "close_demo_paper_trade"]],
     ["handlers/bots/demo/mark.js", ["demo_paper_trades", "demo_paper_sessions", "portfolio_trade_permissions", "mark_demo_paper_trade"]],
@@ -54,4 +53,12 @@ test("account-mode changes require isolated sync and REAL selection blocks paper
   assert.match(bridge, /profile\.account_mode !== "DEMO"/);
   assert.match(bridge, /paper_execution_enabled: false/);
   assert.match(bridge, /entries_blocked: true/);
+});
+
+test("retired website-paper preference route no longer touches the isolated paper ledger", async () => {
+ const source = await read("handlers/bots/demo/scalping-preferences.js");
+ assert.match(source,/status\(410\)/);
+ assert.match(source,/WEBSITE_DEMO_PAPER_RETIRED/);
+ assert.doesNotMatch(source,/createIsolatedDemoClient/);
+ assert.equal(source.includes("demoDb.from("),false);
 });

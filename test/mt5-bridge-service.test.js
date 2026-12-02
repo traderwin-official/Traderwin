@@ -97,12 +97,19 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     broker: "MT5", server: "Broker-Demo", company: "Exness Technologies Ltd", terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
-    killSwitchActive: true, timestamp: new Date().toISOString()
+    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    timestamp: new Date().toISOString()
   };
   const acceptedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST", headers: jsonHeaders, body: JSON.stringify(heartbeat)
   });
   assert.equal(acceptedHeartbeat.status, 202);
+
+  const outOfOrderHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...heartbeat, timestamp: new Date(Date.parse(heartbeat.timestamp) - 1).toISOString() })
+  });
+  assert.equal(outOfOrderHeartbeat.status, 403);
 
   const now = Date.now();
   const wrongSnapshotServer = {
@@ -150,6 +157,29 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     method: "POST", headers: jsonHeaders, body: JSON.stringify(snapshot)
   });
   assert.equal(acceptedSnapshot.status, 202);
+
+  const outOfOrderSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...snapshot, timestamp: new Date(now - 1).toISOString() })
+  });
+  assert.equal(outOfOrderSnapshot.status, 403);
+
+  const duplicateTimestamp = new Date().toISOString();
+  const refreshedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...heartbeat, timestamp: duplicateTimestamp })
+  });
+  assert.equal(refreshedHeartbeat.status, 202);
+
+  const duplicateSymbolSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...snapshot,
+      timestamp: duplicateTimestamp,
+      symbols: [...snapshot.symbols, snapshot.symbols[0]]
+    })
+  });
+  assert.equal(duplicateSymbolSnapshot.status, 403);
 
   const health = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
   assert.equal(health.mode, "DEMO_TELEMETRY_ONLY");
@@ -245,6 +275,25 @@ test("MT5 telemetry bridge never exposes an order-submission endpoint", async t 
     body: JSON.stringify({ side: "BUY", volume: 0.01 })
   });
   assert.equal(response.status, 404);
+
+  // Until the complete broker lifecycle is implemented and accepted, every
+  // command-delivery and position-mutation surface must remain unavailable.
+  const blockedRoutes = [
+    ["GET", "/v1/terminal/commands"],
+    ["POST", "/v1/terminal/commands/test-command/events"],
+    ["GET", "/v1/accounts/" + accountRef + "/commands/test-command"],
+    ["GET", "/v1/accounts/" + accountRef + "/positions"],
+    ["POST", "/v1/accounts/" + accountRef + "/positions/9001/close"],
+    ["POST", "/v1/accounts/" + accountRef + "/positions/9001/modify-protection"]
+  ];
+  for (const [method, path] of blockedRoutes) {
+    const blocked = await fetch(baseUrl + path, {
+      method,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: method === "POST" ? JSON.stringify({ commandId: "test-command" }) : undefined
+    });
+    assert.equal(blocked.status, 404, method + " " + path + " must remain unavailable");
+  }
 });
 
 test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution calls", async () => {
