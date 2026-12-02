@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -43,6 +45,50 @@ export function createMt5CommandStore({
       throw new Error("MT5 command store request failed: " + code);
     }
     return data;
+  }
+
+  async function verifyTerminalToken({ accountRef, token } = {}) {
+    if (!validText(accountRef) || !validText(token) || token.length < 32 || token.length > 128) {
+      throw new TypeError("Invalid MT5 terminal token.");
+    }
+    const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+    const params = new URLSearchParams({
+      account_ref: "eq." + accountRef,
+      select: "account_ref,account_mode,connection_status,terminal_token_hash"
+    });
+    const rows = await request("/rest/v1/mt5_terminal_bindings?" + params.toString());
+    if (!Array.isArray(rows) || rows.length !== 1) {
+      throw new Error("MT5_TERMINAL_BINDING_NOT_FOUND");
+    }
+    const binding = rows[0];
+    if (binding.connection_status === "REVOKED") {
+      throw new Error("MT5_TERMINAL_BINDING_REVOKED");
+    }
+    const storedHash = binding.terminal_token_hash;
+    if (binding.account_ref !== accountRef || typeof storedHash !== "string" ||
+        !/^[a-f0-9]{64}$/.test(storedHash) ||
+        !timingSafeEqual(Buffer.from(tokenHash, "hex"), Buffer.from(storedHash, "hex"))) {
+      throw new Error("MT5_TERMINAL_BINDING_TOKEN_INVALID");
+    }
+    const patchParams = new URLSearchParams({
+      account_ref: "eq." + accountRef,
+      terminal_token_hash: "eq." + storedHash,
+      connection_status: "not.eq.REVOKED"
+    });
+    const updated = await request("/rest/v1/mt5_terminal_bindings?" + patchParams.toString(), {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: {
+        terminal_token_last_used_at: new Date(now()).toISOString(),
+        updated_at: new Date(now()).toISOString()
+      }
+    });
+    if (!Array.isArray(updated) || updated.length !== 1 ||
+        updated[0].account_ref !== accountRef ||
+        updated[0].connection_status === "REVOKED") {
+      throw new Error("MT5_TERMINAL_BINDING_TOKEN_REVOKED");
+    }
+    return { accountRef, accountMode: binding.account_mode };
   }
 
   async function verifyAndTouchBinding(heartbeat) {
@@ -148,5 +194,5 @@ export function createMt5CommandStore({
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
   }
 
-  return Object.freeze({ verifyAndTouchBinding, claimCommands, acknowledgeCommand });
+  return Object.freeze({ verifyTerminalToken, verifyAndTouchBinding, claimCommands, acknowledgeCommand });
 }
