@@ -335,9 +335,11 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
    }
 
-   if(CurrentAccountMode() == "UNKNOWN")
+   // The terminal bridge is DEMO-only. REAL accounts must not initialize this EA,
+   // even for telemetry, so a future execution build cannot inherit a live-account path.
+   if(CurrentAccountMode() != "DEMO")
    {
-      Print("Young Tiger MT5 bridge refuses to initialize: unsupported account trade mode.");
+      Print("Young Tiger MT5 bridge refuses to initialize: DEMO account required; REAL execution is locked.");
       return INIT_FAILED;
    }
 
