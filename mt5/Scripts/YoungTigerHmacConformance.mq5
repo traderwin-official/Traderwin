@@ -35,6 +35,13 @@ void OnStart()
       return;
    }
 
+   uchar malformed_base64[];
+   if(YoungTigerBase64ToBytes("AA=A", malformed_base64))
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: malformed Base64 was accepted.");
+      return;
+   }
+
    if(!YoungTigerHmacSha256(key, decoded_message, mac))
    {
       Print("YOUNG TIGER HMAC TEST FAILED: SHA-256 calculation failed. Error=", GetLastError());
