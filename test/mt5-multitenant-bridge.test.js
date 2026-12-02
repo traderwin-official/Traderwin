@@ -138,7 +138,8 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     symbols: [{
       symbol: "XAUUSD", bid: 2000, ask: 2000.5,
       quoteTimeMsc: Date.now(), digits: 2, point: 0.01,
-      tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+      tradeTickSize: 0.01, tradeTickValue: 2,
+    tradeTickValueLoss: 1, contractSize: 100,
       volumeMin: 0.01, volumeMax: 100, volumeStep: 0.01,
       stopsLevelPoints: 0, freezeLevelPoints: 0, tradeMode: 4
     }]
