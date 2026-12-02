@@ -350,7 +350,9 @@ test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution cal
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /ACCOUNT_TRADE_MODE_DEMO/);
   assert.match(source, /CurrentAccountMode\(\) != "DEMO"/);
+  assert.match(source, /if\(!g_ready \|\| !g_mode_ready \|\| CurrentAccountMode\(\) != "DEMO"\)/);
   assert.match(source, /DEMO account required; REAL execution is locked/);
+  assert.match(source, /DEMO account required; telemetry halted/);
   assert.match(source, /WebRequest\("POST"/);
   assert.match(source, /\/v1\/terminal\/heartbeat/);
   assert.match(source, /\/v1\/terminal\/snapshot/);
