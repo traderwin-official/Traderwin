@@ -167,6 +167,13 @@ function symbolSnapshot(symbol) {
   if (age < 0 || age > MAX_QUOTE_AGE_MS) return null;
   return { ...item, asOf, ageMs: age };
 }
+function marketDataIsCurrent() {
+  const snapshot = state.snapshot;
+  return Boolean(snapshot &&
+    validTimestamp(snapshot.timestamp, MAX_QUOTE_AGE_MS) &&
+    Array.isArray(snapshot.symbols) &&
+    snapshot.symbols.some(item => symbolSnapshot(item.symbol) !== null));
+}
 function portfolioPayload(accountRef) {
   if (accountRef !== ACCOUNT_REF || !accountIsCurrent()) return null;
   const hb = state.heartbeat;
@@ -230,7 +237,7 @@ async function handler(req, res) {
         state.heartbeat.brokerConnected === true,
       terminalConnected: state.heartbeat?.terminalConnected === true,
       brokerConnected: state.heartbeat?.brokerConnected === true,
-      marketDataFresh: Boolean(accountIsCurrent()),
+      marketDataFresh: marketDataIsCurrent(),
       orderSubmissionEnabled: false,
       commandQueueEnabled: COMMAND_QUEUE_ENABLED && TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
       terminalCommandProtocolEnabled: TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
