@@ -103,6 +103,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       PORT: String(bridgePort),
       MT5_MULTI_TENANT_MODE: "true",
       MT5_COMMAND_QUEUE_ENABLED: "true",
+      MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED: "true",
       MT5_BOT_MAGIC_NUMBER: "62026002",
       SUPABASE_URL: "http://127.0.0.1:" + dbPort,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
@@ -144,7 +145,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
-    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    killSwitchActive: true, eaExecutionMode: "DEMO_CONTROL_V1",
     timestamp: new Date().toISOString()
   };
   const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
