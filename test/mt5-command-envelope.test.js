@@ -38,6 +38,13 @@ test("published MQL5 HMAC-SHA256 conformance vector matches Node byte-for-byte",
   const expected = "a0f2be2e79cbcafd4d4d0e271255831d57136d9a61b8a6bc495d6880caf5b9f9";
   const actual = createHmac("sha256", key).update(message, "utf8").digest("hex");
   assert.equal(actual, expected);
+
+  // RFC 4231 test case 6 exercises keys longer than SHA-256's 64-byte block.
+  const longKey = Buffer.alloc(131, 0xaa);
+  const longMessage = "Test Using Larger Than Block-Size Key - Hash Key First";
+  const longExpected = "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54";
+  const longActual = createHmac("sha256", longKey).update(longMessage, "utf8").digest("hex");
+  assert.equal(longActual, longExpected);
 });
 
 test("creates and verifies a signed, short-lived PREPARE envelope", () => {
