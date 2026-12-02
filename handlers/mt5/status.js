@@ -1,0 +1,88 @@
+import { createClient } from "@supabase/supabase-js";
+
+const noStore = res => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+};
+const validText = value => typeof value === "string" && value.trim().length > 0;
+const HEARTBEAT_MAX_AGE_MS = 5000;
+
+export function createMt5StatusHandler({
+  createClientImpl = createClient,
+  env = process.env,
+  now = () => Date.now()
+} = {}) {
+  return async function handler(req, res) {
+    noStore(res);
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      return res.status(405).json({ error: "Method not allowed." });
+    }
+    const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = env;
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+      return res.status(503).json({ error: "MT5 status service is not configured." });
+    }
+    const authorization = req.headers.authorization || "";
+    if (!authorization.startsWith("Bearer ") || !authorization.slice(7).trim()) {
+      return res.status(401).json({ error: "Sign in is required." });
+    }
+    try {
+      const db = createClientImpl(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+      const { data: auth, error: authError } = await db.auth.getUser(authorization.slice(7).trim());
+      if (authError || !auth?.user?.id) {
+        return res.status(401).json({ error: "Your login session is invalid." });
+      }
+      const { data: rows, error } = await db.from("mt5_terminal_bindings")
+        .select("account_ref,account_mode,broker_login,broker_server,broker_company,connection_status,last_heartbeat_at,updated_at")
+        .eq("user_id", auth.user.id)
+        .eq("account_mode", "DEMO")
+        .order("updated_at", { ascending: false })
+        .limit(10);
+      if (error || !Array.isArray(rows)) {
+        return res.status(503).json({ error: "Could not load MT5 DEMO connection status." });
+      }
+      const observedNow = now();
+      if (!Number.isFinite(observedNow)) {
+        return res.status(503).json({ error: "MT5 status clock is unavailable." });
+      }
+      const accounts = rows.map(row => {
+        const heartbeatMs = Date.parse(row.last_heartbeat_at || "");
+        const heartbeatAgeMs = observedNow - heartbeatMs;
+        const heartbeatFresh = Number.isFinite(heartbeatMs) &&
+          heartbeatAgeMs >= 0 && heartbeatAgeMs <= HEARTBEAT_MAX_AGE_MS;
+        const revoked = row.connection_status === "REVOKED";
+        const connected = !revoked && row.connection_status === "CONNECTED" && heartbeatFresh;
+        const connectionStatus = revoked ? "REVOKED"
+          : connected ? "CONNECTED"
+          : row.connection_status === "DISCONNECTED" ? "DISCONNECTED"
+          : Number.isFinite(heartbeatMs) && !heartbeatFresh ? "STALE"
+          : "PENDING";
+        return {
+          accountRef: row.account_ref,
+          accountMode: "DEMO",
+          brokerLogin: String(row.broker_login),
+          brokerServer: row.broker_server,
+          brokerCompany: row.broker_company || null,
+          connectionStatus,
+          connected,
+          lastHeartbeatAt: Number.isFinite(heartbeatMs) ? new Date(heartbeatMs).toISOString() : null,
+          heartbeatAgeMs: Number.isFinite(heartbeatAgeMs) ? heartbeatAgeMs : null
+        };
+      });
+      return res.status(200).json({
+        accountMode: "DEMO",
+        connected: accounts.some(account => account.connected),
+        accounts,
+        heartbeatMaxAgeMs: HEARTBEAT_MAX_AGE_MS,
+        orderSubmissionEnabled: false
+      });
+    } catch (error) {
+      console.error("MT5 status request failed:", error?.message || "unknown");
+      return res.status(503).json({ error: "MT5 DEMO status could not be verified." });
+    }
+  };
+}
+
+export default createMt5StatusHandler();
