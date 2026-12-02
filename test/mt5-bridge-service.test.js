@@ -225,6 +225,40 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(normalized.positions[0].profitUsd, 4.5);
   assert.equal(normalized.emergency.killSwitchActive, true);
 
+  const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...heartbeat,
+      terminalConnected: false,
+      brokerConnected: false,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(disconnectedHeartbeat.status, 202);
+  const disconnectedHealth = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
+  assert.equal(disconnectedHealth.connected, false);
+  assert.equal(disconnectedHealth.terminalConnected, false);
+  assert.equal(disconnectedHealth.brokerConnected, false);
+  assert.equal(disconnectedHealth.marketDataFresh, true);
+
+  const restoredHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...heartbeat,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(restoredHeartbeat.status, 202);
+  const restoredSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...snapshot,
+      timestamp: new Date().toISOString(),
+      symbols: snapshot.symbols.map(item => ({ ...item, quoteTimeMsc: Date.now() }))
+    })
+  });
+  assert.equal(restoredSnapshot.status, 202);
+
   const spec = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/specification",
     { headers: auth }
