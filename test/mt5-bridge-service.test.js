@@ -66,6 +66,12 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(oversizedPayloadResponse.status, 413);
   assert.equal((await oversizedPayloadResponse.json()).error, "BODY_TOO_LARGE");
 
+  const malformedEncodedPath = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "%ZZ/portfolio",
+    { headers: auth }
+  );
+  assert.equal(malformedEncodedPath.status, 404);
+
   const unauthorized = await fetch(baseUrl + "/v1/health");
   assert.equal(unauthorized.status, 401);
 
