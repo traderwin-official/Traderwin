@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { validMt5AccountRef } from "../../lib/mt5-terminal-pairing.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -47,7 +48,11 @@ export function createMt5StatusHandler({
       if (!Number.isFinite(observedNow)) {
         return res.status(503).json({ error: "MT5 status clock is unavailable." });
       }
-      const accounts = rows.map(row => {
+      const accounts = rows.filter(row => row && validMt5AccountRef(row.account_ref) &&
+        typeof row.broker_login === "string" && /^\\d{3,24}$/.test(row.broker_login) &&
+        typeof row.broker_server === "string" && row.broker_server.trim().length >= 2 &&
+        row.broker_server.length <= 160 && !/[\\r\\n\\0]/.test(row.broker_server)
+      ).map(row => {
         const heartbeatMs = Date.parse(row.last_heartbeat_at || "");
         const heartbeatAgeMs = observedNow - heartbeatMs;
         const heartbeatFresh = Number.isFinite(heartbeatMs) &&
@@ -62,9 +67,10 @@ export function createMt5StatusHandler({
         return {
           accountRef: row.account_ref,
           accountMode: "DEMO",
-          brokerLogin: String(row.broker_login),
+          brokerLogin: row.broker_login,
           brokerServer: row.broker_server,
-          brokerCompany: row.broker_company || null,
+          brokerCompany: typeof row.broker_company === "string" && row.broker_company.trim()
+            ? row.broker_company.slice(0, 160) : null,
           connectionStatus,
           connected,
           lastHeartbeatAt: Number.isFinite(heartbeatMs) ? new Date(heartbeatMs).toISOString() : null,
