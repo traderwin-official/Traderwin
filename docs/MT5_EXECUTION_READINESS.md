@@ -220,9 +220,9 @@ The application can instantiate independent read-only adapters from server-side 
 Each pair must point to its own bridge instance and token. A partial pair is a configuration error. The legacy MT5_BRIDGE_URL and MT5_BRIDGE_API_TOKEN pair remains a DEMO-only fallback and never configures REAL. The REAL adapter supports portfolio monitoring only; market-order preparation and close requests remain DEMO-only.
 
 
-## Product decision: broker-connected DEMO only
+## Planned product decision: broker-connected DEMO only
 
-The user-facing website DEMO paper terminal and browser-only practice sandbox have been retired from navigation and dashboard. The Trade DEMO shortcut opens `/demo.html`, the broker-connected DEMO entry point; `/demo-sandbox.html` redirects there. The previous `#demoSimulator` virtual-balance interface is hidden and must not be reintroduced as a fallback.
+In this feature branch, the user-facing website DEMO paper terminal and browser-only practice sandbox are retired from navigation and dashboard. The Trade DEMO shortcut opens `/demo.html`, the broker-connected DEMO entry point; `/demo-sandbox.html` redirects there. This transition is not live until draft PR #71 is merged and deployed. The previous `#demoSimulator` virtual-balance interface must not be reintroduced as a fallback.
 
 The API router now returns HTTP 410 (`WEBSITE_DEMO_PAPER_RETIRED`) for every legacy website-paper trade, close, control, positions, history, pending-batch, scalping, portfolio-permission, session, identity-sync and scheduled paper-worker route. The retired scalping-preferences endpoint also returns HTTP 410 without reading or writing the database. The legacy scalping session-eligibility policy permanently blocks new website-paper entries. It may continue to include an already-open historical virtual position for reconciliation/management while that legacy ledger is drained; it cannot create new entries.
 
