@@ -1,0 +1,41 @@
+name: MT5 telemetry core validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feature/mt5-telemetry-core-20261202"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mt5-telemetry-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run repository tests
+        run: npm test
+
+      - name: Check MT5 bridge JavaScript syntax
+        run: node --check services/mt5-bridge/server.js
+
+      - name: Build MT5 telemetry bridge container
+        run: docker build -f services/mt5-bridge/Dockerfile -t young-tiger-mt5-telemetry:test .
