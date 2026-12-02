@@ -20,8 +20,8 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.match(demo,/No paper-trading fallback is used/);
  assert.match(demo,/id="startBot" disabled/);
  assert.match(demo,/id="stopBot" class="secondary" disabled/);
- assert.equal((demo.match(/<button\\b/g)||[]).length,2,"scalping page must expose only Start Bot and Stop Bot");
- assert.doesNotMatch(demo,/<input\\b|<select\\b|<textarea\\b|Manual Trading/i);
+ assert.equal((demo.match(/<button\b/g)||[]).length,2,"scalping page must expose only Start Bot and Stop Bot");
+ assert.doesNotMatch(demo,/<input\b|<select\b|<textarea\b|Manual Trading/i);
  assert.doesNotMatch(demo,/id="demoVirtualBalance"|id="recordPaperTrade"|id="paperTradeId"|demo_paper_sessions|open_demo_paper_trade/i);
 });
 
