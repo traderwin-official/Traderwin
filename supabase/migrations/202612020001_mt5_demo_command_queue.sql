@@ -185,7 +185,7 @@ begin
 
   if p_account_ref is null or p_command_id is null
      or p_event_id is null or length(p_event_id) not between 16 and 128
-     or p_outcome not in ('RECEIVED','REJECTED','UNKNOWN')
+     or p_outcome is null or p_outcome not in ('RECEIVED','REJECTED','UNKNOWN')
      or jsonb_typeof(coalesce(p_evidence, '{}'::jsonb)) <> 'object'
      or octet_length(coalesce(p_evidence, '{}'::jsonb)::text) > 8192 then
     raise exception 'invalid terminal acknowledgement' using errcode = '22023';
