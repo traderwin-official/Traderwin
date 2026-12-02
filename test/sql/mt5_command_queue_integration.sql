@@ -118,6 +118,36 @@ begin
     raise exception 'duplicate terminal event was not deduplicated';
   end if;
 
+  -- A future heartbeat must also suppress an already-delivered command in
+  -- the return query; otherwise an old delivery could leak through the second
+  -- half of the claim RPC even when no new command is eligible.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state, delivered_at, delivery_attempts
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-future-heartbeat-redelivery-074',
+    '{"reason":"future-heartbeat-redelivery-test"}'::jsonb,
+    clock_timestamp() + interval '2 minutes',
+    'DELIVERED', clock_timestamp(), 1
+  );
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp() + interval '1 minute'
+   where account_ref = 'mt5-demo-account-074';
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_count <> 0 then
+    raise exception 'future-dated heartbeat leaked an already-delivered MT5 command';
+  end if;
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp()
+   where account_ref = 'mt5-demo-account-074';
+  update public.mt5_execution_commands
+     set expires_at = clock_timestamp() - interval '1 second'
+   where account_ref = 'mt5-demo-account-074'
+     and idempotency_key = 'idem-future-heartbeat-redelivery-074';
+
   -- The same event ID cannot be reused for a different command or altered evidence.
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
