@@ -56,7 +56,7 @@ test("MT5 pairing requires a signed-in user and configured HTTPS bridge before c
   const fake = makeClient();
   const handler = createMt5PairingHandler({
     createClientImpl: () => fake.client,
-    env: { SUPABASE_URL: "https://db.example.test", SUPABASE_SERVICE_ROLE_KEY: "service-role", MT5_BRIDGE_PUBLIC_URL: "" }
+    env: { SUPABASE_URL: "https://db.example.test", SUPABASE_SERVICE_ROLE_KEY: "service-role", MT5_MULTI_TENANT_BRIDGE_ENABLED: "true", MT5_BRIDGE_PUBLIC_URL: "" }
   });
   const res = makeResponse();
   await handler({
@@ -75,7 +75,8 @@ test("MT5 pairing returns the terminal token once and persists only its hash", a
     env: {
       SUPABASE_URL: "https://db.example.test",
       SUPABASE_SERVICE_ROLE_KEY: "service-role",
-      MT5_BRIDGE_PUBLIC_URL: "https://mt5-bridge.example.test"
+      MT5_BRIDGE_PUBLIC_URL: "https://mt5-bridge.example.test",
+      MT5_MULTI_TENANT_BRIDGE_ENABLED: "true"
     },
     now: () => new Date("2026-12-02T12:00:00.000Z")
   });
@@ -156,4 +157,26 @@ test("MT5 pairing rejects unauthenticated callers and unsupported methods", asyn
   await handler({ method: "GET", headers: {} }, method);
   assert.equal(method.statusCode, 405);
   assert.equal(method.headers.Allow, "POST");
+});
+
+
+test("MT5 pairing cannot be activated by configuring a URL without the multi-tenant bridge feature gate", async () => {
+  const fake = makeClient();
+  const handler = createMt5PairingHandler({
+    createClientImpl: () => fake.client,
+    env: {
+      SUPABASE_URL: "https://db.example.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role",
+      MT5_BRIDGE_PUBLIC_URL: "https://mt5-bridge.example.test",
+      MT5_MULTI_TENANT_BRIDGE_ENABLED: "false"
+    }
+  });
+  const res = makeResponse();
+  await handler({
+    method: "POST", headers: { authorization: "Bearer valid-user-token" },
+    body: { accountMode: "DEMO", brokerLogin: "12345678", brokerServer: "Broker-Demo" }
+  }, res);
+  assert.equal(res.statusCode, 503);
+  assert.match(res.body.error, /multi-tenant MT5 bridge is not enabled/);
+  assert.equal(fake.calls.length, 0);
 });
