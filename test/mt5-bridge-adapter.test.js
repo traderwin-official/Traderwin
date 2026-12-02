@@ -374,8 +374,10 @@ test("MT5 risk sizing uses loss-side tick value and refuses missing loss-side va
   };
   const intent = await create(symbolSpec).prepareMarketOrder(scope, order);
   assert.equal(intent.volume, 0.12);
+  const { tradeTickValueLoss, ...withoutLossValue } = symbolSpec;
+  assert.equal(tradeTickValueLoss, 1);
   await assert.rejects(
-    () => create(({ tradeTickValueLoss, ...spec }) => spec)(order),
-    /unused/
-  ).catch(() => {});
+    () => create(withoutLossValue).prepareMarketOrder(scope, order),
+    /incomplete, invalid/
+  );
 });
