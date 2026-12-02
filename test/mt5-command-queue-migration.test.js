@@ -86,3 +86,15 @@ test("MT5 acknowledgement replay requires the exact original event tuple and rej
   assert.match(sql, /revoke all on function public\.mt5_ack_execution_command/i);
   assert.match(sql, /grant execute on function public\.mt5_ack_execution_command/i);
 });
+
+test("latest MT5 command claim migration rejects future heartbeats and preserves control-only delivery", async () => {
+  const sql = await readFile("supabase/migrations/202612030001_mt5_reject_future_heartbeats.sql", "utf8");
+  assert.equal(sql.split("b.last_heartbeat_at <= v_now").length - 1, 2);
+  assert.equal(sql.split("c.command_type in ('START_BOT','STOP_BOT')").length - 1, 2);
+  assert.equal(sql.split("b.last_heartbeat_at >= v_now - interval '5 seconds'").length - 1, 2);
+  assert.match(sql, /c.state = 'QUEUED'/i);
+  assert.match(sql, /c.state = 'DELIVERED'/i);
+  assert.match(sql, /order and position commands remain unclaimable/i);
+  assert.match(sql, /revoke all on function public\\.mt5_claim_execution_commands/i);
+  assert.match(sql, /grant execute on function public\\.mt5_claim_execution_commands/i);
+});
