@@ -16,7 +16,9 @@ test("MT5 command queue stores only DEMO execution commands and binds them to an
   assert.match(sql, /unique index if not exists mt5_execution_commands_client_order_uidx/i);
   assert.match(sql, /expires_at <= created_at \+ interval '5 minutes'/i);
   assert.match(sql, /octet_length\(payload::text\) <= 16384/i);
-  assert.doesNotMatch(sql, /account_mode\s+text[^\n]*check\s*\(account_mode\s+in\s*\([^)]*'REAL'[^)]*\)\)/i);
+  const commandTable = sql.split("create table if not exists public.mt5_execution_commands")[1].split(");")[0];
+  assert.match(commandTable, /account_mode text not null default 'DEMO' check \\(account_mode = 'DEMO'\\)/i);
+  assert.doesNotMatch(commandTable, /'REAL'/i);
 });
 
 test("MT5 command queue is service-role-only with RLS and no browser grants", async () => {
