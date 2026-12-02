@@ -1,0 +1,82 @@
+#ifndef YOUNG_TIGER_HMAC_MQH
+#define YOUNG_TIGER_HMAC_MQH
+
+// HMAC-SHA256 built from MT5's unkeyed SHA-256 primitive.
+// CryptEncode(CRYPT_HASH_SHA256, ...) is used only for the inner/outer hashes;
+// the HMAC ipad/opad construction is implemented here explicitly.
+#define YT_HMAC_SHA256_BLOCK_SIZE 64
+#define YT_HMAC_SHA256_DIGEST_SIZE 32
+
+bool YoungTigerHmacSha256(const uchar &key[], const uchar &message[], uchar &mac[])
+{
+   uchar key_block[];
+   ArrayResize(key_block, YT_HMAC_SHA256_BLOCK_SIZE);
+   ArrayInitialize(key_block, 0);
+
+   int key_size = ArraySize(key);
+   if(key_size > YT_HMAC_SHA256_BLOCK_SIZE)
+   {
+      uchar empty_key[];
+      uchar hashed_key[];
+      ArrayResize(empty_key, 0);
+      if(CryptEncode(CRYPT_HASH_SHA256, key, empty_key, hashed_key) != YT_HMAC_SHA256_DIGEST_SIZE)
+         return false;
+      if(ArrayCopy(key_block, hashed_key, 0, 0, YT_HMAC_SHA256_DIGEST_SIZE) != YT_HMAC_SHA256_DIGEST_SIZE)
+         return false;
+   }
+   else if(key_size > 0)
+   {
+      if(ArrayCopy(key_block, key, 0, 0, key_size) != key_size)
+         return false;
+   }
+
+   uchar inner_pad[];
+   uchar outer_pad[];
+   ArrayResize(inner_pad, YT_HMAC_SHA256_BLOCK_SIZE);
+   ArrayResize(outer_pad, YT_HMAC_SHA256_BLOCK_SIZE);
+   for(int i = 0; i < YT_HMAC_SHA256_BLOCK_SIZE; i++)
+   {
+      inner_pad[i] = (uchar)(key_block[i] ^ 0x36);
+      outer_pad[i] = (uchar)(key_block[i] ^ 0x5C);
+   }
+
+   int message_size = ArraySize(message);
+   uchar inner_data[];
+   ArrayResize(inner_data, YT_HMAC_SHA256_BLOCK_SIZE + message_size);
+   if(ArrayCopy(inner_data, inner_pad, 0, 0, YT_HMAC_SHA256_BLOCK_SIZE) != YT_HMAC_SHA256_BLOCK_SIZE)
+      return false;
+   if(message_size > 0 &&
+      ArrayCopy(inner_data, message, YT_HMAC_SHA256_BLOCK_SIZE, 0, message_size) != message_size)
+      return false;
+
+   uchar empty_key[];
+   uchar inner_hash[];
+   ArrayResize(empty_key, 0);
+   if(CryptEncode(CRYPT_HASH_SHA256, inner_data, empty_key, inner_hash) != YT_HMAC_SHA256_DIGEST_SIZE)
+      return false;
+
+   uchar outer_data[];
+   ArrayResize(outer_data, YT_HMAC_SHA256_BLOCK_SIZE + YT_HMAC_SHA256_DIGEST_SIZE);
+   if(ArrayCopy(outer_data, outer_pad, 0, 0, YT_HMAC_SHA256_BLOCK_SIZE) != YT_HMAC_SHA256_BLOCK_SIZE)
+      return false;
+   if(ArrayCopy(outer_data, inner_hash, YT_HMAC_SHA256_BLOCK_SIZE, 0, YT_HMAC_SHA256_DIGEST_SIZE) != YT_HMAC_SHA256_DIGEST_SIZE)
+      return false;
+
+   ArrayResize(mac, YT_HMAC_SHA256_DIGEST_SIZE);
+   if(CryptEncode(CRYPT_HASH_SHA256, outer_data, empty_key, mac) != YT_HMAC_SHA256_DIGEST_SIZE)
+   {
+      ArrayResize(mac, 0);
+      return false;
+   }
+   return true;
+}
+
+string YoungTigerBytesToLowerHex(const uchar &data[])
+{
+   string result = "";
+   for(int i = 0; i < ArraySize(data); i++)
+      result += StringFormat("%02x", (int)data[i]);
+   return result;
+}
+
+#endif // YOUNG_TIGER_HMAC_MQH
