@@ -57,6 +57,15 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
 
   const auth = { Authorization: "Bearer " + token };
   const jsonHeaders = { ...auth, "Content-Type": "application/json" };
+
+  const oversizedPayloadResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST",
+    headers: jsonHeaders,
+    body: "{\"oversized\":\"" + "x".repeat(256 * 1024) + "\"}"
+  });
+  assert.equal(oversizedPayloadResponse.status, 413);
+  assert.equal((await oversizedPayloadResponse.json()).error, "BODY_TOO_LARGE");
+
   const unauthorized = await fetch(baseUrl + "/v1/health");
   assert.equal(unauthorized.status, 401);
 
