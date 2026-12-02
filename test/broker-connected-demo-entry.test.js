@@ -10,6 +10,8 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.match(index,/MT5 EXECUTION GATED/);
  assert.doesNotMatch(index,/Orders are sent to your MT5 terminal after account verification/);
  assert.match(index,/#bots\{display:none!important\}/);
+ assert.match(index,/href="\/demo\.html#scalping"/);
+ assert.doesNotMatch(index,/href="#strategyCentre"|href="#livePositionsMonitor"|href="#demoSimulator"/);
  assert.match(index,/MT5 EXECUTION GATED/);
  assert.match(demo,/Broker-connected demo terminal/);
  assert.match(demo,/MT5 terminal not connected/);
