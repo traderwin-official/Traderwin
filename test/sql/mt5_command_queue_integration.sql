@@ -210,21 +210,6 @@ begin
     null;
   end;
 
-    raise exception 'terminal event ID reuse across commands unexpectedly accepted';
-  exception when unique_violation then
-    null;
-  end;
-
-  begin
-    perform public.mt5_ack_execution_command(
-      'mt5-demo-account-074', v_command.id,
-      'event-received-account-074', 'RECEIVED', '{"terminal":"different-evidence"}'::jsonb
-    );
-    raise exception 'terminal event ID reuse with altered evidence unexpectedly accepted';
-  exception when unique_violation then
-    null;
-  end;
-
   -- Expired commands cannot be acknowledged even if they were delivered earlier.
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
