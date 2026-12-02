@@ -12,7 +12,7 @@ test("standalone license delivery recovers stale SENDING claims", () => {
 });
 
 test("standalone license email retries use a stable provider idempotency key", () => {
-  assert.match(delivery, /Idempotency-Key":"bot-license-"+row\.id/);
+  assert.ok(delivery.includes('"Idempotency-Key":"bot-license-"+row.id'));
   assert.match(delivery, /sending_started_at:new Date\(\)\.toISOString\(\)/);
   assert.match(delivery, /status:"SENT",sending_started_at:null/);
 });
