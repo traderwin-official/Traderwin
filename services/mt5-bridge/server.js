@@ -11,9 +11,10 @@ const EXPECTED_COMPANY = process.env.MT5_EXPECTED_COMPANY || "";
 const EXPECTED_MODE = process.env.MT5_EXPECTED_ACCOUNT_MODE || "DEMO";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const COMMAND_QUEUE_ENABLED = process.env.MT5_COMMAND_QUEUE_ENABLED === "true";
+const TERMINAL_TOKEN_AUTH_ENABLED = process.env.MT5_TERMINAL_TOKEN_AUTH_ENABLED === "true";
 const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const commandStore = COMMAND_QUEUE_ENABLED ? createMt5CommandStore({
+const commandStore = (COMMAND_QUEUE_ENABLED || TERMINAL_TOKEN_AUTH_ENABLED) ? createMt5CommandStore({
   supabaseUrl: SUPABASE_URL,
   serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY
 }) : null;
@@ -32,9 +33,19 @@ function send(res, status, body) {
   res.end(data);
 }
 
-function authorized(req) {
+async function authorized(req) {
   const header = req.headers.authorization || "";
-  const supplied = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const supplied = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!supplied) return false;
+  if (TERMINAL_TOKEN_AUTH_ENABLED) {
+    if (!commandStore) return false;
+    try {
+      await commandStore.verifyTerminalToken({ accountRef: ACCOUNT_REF, token: supplied });
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (!TOKEN || supplied.length !== TOKEN.length) return false;
   return timingSafeEqual(Buffer.from(supplied), Buffer.from(TOKEN));
 }
@@ -180,7 +191,7 @@ function portfolioPayload(accountRef) {
 }
 
 async function handler(req, res) {
-  if (!authorized(req)) return send(res, 401, { error: "UNAUTHORIZED" });
+  if (!await authorized(req)) return send(res, 401, { error: "UNAUTHORIZED" });
   const path = new URL(req.url, "http://localhost").pathname;
 
   if (req.method === "GET" && path === "/v1/health") {
@@ -372,7 +383,7 @@ async function handler(req, res) {
 
 if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
     !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
-    (COMMAND_QUEUE_ENABLED && (EXPECTED_MODE !== "DEMO" || !validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY)))) {
+    ((COMMAND_QUEUE_ENABLED || TERMINAL_TOKEN_AUTH_ENABLED) && !validText(SUPABASE_URL)) ||\n    ((COMMAND_QUEUE_ENABLED || TERMINAL_TOKEN_AUTH_ENABLED) && !validText(SUPABASE_SERVICE_ROLE_KEY)) ||\n    (COMMAND_QUEUE_ENABLED && EXPECTED_MODE !== "DEMO")) {
   throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
 }
 
