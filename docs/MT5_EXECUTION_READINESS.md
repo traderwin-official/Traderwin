@@ -243,3 +243,16 @@ The MT5 bridge now has an optional Supabase-backed command transport layer, disa
 - Queue transport is opt-in via `MT5_COMMAND_QUEUE_ENABLED=true`; this setting is rejected for REAL bridge instances and requires `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY`. The existing telemetry-only deployment remains queue-disabled unless explicitly configured.
 
 The server transport is not the MT5 EA command receiver. The current EA still sends telemetry only and does not poll this endpoint or execute orders. The bridge continues to report `orderSubmissionEnabled=false`; Start Bot and broker order execution remain disabled until terminal-side polling, idempotency, broker order submission, protective SL/TP verification, ticket reconciliation, restart recovery and MetaEditor/broker DEMO acceptance are implemented and tested.
+
+## User-owned MT5 terminal pairing foundation
+
+The authenticated `POST /api/mt5/pairing` route creates or revokes a server-owned terminal binding:
+
+- The member signs in with the existing Supabase Auth session. The handler uses the authenticated user ID and a server-side service-role client; browser-supplied user IDs are never trusted.
+- Pairing accepts the exact numeric MT5 login, broker server and optional broker company. DEMO and REAL identities can be registered separately; this is account identity only, not REAL trading authorization.
+- A 256-bit random terminal bearer token is generated once. Only its SHA-256 hash is stored in `mt5_terminal_bindings`; the raw token is returned once with `Cache-Control: no-store`.
+- The API refuses to create a binding until `MT5_BRIDGE_PUBLIC_URL` is configured as a clean HTTPS origin. It never asks for, stores or forwards an MT5 master/investor password.
+- Existing active bindings cannot be silently replaced. A member must revoke the old binding first; revocation clears the token hash and marks the binding REVOKED.
+- The new token-hash columns are additive and the table remains inaccessible to browser roles.
+
+This API is a pairing-record foundation, not a live connection flow yet. The multi-tenant bridge must authenticate the per-account token hash and validate the terminal heartbeat against the stored login/server before the UI should expose the pairing controls. Until that bridge mode is deployed and tested, the API safely returns a bridge-not-configured response and creates no binding.
