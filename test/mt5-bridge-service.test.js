@@ -97,12 +97,19 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     broker: "MT5", server: "Broker-Demo", company: "Exness Technologies Ltd", terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
-    killSwitchActive: true, timestamp: new Date().toISOString()
+    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    timestamp: new Date().toISOString()
   };
   const acceptedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST", headers: jsonHeaders, body: JSON.stringify(heartbeat)
   });
   assert.equal(acceptedHeartbeat.status, 202);
+
+  const outOfOrderHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...heartbeat, timestamp: new Date(Date.parse(heartbeat.timestamp) - 1).toISOString() })
+  });
+  assert.equal(outOfOrderHeartbeat.status, 403);
 
   const now = Date.now();
   const wrongSnapshotServer = {
@@ -150,6 +157,22 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     method: "POST", headers: jsonHeaders, body: JSON.stringify(snapshot)
   });
   assert.equal(acceptedSnapshot.status, 202);
+
+  const outOfOrderSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...snapshot, timestamp: new Date(now - 1).toISOString() })
+  });
+  assert.equal(outOfOrderSnapshot.status, 403);
+
+  const duplicateSymbolSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...snapshot,
+      timestamp: new Date(now + 1).toISOString(),
+      symbols: [...snapshot.symbols, snapshot.symbols[0]]
+    })
+  });
+  assert.equal(duplicateSymbolSnapshot.status, 400);
 
   const health = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
   assert.equal(health.mode, "DEMO_TELEMETRY_ONLY");
