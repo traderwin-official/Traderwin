@@ -7,6 +7,8 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  const demo=await readFile(new URL("../demo.html",import.meta.url),"utf8");
  assert.match(index,/href="\/demo\.html"/);
  assert.match(index,/#demoSimulator\{display:none!important\}/);
+ const retirementStyle=index.match(/\/\* Broker-connected DEMO[\s\S]*?#demoSimulator\{display:none!important\}/)?.[0]||"";
+ assert.ok(retirementStyle.includes("\\n")===false,"retirement CSS must use real line breaks, not literal backslash-n text");
  assert.match(demo,/Broker-connected demo terminal/);
  assert.match(demo,/MT5 terminal not connected/);
  assert.match(demo,/No paper-trading fallback is used/);
