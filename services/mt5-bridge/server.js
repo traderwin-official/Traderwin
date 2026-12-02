@@ -44,20 +44,20 @@ function parseAccountPath(path) {
   const decodeSegment = value => {
     try {
       const decoded = decodeURIComponent(value);
-      if (!decoded || /[\\/\\\\\\u0000-\\u001f\\u007f]/.test(decoded)) return null;
+      if (!decoded || /[\/\\\u0000-\u001f\u007f]/.test(decoded)) return null;
       return decoded;
     } catch {
       return null;
     }
   };
-  const symbolMatch = path.match(/^\\/v1\\/accounts\\/([^/]+)\\/symbols\\/([^/]+)\\/(specification|quote)$/);
+  const symbolMatch = path.match(/^\/v1\/accounts\/([^/]+)\/symbols\/([^/]+)\/(specification|quote)$/);
   if (symbolMatch) {
     const accountRef = decodeSegment(symbolMatch[1]);
     const symbol = decodeSegment(symbolMatch[2]);
     if (!accountRef || !symbol) return null;
     return { accountRef, symbol, resource: symbolMatch[3] };
   }
-  const portfolioMatch = path.match(/^\\/v1\\/accounts\\/([^/]+)\\/portfolio$/);
+  const portfolioMatch = path.match(/^\/v1\/accounts\/([^/]+)\/portfolio$/);
   if (portfolioMatch) {
     const accountRef = decodeSegment(portfolioMatch[1]);
     return accountRef ? { accountRef, resource: "portfolio" } : null;
