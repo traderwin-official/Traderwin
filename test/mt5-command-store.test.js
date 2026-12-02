@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createMt5CommandStore } from "../services/mt5-bridge/command-store.js";
 
 const accountRef = "mt5-demo-account-074";
@@ -14,6 +15,38 @@ function response(data, ok = true, status = 200) {
 test("MT5 command store requires HTTPS and server-side credentials", () => {
   assert.throws(() => createMt5CommandStore({ supabaseUrl: "http://example.test", serviceRoleKey: token }), /HTTPS/);
   assert.throws(() => createMt5CommandStore({ supabaseUrl: "https://db.example.test" }), /requires/);
+});
+
+test("MT5 terminal token authentication compares a stored SHA-256 hash and updates last-used time", async () => {
+  const terminalToken = "paired-terminal-token-secret-long-enough";
+  const terminalTokenHash = createHash("sha256").update(terminalToken, "utf8").digest("hex");
+  const calls = [];
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test",
+    serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      if (options.method === "GET") return response([{
+        account_ref: accountRef, account_mode: "DEMO",
+        connection_status: "PENDING", terminal_token_hash: terminalTokenHash
+      }]);
+      return response([{
+        account_ref: accountRef, account_mode: "DEMO",
+        connection_status: "PENDING"
+      }]);
+    }
+  });
+  const verified = await store.verifyTerminalToken({ accountRef, token: terminalToken });
+  assert.deepEqual(verified, { accountRef, accountMode: "DEMO" });
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /terminal_token_hash/);
+  assert.equal(calls[1].options.method, "PATCH");
+  assert.equal(JSON.parse(calls[1].options.body).terminal_token_last_used_at,
+    new Date(nowMs).toISOString());
+  await assert.rejects(() => store.verifyTerminalToken({
+    accountRef, token: "another-terminal-token-secret-long-enough"
+  }), /TOKEN_INVALID/);
 });
 
 test("MT5 heartbeat persists only an exact pre-provisioned account binding", async () => {
