@@ -15,7 +15,7 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:8px 0 12px}.muted{colo
 .dot{width:9px;height:9px;border-radius:50%;background:#e8b84d;display:inline-block}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
 .info{border:1px solid var(--line);border-radius:12px;padding:14px}.info strong{display:block;margin-bottom:4px}
-.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.setup-link{display:inline-block;margin:8px 0 2px;padding:12px 16px;border:1px solid var(--gold);border-radius:11px;font-weight:800}
 button{border:0;border-radius:11px;padding:13px 22px;font-weight:800;font-size:15px;background:var(--gold);color:#1b1608}
 button.secondary{background:#253a52;color:#dce7f4;border:1px solid #3a536f}button:disabled{opacity:.45;cursor:not-allowed}
 ol{padding-left:22px}.notice{border-left:3px solid var(--gold);padding:10px 14px;background:#182b40;border-radius:0 10px 10px 0}
@@ -30,19 +30,16 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
  <p class="muted">Young Tiger FX will use your connected broker DEMO account. Orders must appear in the same MT5 terminal and MT5 mobile account you logged into. This page does not create virtual balances or simulated positions.</p>
  <section class="card" aria-labelledby="connection-title">
   <h2 id="connection-title">Broker connection</h2>
-  <div class="status" id="connectionStatus"><span class="dot"></span><span>MT5 terminal not connected — secure pairing is not yet available</span></div>
+  <div class="status" id="connectionStatus"><span class="dot"></span><span>MT5 terminal not connected — complete secure DEMO pairing</span></div>
   <div class="grid">
    <div class="info"><strong>Account mode</strong><span id="accountMode" class="muted">Not verified</span></div>
    <div class="info"><strong>Broker / server</strong><span id="brokerServer" class="muted">Not connected</span></div>
-   <div class="info"><strong>Account status</strong><span id="accountStatus" class="muted">Secure pairing service not yet enabled</span></div>
+   <div class="info"><strong>Account status</strong><span id="accountStatus" class="muted">Awaiting verified MT5 DEMO pairing</span></div>
   </div>
   <h3>Connect your MT5 DEMO account</h3>
-  <ol>
-   <li>Open the official MT5 terminal on your computer and sign in to your broker's DEMO account.</li>
-   <li>Wait for Young Tiger FX to provide its secure pairing flow, one-time pairing code and verified bridge setup instructions.</li>
-   <li>Do not install the bridge EA, guess a server address or enter any MT5 password/token until the platform provides the verified setup flow. Execution stays disabled until the broker-reported DEMO mode, login and server are verified.</li>
-  </ol>
-  <p class="notice">Never enter your MT5 master or investor password on this website or in ChatGPT. Sign in only inside your broker's official MT5 terminal. A saved account form alone is not a verified connection.</p>
+  <p class="muted">Pair your broker account on the separate secure setup page. Only the numeric MT5 login and exact broker server are required; no trading password is requested.</p>
+  <a class="setup-link" href="/mt5-connect.html">Open secure MT5 DEMO pairing</a>
+  <p class="notice">Never enter your MT5 master or investor password on this website or in ChatGPT. Sign in only inside your broker's official MT5 terminal. Pairing verifies identity; it does not activate trading.</p>
  </section>
  <section class="card" id="scalping">
   <h2>Automatic scalping</h2>
@@ -52,7 +49,7 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
    <button id="startBot" disabled title="Requires a verified broker DEMO connection and enabled order execution">Start Bot</button>
    <button id="stopBot" class="secondary" disabled>Stop Bot</button>
   </div>
-  <p class="muted" id="botMessage" role="status" aria-live="polite">Start Bot will remain disabled until secure pairing is available, the MT5 DEMO terminal is verified, and the complete broker order lifecycle passes its safety checks. No paper-trading fallback is used.</p>
+  <p class="muted" id="botMessage" role="status" aria-live="polite">Start Bot remains disabled until the terminal is paired, its DEMO heartbeat is verified, and the complete broker order lifecycle passes its safety checks. No paper-trading fallback is used.</p>
  </section>
  <section class="card">
   <h2>Execution safety</h2>
