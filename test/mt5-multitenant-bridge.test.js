@@ -124,6 +124,12 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(authHealth.status, 200);
   assert.equal((await authHealth.json()).accountMode, "DEMO");
 
+  const malformedEncodedPath = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "%ZZ/portfolio",
+    { headers }
+  );
+  assert.equal(malformedEncodedPath.status, 404);
+
   const oversizedPayloadResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
