@@ -7,7 +7,7 @@ const migration = readFileSync(new URL("../supabase/migrations/202612020008_bot_
 
 test("standalone license delivery recovers stale SENDING claims", () => {
   assert.match(delivery, /status:"PENDING",sending_started_at:null,next_attempt_at/);
-  assert.match(delivery, /eq\("status","SENDING"\)\.lt\("sending_started_at",staleBefore\)/);
+  assert.match(delivery, /eq\("status","SENDING"\)\.or\("sending_started_at\.is:null,sending_started_at\.lt:"\+staleBefore\)/);
   assert.match(delivery, /15\*60\*1000/);
 });
 
@@ -24,4 +24,8 @@ test("delivery recovery migration adds a nullable lease timestamp and stale-clai
 
 test("standalone license email provider calls have a bounded network timeout", () => {
   assert.match(delivery, /signal:AbortSignal\.timeout\(15000\)/);
+});
+
+test("recovery also catches pre-migration SENDING rows with no lease timestamp", () => {
+  assert.match(delivery, /sending_started_at\.is:null/);
 });
