@@ -328,3 +328,8 @@ This section supersedes any earlier single-account or readiness wording above wh
 ### Remaining proof required
 
 A complete terminal implementation, successful MetaEditor compile, and broker DEMO end-to-end evidence are mandatory before enabling controls. Evidence must cover command delivery and idempotent restart recovery; actual broker-visible DEMO orders; per-position SL/TP preservation and 70% stop modification; the 15-position new-entry cap without abandoning management of existing positions; manual-position exclusion; stop behavior; disconnect/reconnect; and broker-confirmed outcomes. Unit tests of the bridge or queue do not satisfy these terminal and broker proof requirements.
+
+
+## Health reporting invariant
+
+Both single-account and multi-tenant bridge health responses expose terminal connection, broker connection and market-data freshness separately. The top-level `connected` flag is true only when the account snapshot/quotes are fresh and the terminal and broker connection flags are both true. A fresh cached snapshot cannot mask a disconnected terminal. This is status reporting only; order submission remains disabled.
