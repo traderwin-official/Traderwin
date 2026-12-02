@@ -71,6 +71,20 @@ function positive(value) {
 function finite(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
+function validTimestamp(value) {
+  if (!validText(value)) return false;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) && parsed <= Date.now() && Date.now() - parsed <= MAX_HEARTBEAT_AGE_MS;
+}
+function uniqueBy(items, key) {
+  const seen = new Set();
+  for (const item of items) {
+    const value = item?.[key];
+    if (value === undefined || value === null || seen.has(String(value))) return false;
+    seen.add(String(value));
+  }
+  return true;
+}
 function accountIsCurrent() {
   return state.heartbeat && state.snapshot &&
     state.heartbeat.accountRef === ACCOUNT_REF &&
@@ -168,11 +182,18 @@ async function handler(req, res) {
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== EXPECTED_MODE || String(body.login) !== EXPECTED_LOGIN ||
-        !validText(body.timestamp) || !Number.isFinite(Date.parse(body.timestamp)) ||
+        !validTimestamp(body.timestamp) ||
+        (state.heartbeat && Date.parse(body.timestamp) < Date.parse(state.heartbeat.timestamp)) ||
         body.broker !== "MT5" || body.server !== EXPECTED_SERVER ||
         (EXPECTED_COMPANY && (!validText(body.company) || body.company.trim().toLowerCase() !== EXPECTED_COMPANY.trim().toLowerCase())) ||
         typeof body.terminalConnected !== "boolean" ||
-        typeof body.brokerConnected !== "boolean") {
+        typeof body.brokerConnected !== "boolean" ||
+        typeof body.terminalTradeAllowed !== "boolean" ||
+        typeof body.mqlTradeAllowed !== "boolean" ||
+        typeof body.accountTradeAllowed !== "boolean" ||
+        typeof body.expertTradeAllowed !== "boolean" ||
+        body.killSwitchActive !== true ||
+        body.eaExecutionMode !== "TELEMETRY_ONLY") {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
     }
     state.heartbeat = body;
@@ -185,10 +206,15 @@ async function handler(req, res) {
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== EXPECTED_MODE || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
-        !Number.isFinite(Date.parse(body.timestamp)) || body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
+        !validTimestamp(body.timestamp) ||
+        Date.parse(body.timestamp) < Date.parse(state.heartbeat.timestamp) ||
+        (state.snapshot && Date.parse(body.timestamp) < Date.parse(state.snapshot.timestamp)) ||
+        body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
         !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
         !finite(body.freeMargin) || body.freeMargin < 0 ||
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
+        body.positions.length > 500 || body.symbols.length > 100 ||
+        !uniqueBy(body.positions, "ticket") || !uniqueBy(body.symbols, "symbol") ||
         !state.heartbeat || state.heartbeat.accountRef !== ACCOUNT_REF ||
         state.heartbeat.accountMode !== EXPECTED_MODE ||
         String(state.heartbeat.login) !== EXPECTED_LOGIN ||
