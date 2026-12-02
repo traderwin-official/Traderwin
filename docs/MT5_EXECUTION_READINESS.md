@@ -207,15 +207,13 @@ The application can instantiate independent read-only adapters from server-side 
 Each pair must point to its own bridge instance and token. A partial pair is a configuration error. The legacy MT5_BRIDGE_URL and MT5_BRIDGE_API_TOKEN pair remains a DEMO-only fallback and never configures REAL. The REAL adapter supports portfolio monitoring only; market-order preparation and close requests remain DEMO-only.
 
 
-## Product decision: broker-connected DEMO only
+## Planned product decision: broker-connected DEMO only
 
-The user-facing website DEMO paper terminal has been retired from the navigation and dashboard. The Trade DEMO shortcut now opens `/demo.html`, which is the broker-connected DEMO entry point. The previous `#demoSimulator` virtual-balance interface is hidden and must not be reintroduced as a fallback.
+The product direction is to retire the website paper-trading DEMO and make a verified broker-connected MT5 DEMO the sole trading DEMO. The implementation for that navigation/API transition is tracked separately in draft PR #71 and has **not** been merged into `main`. Therefore, the currently deployed website still contains the legacy `#demoSimulator` paper-trading interface and its existing API routes. Do not describe the broker-connected DEMO page as live or direct members to a `/demo.html` page until that change is merged and deployed.
 
-The API router now returns HTTP 410 (`WEBSITE_DEMO_PAPER_RETIRED`) for every legacy website-paper trade, close, control, positions, history, pending-batch, scalping, portfolio-permission, session, identity-sync and scheduled paper-worker route. The retired scalping-preferences endpoint also returns HTTP 410 without reading or writing the database. The legacy scalping session-eligibility policy permanently blocks new website-paper entries. It may continue to include an already-open historical virtual position for reconciliation/management while that legacy ledger is drained; it cannot create new entries.
+The intended PR #71 change routes Trade DEMO shortcuts to a broker-connected page, retires legacy paper-trading APIs with HTTP 410 responses, and blocks new paper entries while preserving historical records. That change is not part of the production release represented by this document's current telemetry deployment.
 
-The historical paper ledger tables and records are intentionally preserved for audit/history and are not dropped by this product change. This is not a broker order path. The new `/demo.html` page does not show a virtual balance, does not create simulated positions, and has Start Bot / Stop Bot controls only. Both controls remain disabled until a verified MT5 DEMO account and a tested broker order lifecycle are actually available. An offline bridge must never trigger paper fallback.
-
-Current acceptance limitation: the MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. REAL remains telemetry-only and locked.
+The historical paper ledger tables and records must be preserved for audit/history. The MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. DEMO order execution is not enabled; REAL remains telemetry-only and locked.
 
 
 Lifecycle evidence is now bound to the exact account mode, account reference and client order ID. Broker events must identify a trusted broker or reconciliation source; events from another account/order are rejected before state changes.
