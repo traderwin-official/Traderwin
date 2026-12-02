@@ -39,6 +39,7 @@ begin
        and b.connection_status = 'CONNECTED'
        and b.last_heartbeat_at >= v_now - interval '5 seconds'
        and b.last_heartbeat_at <= v_now
+       and c.command_type in ('START_BOT','STOP_BOT')
        and c.state = 'QUEUED'
        and c.expires_at > v_now
      order by c.created_at
@@ -62,6 +63,7 @@ begin
      and b.connection_status = 'CONNECTED'
      and b.last_heartbeat_at >= v_now - interval '5 seconds'
      and b.last_heartbeat_at <= v_now
+     and c.command_type in ('START_BOT','STOP_BOT')
      and c.state = 'DELIVERED'
      and c.expires_at > v_now
    order by c.created_at
@@ -73,4 +75,4 @@ revoke all on function public.mt5_claim_execution_commands(text, integer) from p
 grant execute on function public.mt5_claim_execution_commands(text, integer) to service_role;
 
 comment on function public.mt5_claim_execution_commands(text, integer) is
-  'Claims only unexpired DEMO commands for a connected terminal with a non-future heartbeat no older than five seconds.';
+  'Claims only unexpired START_BOT/STOP_BOT DEMO commands for a connected terminal with a non-future heartbeat no older than five seconds. Order and position commands remain unclaimable.';
