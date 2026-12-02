@@ -17,7 +17,6 @@ import h13 from "../handlers/callback.js";
 import h14 from "../handlers/cron/bot-license-delivery.js";
 import h15 from "../handlers/cron/demo-auto-worker.js";
 import h16 from "../handlers/demo/sessions.js";
-import h36 from "../handlers/demo/identity-sync.js";
 import h17 from "../handlers/deriv/account-snapshot.js";
 import h18 from "../handlers/deriv/accounts.js";
 import h19 from "../handlers/deriv/active-symbols.js";
@@ -61,7 +60,6 @@ const ROUTES = {
   "/api/cron/bot-license-delivery": h14,
   "/api/cron/demo-auto-worker": h15,
   "/api/demo/sessions": h16,
-  "/api/demo/identity-sync": h36,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
