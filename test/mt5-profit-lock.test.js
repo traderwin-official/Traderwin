@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateMt5ProfitLock } from "../lib/mt5-profit-lock.js";
-const base = { entryPrice: 100, takeProfit: 110, bid: 101, ask: 101.02, tickSize: 0.01, point: 0.01, stopsLevelPoints: 0 };
+const base = { entryPrice: 100, takeProfit: 110, bid: 101, ask: 101.02, tickSize: 0.01, point: 0.01, stopsLevelPoints: 0, freezeLevelPoints: 0 };
 
 test("BUY locks 70% of positive price movement immediately, below TP", () => {
   const r = calculateMt5ProfitLock({ ...base, direction: "BUY" });
@@ -39,4 +39,9 @@ test("rejects invalid direction, TP geometry and lock percentages", () => {
   assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "LONG" }), TypeError);
   assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "BUY", takeProfit: 99 }), TypeError);
   assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "BUY", lockPct: 100 }), TypeError);
+});
+
+test("waits when the broker freeze-level distance blocks a stop modification", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "BUY", freezeLevelPoints: 40 });
+  assert.equal(r.status, "WAIT_BROKER_DISTANCE");
 });
