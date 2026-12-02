@@ -260,10 +260,12 @@ string BuildPositionSnapshots()
 
 void PublishSnapshot()
 {
-   if(!g_ready || CurrentAccountMode() == "UNKNOWN")
+   // Re-check on every timer cycle as well as OnInit. Account changes must
+   // never carry an initialized telemetry session across into a REAL account.
+   if(!g_ready || !g_mode_ready || CurrentAccountMode() != "DEMO")
    {
       g_mode_ready = false;
-      g_last_error = "Unsupported MT5 account mode; telemetry halted";
+      g_last_error = "DEMO account required; telemetry halted";
       return;
    }
 
