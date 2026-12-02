@@ -122,6 +122,13 @@ function symbolSnapshot(accountState, symbol) {
   if (age < 0 || age > MAX_QUOTE_AGE_MS) return null;
   return { ...item, asOf, ageMs: age };
 }
+function marketDataIsCurrent(accountState) {
+  const snapshot = accountState?.snapshot;
+  return Boolean(snapshot &&
+    validTimestamp(snapshot.timestamp, MAX_QUOTE_AGE_MS) &&
+    Array.isArray(snapshot.symbols) &&
+    snapshot.symbols.some(item => symbolSnapshot(accountState, item.symbol) !== null));
+}
 function accountIsCurrent(accountState, binding) {
   const hb = accountState?.heartbeat;
   const snap = accountState?.snapshot;
@@ -242,7 +249,7 @@ export function createMultiTenantMt5BridgeHandler({
           accountState.heartbeat.brokerConnected === true,
         terminalConnected: accountState.heartbeat?.terminalConnected === true,
         brokerConnected: accountState.heartbeat?.brokerConnected === true,
-        marketDataFresh: Boolean(accountIsCurrent(accountState, binding)),
+        marketDataFresh: marketDataIsCurrent(accountState),
         commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
         terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
         orderSubmissionEnabled: false,
