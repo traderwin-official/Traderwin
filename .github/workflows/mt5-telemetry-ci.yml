@@ -3,7 +3,7 @@ name: MT5 telemetry core validation
 on:
   pull_request:
   push:
-    branches: [main, "feature/mt5-telemetry-core-20261202", "feature/broker-demo-real-connection-20261201"]
+    branches: [main, "feature/mt5-telemetry-core-20261202", "feature/broker-demo-real-connection-20261201", "feat/shared-demo-real-scalping-runtime-20261201"]
 
 permissions:
   contents: read
