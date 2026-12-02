@@ -1,6 +1,4 @@
-const VALID_COMMAND_TYPES = new Set([
-  "START_BOT", "STOP_BOT", "PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"
-]);
+const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validText = value => typeof value === "string" && value.trim().length > 0;
@@ -57,6 +55,9 @@ export function createMt5CommandStore({
       throw new Error("MT5_TERMINAL_BINDING_NOT_FOUND");
     }
     const binding = rows[0];
+    if (binding.connection_status === "REVOKED") {
+      throw new Error("MT5_TERMINAL_BINDING_REVOKED");
+    }
     if (binding.account_ref !== heartbeat.accountRef ||
         binding.account_mode !== heartbeat.accountMode ||
         String(binding.broker_login) !== String(heartbeat.login) ||
@@ -67,7 +68,8 @@ export function createMt5CommandStore({
     }
     const patchParams = new URLSearchParams({
       account_ref: "eq." + heartbeat.accountRef,
-      account_mode: "eq." + heartbeat.accountMode
+      account_mode: "eq." + heartbeat.accountMode,
+      connection_status: "not.eq.REVOKED"
     });
     const updated = await request("/rest/v1/mt5_terminal_bindings?" + patchParams.toString(), {
       method: "PATCH",
