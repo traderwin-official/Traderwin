@@ -11,6 +11,9 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.ok(retirementStyle.includes("\\n")===false,"retirement CSS must use real line breaks, not literal backslash-n text");
  assert.match(demo,/Broker-connected demo terminal/);
  assert.match(demo,/MT5 terminal not connected/);
+ assert.match(demo,/secure pairing is not yet available/);
+ assert.match(demo,/Wait for Young Tiger FX to provide its secure pairing flow/);
+ assert.match(demo,/Do not install the bridge EA, guess a server address/);
  assert.match(demo,/No paper-trading fallback is used/);
  assert.match(demo,/id="startBot" disabled/);
  assert.match(demo,/id="stopBot" class="secondary" disabled/);
