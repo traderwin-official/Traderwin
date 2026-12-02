@@ -104,6 +104,63 @@ begin
     raise exception 'duplicate terminal event was not deduplicated';
   end if;
 
+  -- The same event ID cannot be reused for a different command or altered evidence.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'START_BOT', 'idem-start-bot-account-074',
+    '{"reason":"second-command"}'::jsonb,
+    clock_timestamp() + interval '2 minutes'
+  ) returning * into v_again;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_again.id,
+      'event-received-account-074', 'RECEIVED', '{"terminal":"accepted"}'::jsonb
+    );
+    raise exception 'terminal event ID reuse across commands unexpectedly accepted';
+  exception when unique_violation then
+    null;
+  end;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-received-account-074', 'RECEIVED', '{"terminal":"different-evidence"}'::jsonb
+    );
+    raise exception 'terminal event ID reuse with altered evidence unexpectedly accepted';
+  exception when unique_violation then
+    null;
+  end;
+
+  -- Expired commands cannot be acknowledged even if they were delivered earlier.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, created_at, expires_at, state, delivered_at
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-expired-stop-account-074',
+    '{}'::jsonb,
+    clock_timestamp() - interval '2 minutes',
+    clock_timestamp() - interval '1 minute',
+    'DELIVERED',
+    clock_timestamp() - interval '90 seconds'
+  ) returning * into v_again;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_again.id,
+      'event-expired-command-0001', 'RECEIVED', '{"terminal":"late"}'::jsonb
+    );
+    raise exception 'expired command acknowledgement unexpectedly accepted';
+  exception when object_not_in_prerequisite_state then
+    null;
+  end;
+
   -- An event cannot be attached to a different terminal account.
   begin
     insert into public.mt5_execution_command_events(
