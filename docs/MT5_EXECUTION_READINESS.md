@@ -157,7 +157,7 @@ This module is deliberately not connected to an order endpoint, durable ledger o
 
 ### Broker tick-value risk sizing (preflight only)
 
-`calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size/value, entry quote and stop distance to size volume against a hard USD risk budget. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
+`calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size and loss-side tick value (`SYMBOL_TRADE_TICK_VALUE_LOSS`), entry quote and stop distance to size volume against a hard USD risk budget. The generic/profit tick value is not substituted for loss-side value. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
 
 ### Shared DEMO + REAL engineering track
 
@@ -279,3 +279,8 @@ The current multi-tenant bridge has a DEMO-only durable command queue for `START
 - A new acknowledgement arriving after command expiry is rejected. Exact replay of the original acknowledgement remains harmless.
 - REAL accounts cannot poll the DEMO command queue. Broker order commands remain unclaimable in the current release.
 - Before enabling the website Start/Stop controls, the EA must poll, validate and apply controls; report a distinct applied/rejected result; and the website must display the verified state rather than infer it from HTTP acceptance.
+
+
+## Loss-side tick-value requirement
+
+The terminal must report both `SYMBOL_TRADE_TICK_VALUE` and `SYMBOL_TRADE_TICK_VALUE_LOSS`. The execution preflight uses only the latter to estimate adverse loss per tick. If the broker/terminal does not provide a positive loss-side tick value, symbol validation fails closed and no order intent is prepared. The generic tick value remains telemetry/specification context; it is not a fallback for risk sizing.
