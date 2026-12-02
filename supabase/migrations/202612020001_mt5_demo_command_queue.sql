@@ -15,7 +15,8 @@ create table if not exists public.mt5_terminal_bindings (
   last_heartbeat_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, account_mode, broker_login, broker_server)
+  unique (user_id, account_mode, broker_login, broker_server),
+  unique (account_ref, user_id, account_mode)
 );
 
 create index if not exists mt5_terminal_bindings_owner_idx
@@ -23,7 +24,7 @@ create index if not exists mt5_terminal_bindings_owner_idx
 
 create table if not exists public.mt5_execution_commands (
   id uuid primary key default gen_random_uuid(),
-  account_ref text not null references public.mt5_terminal_bindings(account_ref) on delete cascade,
+  account_ref text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   account_mode text not null default 'DEMO' check (account_mode = 'DEMO'),
   command_type text not null check (command_type in (
@@ -46,6 +47,8 @@ create table if not exists public.mt5_execution_commands (
   terminal_result jsonb,
   error_code text,
   unique (account_ref, idempotency_key),
+  foreign key (account_ref, user_id, account_mode)
+    references public.mt5_terminal_bindings(account_ref, user_id, account_mode) on delete cascade,
   check (expires_at > created_at and expires_at <= created_at + interval '5 minutes'),
   check (terminal_result is null or (
     jsonb_typeof(terminal_result) = 'object' and octet_length(terminal_result::text) <= 8192
