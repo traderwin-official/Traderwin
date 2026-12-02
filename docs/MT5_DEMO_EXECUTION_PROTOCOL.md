@@ -39,6 +39,11 @@ A fixed, non-production conformance vector for the future MQL5 verifier is:
 - Message (exact UTF-8 bytes, no trailing newline): `{"accountMode":"DEMO","accountRef":"mt5-demo-1","action":"PREPARE","sequence":7}`
 - Expected HMAC-SHA256 (lowercase hex): `a0f2be2e79cbcafd4d4d0e271255831d57136d9a61b8a6bc495d6880caf5b9f9`
 
+The MQL5 conformance script also runs RFC 4231 test case 6 to exercise keys longer than SHA-256's 64-byte block:
+- Key: 131 bytes, each `0xaa`
+- Message: `Test Using Larger Than Block-Size Key - Hash Key First`
+- Expected HMAC-SHA256: `60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54`
+
 ## Queue and delivery semantics
 
 - Persist command state before making it available to the terminal. Use a durable database ledger; in-memory bridge state is not an execution ledger.
