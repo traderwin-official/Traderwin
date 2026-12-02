@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import { createHash } from "node:crypto";
 
 const token = "mt5-bridge-command-test-token-long-enough";
+const terminalToken = "paired-mt5-terminal-token-secret-123456789";
+const terminalTokenHash = createHash("sha256").update(terminalToken, "utf8").digest("hex");
 const serviceRoleKey = "supabase-service-role-test-key";
 const accountRef = "mt5-demo-command-account";
 const commandId = "22222222-2222-4222-8222-222222222222";
@@ -29,12 +32,12 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function waitForBridge(baseUrl, child) {
+async function waitForBridge(baseUrl, child, bearerToken = token) {
   for (let i = 0; i < 100; i++) {
     if (child.exitCode !== null) throw new Error("MT5 bridge exited before becoming ready.");
     try {
       const response = await fetch(baseUrl + "/v1/health", {
-        headers: { Authorization: "Bearer " + token }
+        headers: { Authorization: "Bearer " + bearerToken }
       });
       if (response.ok) return;
     } catch {}
@@ -49,7 +52,7 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
   const binding = {
     account_ref: accountRef, user_id: userId, account_mode: "DEMO",
     broker_login: "12345678", broker_server: "Broker-Demo",
-    broker_company: "Example Broker", connection_status: "PENDING"
+    broker_company: "Example Broker", connection_status: "PENDING", terminal_token_hash: terminalTokenHash
   };
   const fakeDb = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -59,8 +62,9 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
       return send(res, 200, [binding]);
     }
     if (req.method === "PATCH" && url.pathname === "/rest/v1/mt5_terminal_bindings") {
-      binding.connection_status = body.connection_status;
-      binding.last_heartbeat_at = body.last_heartbeat_at;
+      if (body.connection_status) binding.connection_status = body.connection_status;
+      if (body.last_heartbeat_at) binding.last_heartbeat_at = body.last_heartbeat_at;
+      if (body.terminal_token_last_used_at) binding.terminal_token_last_used_at = body.terminal_token_last_used_at;
       return send(res, 200, [{ ...binding }]);
     }
     if (req.method === "POST" && url.pathname === "/rest/v1/rpc/mt5_claim_execution_commands") {
@@ -99,6 +103,7 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
       MT5_EXPECTED_COMPANY: "Example Broker",
       MT5_EXPECTED_ACCOUNT_MODE: "DEMO",
       MT5_COMMAND_QUEUE_ENABLED: "true",
+      MT5_TERMINAL_TOKEN_AUTH_ENABLED: "true",
       SUPABASE_URL: "http://127.0.0.1:" + dbPort,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
     },
@@ -107,8 +112,12 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
   t.after(() => {
     if (child.exitCode === null) child.kill("SIGTERM");
   });
-  await waitForBridge(baseUrl, child);
-  const auth = { Authorization: "Bearer " + token };
+  await waitForBridge(baseUrl, child, terminalToken);
+  const auth = { Authorization: "Bearer " + terminalToken };
+  const rejectedSharedToken = await fetch(baseUrl + "/v1/health", {
+    headers: { Authorization: "Bearer " + token }
+  });
+  assert.equal(rejectedSharedToken.status, 401);
   const commandsBeforeHeartbeat = await fetch(baseUrl + "/v1/terminal/commands", { headers: auth });
   assert.equal(commandsBeforeHeartbeat.status, 503);
 
