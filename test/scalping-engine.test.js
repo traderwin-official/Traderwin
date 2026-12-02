@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyseScalping, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
+import {analyseScalping, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext, liquiditySweepContinuation} from "../lib/scalping-engine.js";
 const now=Date.now();
 function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
@@ -230,4 +230,38 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
  const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
  assert.equal(result.direction,"WAIT");
  assert.equal(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+});
+
+
+test("liquidity-sweep continuation requires reclaim then a fresh directional quote break",()=>{
+ const lastBuy={low:99,high:102,close:101};
+ const buyStructure={liquiditySweep:"BUY",sweepReclaimed:true,sweptLevel:100};
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:buyStructure,last:lastBuy,tick:{bid:102.08,ask:102.10},spread:0.02}),true);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:buyStructure,last:lastBuy,tick:{bid:102.00,ask:102.01},spread:0.02}),false);
+ const lastSell={low:103,high:106,close:104};
+ const sellStructure={liquiditySweep:"SELL",sweepReclaimed:true,sweptLevel:105};
+ assert.equal(liquiditySweepContinuation({direction:"SELL",structure:sellStructure,last:lastSell,tick:{bid:102.90,ask:102.92},spread:0.02}),true);
+ assert.equal(liquiditySweepContinuation({direction:"SELL",structure:sellStructure,last:lastSell,tick:{bid:103.00,ask:103.02},spread:0.02}),false);
+});
+
+test("liquidity-sweep continuation rejects unreclaimed, opposite-side and malformed evidence",()=>{
+ const last={low:99,high:102,close:101};
+ const tick={bid:102.08,ask:102.10};
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"SELL",sweepReclaimed:true,sweptLevel:100},last,tick,spread:0.02}),false);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"BUY",sweepReclaimed:false,sweptLevel:100},last,tick,spread:0.02}),false);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"BUY",sweepReclaimed:true,sweptLevel:100},last:{...last,close:99.5},tick,spread:0.02}),false);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"BUY",sweepReclaimed:true,sweptLevel:100},last,tick:{bid:102.08,ask:102.10},spread:-1}),false);
+});
+
+test("strict scalping entry mode waits for sweep-reclaim continuation instead of breakout alone",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price;price+=i===59?0.05:(i%2===0?0.05:-0.03);
+  rows.push({epoch:Math.floor(now/1000)-((60-i)*60),open,high:Math.max(open,price)+0.01,low:Math.min(open,price)-0.01,close:price});
+ }
+ const last=rows.at(-1),quote=last.high+0.02;
+ const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.002,ask:quote+0.002,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,tick:t,now,config:{requireLiquiditySweepContinuation:true}});
+ assert.equal(result.direction,"WAIT");
+ assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION_NOT_CONFIRMED");
 });
