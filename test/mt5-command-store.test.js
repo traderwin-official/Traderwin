@@ -125,7 +125,7 @@ test("MT5 command store rejects expired, REAL and cross-account queue rows", asy
       supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
       fetchImpl: async () => response([row])
     });
-    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired or cross-account/);
+    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired, duplicated or cross-account/);
   }
 });
 
