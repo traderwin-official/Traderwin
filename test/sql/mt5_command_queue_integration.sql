@@ -1,0 +1,143 @@
+-- Disposable PostgreSQL integration test for the MT5 DEMO command outbox.
+-- Run only after test/sql/demo_migration_bootstrap.sql and the queue migration.
+
+insert into auth.users(id) values
+  ('00000000-0000-4000-8000-000000000074')
+on conflict (id) do nothing;
+
+insert into public.mt5_terminal_bindings(
+  account_ref, user_id, account_mode, broker_login, broker_server,
+  connection_status, last_heartbeat_at
+) values
+  ('mt5-demo-account-074', '00000000-0000-4000-8000-000000000074',
+   'DEMO', '12345678', 'Broker-Demo', 'CONNECTED', clock_timestamp()),
+  ('mt5-demo-account-075', '00000000-0000-4000-8000-000000000074',
+   'DEMO', '12345679', 'Broker-Demo', 'CONNECTED', clock_timestamp()),
+  ('mt5-real-account-074', '00000000-0000-4000-8000-000000000074',
+   'REAL', '87654321', 'Broker-Live', 'CONNECTED', clock_timestamp())
+on conflict (account_ref) do update
+  set connection_status = excluded.connection_status,
+      last_heartbeat_at = excluded.last_heartbeat_at;
+
+insert into public.mt5_execution_commands(
+  account_ref, user_id, account_mode, command_type,
+  idempotency_key, payload, expires_at
+) values (
+  'mt5-demo-account-074',
+  '00000000-0000-4000-8000-000000000074',
+  'DEMO', 'STOP_BOT', 'idem-stop-bot-account-074',
+  '{"reason":"integration-test"}'::jsonb,
+  clock_timestamp() + interval '2 minutes'
+);
+
+do $$
+declare
+  v_command public.mt5_execution_commands;
+  v_again public.mt5_execution_commands;
+  v_count integer;
+begin
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+
+  select * into v_command
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_command.id is null or v_command.state <> 'DELIVERED'
+     or v_command.delivery_attempts <> 1 then
+    raise exception 'first MT5 command claim failed';
+  end if;
+
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_count <> 1 then
+    raise exception 'unacknowledged MT5 command was not redelivered';
+  end if;
+
+  select * into v_again
+    from public.mt5_execution_commands where id = v_command.id;
+  if v_again.id <> v_command.id or v_again.delivery_attempts <> 1 then
+    raise exception 'redelivery changed the stable command identity or incremented first-delivery attempts';
+  end if;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-received-account-074', 'RECEIVED', '{"terminal":"accepted"}'::jsonb
+  );
+  select * into v_again
+    from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'ACKNOWLEDGED' then
+    raise exception 'terminal acknowledgement did not advance command state';
+  end if;
+
+  -- Replaying the same event ID is harmless and must not change command state.
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-received-account-074', 'RECEIVED', '{"terminal":"accepted"}'::jsonb
+  );
+  select count(*) into v_count
+    from public.mt5_execution_command_events
+   where account_ref = 'mt5-demo-account-074'
+     and event_id = 'event-received-account-074';
+  if v_count <> 1 then
+    raise exception 'duplicate terminal event was not deduplicated';
+  end if;
+
+  -- An event cannot be attached to a different terminal account.
+  begin
+    insert into public.mt5_execution_command_events(
+      command_id, account_ref, event_id, event_type
+    ) values (
+      v_command.id, 'mt5-demo-account-075',
+      'event-cross-account-0001', 'RECEIVED'
+    );
+    raise exception 'cross-account terminal event unexpectedly inserted';
+  exception when foreign_key_violation then
+    null;
+  end;
+
+  -- REAL terminal bindings can exist for telemetry, but REAL execution commands cannot.
+  begin
+    insert into public.mt5_execution_commands(
+      account_ref, user_id, account_mode, command_type,
+      idempotency_key, payload, expires_at
+    ) values (
+      'mt5-real-account-074',
+      '00000000-0000-4000-8000-000000000074',
+      'REAL', 'STOP_BOT', 'idem-real-command-account-074',
+      '{}'::jsonb, clock_timestamp() + interval '1 minute'
+    );
+    raise exception 'REAL MT5 command unexpectedly inserted';
+  exception when check_violation then
+    null;
+  end;
+
+  -- A stale terminal heartbeat must block command delivery.
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp() - interval '6 seconds'
+   where account_ref = 'mt5-demo-account-075';
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at
+  ) values (
+    'mt5-demo-account-075',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-stale-stop-account-075',
+    '{}'::jsonb, clock_timestamp() + interval '1 minute'
+  );
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-075', 5);
+  if v_count <> 0 then
+    raise exception 'stale MT5 terminal received an executable command';
+  end if;
+
+  -- Browser roles cannot call the command claim RPC or read the outbox.
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  if has_table_privilege('authenticated', 'public.mt5_execution_commands', 'SELECT') then
+    raise exception 'authenticated role can read the MT5 command outbox';
+  end if;
+  begin
+    perform * from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+    raise exception 'authenticated role unexpectedly claimed MT5 commands';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
