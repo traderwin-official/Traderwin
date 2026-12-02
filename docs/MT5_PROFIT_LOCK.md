@@ -1,24 +1,21 @@
 # MT5 DEMO scalping profit-lock policy
 
-## Required behavior
+## Two independent exit paths
 
-For every bot-owned broker position, use the direction reported by MT5 (`POSITION_TYPE_BUY` or `POSITION_TYPE_SELL`) and the live executable close-side quote (BUY uses bid; SELL uses ask). As soon as that position has positive price movement, calculate a protective stop that locks 70% of the favorable entry-to-market movement:
+Every bot-owned open position retains its original take-profit (TP). The position can close through either the broker's TP or its protective moving stop-loss (SL). The profit-lock manager only tightens SL; it never changes TP, entry, volume, strategy direction or opens/closes positions itself.
 
-- BUY: `entry + 0.70 * (bid - entry)`
-- SELL: `entry - 0.70 * (entry - ask)`
+Direction comes from the open MT5 position type, not an AI guess. For BUY, use Bid and keep the moving SL strictly above entry and strictly below TP. For SELL, use Ask and keep the moving SL strictly below entry and strictly above TP. At positive favourable price movement, target a lock of 70% of that movement: BUY SL = entry + 0.70 × (Bid − entry); SELL SL = entry − 0.70 × (entry − Ask).
 
-This is a continuously ratcheting profit lock, not a one-time break-even move. Every fresh quote may tighten the stop as profit grows. A retracement must never loosen an existing stop. Round to the broker tick size in the conservative direction and respect the broker's stop/freeze levels. If the broker would reject the requested stop distance, retain existing protection and retry on a later quote; never move the stop farther away to make a modification pass.
+Re-evaluate each bot-owned position on fresh quotes. As profit increases, ratchet SL in the profitable direction. Never loosen an existing SL on retracement. Respect tick size, stop/freeze levels and broker acceptance. If the broker cannot accept a tighter SL, retain the existing SL and retry later. The TP remains unchanged, so either TP or SL can independently close the trade.
 
-The actual MT5 position SL is the visible on-terminal representation: when the broker confirms a successful `PositionModify`, the updated stop-loss line must appear on the chart and in the MT5 Trade/Positions view. The EA should also publish the applied stop price and modification result in position telemetry so the website can show the same confirmed value. A calculated/requested stop is not an applied stop until MT5 confirms it.
+## Engine isolation
 
-## Direction and safety
+This is a separate protective position-management layer, not a replacement strategy or order engine. It must run only on positions positively identified as Young Tiger bot-owned (magic number plus account binding), and process each ticket independently. It must not touch manual positions, issue entry/close orders, alter volume, rewrite TP, change direction, bypass the 15-position/risk/session/kill-switch gates, or interfere with command execution. A stop update is complete only after MT5 confirms the broker-side PositionModify result; report the confirmed SL and result in telemetry.
 
-Direction is not guessed from an AI label or candle prediction. It is read from the broker's open position type. Apply the policy independently to each bot-owned position, keyed by its MT5 position ticket and symbol. Do not modify manual positions. Never remove or loosen an existing SL. Keep the 15-position cap, DEMO-only command authorization, account binding, fresh-quote checks, risk limits and REAL lock as independent gates.
+## Visibility and limits
 
-## Accounting note
-
-The 70% applies to favorable price movement from entry, before commission, swap and slippage. It is not a guarantee of net realized profit. Broker stop-distance/freeze restrictions, gaps and execution slippage can affect the final fill. A protective stop is not guaranteed to execute at its exact trigger price.
+The confirmed SL must be visible on the MT5 chart and Trade/Positions panel. The 70% is a percentage of favourable price movement, not guaranteed net account-currency profit; commission, swap, gaps, slippage, stop/freeze restrictions and execution conditions affect realized results.
 
 ## Implementation status
 
-The pure calculation helper and deterministic unit tests are implemented in this branch. The MT5 EA has not yet been wired to call `CTrade::PositionModify`, and the MQL5 source has not been compiled or tested on a broker DEMO account. Therefore this policy is not active in a terminal yet, and Start Bot must remain disabled until the complete EA/bridge order lifecycle and on-terminal confirmation are validated.
+The calculation helper and deterministic tests define the policy and strict TP boundary. The EA source is still telemetry-only and has not yet been wired to call CTrade::PositionModify, compiled in MetaEditor or tested against a broker DEMO account. Therefore this feature is not active yet. Keep Start Bot disabled and REAL locked until full terminal execution and regression validation pass.
