@@ -1,0 +1,271 @@
+#property strict
+#property version   "1.03"
+#property description "Young Tiger FX MT5 DEMO/REAL telemetry bridge. Never places or modifies trades."
+
+input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
+input string InpBridgeToken = "";
+input string InpAccountRef = "";
+input string InpSymbolsCSV = "XAUUSD";
+input long   InpBotMagicNumber = 62026001;
+input int    InpHeartbeatSeconds = 2;
+input int    InpHttpTimeoutMs = 4000;
+
+bool g_ready = false;
+bool g_mode_ready = false;
+string g_last_error = "";
+
+string JsonEscape(const string value)
+{
+   string out = value;
+   StringReplace(out, "\\", "\\\\");
+   StringReplace(out, "\"", "\\\"");
+   StringReplace(out, "\r", "\\r");
+   StringReplace(out, "\n", "\\n");
+   StringReplace(out, "\t", "\\t");
+   return out;
+}
+
+string IsoUtcNow()
+{
+   MqlDateTime dt;
+   TimeToStruct(TimeGMT(), dt);
+   return StringFormat("%04d-%02d-%02dT%02d:%02d:%02dZ",
+                       dt.year, dt.mon, dt.day, dt.hour, dt.min, dt.sec);
+}
+
+string CurrentAccountMode()
+{
+   ENUM_ACCOUNT_TRADE_MODE mode = (ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE);
+   if(mode == ACCOUNT_TRADE_MODE_DEMO) return "DEMO";
+   if(mode == ACCOUNT_TRADE_MODE_REAL) return "REAL";
+   return "UNKNOWN";
+}
+
+bool SendJson(const string path, const string body)
+{
+   if(!g_ready || !g_mode_ready)
+      return false;
+
+   string url = InpBridgeBaseUrl + path;
+   string headers = "Content-Type: application/json\r\n"
+                    "Accept: application/json\r\n"
+                    "Authorization: Bearer " + InpBridgeToken + "\r\n";
+   char request_data[];
+   char response_data[];
+   string response_headers;
+   int copied = StringToCharArray(body, request_data, 0, WHOLE_ARRAY, CP_UTF8);
+   if(copied <= 1)
+   {
+      g_last_error = "JSON body encoding failed";
+      return false;
+   }
+   ArrayResize(request_data, copied - 1);
+
+   ResetLastError();
+   int status = WebRequest("POST", url, headers, InpHttpTimeoutMs,
+                           request_data, response_data, response_headers);
+   if(status < 200 || status >= 300)
+   {
+      g_last_error = StringFormat("Bridge HTTP status=%d terminal_error=%d",
+                                  status, GetLastError());
+      return false;
+   }
+   g_last_error = "";
+   return true;
+}
+
+string BuildSymbolSnapshots()
+{
+   string symbols[];
+   int count = StringSplit(InpSymbolsCSV, ',', symbols);
+   string json = "[";
+   bool first = true;
+   for(int i = 0; i < count; i++)
+   {
+      string symbol = symbols[i];
+      StringTrimLeft(symbol);
+      StringTrimRight(symbol);
+      if(symbol == "" || !SymbolSelect(symbol, true))
+         continue;
+
+      MqlTick tick;
+      if(!SymbolInfoTick(symbol, tick) || tick.bid <= 0 || tick.ask < tick.bid)
+         continue;
+
+      long digits = SymbolInfoInteger(symbol, SYMBOL_DIGITS);
+      long trade_mode = SymbolInfoInteger(symbol, SYMBOL_TRADE_MODE);
+      string currency_base = SymbolInfoString(symbol, SYMBOL_CURRENCY_BASE);
+      string currency_profit = SymbolInfoString(symbol, SYMBOL_CURRENCY_PROFIT);
+      string currency_margin = SymbolInfoString(symbol, SYMBOL_CURRENCY_MARGIN);
+      if(!first) json += ",";
+      first = false;
+      json += StringFormat(
+         "{\"symbol\":\"%s\",\"digits\":%d,\"point\":%.10f,"
+         "\"tradeTickSize\":%.10f,\"tradeTickValue\":%.10f,"
+         "\"contractSize\":%.10f,\"volumeMin\":%.8f,"
+         "\"volumeMax\":%.8f,\"volumeStep\":%.8f,"
+         "\"stopsLevelPoints\":%d,\"freezeLevelPoints\":%d,"
+         "\"tradeMode\":%d,\"currencyBase\":\"%s\","
+         "\"currencyProfit\":\"%s\",\"currencyMargin\":\"%s\","
+         "\"bid\":%.10f,\"ask\":%.10f,"
+         "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s}",
+         JsonEscape(symbol), (int)digits,
+         SymbolInfoDouble(symbol, SYMBOL_POINT),
+         SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE),
+         SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE),
+         SymbolInfoDouble(symbol, SYMBOL_TRADE_CONTRACT_SIZE),
+         SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN),
+         SymbolInfoDouble(symbol, SYMBOL_VOLUME_MAX),
+         SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP),
+         (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_STOPS_LEVEL),
+         (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_FREEZE_LEVEL),
+         (int)trade_mode, JsonEscape(currency_base),
+         JsonEscape(currency_profit), JsonEscape(currency_margin),
+         tick.bid, tick.ask, tick.time_msc,
+         (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false")
+      );
+   }
+   json += "]";
+   return json;
+}
+
+string BuildPositionSnapshots()
+{
+   string json = "[";
+   bool first = true;
+   int total = PositionsTotal();
+   for(int i = 0; i < total; i++)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0 || !PositionSelectByTicket(ticket))
+         continue;
+
+      string symbol = PositionGetString(POSITION_SYMBOL);
+      ENUM_POSITION_TYPE type = (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      string direction = (type == POSITION_TYPE_BUY ? "BUY" : "SELL");
+      long magic = PositionGetInteger(POSITION_MAGIC);
+      string source = (InpBotMagicNumber > 0 && magic == InpBotMagicNumber)
+                      ? "BOT" : "MANUAL";
+      if(!first) json += ",";
+      first = false;
+      json += StringFormat(
+         "{\"ticket\":\"%I64u\",\"symbol\":\"%s\","
+         "\"direction\":\"%s\",\"volume\":%.8f,"
+         "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
+         "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
+         "\"magic\":%I64d,\"sourceHint\":\"%s\","
+         "\"accountRef\":\"%s\",\"accountMode\":\"%s\"}",
+         ticket, JsonEscape(symbol), direction,
+         PositionGetDouble(POSITION_VOLUME),
+         PositionGetDouble(POSITION_PRICE_OPEN),
+         PositionGetDouble(POSITION_SL),
+         PositionGetDouble(POSITION_TP),
+         PositionGetDouble(POSITION_PROFIT),
+         JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
+         magic, source, JsonEscape(InpAccountRef), CurrentAccountMode()
+      );
+   }
+   json += "]";
+   return json;
+}
+
+void PublishSnapshot()
+{
+   if(!g_ready || CurrentAccountMode() == "UNKNOWN")
+   {
+      g_mode_ready = false;
+      g_last_error = "Unsupported MT5 account mode; telemetry halted";
+      return;
+   }
+
+   bool terminal_connected = (bool)TerminalInfoInteger(TERMINAL_CONNECTED);
+   bool terminal_trade_allowed = (bool)TerminalInfoInteger(TERMINAL_TRADE_ALLOWED);
+   bool mql_trade_allowed = (bool)MQLInfoInteger(MQL_TRADE_ALLOWED);
+   bool account_trade_allowed = (bool)AccountInfoInteger(ACCOUNT_TRADE_ALLOWED);
+   bool expert_trade_allowed = (bool)AccountInfoInteger(ACCOUNT_TRADE_EXPERT);
+
+   string timestamp = IsoUtcNow();
+   string heartbeat = StringFormat(
+      "{\"protocolVersion\":1,\"accountRef\":\"%s\","
+      "\"accountMode\":\"%s\",\"terminalConnected\":%s,"
+      "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
+      "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
+      "\"expertTradeAllowed\":%s,\"killSwitchActive\":true,"
+      "\"broker\":\"MT5\",\"login\":\"%I64d\","
+      "\"server\":\"%s\",\"company\":\"%s\","
+      "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
+      "\"eaExecutionMode\":\"TELEMETRY_ONLY\"}",
+      JsonEscape(InpAccountRef), CurrentAccountMode(),
+      terminal_connected ? "true" : "false",
+      terminal_connected ? "true" : "false",
+      terminal_trade_allowed ? "true" : "false",
+      mql_trade_allowed ? "true" : "false",
+      account_trade_allowed ? "true" : "false",
+      expert_trade_allowed ? "true" : "false",
+      AccountInfoInteger(ACCOUNT_LOGIN),
+      JsonEscape(AccountInfoString(ACCOUNT_SERVER)),
+      JsonEscape(AccountInfoString(ACCOUNT_COMPANY)),
+      JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
+      timestamp
+   );
+
+   bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
+   string snapshot = StringFormat(
+      "{\"protocolVersion\":1,\"accountRef\":\"%s\",\"login\":\"%I64d\","
+      "\"accountMode\":\"%s\",\"server\":\"%s\",\"timestamp\":\"%s\","
+      "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
+      "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
+      "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s}",
+      JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN),
+      CurrentAccountMode(), JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
+      AccountInfoDouble(ACCOUNT_BALANCE),
+      AccountInfoDouble(ACCOUNT_EQUITY),
+      AccountInfoDouble(ACCOUNT_MARGIN),
+      AccountInfoDouble(ACCOUNT_MARGIN_FREE),
+      AccountInfoDouble(ACCOUNT_MARGIN_LEVEL),
+      (int)AccountInfoInteger(ACCOUNT_LEVERAGE),
+      JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
+      BuildPositionSnapshots(), BuildSymbolSnapshots()
+   );
+   bool snapshot_ok = SendJson("/v1/terminal/snapshot", snapshot);
+   if(!heartbeat_ok || !snapshot_ok)
+      Print("Young Tiger MT5 bridge telemetry issue: ", g_last_error);
+}
+
+int OnInit()
+{
+   if(StringFind(InpBridgeBaseUrl, "https://") != 0 ||
+      StringLen(InpBridgeToken) < 24 ||
+      StringLen(InpAccountRef) < 1 ||
+      InpHeartbeatSeconds < 1 || InpHeartbeatSeconds > 10 ||
+      InpHttpTimeoutMs < 500 || InpHttpTimeoutMs > 10000)
+   {
+      Print("Young Tiger bridge configuration invalid. HTTPS, token, account ref and bounded intervals are required.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+
+   if(CurrentAccountMode() == "UNKNOWN")
+   {
+      Print("Young Tiger MT5 bridge refuses to initialize: unsupported account trade mode.");
+      return INIT_FAILED;
+   }
+
+   g_mode_ready = true;
+   g_ready = true;
+   EventSetTimer(InpHeartbeatSeconds);
+   Print("Young Tiger MT5 " + CurrentAccountMode() + " telemetry bridge initialized. No order functions are enabled.");
+   PublishSnapshot();
+   return INIT_SUCCEEDED;
+}
+
+void OnTimer()
+{
+   PublishSnapshot();
+}
+
+void OnDeinit(const int reason)
+{
+   EventKillTimer();
+   g_ready = false;
+   Print("Young Tiger MT5 telemetry bridge stopped. Reason=", reason);
+}
