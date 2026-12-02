@@ -21,6 +21,13 @@ test("MT5 command queue stores only DEMO execution commands and binds them to an
   assert.doesNotMatch(commandTable, /'REAL'/i);
 });
 
+test("MT5 command evidence cannot be attached to a different account's command", async () => {
+  const sql = await readFile(migrationPath, "utf8");
+  assert.match(sql, /unique \\(id, account_ref\\)/i);
+  assert.match(sql, /foreign key \\(command_id, account_ref\\)\\s+references public\\.mt5_execution_commands\\(id, account_ref\\)/i);
+});
+
+
 test("MT5 command queue is service-role-only with RLS and no browser grants", async () => {
   const sql = await readFile(migrationPath, "utf8");
   for (const table of ["mt5_terminal_bindings", "mt5_execution_commands", "mt5_execution_command_events"]) {
