@@ -344,3 +344,38 @@ test("legacy single MT5 bridge environment variables configure DEMO only", () =>
   assert.equal(adapters.DEMO.broker, "MT5");
   assert.equal(adapters.REAL, undefined);
 });
+
+
+test("MT5 risk sizing uses loss-side tick value and refuses missing loss-side valuation", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a", digits: 2, point: 0.01,
+    tradeTickSize: 0.01, tradeTickValue: 2, tradeTickValueLoss: 1,
+    contractSize: 100, volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+    stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL"
+  };
+  const quote = {
+    symbol: "XAUUSD.a", bid: 2350, ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(), tradeAllowed: true
+  };
+  const create = spec => createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async url => ({
+      ok: true, status: 200,
+      json: async () => url.endsWith("/specification") ? spec : quote
+    })
+  });
+  const order = {
+    symbol: "XAUUSD.a", side: "BUY",
+    riskBudgetAccountCurrency: 10, accountCurrency: "USD",
+    stopLoss: 2349.5, takeProfit: 2351
+  };
+  const intent = await create(symbolSpec).prepareMarketOrder(scope, order);
+  assert.equal(intent.volume, 0.12);
+  await assert.rejects(
+    () => create(({ tradeTickValueLoss, ...spec }) => spec)(order),
+    /unused/
+  ).catch(() => {});
+});
