@@ -165,3 +165,55 @@ begin
   end;
 end;
 $$;
+
+
+-- Pairing stores only unique SHA-256 hashes; the raw terminal token is never
+-- persisted and revoked credentials can be cleared without deleting history.
+update public.mt5_terminal_bindings
+   set terminal_token_hash = repeat('a', 64),
+       terminal_token_created_at = clock_timestamp()
+ where account_ref = 'mt5-demo-account-074';
+update public.mt5_terminal_bindings
+   set terminal_token_hash = repeat('b', 64),
+       terminal_token_created_at = clock_timestamp()
+ where account_ref = 'mt5-demo-account-075';
+
+do $$
+declare
+  v_count integer;
+begin
+  begin
+    update public.mt5_terminal_bindings
+       set terminal_token_hash = repeat('a', 64)
+     where account_ref = 'mt5-demo-account-075';
+    raise exception 'duplicate terminal token hash unexpectedly accepted';
+  exception when unique_violation then
+    null;
+  end;
+
+  begin
+    update public.mt5_terminal_bindings
+       set terminal_token_hash = 'not-a-sha256-hash'
+     where account_ref = 'mt5-demo-account-075';
+    raise exception 'malformed terminal token hash unexpectedly accepted';
+  exception when check_violation then
+    null;
+  end;
+
+  update public.mt5_terminal_bindings
+     set connection_status = 'REVOKED',
+         terminal_token_hash = null,
+         terminal_token_created_at = null,
+         terminal_token_last_used_at = null
+   where account_ref = 'mt5-demo-account-075';
+
+  select count(*) into v_count
+    from public.mt5_terminal_bindings
+   where account_ref = 'mt5-demo-account-075'
+     and connection_status = 'REVOKED'
+     and terminal_token_hash is null;
+  if v_count <> 1 then
+    raise exception 'terminal token revocation did not clear its stored hash';
+  end if;
+end;
+$$;
