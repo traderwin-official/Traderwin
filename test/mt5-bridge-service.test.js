@@ -146,7 +146,8 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     }],
     symbols: [{
       symbol: "XAUUSD.a", digits: 2, point: 0.01,
-      tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+      tradeTickSize: 0.01, tradeTickValue: 2,
+    tradeTickValueLoss: 1, contractSize: 100,
       volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
       stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: 4,
       currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD",
