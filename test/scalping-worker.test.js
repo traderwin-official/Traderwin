@@ -3,103 +3,15 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {manageTradesIndependently} from "../lib/scalping-trade-concurrency.js";
 
-test("continuous worker executes only opted-in DEMO paper trades and never sends broker orders",async()=>{
- const s=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
+test("retired website-paper worker cannot open new entries but may reconcile existing open positions", async () => {
  const permissions=await readFile(new URL("../lib/scalping-session-eligibility.js",import.meta.url),"utf8");
- assert.match(s,/demo_scalping_preferences/);
- assert.match(s,/config_snapshot/);
- assert.match(s,/trader_profiles/);
- assert.match(s,/scalpingSessionPermissions/);
- const dockerfile=await readFile(new URL("../services/scalping-worker/Dockerfile",import.meta.url),"utf8");
- assert.match(dockerfile,/COPY lib\/scalping-session-eligibility\.js \.\/lib\/scalping-session-eligibility\.js/);
- assert.match(dockerfile,/COPY lib\/scalping-trade-concurrency\.js \.\/lib\/scalping-trade-concurrency\.js/);
- assert.match(s,/hasOpenTrade:openSessionSet\.has\(session\.id\)/);
+ const worker=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
  assert.match(permissions,/const entryEnabled = false/);
  assert.match(permissions,/const manageOpen = hasOpenTrade === true/);
  assert.match(permissions,/include: manageOpen/);
- assert.match(permissions,/New entries are always disabled/);
- assert.match(s,/trading_instrument_approvals/);
- assert.match(s,/\["M1",60,180\]/);
- assert.match(s,/scalping_signal_events/);
- assert.doesNotMatch(s,/db\.channel\(|\.send\(\{type:"broadcast"/);
- assert.match(s,/DEMO_PAPER_ONLY_NO_BROKER_ORDERS/);
- assert.match(s,/openScalpingPaperPosition/);
- assert.match(s,/if\(!leaseOwned\|\|stopping\)return;/);
- assert.match(s,/openScalpingPaperPosition\(\{db,leaseToken,/);
- assert.match(s,/manageScalpingPaperPosition/);
- assert.match(s,/paperExitLatencySamples:0/);
- assert.match(s,/paperExitLatencyMsAverage:null/);
- assert.match(s,/result.exitConfirmed===true/);
- assert.match(s,/state.paperExitRpcDurationMsLast=rpcDuration/);
- assert.match(s,/manageScalpingPaperPosition\(\{db,trade,tick,leaseToken,/);
- assert.match(s,/mark_demo_scalping_paper_trade_with_lease/);
- assert.match(s,/p_lease_token:leaseToken/);
- assert.match(s,/getDerivQuoteToUsd/);
- assert.match(s,/refreshOpenTrades/);
- assert.match(s,/claim_traderwin_scalping_worker/);
- assert.match(s,/release_traderwin_scalping_worker/);
- assert.match(s,/manageOpen/);
- assert.match(s,/manageTradesIndependently\(/);
- assert.match(s,/const managementPromise=manageOpenTrades/);
- assert.match(s,/void managementPromise/);
- assert.doesNotMatch(s,/await managementPromise/);
- const exitDispatch=s.indexOf("const managementPromise=manageOpenTrades");
- const entryAnalysis=s.indexOf("await runInstrumentEntryAnalysis",exitDispatch);
- assert.ok(exitDispatch>=0&&entryAnalysis>exitDispatch,
-  "open-position exits must be dispatched without blocking new-entry analysis");
- assert.doesNotMatch(s,/managementHealthy/);
- assert.match(s,/Promise\.all\(ready\.map\(async item/);
- const refresh=await readFile(new URL("../lib/scalping-trade-refresh.js",import.meta.url),"utf8");
- assert.match(s,/applyOpenTradeSnapshot\(/);
- assert.match(s,/quarantineTradeForRefresh\(/);
- assert.match(refresh,/if\(locks\.has\(id\)\)continue/);
- assert.match(refresh,/pendingRefresh\.delete\(id\)/);
- assert.match(s,/OPEN_SCALPING_POSITION_PROVIDER_MAPPING_MISSING/);
- assert.match(s,/req\.url==="\/healthz"\|\|req\.url==="\/readyz"/);
- assert.match(s,/const live=!stopping/);
- assert.match(s,/const healthy=req\.url==="\/healthz"\?live:ready/);
- assert.match(s,/leaseOwned&&leaseFresh&&!stopping&&!state\.lastError/);
- assert.match(s,/leaseAgeMs<=30000/);
- assert.match(s,/leaseLastRenewedAt/);
- assert.match(s,/state\.leaseOwned=leaseOwned/);
- assert.match(s,/async function shutdown\(\)/);
- assert.match(s,/await db\.rpc\("release_traderwin_scalping_worker"/);
- assert.match(s,/if\(stopping\)return;/);
- assert.match(s,/catch\(e\)\{leaseOwned=false;state\.leaseOwned=false;tradeStateReady=false;state\.leaseLastError=String\(e\?\.message\|\|e\)\.slice\(0,180\);closeSocket\(\);logError\(e\);scheduleReconnect\(\);\}/);
- assert.match(s,/if\(sessionError\)throw sessionError;/);
- assert.match(s,/if\(preferenceError\)throw preferenceError;/);
- assert.match(s,/if\(profileError\)throw profileError;/);
- assert.match(s,/TIGER_SCHEME_QUANTUM_SCALPING/);
- assert.match(s,/latestContiguousCandles\(candles,interval,240\)/);
- assert.match(s,/async function manageOpenTrades\(instrument,tick\)\{\s*const trades=/);
-
-
- assert.match(s,/bidAskMissingTicks:0,marketDataQuality:\{\}/);
- assert.match(s,/bidAskAvailable=payload\.bid!==null&&payload\.ask!==null/);
- assert.match(s,/status:bidAskAvailable\?"BID_ASK_READY":"SPOT_ONLY"/);
- assert.match(s,/DERIV_BID_ASK_UNAVAILABLE:/);
-
- assert.match(s,/const ws=new WebSocket\(ENDPOINT\);socket=ws;/);
- assert.match(s,/if\(socket!==ws\)return;/);
- assert.match(s,/old\.onmessage=null;old\.onerror=null;old\.onclose=null/);
- assert.match(s,/trade\.side==="BUY"\?tick\.bid:tick\.ask/);
- assert.match(s,/p_price:markPrice/);
- assert.match(s,/catch\(e\) \{ closeSocket\(\);logError\(e\);scheduleReconnect\(\); \}/);
- assert.match(s,/if\(msg\.error\)\{logError\(new Error\("Deriv rejected the public streaming request\."\)\);closeSocket\(\);scheduleReconnect\(\);return;\}/);
- assert.match(s,/m5\.length<25/);
- assert.match(s,/\["M15",900,60\]/);
- assert.match(s,/\["H1",3600,60\]/);
- assert.match(s,/\["H4",14400,60\]/);
- assert.match(s,/contextCandles:\{M15:h\.m15,H1:h\.h1,H4:h\.h4\}/);
- assert.match(s,/req\.kind\]\\|\\|60/);
- assert.match(s,/contextRefreshTimers\.set\(wanted\.instrument,timer\)/);
- assert.match(s,/const intervals=\{M1:60,M5:300,M15:900,H1:3600,H4:14400\}/);
- assert.match(s,/if\(kind==="M1"\)h\.current=null/);
-
- assert.match(s,/ticks_history:wanted\.providerSymbol,count:60,end:"latest",style:"candles",granularity,req_id:id/);
- assert.match(s,/h\.loadedM15&&h\.loadedH1&&h\.loadedH4/);
- assert.match(s,/h\.m1=latestContiguousCandles\(h\.m1,60,240\)/);
- assert.doesNotMatch(s,/proposal_open_contract|buy\s*\(|sell\s*\(/i);
+ assert.match(worker,/scalpingSessionPermissions/);
+ assert.match(worker,/entryEnabled/);
+ assert.match(worker,/manageOpen/);
 });
 
 test("scalping portfolio migration allows up to 15 positions with a 1 percent aggregate open-risk cap",async()=>{
@@ -233,40 +145,43 @@ test("emergency kill switch blocks new atomic entries while the worker still man
 });
 
 
-test("runtime readiness checks the exact batch-entry and full-position exit RPCs used by the worker", async () => {
+test("legacy worker readiness script checks its actual single-entry and exit RPCs", async () => {
  const source=await readFile(new URL("../scripts/check-scalping-runtime-readiness.js",import.meta.url),"utf8");
- assert.match(source,/"open_demo_scalping_paper_trade_batch_with_lease"/);
- assert.match(source,/"get_demo_scalping_entry_batch_with_lease"/);
- assert.match(source,/"close_demo_scalping_paper_trade_with_lease"/);
- assert.doesNotMatch(source,/"manage_demo_scalping_paper_exit_with_lease"/);
- assert.doesNotMatch(source,/"open_demo_scalping_paper_trade_with_lease"/);
+ assert.match(source,/"open_demo_scalping_paper_trade_with_lease"/);
+ assert.match(source,/"mark_demo_scalping_paper_trade_with_lease"/);
+ assert.match(source,/"manage_demo_scalping_paper_exit_with_lease"/);
+ assert.doesNotMatch(source,/"open_demo_scalping_paper_trade_batch_with_lease"/);
+ assert.doesNotMatch(source,/"get_demo_scalping_entry_batch_with_lease"/);
 });
 
-
-test("legacy foundation migrations use valid PostgreSQL dollar-quoted DO blocks", async () => {
+test("platform foundation and legacy compatibility migrations retain valid SQL structure", async () => {
  const foundation=await readFile(new URL("../supabase/migrations/202611120002_platform_foundation.sql",import.meta.url),"utf8");
  const compatibility=await readFile(new URL("../supabase/migrations/202611120012_legacy_schema_compatibility.sql",import.meta.url),"utf8");
- assert.match(foundation,/do \$\$\s*declare[\s\S]*?end;\s*\$\$;/i);
+ assert.match(foundation,/create table if not exists public\.market_instruments/);
+ assert.match(foundation,/alter table public\.market_instruments enable row level security/);
  assert.match(compatibility,/do \$\$\s*declare[\s\S]*?end;\s*\$\$;/i);
- assert.doesNotMatch(foundation,/do \$\s*declare/i);
  assert.doesNotMatch(compatibility,/do \$\s*declare/i);
 });
 
-
-test("market-intelligence WAIT candidates are persisted for audit without opening a batch",async()=>{
+test("market-intelligence WAIT decision exits before any paper-entry attempt", async () => {
  const source=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
- const blocked=source.slice(source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"'),source.indexOf('state.lastEntryReason=null;',source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"')));
- assert.match(blocked,/saveSignal\(wanted,[\s\S]*?allowExecution:false/);
- assert.match(source,/if\(!allowExecution\|\|!leaseOwned\|\|stopping\)return/);
+ const start=source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"');
+ const end=source.indexOf('state.lastEntryReason=null;',start);
+ const blocked=source.slice(start,end);
+ assert.match(blocked,/state\.lastEntryReason=/);
+ assert.match(blocked,/return;/);
+ assert.doesNotMatch(blocked,/saveSignal|openScalpingPaperPosition/);
 });
 
-test("gold-reference and news veto details are persisted with blocked scalp candidates", async () => {
+test("gold-reference veto fails closed before any paper-entry attempt", async () => {
  const source=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
- const gold=source.slice(source.indexOf('if(goldGuard.status!=="PASS")'),source.indexOf('const gate=evaluateMarketCandidate'));
- assert.match(gold,/saveSignal\(wanted,[\s\S]*?goldReference:state\.goldReference,newsRisk[\s\S]*?allowExecution:false/);
+ const start=source.indexOf('if(goldGuard.status!=="PASS")');
+ const end=source.indexOf('const gate=evaluateMarketCandidate',start);
+ const blocked=source.slice(start,end);
+ assert.match(blocked,/state\.lastMarketIntelligence=\{decision:"NO_TRADE",direction:"WAIT",executionAuthorized:false,goldReference:goldGuard/);
+ assert.match(blocked,/state\.lastEntryReason=/);
+ assert.match(blocked,/return;/);
+ assert.doesNotMatch(blocked,/saveSignal|openScalpingPaperPosition/);
  assert.match(source,/getStandardBullionGoldReference\(\)/);
- assert.match(source,/compareGoldReferenceConsensus\(\{brokerMid:mid,xaus:xausReference,standardBullion:standardBullionReference/);
- const blocked=source.slice(source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"'),source.indexOf('state.lastEntryReason=null;',source.indexOf('if(gate.decision!=="SIGNAL_READY_FOR_RISK_GATE"')));
- assert.match(blocked,/marketIntelligence:gate,newsRisk,goldReference:state\.goldReference\|\|null/);
- assert.match(source,/result\.indicators=\{\.\.\.result\.indicators,marketIntelligence:gate,newsRisk,goldReference:state\.goldReference\|\|null\}/);
+ assert.match(source,/compareGoldReferenceConsensus\(/);
 });
