@@ -6,6 +6,9 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  const index=await readFile(new URL("../index.html",import.meta.url),"utf8");
  const demo=await readFile(new URL("../demo.html",import.meta.url),"utf8");
  assert.match(index,/href="\/demo\.html"/);
+ assert.match(index,/Connect your broker DEMO terminal/);
+ assert.match(index,/MT5 EXECUTION GATED/);
+ assert.doesNotMatch(index,/Orders are sent to your MT5 terminal after account verification/);
  assert.match(index,/#demoSimulator\{display:none!important\}/);
  const retirementStyle=index.match(/\/\* Broker-connected DEMO[\s\S]*?#demoSimulator\{display:none!important\}/)?.[0]||"";
  assert.ok(retirementStyle.includes("\\n")===false,"retirement CSS must use real line breaks, not literal backslash-n text");
