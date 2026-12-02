@@ -386,7 +386,7 @@ if (MULTI_TENANT_MODE) {
     commandQueueEnabled: COMMAND_QUEUE_ENABLED
   });
 } else {
-  if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\\d+$/.test(EXPECTED_LOGIN) ||
+  if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^[0-9]+$/.test(EXPECTED_LOGIN) ||
       !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
       (COMMAND_QUEUE_ENABLED && (EXPECTED_MODE !== "DEMO" || !validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY)))) {
     throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
