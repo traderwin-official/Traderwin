@@ -273,7 +273,7 @@ async function handler(req, res) {
     const symbolsValid = body.symbols.every(s =>
       validText(s.symbol) && positive(s.bid) && positive(s.ask) && s.ask >= s.bid &&
       Number.isSafeInteger(s.quoteTimeMsc) && Number.isInteger(s.digits) && s.digits >= 0 && s.digits <= 8 && positive(s.point) &&
-      positive(s.tradeTickSize) && positive(s.tradeTickValue) &&
+      positive(s.tradeTickSize) && positive(s.tradeTickValue) && positive(s.tradeTickValueLoss) &&
       positive(s.contractSize) && positive(s.volumeMin) && positive(s.volumeMax) &&
       positive(s.volumeStep) && s.volumeMax >= s.volumeMin && s.volumeStep <= s.volumeMax &&
       Number.isInteger(s.stopsLevelPoints) && s.stopsLevelPoints >= 0 &&
@@ -360,6 +360,7 @@ async function handler(req, res) {
       point: item.point,
       tradeTickSize: item.tradeTickSize,
       tradeTickValue: item.tradeTickValue,
+      tradeTickValueLoss: item.tradeTickValueLoss,
       contractSize: item.contractSize,
       volumeMin: item.volumeMin,
       volumeMax: item.volumeMax,
