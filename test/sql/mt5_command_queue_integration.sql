@@ -30,6 +30,21 @@ insert into public.mt5_execution_commands(
   clock_timestamp() + interval '2 minutes'
 );
 
+-- An order command may be stored for a later release, but the first bridge
+-- transport release must not deliver it to the terminal.
+insert into public.mt5_execution_commands(
+  account_ref, user_id, account_mode, command_type,
+  client_order_id, idempotency_key, payload, expires_at
+) values (
+  'mt5-demo-account-074',
+  '00000000-0000-4000-8000-000000000074',
+  'DEMO', 'PLACE_MARKET_ORDER',
+  '33333333-3333-4333-8333-333333333333',
+  'idem-order-account-074',
+  '{"symbol":"XAUUSD","side":"BUY"}'::jsonb,
+  clock_timestamp() + interval '2 minutes'
+);
+
 do $$
 declare
   v_command public.mt5_execution_commands;
@@ -43,6 +58,15 @@ begin
   if v_command.id is null or v_command.state <> 'DELIVERED'
      or v_command.delivery_attempts <> 1 then
     raise exception 'first MT5 command claim failed';
+  end if;
+
+  select count(*) into v_count
+    from public.mt5_execution_commands
+   where account_ref = 'mt5-demo-account-074'
+     and command_type = 'PLACE_MARKET_ORDER'
+     and state = 'QUEUED';
+  if v_count <> 1 then
+    raise exception 'order command was delivered before the broker execution release';
   end if;
 
   select count(*) into v_count
