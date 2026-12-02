@@ -35,6 +35,9 @@ jobs:
 
       - name: Check MT5 bridge JavaScript syntax
         run: node --check services/mt5-bridge/server.js
+        
+      - name: Check MT5 multi-tenant bridge modules
+        run: node --check services/mt5-bridge/command-store.js && node --check services/mt5-bridge/multi-tenant-server.js
 
       - name: Build MT5 telemetry bridge container
         run: docker build -f services/mt5-bridge/Dockerfile -t young-tiger-mt5-telemetry:test .
