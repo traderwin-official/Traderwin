@@ -339,7 +339,7 @@ test("MT5 EA sends the per-account reference header required by multi-tenant aut
   const { readFile } = await import("node:fs/promises");
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /X-MT5-Account-Ref: /);
-  assert.match(source, /StringLen\(InpAccountRef\) != 36/);
+  assert.match(source, /IsValidAccountRef\(InpAccountRef\)/);
   assert.match(source, /InpBotMagicNumber <= 0/);
   assert.match(source, /Authorization: Bearer /);
   assert.match(source, /SYMBOL_TRADE_TICK_VALUE_LOSS/);
