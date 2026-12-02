@@ -416,5 +416,5 @@ test("MT5 EA remains explicitly telemetry-only until a separately tested executo
   assert.match(source, /TELEMETRY_ONLY/);
   assert.match(source, /Never places or modifies trades/);
   assert.doesNotMatch(source, /\bCTrade\b|\bOrderSend\s*\(|\bOrderSendAsync\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
-  assert.doesNotMatch(source, /\\bOnTick\\s*\\(/);
+  assert.doesNotMatch(source, /\bOnTick\s*\(/);
 });
