@@ -206,3 +206,46 @@ test("MT5 command queue is refused for REAL bridge instances at startup", async 
   });
   assert.notEqual(exitCode, 0);
 });
+
+
+test("legacy MT5 bridge refuses command polling and acknowledgements until terminal protocol is enabled", async t => {
+  const port = await freePort();
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      MT5_BRIDGE_API_TOKEN: token,
+      MT5_EXPECTED_ACCOUNT_REF: accountRef,
+      MT5_EXPECTED_LOGIN: "12345678",
+      MT5_EXPECTED_SERVER: "Broker-Demo",
+      MT5_EXPECTED_ACCOUNT_MODE: "DEMO",
+      MT5_COMMAND_QUEUE_ENABLED: "true",
+      MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED: "false",
+      SUPABASE_URL: "https://db.example.test",
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
+    },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  const baseUrl = "http://127.0.0.1:" + port;
+  await waitForBridge(baseUrl, child);
+  const headers = { Authorization: "Bearer " + token };
+  const commands = await fetch(baseUrl + "/v1/terminal/commands", { headers });
+  assert.equal(commands.status, 404);
+  assert.equal((await commands.json()).error, "MT5_COMMAND_QUEUE_DISABLED");
+
+  const acknowledgement = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "legacy-terminal-ack-000001",
+      outcome: "RECEIVED",
+      evidence: { terminalBuild: "telemetry-only" }
+    })
+  });
+  assert.equal(acknowledgement.status, 404);
+  assert.equal((await acknowledgement.json()).error, "MT5_COMMAND_QUEUE_DISABLED");
+});
