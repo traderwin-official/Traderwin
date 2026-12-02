@@ -1,6 +1,6 @@
 # Shared MT5 DEMO + REAL execution protocol — design and acceptance gates
 
-**Status: shared design only. No order-capable endpoint or EA execution code is enabled.** DEMO and REAL use the same protocol, command envelope, queue, EA, lifecycle, reconciliation and monitoring implementation. DEMO is the first acceptance environment; REAL is a separately locked release profile, not a second build. The existing bridge remains telemetry-only and its kill switch remains active.
+**Status: shared design only. No order-capable endpoint or EA execution code is enabled.** DEMO and REAL are intended to use one shared protocol, command envelope, queue, EA, lifecycle, reconciliation and monitoring implementation. At present, only the account-mode policy, signed PREPARE envelope, immutable PREPARE database ledger, read-only telemetry bridge and isolated HMAC helper exist. There is no terminal poll/ack transport or broker order lifecycle. DEMO is the first acceptance environment; REAL is a separately locked release profile, not a second build. The existing bridge remains telemetry-only and its kill switch remains active.
 
 ## Goals and non-goals
 
@@ -138,7 +138,7 @@ The shared protocol does not mean shared trading state: never reuse a DEMO comma
 
 The shared implementation must be mode-parametric from the first commit:
 
-- Both modes use the same versioned command schema, signing/canonicalization rules, durable queue, idempotency keys, terminal polling, event ledger, reconciliation logic, EA parser and per-position manager.
+- Target architecture for both modes: one versioned command schema, signing/canonicalization rules, durable queue, idempotency keys, terminal polling, event ledger, reconciliation logic, EA parser and per-position manager. These components are not all implemented yet; the current implementation status is listed below.
 - Account mode is an immutable part of every command, signature, idempotency scope, database key and audit event. Account references, logins, broker servers, secrets and risk ledgers are never shared across modes.
 - Tests must run the same protocol conformance suite against DEMO and REAL fixtures. REAL fixture tests validate identity, schema, serialization, rejection and isolation only; they must not submit a broker request.
 - DEMO acceptance therefore validates the common transport and execution implementation. REAL activation later adds only the separate security approval, credentials, account-specific limits and explicit release authorization. If a broker-specific REAL constraint differs, represent it as configuration and validation—not a forked EA.
@@ -150,4 +150,4 @@ The isolated Supabase migration 202611290002 creates one shared DEMO/REAL comman
 
 The prepare RPC verifies the SHA-256 digest against PostgreSQL's canonical JSONB representation and checks that the payload's command ID, mode, account reference, login, server, sequence and idempotency key exactly match the ledger columns. It rejects expired envelopes, malformed digests, sequence reuse/out-of-order commands and an idempotency key reused with a different digest. A repeated identical request returns the original row. DEMO and REAL use separate account sequence spaces and separate idempotency scopes. The signature is stored as an opaque field only; cryptographic signature generation and verification are still required in the trusted service and EA before any future command delivery.
 
-This is the durable PREPARED ledger only. No terminal claim/poll RPC, HTTP command route, EA order submission, modify/close path or signature-verification endpoint has been added. The database enforces execution_authorized=false. Both account modes can be prepared for protocol testing, but neither can trade. REAL remains locked.
+This is the durable PREPARED ledger only. No terminal claim/poll RPC, delivery lease, HTTP command route, EA order submission, modify/close path or signature-verification endpoint has been added. The database enforces execution_authorized=false. Both account modes can be prepared for protocol testing, but neither can trade. REAL remains locked.
