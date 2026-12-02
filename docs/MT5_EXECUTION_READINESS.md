@@ -110,6 +110,7 @@ The service keeps the latest heartbeat and snapshot in memory. A restart safely 
 
 ### Website DEMO pairing and connection status
 
+- The pairing API independently rejects `accountMode: REAL` with HTTP 403 before querying or mutating terminal bindings. The browser's DEMO-only form is not the security boundary; the server enforces it. No REAL terminal token can be issued through this flow.
 - `/mt5-connect.html` is the authenticated, DEMO-only account-pairing screen. It asks for the numeric MT5 login and exact broker server; it never asks for a broker password.
 - `POST /api/mt5/pairing` issues a one-time terminal bearer token only when the multi-tenant bridge feature gate and an HTTPS bridge origin are configured. Supabase stores only the token hash. The token is not written to browser storage.
 - `GET /api/mt5/status` is an owner-scoped, read-only status endpoint. It returns only the signed-in user's DEMO bindings, suppresses token hashes, and treats heartbeats older than five seconds, future-dated heartbeats, missing heartbeats and revoked bindings as not connected.
