@@ -8,26 +8,29 @@ test("Vercel API stays within the Hobby function limit using one entry point", a
   assert.equal(entries.some(name => name.includes("encryption")), false);
 });
 
-test("router registers every legacy and scalping API route", async () => {
+test("router explicitly dispatches active handlers and retired website-paper routes", async () => {
   const source = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
   const imports = [...source.matchAll(/^import (h\d+) from ["']\.\.\/handlers\/([^"']+)["'];$/gm)];
   const routeBlock = source.match(/const ROUTES = \{([\s\S]*?)\n\};/)?.[1] || "";
-  const routes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
-  assert.equal(imports.length, 37, "all API handlers must be imported once");
-  assert.equal(routes.length, 37, "all API handlers must have one public route");
-  assert.deepEqual(routes.map(match => match[2]).sort(), imports.map(match => match[1]).sort());
-  const handlerFiles = (await readdir(new URL("../handlers/", import.meta.url), {recursive:true}))
-    .filter(path => path.endsWith(".js") && path !== "demo/identity-sync.js")
-    .map(path => "handlers/" + path).sort();
-  assert.deepEqual(imports.map(match => "handlers/" + match[2]).sort(), handlerFiles, "every handler file must be reachable through the router");
-  assert.match(source, /req\.query\?\.__vercel_route/);
+  const activeRoutes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
+  const allRoutes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+|retiredDemoPaper)/g)];
+  assert.equal(imports.length, 25, "only active API handlers are imported");
+  assert.equal(activeRoutes.length, 25, "each active handler has one public route");
+  assert.equal(allRoutes.length, 37, "active and retired API paths remain explicitly dispatched");
+  assert.deepEqual(activeRoutes.map(match => match[2]).sort(), imports.map(match => match[1]).sort());
+  assert.match(source, /const retiredDemoPaper/);
   for (const route of [
     "/api/bots/demo/pending-batches",
     "/api/bots/demo/scalping-feed",
     "/api/bots/demo/scalping-preferences",
-    "/api/admin/instruments",
+    "/api/bots/demo/history",
+    "/api/bots/demo/positions",
     "/api/cron/demo-auto-worker"
-  ]) assert.ok(routes.some(match => match[1] === route), "missing route " + route);
+  ]) {
+    assert.ok(routeBlock.includes('"' + route + '": retiredDemoPaper'), "missing retired route " + route);
+  }
+  assert.ok(routeBlock.includes('"/api/admin/instruments": h1'));
+  assert.match(source, /req\.query\?\.__vercel_route/);
 });
 
 test("Vercel rewrite sends every API path and preserves the route suffix for dispatch", async () => {
