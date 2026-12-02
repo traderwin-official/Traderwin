@@ -141,7 +141,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       tradeTickSize: 0.01, tradeTickValue: 2,
     tradeTickValueLoss: 1, contractSize: 100,
       volumeMin: 0.01, volumeMax: 100, volumeStep: 0.01,
-      stopsLevelPoints: 0, freezeLevelPoints: 0, tradeMode: 4
+      stopsLevelPoints: 0, freezeLevelPoints: 0, tradeMode: 4, tradeAllowed: true
     }]
   };
   const snapshotResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
