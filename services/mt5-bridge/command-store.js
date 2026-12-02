@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
-const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "REJECTED", "UNKNOWN"]);
+const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validText = value => typeof value === "string" && value.trim().length > 0;
 
@@ -209,7 +209,7 @@ export function createMt5CommandStore({
     });
     const row = Array.isArray(result) ? result[0] : result;
     if (!row || row.id !== commandId || row.account_ref !== accountRef ||
-        row.account_mode !== "DEMO" || !["ACKNOWLEDGED", "REJECTED", "UNKNOWN"].includes(row.state)) {
+        row.account_mode !== "DEMO" || !["ACKNOWLEDGED", "APPLIED", "REJECTED", "UNKNOWN"].includes(row.state)) {
       throw new Error("MT5 command acknowledgement result failed account/state validation.");
     }
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
