@@ -201,6 +201,9 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(health.mode, "DEMO_TELEMETRY_ONLY");
   assert.equal(health.orderSubmissionEnabled, false);
   assert.equal(health.connected, true);
+  assert.equal(health.terminalConnected, true);
+  assert.equal(health.brokerConnected, true);
+  assert.equal(health.marketDataFresh, true);
 
   const portfolioResponse = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers: auth }
@@ -299,6 +302,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(staleAccepted.status, 202);
   const staleHealth = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
   assert.equal(staleHealth.connected, false);
+  assert.equal(staleHealth.marketDataFresh, false);
   const stalePortfolio = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers: auth }
   );
