@@ -1,0 +1,79 @@
+# Young Tiger FX MT5 DEMO execution contract
+
+Status: implementation contract only. The current EA remains telemetry-only. This document does not authorize orders, enable the website controls, or unlock REAL.
+
+## Non-negotiable execution boundary
+
+- The first executable account mode is DEMO only. Reject REAL before parsing or dispatching any command.
+- Bind every request and command to the authenticated terminal account reference, broker login, broker server, account mode and terminal binding.
+- The EA must independently verify terminal, MQL, account and expert trading permissions before a new entry.
+- No command may be interpreted as permission to bypass risk limits, stale-quote checks, the session guard, kill switch, symbol allowlist or the 15-position entry cap.
+- The strategy engine remains the sole authority for entry direction and signal quality. The execution adapter may validate, size and submit an approved intent; it must not invent or rewrite a strategy signal.
+- Manual positions must never be modified or closed by Young Tiger automation. Identify bot positions by the configured non-zero magic number and account binding, not by symbol alone.
+
+## Command lifecycle
+
+The durable server ledger distinguishes receipt from broker application:
+
+1. `QUEUED`: server has accepted a user intent.
+2. `DELIVERED`: authenticated DEMO terminal has claimed it.
+3. `ACKNOWLEDGED`: terminal has durably recorded receipt. This is not execution success.
+4. `APPLIED`: terminal has supplied command-specific evidence and broker confirmation.
+5. `REJECTED`, `UNKNOWN`, `EXPIRED`, `CANCELLED`: terminal or server has safely stopped the command.
+
+The EA must persist the command ID and idempotency key before attempting a broker side effect. On timeout or restart it must reconcile the broker's open positions and recent deal history before retrying. Never resubmit a market order merely because the HTTP response was lost.
+
+A duplicate command ID must return the stored result and must not create a second order. An expired, revoked, wrong-account or REAL command must be rejected without a broker call. The server's claim RPC currently permits only `START_BOT` and `STOP_BOT`; order/protection command types are intentionally not claimable until the EA executor is compiled and tested.
+
+## Start and stop semantics
+
+- `START_BOT` sets a durable desired state to RUNNING only after the EA validates the current DEMO binding and all safety gates. It does not itself create an order.
+- `STOP_BOT` immediately blocks new entries, cancels bot-owned pending orders, and continues managing existing bot-owned positions. A stop request must not silently abandon protective SL/TP management.
+- Emergency shutdown is distinct from ordinary stop: block entries first, cancel pending bot orders, then close only bot-owned positions if the explicit emergency policy requests liquidation. Record each broker-confirmed close independently. If disconnected, report shutdown as unconfirmed and never claim success.
+
+## Market execution contract
+
+Before any order:
+- Require a fresh quote and current broker heartbeat; fail closed on stale, future-dated or missing data.
+- Confirm symbol is approved and tradable, trade mode permits the requested side, and bid/ask are valid.
+- Recalculate volume from the conservative loss-side tick value, tick size, stop distance, account currency conversion and volume min/max/step. Reject unknown conversions or zero/missing loss-side tick value.
+- Enforce per-position risk, aggregate open risk, free-margin reserve, daily loss guard, session guard and the maximum of 15 concurrent bot positions. The cap blocks new entries only; it must never truncate management of already-open positions.
+- Attach broker-side protective SL and final TP to the initial order whenever supported. If the broker cannot confirm the required protection, do not report the trade as successfully applied; apply the explicit fail-safe policy rather than leaving an unprotected position.
+- Record broker order/deal ticket, actual filled volume and average fill price. Partial fills and re-quotes must be reconciled against broker state before deciding whether a retry is safe.
+
+## Independent per-position protection
+
+The 70% favorable-price stop lock is a sidecar manager, not part of signal generation.
+
+- Iterate every currently open bot-owned position on every fresh quote/timer cycle; do not stop after the first position or after 15 when managing existing positions.
+- BUY: calculate from Bid. SELL: calculate from Ask.
+- Preserve the original TP, entry, direction and volume. Modify only SL.
+- Keep BUY SL strictly above entry and strictly below TP. Keep SELL SL strictly below entry and strictly above TP.
+- Round conservatively to the symbol tick size and respect both broker stop and freeze distances. If the broker rejects a modification or the safe interval is empty, retain the last broker-confirmed SL and report the reason.
+- Ratchet only in the protective direction. Never loosen an existing SL after retracement.
+- Do not mark a change APPLIED until the terminal receives broker success and re-reads the position to confirm the resulting SL and unchanged TP.
+- TP remains an independent exit path. The moving SL is the second exit path; neither is represented as a guaranteed net currency profit because of spread, commission, swap, gaps and slippage.
+
+## Recovery and reconciliation
+
+On initialization, reconnect and every command retry:
+- Re-read account identity, current open positions, pending orders and recent deal history.
+- Reconstruct bot-owned positions by account + magic + broker ticket; never infer ownership from symbol alone.
+- Compare desired bot state with observed broker state and repair only actions that are provably missing.
+- Treat uncertain submissions as UNKNOWN until reconciled. Never duplicate an order to resolve uncertainty.
+- If heartbeat/quote freshness expires, block entries and new SL modifications. Continue to rely on already-attached broker-side SL/TP; resume manager updates only after fresh verified telemetry returns.
+
+## Required test evidence before enabling DEMO controls
+
+1. MetaEditor compile on the supported MT5 build with no errors; archive compiler output and EA version.
+2. DEMO-only account gate: REAL account cannot start, poll executable commands or submit an order.
+3. Start/stop command replay, duplicate delivery, expiry, revocation and restart tests.
+4. One market order confirmed in the MT5 terminal and visible in account history; timeout/restart must not duplicate it.
+5. 15 concurrent bot positions with independent tickets, stops and targets; 16th entry blocked while all 15 continue to be managed.
+6. BUY and SELL protection tests: SL advances with favorable price, never loosens, stays strictly between entry and TP, and TP remains unchanged.
+7. Manual positions excluded from protection and emergency close.
+8. Broker stop/freeze rejection, stale quote, disabled trading, margin rejection, partial fill and disconnect cases.
+9. TP exit and moving-SL exit independently observed in broker deals/history.
+10. Reconnect recovery and emergency shutdown verified on DEMO, including an unconfirmed result when terminal connectivity is lost.
+
+Until every required test is evidenced, the website Start/Stop controls stay disabled, production stays unchanged, and REAL stays locked.
