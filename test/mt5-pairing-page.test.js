@@ -21,7 +21,7 @@ test("MT5 pairing is a separate authenticated DEMO-only setup page",async()=>{
  assert.doesNotMatch(page,/accountMode:"REAL"|accountMode\s*=\s*["']REAL["']/);
  assert.doesNotMatch(page,/localStorage|sessionStorage/);
  assert.match(page,/No broker password requested/);
- assert.match(page,/does not activate trading/);
+ assert.match(page,/does not place trades or enable the bot/);
  assert.match(dashboard,/sb_publishable_EsWQFeqMpYC6ZVexRkCV7Q_qC1tvKJI/);
  assert.match(page,/sb_publishable_EsWQFeqMpYC6ZVexRkCV7Q_qC1tvKJI/);
  assert.equal((trade.match(/<button\b/g)||[]).length,2,"Trade DEMO page must retain only Start Bot and Stop Bot controls");
@@ -29,7 +29,7 @@ test("MT5 pairing is a separate authenticated DEMO-only setup page",async()=>{
 
 test("pairing page never enables trading controls or treats pairing as execution approval",async()=>{
  const page=await readFile(new URL("../mt5-connect.html",import.meta.url),"utf8");
- assert.match(page,/Pairing verifies identity; it does not activate trading/);
+ assert.match(page,/does not place trades or enable the bot/);
  assert.match(page,/Start Bot remains locked/);
  assert.match(page,/orderSubmissionEnabled/);
  assert.match(page,/DEMO-only pairing/);
