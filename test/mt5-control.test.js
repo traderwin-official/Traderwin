@@ -13,7 +13,7 @@ function response() {
   return result;
 }
 
-function makeDb({ binding = true, bindingHeartbeatAt = now.toISOString(), existing = null, insertError = null, raceExisting = null } = {}) {
+function makeDb({ binding = true, bindingStatus = "CONNECTED", bindingHeartbeatAt = now.toISOString(), existing = null, insertError = null, raceExisting = null } = {}) {
   const inserted = [];
   const calls = [];
   let commandLookups = 0;
@@ -29,7 +29,7 @@ function makeDb({ binding = true, bindingHeartbeatAt = now.toISOString(), existi
         if (table === "mt5_terminal_bindings") {
           return { data: binding ? {
             account_ref: accountRef, user_id: userId, account_mode: "DEMO",
-            connection_status: "CONNECTED", last_heartbeat_at: bindingHeartbeatAt
+            connection_status: bindingStatus, last_heartbeat_at: bindingHeartbeatAt
           } : null, error: null };
         }
         if (table === "mt5_execution_commands") {
@@ -127,6 +127,25 @@ test("MT5 control API replays an idempotent request without creating a second co
     command_type: "STOP_BOT", state: "APPLIED", expires_at: now.toISOString()
   };
   const mock = makeDb({ existing });
+  const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
+  const res = response();
+  await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.duplicate, true);
+  assert.equal(res.body.applied, true);
+  assert.equal(mock.inserted.length, 0);
+});
+
+test("MT5 control API replays an existing idempotent request after the terminal disconnects", async () => {
+  const existing = {
+    id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    command_type: "STOP_BOT", state: "APPLIED", expires_at: now.toISOString()
+  };
+  const mock = makeDb({
+    bindingStatus: "DISCONNECTED",
+    bindingHeartbeatAt: new Date(now.getTime() - 60_000).toISOString(),
+    existing
+  });
   const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
   const res = response();
   await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
