@@ -174,6 +174,23 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.connected, true);
 
+  const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
+  const tradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
+  assert.equal(tradeableQuote.tradeAllowed, true);
+
+  const tradingDisabledHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...heartbeat,
+      mqlTradeAllowed: false,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(tradingDisabledHeartbeat.status, 202);
+  const nonTradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
+  assert.equal(nonTradeableQuote.tradeAllowed, false);
+
   const commandsResponse = await fetch(baseUrl + "/v1/terminal/commands", { headers });
   assert.equal(commandsResponse.status, 200);
   const commandResult = await commandsResponse.json();
