@@ -163,7 +163,7 @@ test("MT5 pairing endpoint refuses REAL credentials even when the bridge is conf
   }, res);
   assert.equal(res.statusCode, 403);
   assert.match(res.body.error, /REAL MT5 pairing is locked/);
-  assert.equal(fake.calls.some(call => call.type === "insert" || call.type === "update"), false);
+  assert.equal(fake.calls.length, 0, "REAL requests must be rejected before any binding lookup or mutation");
 });
 
 test("MT5 pairing rejects unauthenticated callers and unsupported methods", async () => {
