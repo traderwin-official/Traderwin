@@ -83,7 +83,7 @@ Require idempotency, account and mode revalidation, expected symbol/side/volume/
 7. Only after the above pass may separately approved DEMO order submission be enabled. REAL execution requires its own subscription, broker verification, risk acknowledgement and explicit per-account live authorization; DEMO approval never grants REAL permission.
 
 
-## Terminal telemetry implementation (DEMO only)
+## Terminal telemetry implementation (no execution)
 
 The repository now includes:
 
@@ -93,7 +93,7 @@ The repository now includes:
 - `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
 - The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that do not explicitly declare the EA as telemetry-only with the kill switch active.
 
-The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It refuses to initialize on a non-DEMO account. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
+The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It reports the connected account mode (DEMO or REAL) but that telemetry is not execution authorization. The legacy bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
 
 ### Required bridge environment
 
@@ -122,7 +122,7 @@ Do not paste the bearer token into chat, GitHub, screenshots or a public reposit
 
 ### Current limitations
 
-- The bridge is single-account and in-memory. It is suitable for isolated DEMO telemetry validation, not multi-user production.
+- The legacy telemetry receiver is single-account and in-memory. A separate multi-tenant bridge/command-queue path exists, but the EA has not yet been wired to poll or execute its commands. Neither path is an execution-ready broker lifecycle.
 - The current adapter requires verified USD P&L. Accounts denominated in another currency are deliberately rejected until a timestamped, independently verified account-currency-to-USD conversion path is implemented.
 - The EA's source classification uses a configured magic number; manual trade management remains disabled.
 - The EA uses MT5's WebRequest allowlist and requires an HTTPS endpoint reachable from the terminal.
