@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.04"
+#property version   "1.05"
 #property description "Young Tiger FX MT5 DEMO/REAL telemetry bridge. Never places or modifies trades."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
