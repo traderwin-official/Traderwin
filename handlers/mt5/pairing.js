@@ -97,7 +97,7 @@ export function createMt5PairingHandler({
       if (bridgeUrl) {
         let parsed;
         try { parsed = new URL(bridgeUrl); } catch {}
-        if (!parsed || parsed.protocol !== "https:") {
+        if (!parsed || parsed.protocol !== "https:" || parsed.pathname !== "/" || parsed.search || parsed.hash) {
           return res.status(503).json({ error: "MT5 bridge URL must be a configured HTTPS origin." });
         }
       }
