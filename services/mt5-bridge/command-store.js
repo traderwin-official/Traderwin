@@ -166,15 +166,25 @@ export function createMt5CommandStore({
     });
     if (!Array.isArray(rows)) throw new Error("MT5 command claim returned an invalid result.");
     const nowMs = now();
+    const seenIds = new Set();
+    const seenIdempotencyKeys = new Set();
     return rows.map(row => {
       const expiresAt = Date.parse(row.expires_at);
+      const validId = UUID_RE.test(row.id || "");
+      const validIdempotencyKey = validText(row.idempotency_key) &&
+        row.idempotency_key.length <= 128;
+      const validDeliveryAttempts = Number.isSafeInteger(row.delivery_attempts) &&
+        row.delivery_attempts >= 1;
       if (row.account_ref !== accountRef || row.account_mode !== "DEMO" ||
           row.state !== "DELIVERED" || !VALID_COMMAND_TYPES.has(row.command_type) ||
-          !UUID_RE.test(row.id || "") || !validText(row.idempotency_key) ||
+          !validId || !validIdempotencyKey || !validDeliveryAttempts ||
           !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload) ||
-          !Number.isFinite(expiresAt) || expiresAt <= nowMs) {
-        throw new Error("MT5 command claim contained an invalid, expired or cross-account command.");
+          !Number.isFinite(expiresAt) || expiresAt <= nowMs ||
+          seenIds.has(row.id) || seenIdempotencyKeys.has(row.idempotency_key)) {
+        throw new Error("MT5 command claim contained an invalid, expired, duplicated or cross-account command.");
       }
+      seenIds.add(row.id);
+      seenIdempotencyKeys.add(row.idempotency_key);
       return {
         id: row.id,
         accountRef: row.account_ref,
