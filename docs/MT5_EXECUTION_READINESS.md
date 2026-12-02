@@ -91,6 +91,7 @@ The repository now includes:
 - `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
 - `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
 - `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
+- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that do not explicitly declare the EA as telemetry-only with the kill switch active.
 
 The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It refuses to initialize on a non-DEMO account. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
 
