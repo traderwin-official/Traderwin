@@ -68,7 +68,7 @@ test("initial MT5 bridge release can claim control commands but not broker order
 test("MT5 terminal pairing stores unique SHA-256 token hashes only", async () => {
   const sql = await readFile("supabase/migrations/202612020003_mt5_terminal_token_binding.sql", "utf8");
   assert.match(sql, /add column if not exists terminal_token_hash text/i);
-  assert.match(sql, /terminal_token_hash ~ '\\[\^0-9a-f\\]\{64\}'/i);
+  assert.ok(sql.includes("terminal_token_hash ~ '^[0-9a-f]{64}$'"));
   assert.match(sql, /create unique index if not exists mt5_terminal_bindings_token_hash_uidx/i);
   assert.match(sql, /where terminal_token_hash is not null/i);
   assert.match(sql, /raw token is shown once/i);
