@@ -151,6 +151,22 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   });
   assert.equal(snapshotResponse.status, 202);
 
+  const invalidLossValueSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    symbols: snapshot.symbols.map(symbol => ({
+      ...symbol,
+      quoteTimeMsc: Date.now(),
+      tradeTickValueLoss: 0
+    }))
+  };
+  const invalidLossValueResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(invalidLossValueSnapshot)
+  });
+  assert.equal(invalidLossValueResponse.status, 400);
+
   const portfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
   assert.equal(portfolioResponse.status, 200);
   const portfolio = await portfolioResponse.json();
@@ -254,6 +270,8 @@ test("MT5 EA sends the per-account reference header required by multi-tenant aut
   assert.match(source, /X-MT5-Account-Ref: /);
   assert.match(source, /StringLen\(InpAccountRef\) != 36/);
   assert.match(source, /Authorization: Bearer /);
+  assert.match(source, /SYMBOL_TRADE_TICK_VALUE_LOSS/);
+  assert.match(source, /tradeTickValueLoss/);
 });
 
 
