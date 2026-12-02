@@ -89,6 +89,13 @@ export function createMt5PairingHandler({
       let pairing;
       try { pairing = validateMt5PairingRequest(body); }
       catch (error) { return res.status(400).json({ error: error.message }); }
+      // This pairing surface is strictly DEMO-only. REAL accounts must never
+      // receive terminal credentials through the website pairing endpoint.
+      if (pairing.accountMode !== "DEMO") {
+        return res.status(403).json({
+          error: "REAL MT5 pairing is locked. Only an explicitly approved DEMO workflow is available."
+        });
+      }
 
       const bridgeUrl = String(env.MT5_BRIDGE_PUBLIC_URL || "").trim().replace(/\/+$/, "");
       if (env.MT5_MULTI_TENANT_BRIDGE_ENABLED !== "true") {
