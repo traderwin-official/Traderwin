@@ -42,19 +42,40 @@ function uniqueBy(items, key) {
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let body = "";
+    let settled = false;
+    let tooLarge = false;
     req.setEncoding("utf8");
     req.on("data", chunk => {
+      if (tooLarge) return;
       body += chunk;
       if (Buffer.byteLength(body) > MAX_BODY_BYTES) {
+        tooLarge = true;
+        body = "";
+        settled = true;
         reject(new Error("BODY_TOO_LARGE"));
-        req.destroy();
       }
     });
     req.on("end", () => {
-      try { resolve(JSON.parse(body)); }
-      catch { reject(new Error("INVALID_JSON")); }
+      if (tooLarge) return;
+      try {
+        const parsed = JSON.parse(body);
+        if (!settled) {
+          settled = true;
+          resolve(parsed);
+        }
+      } catch {
+        if (!settled) {
+          settled = true;
+          reject(new Error("INVALID_JSON"));
+        }
+      }
     });
-    req.on("error", reject);
+    req.on("error", error => {
+      if (!settled) {
+        settled = true;
+        reject(error);
+      }
+    });
   });
 }
 function parseAccountPath(path) {
