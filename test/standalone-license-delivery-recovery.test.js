@@ -21,3 +21,7 @@ test("delivery recovery migration adds a nullable lease timestamp and stale-clai
   assert.match(migration, /add column if not exists sending_started_at timestamptz/i);
   assert.match(migration, /where status='SENDING'/i);
 });
+
+test("standalone license email provider calls have a bounded network timeout", () => {
+  assert.match(delivery, /signal:AbortSignal\.timeout\(15000\)/);
+});
