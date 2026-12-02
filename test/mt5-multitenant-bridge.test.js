@@ -203,7 +203,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify(invalidLossValueSnapshot)
   });
-  assert.equal(invalidLossValueResponse.status, 202);
+  assert.equal(invalidLossValueResponse.status, 400);
 
   const portfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
   assert.equal(portfolioResponse.status, 200);
