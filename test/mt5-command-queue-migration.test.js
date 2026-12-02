@@ -95,6 +95,6 @@ test("latest MT5 command claim migration rejects future heartbeats and preserves
   assert.match(sql, /c.state = 'QUEUED'/i);
   assert.match(sql, /c.state = 'DELIVERED'/i);
   assert.match(sql, /order and position commands remain unclaimable/i);
-  assert.match(sql, /revoke all on function public\\.mt5_claim_execution_commands/i);
-  assert.match(sql, /grant execute on function public\\.mt5_claim_execution_commands/i);
+  assert.ok(sql.includes("revoke all on function public.mt5_claim_execution_commands(text, integer)"));
+  assert.ok(sql.includes("grant execute on function public.mt5_claim_execution_commands(text, integer)"));
 });
