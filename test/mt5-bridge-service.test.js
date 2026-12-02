@@ -164,11 +164,18 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   });
   assert.equal(outOfOrderSnapshot.status, 403);
 
+  const duplicateTimestamp = new Date().toISOString();
+  const refreshedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...heartbeat, timestamp: duplicateTimestamp })
+  });
+  assert.equal(refreshedHeartbeat.status, 202);
+
   const duplicateSymbolSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({
       ...snapshot,
-      timestamp: new Date(now).toISOString(),
+      timestamp: duplicateTimestamp,
       symbols: [...snapshot.symbols, snapshot.symbols[0]]
     })
   });
