@@ -32,6 +32,8 @@ Every command is created server-side and contains:
 
 The command is immutable after signing. Any change to price, volume, SL/TP, account, expiry or risk limits creates a new command ID and signature. Reject unknown protocol versions, malformed fields, duplicate IDs with different payload digests, invalid signatures, expired commands, sequence replay and commands for another account.
 
+**MQL5 signature-verification constraint:** the terminal's built-in `CryptEncode(CRYPT_HASH_SHA256, ...)` calculates an unkeyed SHA-256 hash; it is not an HMAC operation. The current Node envelope uses HMAC-SHA256. Do not pass a key to `CryptEncode` and assume that it verifies HMAC. Before command polling is enabled, implement and test a standards-compliant terminal-side HMAC-SHA256 verifier over the exact canonical bytes (including UTF-8, field ordering and number encoding), or formally version the protocol to a signature scheme that MQL5 can verify. Cross-language test vectors must match Node's `createHmac` byte-for-byte. Until that is complete, the terminal must not acknowledge a command as verified or store it as trusted.
+
 ## Queue and delivery semantics
 
 - Persist command state before making it available to the terminal. Use a durable database ledger; in-memory bridge state is not an execution ledger.
