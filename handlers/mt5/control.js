@@ -73,12 +73,9 @@ export function createMt5ControlHandler({
         .eq("account_ref", accountRef)
         .eq("user_id", userId)
         .eq("account_mode", "DEMO")
-        .eq("connection_status", "CONNECTED")
-        .gte("last_heartbeat_at", freshSince)
-        .lte("last_heartbeat_at", nowIso)
         .maybeSingle();
-      if (bindingError) return res.status(503).json({ error: "Could not verify the MT5 DEMO terminal heartbeat." });
-      if (!binding) return res.status(409).json({ error: "MT5_DEMO_TERMINAL_NOT_CONNECTED", message: "Pair the correct DEMO terminal and wait for a fresh heartbeat before sending controls." });
+      if (bindingError) return res.status(503).json({ error: "Could not verify the MT5 DEMO terminal binding." });
+      if (!binding) return res.status(409).json({ error: "MT5_DEMO_TERMINAL_NOT_CONNECTED", message: "Pair the correct DEMO terminal before sending controls." });
 
       const { data: existing, error: existingError } = await db.from("mt5_execution_commands")
         .select("id,command_type,state,expires_at")
@@ -94,6 +91,20 @@ export function createMt5ControlHandler({
           ok: true, duplicate: true, commandId: existing.id,
           commandType: existing.command_type, state: existing.state,
           applied: existing.state === "APPLIED"
+        });
+      }
+
+      // Idempotent retries must resolve to the original command even if the
+      // terminal disconnected after the first request. Only a genuinely new
+      // command requires a fresh, non-future heartbeat and CONNECTED state.
+      const heartbeatMs = Date.parse(binding.last_heartbeat_at || "");
+      const heartbeatAgeMs = timestamp.getTime() - heartbeatMs;
+      if (binding.connection_status !== "CONNECTED" ||
+          !Number.isFinite(heartbeatMs) ||
+          heartbeatAgeMs < 0 || heartbeatAgeMs > 5000) {
+        return res.status(409).json({
+          error: "MT5_DEMO_TERMINAL_NOT_CONNECTED",
+          message: "Pair the correct DEMO terminal and wait for a fresh heartbeat before sending new controls."
         });
       }
 
