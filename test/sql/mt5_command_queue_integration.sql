@@ -53,6 +53,20 @@ declare
 begin
   perform set_config('request.jwt.claim.role', 'service_role', true);
 
+  -- A future-dated heartbeat must not authorize delivery, even if it is
+  -- within the five-second lower-bound window when interpreted incorrectly.
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp() + interval '1 minute'
+   where account_ref = 'mt5-demo-account-074';
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_count <> 0 then
+    raise exception 'future-dated heartbeat unexpectedly authorized MT5 command delivery';
+  end if;
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp()
+   where account_ref = 'mt5-demo-account-074';
+
   select * into v_command
     from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
   if v_command.id is null or v_command.state <> 'DELIVERED'
