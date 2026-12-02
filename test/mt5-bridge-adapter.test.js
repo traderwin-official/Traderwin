@@ -183,7 +183,8 @@ test("prepares MT5 DEMO market intents from broker symbol rules and live quotes 
     digits: 2,
     point: 0.01,
     tradeTickSize: 0.01,
-    tradeTickValue: 1,
+    tradeTickValue: 2,
+    tradeTickValueLoss: 1,
     contractSize: 100,
     volumeMin: 0.01,
     volumeMax: 50,
@@ -235,7 +236,8 @@ test("MT5 market intent preflight blocks REAL mode and stale broker quotes", asy
     digits: 2,
     point: 0.01,
     tradeTickSize: 0.01,
-    tradeTickValue: 1,
+    tradeTickValue: 2,
+    tradeTickValueLoss: 1,
     contractSize: 100,
     volumeMin: 0.01,
     volumeMax: 50,
@@ -277,7 +279,8 @@ test("MT5 adapter exposes USD risk-budget sizing from broker tick value without 
   const nowMs = 1_000_000;
   const symbolSpec = {
     symbol: "XAUUSD.a", digits: 2, point: 0.01,
-    tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+    tradeTickSize: 0.01, tradeTickValue: 2,
+    tradeTickValueLoss: 1, contractSize: 100,
     volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
     stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL",
     currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD"
