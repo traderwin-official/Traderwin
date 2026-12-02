@@ -222,3 +222,12 @@ test("multi-tenant MT5 bridge rejects missing, wrong and revoked per-account tok
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "MT5_TERMINAL_BINDING_REVOKED");
 });
+
+
+test("MT5 EA sends the per-account reference header required by multi-tenant authentication", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
+  assert.match(source, /X-MT5-Account-Ref: /);
+  assert.match(source, /StringLen\(InpAccountRef\) != 36/);
+  assert.match(source, /Authorization: Bearer /);
+});
