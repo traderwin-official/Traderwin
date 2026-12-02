@@ -291,6 +291,26 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   });
 });
 
+test("MT5 APPLIED acknowledgement requires terminal confirmation and a recognized bot state before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response({}); }
+  });
+  for (const evidence of [
+    {},
+    { botState: "RUNNING" },
+    { terminalStatus: "UNCONFIRMED", botState: "RUNNING" },
+    { terminalStatus: "CONFIRMED", botState: "STARTING" }
+  ]) {
+    await assert.rejects(() => store.acknowledgeCommand({
+      accountRef, commandId, eventId: "event-applied-000001",
+      outcome: "APPLIED", evidence
+    }), /require confirmed terminal status/);
+  }
+  assert.equal(calls, 0);
+});
+
 test("MT5 command store refuses unknown acknowledgement outcomes before RPC", async () => {
   let calls = 0;
   const store = createMt5CommandStore({
