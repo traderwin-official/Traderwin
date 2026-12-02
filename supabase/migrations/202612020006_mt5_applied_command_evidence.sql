@@ -88,44 +88,43 @@ begin
   if v_command.state = 'APPLIED' and p_outcome <> 'APPLIED' then
     raise exception 'applied command cannot move backwards' using errcode = '55000';
   end if;
-  if v_command.state in ('REJECTED','UNKNOWN') and
-     v_command.state <> case p_outcome when 'REJECTED' then 'REJECTED' else 'UNKNOWN' end then
-    raise exception 'terminal command state cannot be rewritten' using errcode = '55000';
+  if v_command.state = 'REJECTED' and p_outcome <> 'REJECTED' then
+    raise exception 'rejected command state cannot be rewritten' using errcode = '55000';
+  end if;
+  if v_command.state = 'UNKNOWN' and p_outcome <> 'UNKNOWN' then
+    raise exception 'unknown command state cannot be rewritten' using errcode = '55000';
   end if;
 
   if p_outcome = 'APPLIED' then
-    case v_command.command_type
-      when 'START_BOT' then
-        v_applied_evidence_valid := v_evidence->>'botState' = 'RUNNING';
-      when 'STOP_BOT' then
-        v_applied_evidence_valid := v_evidence->>'botState' = 'STOPPED';
-      when 'PLACE_MARKET_ORDER' then
-        v_applied_evidence_valid :=
-          v_evidence->>'brokerConfirmed' = 'true'
-          and length(coalesce(v_evidence->>'brokerOrderId','')) > 0
-          and case when jsonb_typeof(v_evidence->'filledVolume') = 'number'
-                   then (v_evidence->>'filledVolume')::numeric > 0 else false end
-          and case when jsonb_typeof(v_evidence->'averageFillPrice') = 'number'
-                   then (v_evidence->>'averageFillPrice')::numeric > 0 else false end;
-      when 'MODIFY_PROTECTION' then
-        v_applied_evidence_valid :=
-          v_evidence->>'brokerConfirmed' = 'true'
-          and length(coalesce(v_evidence->>'positionTicket','')) > 0
-          and case when jsonb_typeof(v_evidence->'confirmedStopLoss') = 'number'
-                   then (v_evidence->>'confirmedStopLoss')::numeric > 0 else false end
-          and case when jsonb_typeof(v_evidence->'confirmedTakeProfit') = 'number'
-                   then (v_evidence->>'confirmedTakeProfit')::numeric >= 0 else false end;
-      when 'CLOSE_POSITION' then
-        v_applied_evidence_valid :=
-          v_evidence->>'brokerConfirmed' = 'true'
-          and length(coalesce(v_evidence->>'positionTicket','')) > 0
-          and case when jsonb_typeof(v_evidence->'closedVolume') = 'number'
-                   then (v_evidence->>'closedVolume')::numeric > 0 else false end
-          and case when jsonb_typeof(v_evidence->'remainingVolume') = 'number'
-                   then (v_evidence->>'remainingVolume')::numeric >= 0 else false end;
-      else
-        v_applied_evidence_valid := false;
-    end case;
+    if v_command.command_type = 'START_BOT' then
+      v_applied_evidence_valid := v_evidence->>'botState' = 'RUNNING';
+    elsif v_command.command_type = 'STOP_BOT' then
+      v_applied_evidence_valid := v_evidence->>'botState' = 'STOPPED';
+    elsif v_command.command_type = 'PLACE_MARKET_ORDER' then
+      v_applied_evidence_valid :=
+        v_evidence->>'brokerConfirmed' = 'true'
+        and length(coalesce(v_evidence->>'brokerOrderId','')) > 0
+        and case when jsonb_typeof(v_evidence->'filledVolume') = 'number'
+                 then (v_evidence->>'filledVolume')::numeric > 0 else false end
+        and case when jsonb_typeof(v_evidence->'averageFillPrice') = 'number'
+                 then (v_evidence->>'averageFillPrice')::numeric > 0 else false end;
+    elsif v_command.command_type = 'MODIFY_PROTECTION' then
+      v_applied_evidence_valid :=
+        v_evidence->>'brokerConfirmed' = 'true'
+        and length(coalesce(v_evidence->>'positionTicket','')) > 0
+        and case when jsonb_typeof(v_evidence->'confirmedStopLoss') = 'number'
+                 then (v_evidence->>'confirmedStopLoss')::numeric > 0 else false end
+        and case when jsonb_typeof(v_evidence->'confirmedTakeProfit') = 'number'
+                 then (v_evidence->>'confirmedTakeProfit')::numeric >= 0 else false end;
+    elsif v_command.command_type = 'CLOSE_POSITION' then
+      v_applied_evidence_valid :=
+        v_evidence->>'brokerConfirmed' = 'true'
+        and length(coalesce(v_evidence->>'positionTicket','')) > 0
+        and case when jsonb_typeof(v_evidence->'closedVolume') = 'number'
+                 then (v_evidence->>'closedVolume')::numeric > 0 else false end
+        and case when jsonb_typeof(v_evidence->'remainingVolume') = 'number'
+                 then (v_evidence->>'remainingVolume')::numeric >= 0 else false end;
+    end if;
     if not v_applied_evidence_valid then
       raise exception 'APPLIED requires command-specific terminal/broker evidence'
         using errcode = '22023';
