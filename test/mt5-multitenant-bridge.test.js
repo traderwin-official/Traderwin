@@ -409,3 +409,12 @@ test("multi-tenant REAL MT5 accounts remain telemetry-only and cannot poll the D
   });
   assert.equal(commands.status, 404);
 });
+
+test("MT5 EA remains explicitly telemetry-only until a separately tested executor replaces this guard", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
+  assert.match(source, /TELEMETRY_ONLY/);
+  assert.match(source, /Never places or modifies trades/);
+  assert.doesNotMatch(source, /\\bCTrade\\b|\\bOrderSend\\s*\\(|\\bOrderSendAsync\\s*\\(|\\bPositionClose\\s*\\(|\\bPositionModify\\s*\\(/);
+  assert.doesNotMatch(source, /\\bOnTick\\s*\\(/);
+});
