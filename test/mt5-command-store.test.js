@@ -338,7 +338,8 @@ test("MT5 command claim rejects duplicate IDs, duplicate idempotency keys and in
     [{ ...validRow, delivery_attempts: 0 }],
     [{ ...validRow, delivery_attempts: 1.5 }],
     [{ ...validRow, idempotency_key: "x".repeat(129) }],
-    [{ ...validRow, payload: { data: "x".repeat(8193) } }]
+    [{ ...validRow, payload: { data: "x".repeat(8193) } }],
+    [{ ...validRow, expires_at: new Date(nowMs + 60_001).toISOString() }]
   ];
   for (const rows of invalidBatches) {
     const store = createMt5CommandStore({
