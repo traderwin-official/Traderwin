@@ -102,7 +102,7 @@ string BuildSymbolSnapshots()
       first = false;
       json += StringFormat(
          "{\"symbol\":\"%s\",\"digits\":%d,\"point\":%.10f,"
-         "\"tradeTickSize\":%.10f,\"tradeTickValue\":%.10f,"
+         "\"tradeTickSize\":%.10f,\"tradeTickValue\":%.10f,\"tradeTickValueLoss\":%.10f,"
          "\"contractSize\":%.10f,\"volumeMin\":%.8f,"
          "\"volumeMax\":%.8f,\"volumeStep\":%.8f,"
          "\"stopsLevelPoints\":%d,\"freezeLevelPoints\":%d,"
@@ -114,6 +114,7 @@ string BuildSymbolSnapshots()
          SymbolInfoDouble(symbol, SYMBOL_POINT),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE),
+         SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE_LOSS),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_CONTRACT_SIZE),
          SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN),
          SymbolInfoDouble(symbol, SYMBOL_VOLUME_MAX),
