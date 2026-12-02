@@ -39,6 +39,21 @@ void OnStart()
       return;
    }
 
+   uchar matching_mac[];
+   ArrayResize(matching_mac, ArraySize(mac));
+   if(ArrayCopy(matching_mac, mac) != ArraySize(mac) ||
+      !YoungTigerConstantTimeEqual(mac, matching_mac))
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: constant-time equality rejected a matching MAC.");
+      return;
+   }
+   matching_mac[0] = (uchar)(matching_mac[0] ^ 0x01);
+   if(YoungTigerConstantTimeEqual(mac, matching_mac))
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: constant-time equality accepted a modified MAC.");
+      return;
+   }
+
    // RFC 4231 test case 6 also checks the key-longer-than-block-size path.
    string long_message_text = "Test Using Larger Than Block-Size Key - Hash Key First";
    string long_expected = "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54";
