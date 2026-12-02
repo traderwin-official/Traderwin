@@ -108,6 +108,15 @@ Set these secrets only on the bridge host; do not commit them:
 
 The service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. This is not a durable order ledger and must not be used as the sole record of positions.
 
+### Website DEMO pairing and connection status
+
+- `/mt5-connect.html` is the authenticated, DEMO-only account-pairing screen. It asks for the numeric MT5 login and exact broker server; it never asks for a broker password.
+- `POST /api/mt5/pairing` issues a one-time terminal bearer token only when the multi-tenant bridge feature gate and an HTTPS bridge origin are configured. Supabase stores only the token hash. The token is not written to browser storage.
+- `GET /api/mt5/status` is an owner-scoped, read-only status endpoint. It returns only the signed-in user's DEMO bindings, suppresses token hashes, and treats heartbeats older than five seconds, future-dated heartbeats, missing heartbeats and revoked bindings as not connected.
+- `/demo.html` polls that status endpoint and displays the terminal's latest connection state. The page exposes only Start Bot and Stop Bot controls; both remain disabled because the EA is still telemetry-only and no verified broker order lifecycle is available.
+- A pairing record is not proof that a terminal is connected. A fresh heartbeat is not proof that order execution is safe. Neither state grants permission to submit broker orders or unlock REAL execution.
+- If the bridge environment is not configured, pairing returns a service-unavailable response before creating a binding. Do not enable the pairing feature gate or set a bridge URL until the deployed service, TLS, terminal host, database migration and account-scoped authentication have been verified together.
+
 ### Installing the EA on an MT5 DEMO terminal
 
 1. Open MetaTrader 5 and sign in to the intended DEMO account.
