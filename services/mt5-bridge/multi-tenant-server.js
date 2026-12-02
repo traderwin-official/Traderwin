@@ -104,7 +104,7 @@ function accountIsCurrent(accountState, binding) {
     Array.isArray(snap.symbols) &&
     snap.symbols.some(item => symbolSnapshot(accountState, item.symbol) !== null));
 }
-function portfolioPayload(accountState, binding) {
+function portfolioPayload(accountState, binding, botMagicNumber) {
   if (!accountIsCurrent(accountState, binding)) return null;
   const hb = accountState.heartbeat;
   const snap = accountState.snapshot;
@@ -113,7 +113,7 @@ function portfolioPayload(accountState, binding) {
     const verifiedUsd = snap.accountCurrency === "USD" && position.profitCurrency === "USD";
     return {
       ticket: position.ticket,
-      source: Number(position.magic) === 62026001 ? "BOT" : "MANUAL",
+      source: Number(position.magic) === botMagicNumber ? "BOT" : "MANUAL",
       valuationStatus: verifiedUsd ? "VERIFIED" : "UNAVAILABLE",
       unrealizedProfitUsd: verifiedUsd ? position.profitAccountCurrency : null,
       accountRef: binding.accountRef,
@@ -154,8 +154,12 @@ export function createMultiTenantMt5BridgeHandler({
   supabaseUrl,
   serviceRoleKey,
   commandQueueEnabled = false,
+  botMagicNumber = 62026001,
   fetchImpl = globalThis.fetch
 } = {}) {
+  if (!Number.isSafeInteger(botMagicNumber) || botMagicNumber <= 0) {
+    throw new TypeError("MT5 multi-tenant bridge requires a positive bot magic number.");
+  }
   const store = createMt5CommandStore({ supabaseUrl, serviceRoleKey, fetchImpl });
   const accounts = new Map();
 
@@ -346,7 +350,7 @@ export function createMultiTenantMt5BridgeHandler({
         return send(res, 503, { error: "MT5_TERMINAL_OR_ACCOUNT_STALE" });
       }
       if (parsed.resource === "portfolio") {
-        const payload = portfolioPayload(accountState, binding);
+        const payload = portfolioPayload(accountState, binding, botMagicNumber);
         return payload ? send(res, 200, payload) : send(res, 503, { error: "MT5_PORTFOLIO_UNAVAILABLE" });
       }
       const item = symbolSnapshot(accountState, parsed.symbol);
@@ -394,9 +398,10 @@ export function startMultiTenantMt5Bridge({
   port = Number(process.env.PORT || 8080),
   supabaseUrl = process.env.SUPABASE_URL || "",
   serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "",
-  commandQueueEnabled = process.env.MT5_COMMAND_QUEUE_ENABLED === "true"
+  commandQueueEnabled = process.env.MT5_COMMAND_QUEUE_ENABLED === "true",
+  botMagicNumber = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001)
 } = {}) {
-  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled });
+  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, botMagicNumber });
   const server = http.createServer((req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
