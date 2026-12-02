@@ -268,3 +268,17 @@ The bridge now has a separate opt-in multi-tenant mode intended for a single sec
 - The container health check uses a minimal `/healthz` endpoint that returns no account data or secrets.
 
 This mode is code-only until deployed and verified on Railway. Keep `MT5_MULTI_TENANT_BRIDGE_ENABLED` false in the website environment and do not issue member pairing tokens yet. The EA now sends the account-reference header but still does not poll commands or submit orders. REAL remains telemetry-only; the command queue returns START_BOT/STOP_BOT controls only and never enables order submission.
+
+## Current deployment snapshot (2026-12-02)
+
+The sections above describe the staged design and earlier single-account baseline. The current deployment state is:
+
+- Railway project `Young Tiger FX DEMO Scalping Lab`, environment `demo-test`, has a live `mt5-multi-tenant-bridge` service. Its latest deployment is `SUCCESS` from main commit `71bfeaeae269c571ba1bc9b9f4e6a5a73e1e3d23`, with Railway-managed domain `mt5-multi-tenant-bridge-demo-test.up.railway.app` and `/healthz` health check. This is a test environment, not the production broker bridge.
+- Railway reports the expected multi-tenant and command-queue variable names and the Supabase connection variable names, but the connected audit surface redacts their values. Do not infer that either feature flag is enabled from the variable names alone.
+- The Vercel project currently has no `MT5_MULTI_TENANT_BRIDGE_ENABLED` or `MT5_BRIDGE_PUBLIC_URL` environment variables. The website pairing endpoint therefore remains safely gated and must not issue terminal credentials.
+- The production Vercel deployment remains on commit `9dd6c237b0b3250fef77c30e5107e1cc45ff185d`; the broker-connected DEMO website transition is not yet released.
+- Supabase project `Young Tiger FX DEMO Scalping` has the three MT5 binding/queue migrations applied. The binding, command and acknowledgement tables have RLS enabled and no direct SELECT grants for `anon` or `authenticated`; access is reserved for `service_role`.
+- At the time of this audit, that DEMO test project contains zero terminal bindings, zero queued/historical commands and zero acknowledgement events. No MT5 account has completed pairing.
+- The EA remains telemetry-only. It does not poll the START_BOT / STOP_BOT queue and does not place, modify or close broker orders. It has not been compiled in MetaEditor or validated against the user's broker DEMO terminal.
+
+A successful Railway deployment is not equivalent to a paired terminal or an operational trading bot. Keep the website pairing gate closed until the demo-test bridge's runtime mode is verified, a real MT5 DEMO terminal completes the pairing/telemetry handshake, and terminal command polling plus the full broker order lifecycle have passed end-to-end tests. REAL execution remains separately locked.
