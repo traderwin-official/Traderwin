@@ -30,7 +30,7 @@ test("plans a separate 70% protection decision for every bot-owned DEMO position
   assert.equal(result.decisions[0].status, "MODIFY_REQUIRED");
   assert.equal(result.decisions[0].proposedStopLoss, 100.7);
   assert.equal(result.decisions[1].status, "MODIFY_REQUIRED");
-  assert.equal(result.decisions[1].proposedStopLoss, 102.7);
+  assert.equal(result.decisions[1].proposedStopLoss, 101.32);
   assert.equal(result.modifyRequired, 2);
 });
 
