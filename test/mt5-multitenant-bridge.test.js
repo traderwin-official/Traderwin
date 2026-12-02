@@ -188,6 +188,11 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     body: JSON.stringify(snapshot)
   });
   assert.equal(snapshotResponse.status, 202);
+  const connectedHealth = await fetch(baseUrl + "/v1/health", { headers }).then(r => r.json());
+  assert.equal(connectedHealth.connected, true);
+  assert.equal(connectedHealth.terminalConnected, true);
+  assert.equal(connectedHealth.brokerConnected, true);
+  assert.equal(connectedHealth.marketDataFresh, true);
 
   const missingLossValueSnapshot = {
     ...snapshot,
