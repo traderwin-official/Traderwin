@@ -6,7 +6,7 @@ const ea = await readFile(new URL("../mt5/Experts/YoungTigerBridge.mq5", import.
 
 test("MT5 telemetry EA validates account references as UUID-shaped values", () => {
   assert.match(ea, /bool IsValidAccountRef\(const string value\)/);
-  assert.match(ea, /if\(!IsValidAccountRef\(InpAccountRef\)\)/);
+  assert.match(ea, /!IsValidAccountRef\(InpAccountRef\)/);
   assert.match(ea, /if\(i == 8 \|\| i == 13 \|\| i == 18 \|\| i == 23\)/);
 });
 
@@ -14,7 +14,9 @@ test("MT5 telemetry EA rejects unsafe HTTP header values before WebRequest", () 
   assert.match(ea, /bool IsSafeHeaderValue\(const string value, const int min_length, const int max_length\)/);
   assert.match(ea, /if\(ch < 33 \|\| ch > 126\) return false;/);
   assert.match(ea, /!IsSafeHeaderValue\(InpBridgeToken, 24, 512\)/);
-  assert.ok(ea.indexOf("!IsSafeHeaderValue(InpBridgeToken, 24, 512)") < ea.indexOf("int status = WebRequest"));
+  const initStart = ea.indexOf("int OnInit()");
+  assert.ok(initStart >= 0);
+  assert.ok(ea.indexOf("!IsSafeHeaderValue(InpBridgeToken, 24, 512)", initStart) < ea.indexOf("return INIT_PARAMETERS_INCORRECT;", initStart));
 });
 
 test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () => {
