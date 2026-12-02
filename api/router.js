@@ -36,6 +36,7 @@ import h32 from "../handlers/bots/demo/positions.js";
 import h33 from "../handlers/bots/demo/pending-batches.js";
 import h34 from "../handlers/bots/demo/scalping-feed.js";
 import h35 from "../handlers/bots/demo/scalping-preferences.js";
+import h36 from "../handlers/mt5/pairing.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -73,7 +74,8 @@ const ROUTES = {
   "/api/payments/mpesa/callback": h27,
   "/api/payments/mpesa/status": h28,
   "/api/payments/mpesa/stk-push": h29,
-  "/api/subscriptions/status": h30
+  "/api/subscriptions/status": h30,
+  "/api/mt5/pairing": h36
 };
 
 export default async function handler(req, res) {
