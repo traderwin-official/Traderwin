@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMt5ControlHandler } from "../handlers/mt5/control.js";
+
+const accountRef = "12345678-1234-4234-8234-123456789012";
+const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const now = new Date("2026-12-02T15:00:00.000Z");
+
+function response() {
+  const result = { statusCode: null, body: null, headers: {}, setHeader(k, v) { this.headers[k] = v; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; } };
+  return result;
+}
+
+function makeDb({ binding = true, existing = null, insertError = null } = {}) {
+  const inserted = [];
+  const calls = [];
+  function query(table) {
+    const q = { table, filters: [], selected: null, payload: null };
+    const chain = {
+      select(columns) { q.selected = columns; return chain; },
+      eq(key, value) { q.filters.push(["eq", key, value]); return chain; },
+      gte(key, value) { q.filters.push(["gte", key, value]); return chain; },
+      maybeSingle: async () => {
+        calls.push(q);
+        if (table === "mt5_terminal_bindings") return { data: binding ? {
+          account_ref: accountRef, user_id: userId, account_mode: "DEMO",
+          connection_status: "CONNECTED", last_heartbeat_at: now.toISOString()
+        } : null, error: null };
+        if (table === "mt5_execution_commands") return { data: existing, error: null };
+        return { data: null, error: null };
+      },
+      insert(payload) { q.payload = payload; inserted.push(payload); return chain; },
+      single: async () => {
+        calls.push(q);
+        if (insertError) return { data: null, error: insertError };
+        return { data: {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          command_type: q.payload.command_type, state: "QUEUED",
+          expires_at: q.payload.expires_at
+        }, error: null };
+      }
+    };
+    return chain;
+  }
+  return {
+    db: { auth: { getUser: async () => ({ data: { user: { id: userId } }, error: null }) }, from: query },
+    inserted, calls
+  };
+}
+
+function request(overrides = {}) {
+  return {
+    method: "POST",
+    headers: { authorization: "Bearer user-session-token", "idempotency-key": "ytfx-control-request-0001" },
+    body: { accountRef, commandType: "START_BOT" },
+    ...overrides
+  };
+}
+const env = {
+  MT5_COMMAND_API_ENABLED: "true",
+  SUPABASE_URL: "https://db.example.test",
+  SUPABASE_SERVICE_ROLE_KEY: "server-secret"
+};
+
+test("MT5 control API remains disabled unless explicitly enabled", async () => {
+  const handler = createMt5ControlHandler({ env: { ...env, MT5_COMMAND_API_ENABLED: "false" } });
+  const res = response();
+  await handler(request(), res);
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.error, "MT5_COMMAND_API_DISABLED");
+});
+
+test("MT5 control API requires authenticated user session", async () => {
+  const handler = createMt5ControlHandler({ env });
+  const res = response();
+  await handler(request({ headers: {} }), res);
+  assert.equal(res.statusCode, 401);
+});
+
+test("MT5 control API queues only user-owned fresh DEMO Start/Stop commands", async () => {
+  const mock = makeDb();
+  const handler = createMt5ControlHandler({
+    env, now: () => now,
+    createClientImpl: () => mock.db
+  });
+  const res = response();
+  await handler(request(), res);
+  assert.equal(res.statusCode, 202);
+  assert.equal(res.body.state, "QUEUED");
+  assert.equal(res.body.applied, false);
+  assert.equal(mock.inserted.length, 1);
+  assert.equal(mock.inserted[0].account_ref, accountRef);
+  assert.equal(mock.inserted[0].user_id, userId);
+  assert.equal(mock.inserted[0].account_mode, "DEMO");
+  assert.equal(mock.inserted[0].command_type, "START_BOT");
+  assert.equal(Date.parse(mock.inserted[0].expires_at) - now.getTime(), 30_000);
+});
+
+test("MT5 control API rejects disconnected terminals and invalid command types", async () => {
+  const mock = makeDb({ binding: false });
+  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const disconnected = response();
+  await handler(request(), disconnected);
+  assert.equal(disconnected.statusCode, 409);
+  assert.equal(mock.inserted.length, 0);
+
+  const connectedMock = makeDb();
+  const invalidHandler = createMt5ControlHandler({ env, createClientImpl: () => connectedMock.db });
+  const invalid = response();
+  await invalidHandler(request({ body: { accountRef, commandType: "PLACE_MARKET_ORDER" } }), invalid);
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(connectedMock.inserted.length, 0);
+});
+
+test("MT5 control API replays an idempotent request without creating a second command", async () => {
+  const existing = {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    command_type: "STOP_BOT", state: "APPLIED", expires_at: now.toISOString()
+  };
+  const mock = makeDb({ existing });
+  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const res = response();
+  await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.duplicate, true);
+  assert.equal(res.body.applied, true);
+  assert.equal(mock.inserted.length, 0);
+});
+
+test("MT5 control API rejects idempotency-key reuse for a different command", async () => {
+  const mock = makeDb({ existing: {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    command_type: "START_BOT", state: "QUEUED"
+  } });
+  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const res = response();
+  await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.error, "MT5_IDEMPOTENCY_KEY_CONFLICT");
+});
