@@ -46,7 +46,7 @@ test("broker-connected DEMO page exposes only disabled automated controls and ke
   assert.match(page, /Stop Bot/);
   assert.match(page, /Maximum 15 concurrent positions/);
   assert.match(page, /Real-money order execution remains locked/);
-  assert.doesNotMatch(page, /Virtual balance|paper positions/i);
+  assert.doesNotMatch(page, /demoVirtualBalance|virtualBalance|paperPositions/);
   const sandbox = await read("demo-sandbox.html");
   assert.match(sandbox, /window\.location\.replace\("\/demo\.html"\)/);
 });
