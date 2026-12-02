@@ -47,3 +47,11 @@ The bridge host/terminal, MT5 account verification flow, API credentials, server
 ## Loss-side risk valuation
 
 The terminal telemetry schema includes both `SYMBOL_TRADE_TICK_VALUE` and `SYMBOL_TRADE_TICK_VALUE_LOSS`. Any future risk sizing must use the loss-side value only. A missing, zero or invalid loss-side value blocks order preparation; the generic tick value is never used as a fallback for adverse-loss estimates.
+
+
+## Health and connectivity semantics
+
+- `GET /v1/health` reports `terminalConnected` and `brokerConnected` independently from `marketDataFresh`.
+- `connected` is true only when the account snapshot and quote data are current **and** both the MT5 terminal and broker trade-server connection flags are true.
+- A recent snapshot alone must never make a disconnected terminal appear connected. A fresh cached snapshot may still be reported as `marketDataFresh: true` while `connected: false`; consumers must not treat cached quotes as permission to trade.
+- This endpoint remains telemetry/readiness information only. `orderSubmissionEnabled` remains false, and health status never authorizes execution.
