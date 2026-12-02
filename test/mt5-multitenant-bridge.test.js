@@ -415,6 +415,6 @@ test("MT5 EA remains explicitly telemetry-only until a separately tested executo
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /TELEMETRY_ONLY/);
   assert.match(source, /Never places or modifies trades/);
-  assert.doesNotMatch(source, /\\bCTrade\\b|\\bOrderSend\\s*\\(|\\bOrderSendAsync\\s*\\(|\\bPositionClose\\s*\\(|\\bPositionModify\\s*\\(/);
+  assert.doesNotMatch(source, /\bCTrade\b|\bOrderSend\s*\(|\bOrderSendAsync\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
   assert.doesNotMatch(source, /\\bOnTick\\s*\\(/);
 });
