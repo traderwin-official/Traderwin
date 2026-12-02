@@ -352,7 +352,13 @@ async function handler(req, res) {
         bid: item.bid,
         ask: item.ask,
         asOf: item.asOf,
-        tradeAllowed: item.tradeAllowed === true && state.heartbeat.terminalConnected === true
+        tradeAllowed: item.tradeAllowed === true &&
+          state.heartbeat.terminalConnected === true &&
+          state.heartbeat.brokerConnected === true &&
+          state.heartbeat.terminalTradeAllowed === true &&
+          state.heartbeat.mqlTradeAllowed === true &&
+          state.heartbeat.accountTradeAllowed === true &&
+          state.heartbeat.expertTradeAllowed === true
       });
     }
     return send(res, 200, {
