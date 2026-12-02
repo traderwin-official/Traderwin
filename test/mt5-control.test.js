@@ -145,7 +145,7 @@ test("MT5 control API rejects idempotency-key reuse for a different command", as
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     command_type: "START_BOT", state: "QUEUED"
   } });
-  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
   const res = response();
   await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
   assert.equal(res.statusCode, 409);
