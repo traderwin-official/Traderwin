@@ -124,6 +124,14 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(authHealth.status, 200);
   assert.equal((await authHealth.json()).accountMode, "DEMO");
 
+  const oversizedPayloadResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: "{\"oversized\":\"" + "x".repeat(256 * 1024) + "\"}"
+  });
+  assert.equal(oversizedPayloadResponse.status, 413);
+  assert.equal((await oversizedPayloadResponse.json()).error, "BODY_TOO_LARGE");
+
   const heartbeat = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login: "12345678",
     broker: "MT5", server: "Broker-Demo", company: "Example Broker",
