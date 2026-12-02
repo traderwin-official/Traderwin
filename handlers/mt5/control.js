@@ -111,6 +111,23 @@ export function createMt5ControlHandler({
         .select("id,command_type,state,expires_at")
         .single();
       if (insertError || !command) {
+        // A concurrent retry can win the unique (account_ref,idempotency_key)
+        // insert. Re-read the winner so the client never creates a second action.
+        const { data: raced, error: raceError } = await db.from("mt5_execution_commands")
+          .select("id,command_type,state,expires_at")
+          .eq("account_ref", accountRef)
+          .eq("idempotency_key", idempotencyKey)
+          .maybeSingle();
+        if (!raceError && raced) {
+          if (raced.command_type !== commandType) {
+            return res.status(409).json({ error: "MT5_IDEMPOTENCY_KEY_CONFLICT" });
+          }
+          return res.status(200).json({
+            ok: true, duplicate: true, commandId: raced.id,
+            commandType: raced.command_type, state: raced.state,
+            applied: raced.state === "APPLIED"
+          });
+        }
         return res.status(503).json({ error: "Could not queue the MT5 DEMO control command." });
       }
       return res.status(202).json({
