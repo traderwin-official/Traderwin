@@ -11,14 +11,12 @@ test("MT5 pairing validates exact broker login, server and supported account mod
   assert.deepEqual(validateMt5PairingRequest({
     brokerLogin: "12345678",
     brokerServer: "Broker-Demo",
-    brokerCompany: "Example Broker",
-    accountLabel: "Primary DEMO"
+    brokerCompany: "Example Broker"
   }), {
     accountMode: "DEMO",
     brokerLogin: "12345678",
     brokerServer: "Broker-Demo",
-    brokerCompany: "Example Broker",
-    accountLabel: "Primary DEMO"
+    brokerCompany: "Example Broker"
   });
   assert.equal(validateMt5PairingRequest({
     accountMode: "real", brokerLogin: "12345678", brokerServer: "Broker-Live"
@@ -33,7 +31,6 @@ test("MT5 pairing rejects malformed broker identity and control characters", () 
     { brokerLogin: "12345678", brokerServer: "Broker\nInjected" },
     { accountMode: "PAPER", brokerLogin: "12345678", brokerServer: "Broker-Demo" },
     { brokerLogin: "12345678", brokerServer: "Broker-Demo", brokerCompany: "x".repeat(161) },
-    { brokerLogin: "12345678", brokerServer: "Broker-Demo", accountLabel: "x".repeat(81) }
   ]) {
     assert.throws(() => validateMt5PairingRequest(input), /valid MT5 account mode/);
   }
