@@ -30,17 +30,17 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
  <p class="muted">Young Tiger FX will use your connected broker DEMO account. Orders must appear in the same MT5 terminal and MT5 mobile account you logged into. This page does not create virtual balances or simulated positions.</p>
  <section class="card" aria-labelledby="connection-title">
   <h2 id="connection-title">Broker connection</h2>
-  <div class="status" id="connectionStatus"><span class="dot"></span><span>MT5 terminal not connected — execution unavailable</span></div>
+  <div class="status" id="connectionStatus"><span class="dot"></span><span>MT5 terminal not connected — secure pairing is not yet available</span></div>
   <div class="grid">
    <div class="info"><strong>Account mode</strong><span id="accountMode" class="muted">Not verified</span></div>
    <div class="info"><strong>Broker / server</strong><span id="brokerServer" class="muted">Not connected</span></div>
-   <div class="info"><strong>Account status</strong><span id="accountStatus" class="muted">Waiting for terminal heartbeat</span></div>
+   <div class="info"><strong>Account status</strong><span id="accountStatus" class="muted">Secure pairing service not yet enabled</span></div>
   </div>
   <h3>Connect your MT5 DEMO account</h3>
   <ol>
-   <li>Open the MT5 terminal on your computer and sign in to your broker's DEMO account (for example, FxPro DEMO).</li>
-   <li>Install and attach the Young Tiger MT5 Bridge Expert Advisor to a chart, then enable Algo Trading and WebRequest for the bridge address.</li>
-   <li>Complete the secure account-pairing step in Young Tiger FX when it is available. The platform must verify the broker-reported DEMO mode, login and server before enabling execution.</li>
+   <li>Open the official MT5 terminal on your computer and sign in to your broker's DEMO account.</li>
+   <li>Wait for Young Tiger FX to provide its secure pairing flow, one-time pairing code and verified bridge setup instructions.</li>
+   <li>Do not install the bridge EA, guess a server address or enter any MT5 password/token until the platform provides the verified setup flow. Execution stays disabled until the broker-reported DEMO mode, login and server are verified.</li>
   </ol>
   <p class="notice">Never enter your MT5 master or investor password on this website or in ChatGPT. Sign in only inside your broker's official MT5 terminal. A saved account form alone is not a verified connection.</p>
  </section>
@@ -52,7 +52,7 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
    <button id="startBot" disabled title="Requires a verified broker DEMO connection and enabled order execution">Start Bot</button>
    <button id="stopBot" class="secondary" disabled>Stop Bot</button>
   </div>
-  <p class="muted" id="botMessage" role="status" aria-live="polite">Start Bot will remain disabled until the MT5 DEMO terminal is paired, the broker confirms DEMO mode, and the signed order lifecycle passes its safety checks. No paper-trading fallback is used.</p>
+  <p class="muted" id="botMessage" role="status" aria-live="polite">Start Bot will remain disabled until secure pairing is available, the MT5 DEMO terminal is verified, and the complete broker order lifecycle passes its safety checks. No paper-trading fallback is used.</p>
  </section>
  <section class="card">
   <h2>Execution safety</h2>
