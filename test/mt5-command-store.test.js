@@ -53,6 +53,7 @@ test("MT5 heartbeat persists only an exact pre-provisioned account binding", asy
   assert.equal(patchUrl.searchParams.get("connection_status"), "not.eq.REVOKED");
   assert.equal(patchUrl.searchParams.get("terminal_token_hash"), "eq." + hashMt5TerminalToken("terminal-token-for-account-074-0123456789"));
   assert.equal(patchUrl.searchParams.get("terminal_token_hash"), "eq." + hashMt5TerminalToken("terminal-token-for-account-074-0123456789"));
+  assert.equal(patchUrl.searchParams.get("terminal_token_hash"), "eq." + hashMt5TerminalToken("terminal-token-for-account-074-0123456789"));
   assert.equal(JSON.parse(calls[1].options.body).connection_status, "CONNECTED");
 });
 
