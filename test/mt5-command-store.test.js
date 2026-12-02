@@ -46,6 +46,10 @@ test("MT5 heartbeat persists only an exact pre-provisioned account binding", asy
   assert.equal(calls[0].options.headers.apikey, token);
   assert.equal(calls[0].options.headers.Authorization, "Bearer " + token);
   assert.equal(calls[1].options.method, "PATCH");
+  const patchUrl = new URL(calls[1].url);
+  assert.equal(patchUrl.searchParams.get("broker_login"), "eq.12345678");
+  assert.equal(patchUrl.searchParams.get("broker_server"), "eq.Broker-Demo");
+  assert.equal(patchUrl.searchParams.get("connection_status"), "not.eq.REVOKED");
   assert.equal(JSON.parse(calls[1].options.body).connection_status, "CONNECTED");
 });
 
