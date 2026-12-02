@@ -246,7 +246,7 @@ async function publishTick(wanted,tick){
  const m5=mergeCompletedM5(h.m5,h.m1);
  if(m5.length<25||payload.bid===null||payload.ask===null)return;
  if(!leaseOwned||stopping)return;
- const result=analyseScalping({instrument:wanted.instrument,candles:h.m1.slice(-180),trendCandles:m5,contextCandles:{M15:h.m15,H1:h.h1,H4:h.h4},tick:payload,now:Date.now()});
+ const result=analyseScalping({instrument:wanted.instrument,candles:h.m1.slice(-180),trendCandles:m5,contextCandles:{M15:h.m15,H1:h.h1,H4:h.h4},tick:payload,now:Date.now(),config:{requireLiquiditySweepContinuation:true}});
  if(result.direction==="BUY"||result.direction==="SELL"){
   const mid=(payload.bid+payload.ask)/2;
   const spreadBps=Number.isFinite(mid)&&mid>0?((payload.ask-payload.bid)/mid)*10000:null;
