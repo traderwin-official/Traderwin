@@ -109,6 +109,16 @@ Set these secrets only on the bridge host; do not commit them:
 
 The telemetry service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. Separately, the Supabase command ledger stores signed, non-executable PREPARE envelopes and durable delivery leases; it is not connected to the terminal poller and is not an order execution ledger. Broker positions must always be reconciled from the terminal.
 
+### HMAC helper conformance check (not execution enablement)
+
+Before the HMAC helper is wired into any terminal command parser:
+1. Copy `mt5/Include/YoungTigerHmac.mqh` into the terminal's `MQL5/Include` folder.
+2. Copy `mt5/Scripts/YoungTigerHmacConformance.mq5` into `MQL5/Scripts`.
+3. Open the script in MetaEditor, compile it, and run it on a demo terminal.
+4. Confirm the Experts/Journal log reports that both the Node.js and RFC 4231 HMAC vectors passed.
+
+This validates only the isolated HMAC primitive and its test vectors. It does not validate canonical JSON parsing, terminal command polling, EA integration, broker execution or REAL authorization. Do not enable command acknowledgement or trading based on this helper test alone.
+
 ### Installing the EA on an MT5 terminal (DEMO acceptance first; REAL read-only only)
 
 1. Open MetaTrader 5 and sign in to the intended DEMO account.
