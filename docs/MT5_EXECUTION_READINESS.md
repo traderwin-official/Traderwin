@@ -217,7 +217,7 @@ The API router now returns HTTP 410 (`WEBSITE_DEMO_PAPER_RETIRED`) for every leg
 
 The historical paper ledger tables and records are intentionally preserved for audit/history and are not dropped by this product change. This is not a broker order path. The new `/demo.html` page does not show a virtual balance, does not create simulated positions, and has Start Bot / Stop Bot controls only. Both controls remain disabled until a verified MT5 DEMO account and a tested broker order lifecycle are actually available. An offline bridge must never trigger paper fallback.
 
-Current acceptance limitation: the MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. REAL remains telemetry-only and locked.
+Current acceptance limitation: the MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. REAL remains telemetry-only and locked. The secured bridge host and user-facing pairing flow are not deployed yet; users must not guess a bridge URL, install the EA or provide MT5 credentials until the platform supplies a verified one-time pairing process.
 
 
 Lifecycle evidence is now bound to the exact account mode, account reference and client order ID. Broker events must identify a trusted broker or reconciliation source; events from another account/order are rejected before state changes.
