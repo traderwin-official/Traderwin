@@ -185,6 +185,7 @@ export function createMultiTenantMt5BridgeHandler({
   supabaseUrl,
   serviceRoleKey,
   commandQueueEnabled = false,
+  terminalCommandProtocolEnabled = false,
   botMagicNumber = 62026001,
   fetchImpl = globalThis.fetch
 } = {}) {
@@ -237,7 +238,8 @@ export function createMultiTenantMt5BridgeHandler({
         accountRef: binding.accountRef,
         accountMode: binding.accountMode,
         connected: accountIsCurrent(accountState, binding),
-        commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO",
+        commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
+        terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
         orderSubmissionEnabled: false,
         asOf: new Date().toISOString()
       });
@@ -260,7 +262,9 @@ export function createMultiTenantMt5BridgeHandler({
           typeof body.mqlTradeAllowed !== "boolean" ||
           typeof body.accountTradeAllowed !== "boolean" ||
           typeof body.expertTradeAllowed !== "boolean" ||
-          body.killSwitchActive !== true || body.eaExecutionMode !== "TELEMETRY_ONLY") {
+          body.killSwitchActive !== true ||
+          (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
+           !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
         return send(res, 403, { error: "MT5_TERMINAL_HEARTBEAT_IDENTITY_INVALID" });
       }
       try { await store.touchAuthenticatedBinding(binding, body); }
@@ -270,7 +274,8 @@ export function createMultiTenantMt5BridgeHandler({
         accepted: true,
         accountRef: binding.accountRef,
         accountMode: binding.accountMode,
-        commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO",
+        commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
+        terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
         orderSubmissionEnabled: false
       });
     }
@@ -328,7 +333,7 @@ export function createMultiTenantMt5BridgeHandler({
     }
 
     if (req.method === "GET" && path === "/v1/terminal/commands") {
-      if (!commandQueueEnabled || binding.accountMode !== "DEMO") {
+      if (!commandQueueEnabled || !terminalCommandProtocolEnabled || binding.accountMode !== "DEMO") {
         return send(res, 404, { error: "MT5_DEMO_COMMAND_QUEUE_DISABLED" });
       }
       if (!heartbeatIsCurrent(accountState, binding) ||
@@ -430,9 +435,10 @@ export function startMultiTenantMt5Bridge({
   supabaseUrl = process.env.SUPABASE_URL || "",
   serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "",
   commandQueueEnabled = process.env.MT5_COMMAND_QUEUE_ENABLED === "true",
+  terminalCommandProtocolEnabled = process.env.MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED === "true",
   botMagicNumber = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001)
 } = {}) {
-  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, botMagicNumber });
+  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, terminalCommandProtocolEnabled, botMagicNumber });
   const server = http.createServer((req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
