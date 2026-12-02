@@ -164,7 +164,7 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
       ...heartbeat,
       terminalConnected: false,
       brokerConnected: false,
-      timestamp: new Date(Date.now() + 1).toISOString()
+      timestamp: new Date().toISOString()
     })
   });
   assert.equal(disconnectedHeartbeat.status, 202);
