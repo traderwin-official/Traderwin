@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migrationPath = "supabase/migrations/202612020001_mt5_demo_command_queue.sql";
+
+test("MT5 command queue stores only DEMO execution commands and binds them to an owned terminal", async () => {
+  const sql = await readFile(migrationPath, "utf8");
+  assert.match(sql, /create table if not exists public\.mt5_terminal_bindings/i);
+  assert.match(sql, /account_ref text primary key/i);
+  assert.match(sql, /user_id uuid not null references auth\.users\(id\)/i);
+  assert.match(sql, /create table if not exists public\.mt5_execution_commands/i);
+  assert.match(sql, /foreign key \(account_ref, user_id, account_mode\)\s+references public\.mt5_terminal_bindings\(account_ref, user_id, account_mode\)/i);
+  assert.match(sql, /account_mode text not null default 'DEMO' check \(account_mode = 'DEMO'\)/i);
+  assert.match(sql, /unique \(account_ref, idempotency_key\)/i);
+  assert.match(sql, /unique index if not exists mt5_execution_commands_client_order_uidx/i);
+  assert.match(sql, /expires_at <= created_at \+ interval '5 minutes'/i);
+  assert.match(sql, /octet_length\(payload::text\) <= 16384/i);
+  const commandTable = sql.split("create table if not exists public.mt5_execution_commands")[1].split(");")[0];
+  assert.match(commandTable, /account_mode text not null default 'DEMO' check [(]account_mode = 'DEMO'[)]/i);
+  assert.doesNotMatch(commandTable, /'REAL'/i);
+});
+
+test("MT5 command evidence cannot be attached to a different account's command", async () => {
+  const sql = await readFile(migrationPath, "utf8");
+  assert.match(sql, /unique [(]id, account_ref[)]/i);
+  assert.match(sql, /foreign key [(]command_id, account_ref[)]\s+references public[.]mt5_execution_commands[(]id, account_ref[)]/i);
+});
+
+
+test("MT5 command queue is service-role-only with RLS and no browser grants", async () => {
+  const sql = await readFile(migrationPath, "utf8");
+  for (const table of ["mt5_terminal_bindings", "mt5_execution_commands", "mt5_execution_command_events"]) {
+    assert.match(sql, new RegExp("alter table public\\." + table + " enable row level security", "i"));
+    assert.match(sql, new RegExp("revoke all on public\\." + table + " from public, anon, authenticated", "i"));
+    assert.match(sql, new RegExp("grant all on public\\." + table + " to service_role", "i"));
+  }
+  assert.match(sql, /revoke all on function public\.mt5_claim_execution_commands\(text, integer\) from public, anon, authenticated/i);
+  assert.match(sql, /grant execute on function public\.mt5_claim_execution_commands\(text, integer\) to service_role/i);
+  assert.match(sql, /revoke all on function public\.mt5_ack_execution_command\(text, uuid, text, text, jsonb\) from public, anon, authenticated/i);
+  assert.match(sql, /grant execute on function public\.mt5_ack_execution_command\(text, uuid, text, text, jsonb\) to service_role/i);
+});
+
+test("MT5 command delivery is heartbeat-gated, idempotently redelivered and never auto-requeued after uncertainty", async () => {
+  const sql = await readFile(migrationPath, "utf8");
+  assert.match(sql, /b\.connection_status = 'CONNECTED'/i);
+  assert.match(sql, /b\.last_heartbeat_at >= v_now - interval '5 seconds'/i);
+  assert.match(sql, /for update of c skip locked/i);
+  assert.match(sql, /c\.state = 'QUEUED'/i);
+  assert.match(sql, /c\.state = 'DELIVERED'/i);
+  assert.match(sql, /Unacknowledged deliveries are returned again with the same stable command/i);
+  assert.match(sql, /p_outcome is null or p_outcome not in \('RECEIVED','REJECTED','UNKNOWN'\)/i);
+  assert.match(sql, /unique \(account_ref, event_id\)/i);
+  assert.match(sql, /when 'RECEIVED' then 'ACKNOWLEDGED'/i);
+  assert.match(sql, /when 'REJECTED' then 'REJECTED'/i);
+  assert.match(sql, /else 'UNKNOWN'/i);
+  assert.match(sql, /terminal command state cannot be rewritten/i);
+});
