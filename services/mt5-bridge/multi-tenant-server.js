@@ -357,7 +357,13 @@ export function createMultiTenantMt5BridgeHandler({
           bid: item.bid,
           ask: item.ask,
           asOf: item.asOf,
-          tradeAllowed: item.tradeAllowed === true && accountState.heartbeat.terminalConnected === true
+          tradeAllowed: item.tradeAllowed === true &&
+            accountState.heartbeat.terminalConnected === true &&
+            accountState.heartbeat.brokerConnected === true &&
+            accountState.heartbeat.terminalTradeAllowed === true &&
+            accountState.heartbeat.mqlTradeAllowed === true &&
+            accountState.heartbeat.accountTradeAllowed === true &&
+            accountState.heartbeat.expertTradeAllowed === true
         });
       }
       return send(res, 200, {
