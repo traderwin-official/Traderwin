@@ -35,6 +35,24 @@ test("waits if broker stop-distance rules would reject modification", () => {
   const r = calculateMt5ProfitLock({ ...base, direction: "BUY", stopsLevelPoints: 40 });
   assert.equal(r.status, "WAIT_BROKER_DISTANCE");
 });
+test("rejects an existing BUY stop at or beyond TP", () => {
+  assert.throws(() => calculateMt5ProfitLock({
+    ...base, direction: "BUY", currentStopLoss: 110
+  }), TypeError);
+  assert.throws(() => calculateMt5ProfitLock({
+    ...base, direction: "BUY", currentStopLoss: 111
+  }), TypeError);
+});
+
+test("rejects an existing SELL stop at or below TP", () => {
+  assert.throws(() => calculateMt5ProfitLock({
+    ...base, direction: "SELL", takeProfit: 90, currentStopLoss: 90
+  }), TypeError);
+  assert.throws(() => calculateMt5ProfitLock({
+    ...base, direction: "SELL", takeProfit: 90, currentStopLoss: 89
+  }), TypeError);
+});
+
 test("rejects invalid direction, TP geometry and lock percentages", () => {
   assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "LONG" }), TypeError);
   assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "BUY", takeProfit: 99 }), TypeError);
