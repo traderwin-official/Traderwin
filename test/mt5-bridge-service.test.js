@@ -168,7 +168,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({
       ...snapshot,
-      timestamp: new Date(now + 1).toISOString(),
+      timestamp: new Date(now).toISOString(),
       symbols: [...snapshot.symbols, snapshot.symbols[0]]
     })
   });
