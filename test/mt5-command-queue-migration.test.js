@@ -60,6 +60,6 @@ test("MT5 command delivery is heartbeat-gated, idempotently redelivered and neve
 
 test("initial MT5 bridge release can claim control commands but not broker orders", async () => {
   const sql = await readFile("supabase/migrations/202612020002_mt5_control_commands_only.sql", "utf8");
-  assert.equal((sql.match(/c\.command_type in \('START_BOT','STOP_BOT'\)/g) || []).length, 2);
+  assert.equal(sql.split("c.command_type in ('START_BOT','STOP_BOT')").length - 1, 2);
   assert.match(sql, /order commands remain unclaimable until a separate execution approval/i);
 });
