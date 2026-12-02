@@ -375,3 +375,24 @@ test("MT5 command claim rejects a server response exceeding the hard ten-command
     /exceeded the delivery batch limit/
   );
 });
+
+test("MT5 command claim accepts only integer batch limits from one through ten", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      calls++;
+      assert.equal(JSON.parse(options.body).p_limit, 10);
+      return response([]);
+    }
+  });
+  for (const invalid of [0, -1, 1.5, 11, "5", NaN, Infinity]) {
+    await assert.rejects(
+      () => store.claimCommands(accountRef, invalid),
+      /limit must be an integer between 1 and 10/
+    );
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(await store.claimCommands(accountRef, 10), []);
+  assert.equal(calls, 1);
+});
