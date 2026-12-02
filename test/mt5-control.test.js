@@ -27,11 +27,7 @@ function makeDb({ binding = true, bindingHeartbeatAt = now.toISOString(), existi
       maybeSingle: async () => {
         calls.push(q);
         if (table === "mt5_terminal_bindings") {
-          const lower = q.filters.find(([op, key]) => op === "gte" && key === "last_heartbeat_at")?.[2];
-          const upper = q.filters.find(([op, key]) => op === "lte" && key === "last_heartbeat_at")?.[2];
-          const fresh = Date.parse(bindingHeartbeatAt) >= Date.parse(lower) &&
-            Date.parse(bindingHeartbeatAt) <= Date.parse(upper);
-          return { data: binding && fresh ? {
+          return { data: binding ? {
             account_ref: accountRef, user_id: userId, account_mode: "DEMO",
             connection_status: "CONNECTED", last_heartbeat_at: bindingHeartbeatAt
           } : null, error: null };
