@@ -52,6 +52,10 @@ test("creates and verifies a signed, short-lived PREPARE envelope", () => {
   assert.equal(envelope.action, "PREPARE");
   assert.equal(envelope.protocolVersion, "SHARED_MT5_V1");
   assert.equal(envelope.accountMode, "DEMO");
+  assert.equal(typeof envelope.signedPayloadBase64, "string");
+  const signedBytes = Buffer.from(envelope.signedPayloadBase64, "base64");
+  assert.equal(signedBytes.toString("base64"), envelope.signedPayloadBase64);
+  assert.equal(JSON.parse(signedBytes.toString("utf8")).payloadDigest, envelope.payloadDigest);
   assert.equal(verifyMt5PrepareEnvelope(envelope, { secret, terminal, now }).valid, true);
   assert.equal(Object.isFrozen(envelope), true);
 });
@@ -94,6 +98,12 @@ test("rejects invalid signatures, expiry, excessive TTL and executable payloads"
   assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
     secret: "different-secret-that-is-long-enough-for-hmac", terminal, now
   }), /signature is invalid/);
+  assert.throws(() => verifyMt5PrepareEnvelope({
+    ...envelope, signedPayloadBase64: envelope.signedPayloadBase64.slice(0, -4) + "AAAA"
+  }, { secret, terminal, now }), /signed payload bytes do not match|signature is invalid/);
+  assert.throws(() => verifyMt5PrepareEnvelope({
+    ...envelope, signedPayloadBase64: "not base64!"
+  }, { secret, terminal, now }), /signed canonical payload bytes/);
   assert.throws(() => verifyMt5PrepareEnvelope(envelope, {
     secret, terminal, now: "2026-11-29T19:01:00.000Z"
   }), /not currently valid/);
@@ -126,5 +136,8 @@ test("idempotency accepts an exact replay but rejects a changed payload digest",
   }), /reused with a different command/);
   assert.throws(() => assertMt5CommandIdempotency(envelope, {
     ...envelope, signature: "a".repeat(64)
+  }), /reused with a different command/);
+  assert.throws(() => assertMt5CommandIdempotency(envelope, {
+    ...envelope, signedPayloadBase64: "different-base64"
   }), /reused with a different command/);
 });
