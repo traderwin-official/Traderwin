@@ -108,6 +108,40 @@ bool YoungTigerLowerHexToBytes(const string hex, uchar &data[])
    return true;
 }
 
+bool YoungTigerBase64ToBytes(const string base64, uchar &data[])
+{
+   int length = StringLen(base64);
+   if(length < 4 || length > 32768 || (length % 4) != 0)
+      return false;
+
+   uchar encoded[];
+   int encoded_size = StringToCharArray(base64, encoded, 0, WHOLE_ARRAY, CP_UTF8);
+   if(encoded_size <= 1)
+      return false;
+   ArrayResize(encoded, encoded_size - 1);
+
+   uchar empty_key[];
+   ArrayResize(empty_key, 0);
+   if(CryptDecode(CRYPT_BASE64, encoded, empty_key, data) <= 0)
+      return false;
+
+   // Reject alternate/non-canonical base64 spellings so transport bytes are stable.
+   uchar canonical_base64[];
+   int canonical_size = CryptEncode(CRYPT_BASE64, data, empty_key, canonical_base64);
+   if(canonical_size <= 0)
+   {
+      ArrayResize(data, 0);
+      return false;
+   }
+   string round_trip = CharArrayToString(canonical_base64, 0, canonical_size, CP_UTF8);
+   if(round_trip != base64)
+   {
+      ArrayResize(data, 0);
+      return false;
+   }
+   return true;
+}
+
 bool YoungTigerConstantTimeEqual(const uchar &left[], const uchar &right[])
 {
    int left_size = ArraySize(left);
