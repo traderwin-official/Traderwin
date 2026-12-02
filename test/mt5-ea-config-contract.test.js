@@ -28,6 +28,6 @@ test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () =>
 
 test("MT5 EA remains telemetry-only and has no broker order execution calls", () => {
   assert.match(ea, /TELEMETRY_ONLY/);
-  assert.doesNotMatch(ea, /#include <Trade\\Trade\\.mqh>/);
-  assert.doesNotMatch(ea, /\\bCTrade\\b|\\bOrderSend\\s*\\(|\\bPositionClose\\s*\\(|\\bPositionModify\\s*\\(/);
+  assert.doesNotMatch(ea, /#include\s*<Trade\\Trade\.mqh>/);
+  assert.doesNotMatch(ea, /\bCTrade\b|\bOrderSend\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
 });
