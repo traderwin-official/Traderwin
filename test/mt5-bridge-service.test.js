@@ -224,6 +224,21 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(quote.ask, 2350.2);
   assert.equal(quote.tradeAllowed, true);
 
+  const tradingDisabledHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...heartbeat,
+      mqlTradeAllowed: false,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(tradingDisabledHeartbeat.status, 202);
+  const disabledQuote = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/quote",
+    { headers: auth }
+  ).then(r => r.json());
+  assert.equal(disabledQuote.tradeAllowed, false);
+
   const staleSnapshot = {
     ...snapshot,
     timestamp: new Date().toISOString(),
