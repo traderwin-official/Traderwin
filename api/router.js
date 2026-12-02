@@ -70,6 +70,7 @@ const ROUTES = {
   "/api/cron/bot-license-delivery": h14,
   "/api/cron/demo-auto-worker": retiredDemoPaper,
   "/api/demo/sessions": retiredDemoPaper,
+  "/api/demo/identity-sync": retiredDemoPaper,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
