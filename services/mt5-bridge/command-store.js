@@ -164,7 +164,9 @@ export function createMt5CommandStore({
       method: "POST",
       body: { p_account_ref: accountRef, p_limit: Math.min(10, Math.max(1, Number(limit) || 5)) }
     });
-    if (!Array.isArray(rows)) throw new Error("MT5 command claim returned an invalid result.");
+    if (!Array.isArray(rows) || rows.length > 10) {
+      throw new Error("MT5 command claim returned an invalid result or exceeded the delivery batch limit.");
+    }
     const nowMs = now();
     const seenIds = new Set();
     const seenIdempotencyKeys = new Set();
@@ -179,6 +181,7 @@ export function createMt5CommandStore({
           row.state !== "DELIVERED" || !VALID_COMMAND_TYPES.has(row.command_type) ||
           !validId || !validIdempotencyKey || !validDeliveryAttempts ||
           !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload) ||
+          Buffer.byteLength(JSON.stringify(row.payload)) > 8192 ||
           !Number.isFinite(expiresAt) || expiresAt <= nowMs ||
           seenIds.has(row.id) || seenIdempotencyKeys.has(row.idempotency_key)) {
         throw new Error("MT5 command claim contained an invalid, expired, duplicated or cross-account command.");
