@@ -268,3 +268,14 @@ The bridge now has a separate opt-in multi-tenant mode intended for a single sec
 - The container health check uses a minimal `/healthz` endpoint that returns no account data or secrets.
 
 The multi-tenant bridge is deployed in Railway's `demo-test` environment at `https://mt5-multi-tenant-bridge-demo-test.up.railway.app` with a successful Railway health check. It uses 0.1 vCPU / 250 MB limits, one replica and no persistent volume. This verifies deployment and `/healthz`, not a real member-terminal connection. Keep `MT5_MULTI_TENANT_BRIDGE_ENABLED` false in the website environment and do not issue member pairing tokens yet. The EA now sends the account-reference header but still does not poll commands or submit orders. REAL remains telemetry-only; the command queue returns START_BOT/STOP_BOT controls only and never enables order submission.
+
+## Command transport semantics and additional fail-closed rules
+
+The current multi-tenant bridge has a DEMO-only durable command queue for `START_BOT` and `STOP_BOT`. The terminal EA has not yet integrated its poll/ack endpoints. The queue is therefore not an operational bot control path, and a queued or delivered command must never be displayed as an active bot.
+
+- A `RECEIVED` acknowledgement proves only that a terminal accepted the command message. It does not prove that the strategy started, stopped, or placed/closed a broker order.
+- The bridge refuses command polling and acknowledgements when the latest terminal heartbeat is stale or reports either terminal or broker disconnection.
+- A command acknowledgement is account-scoped and event-ID idempotent. Reusing an event ID with a different command, outcome or evidence is rejected.
+- A new acknowledgement arriving after command expiry is rejected. Exact replay of the original acknowledgement remains harmless.
+- REAL accounts cannot poll the DEMO command queue. Broker order commands remain unclaimable in the current release.
+- Before enabling the website Start/Stop controls, the EA must poll, validate and apply controls; report a distinct applied/rejected result; and the website must display the verified state rather than infer it from HTTP acceptance.
