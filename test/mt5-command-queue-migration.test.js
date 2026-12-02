@@ -73,3 +73,16 @@ test("MT5 terminal pairing stores unique SHA-256 token hashes only", async () =>
   assert.match(sql, /where terminal_token_hash is not null/i);
   assert.match(sql, /raw token is shown once/i);
 });
+
+
+test("MT5 acknowledgement replay requires the exact original event tuple and rejects expired commands", async () => {
+  const sql = await readFile("supabase/migrations/202612020004_mt5_acknowledgement_hardening.sql", "utf8");
+  assert.match(sql, /v_existing_event\.command_id <> p_command_id/i);
+  assert.match(sql, /v_existing_event\.event_type <> p_outcome/i);
+  assert.match(sql, /v_existing_event\.evidence is distinct from v_evidence/i);
+  assert.match(sql, /terminal event ID was reused with different command evidence/i);
+  assert.match(sql, /v_command\.expires_at <= v_now/i);
+  assert.match(sql, /terminal command has expired/i);
+  assert.match(sql, /revoke all on function public\.mt5_ack_execution_command/i);
+  assert.match(sql, /grant execute on function public\.mt5_ack_execution_command/i);
+});
