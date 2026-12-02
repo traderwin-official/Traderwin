@@ -6,6 +6,12 @@ const noStore = res => {
   res.setHeader("Pragma", "no-cache");
 };
 const validText = value => typeof value === "string" && value.trim().length > 0;
+const validAccountRef = value => typeof value === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const validBrokerLogin = value => typeof value === "string" && /^[0-9]{1,32}$/.test(value);
+const safeBrokerLabel = value => typeof value === "string" &&
+  value.trim().length > 0 && value.length <= 128 &&
+  !/[\\x00-\\x1f\\x7f]/.test(value);
 const HEARTBEAT_MAX_AGE_MS = 5000;
 
 export function createMt5StatusHandler({
