@@ -31,11 +31,11 @@ function makeClient({ existing = null } = {}) {
         eq(column, value) { this.filters.push([column, value]); return this; },
         update(values) { this.operation = "update"; this.values = values; calls.push({ type: "update", table, values }); return this; },
         insert(values) { this.operation = "insert"; this.values = values; calls.push({ type: "insert", table, values }); return this; },
-        maybeSingle: async () => {
+        async maybeSingle() {
           if (this.operation === "update") return { data: { account_ref: ACCOUNT_REF }, error: null };
           return { data: existing, error: null };
         },
-        single: async () => ({
+        async single() { return ({
           data: {
             account_ref: this.values.account_ref,
             account_mode: this.values.account_mode,
@@ -44,7 +44,7 @@ function makeClient({ existing = null } = {}) {
             connection_status: this.values.connection_status
           },
           error: null
-        })
+        }); }
       };
       return builder;
     }
