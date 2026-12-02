@@ -17,7 +17,8 @@ test("Trade DEMO entry opens the broker-connected terminal and legacy website pa
  assert.match(demo,/MT5 terminal not connected/);
  assert.match(demo,/complete secure DEMO pairing/);
  assert.match(demo,/href="\/mt5-connect\.html"/);
- assert.match(demo,/Do not install the bridge EA, guess a server address/);
+ assert.match(demo,/href="\\/mt5-connect\\.html"/);
+ assert.match(demo,/Pairing verifies identity; it does not activate trading/);
  assert.match(demo,/No paper-trading fallback is used/);
  assert.match(demo,/id="startBot" disabled/);
  assert.match(demo,/id="stopBot" class="secondary" disabled/);
