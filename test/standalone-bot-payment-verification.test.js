@@ -32,3 +32,10 @@ test("license and email outbox are created atomically with order fulfillment", (
   const completed = fulfillment.indexOf("status='FULFILLED',fulfilled_at=now()");
   assert.ok(licenseInsert > -1 && outboxInsert > licenseInsert && completed > outboxInsert);
 });
+
+test("late mismatched callbacks cannot downgrade an already fulfilled order", () => {
+  const mismatchBranch = callback.indexOf('Callback payment details did not match expected amount or phone');
+  const guardedUpdate = callback.indexOf('.in("status",["PENDING_PAYMENT","PAYMENT_PROCESSING","PAYMENT_REVIEW"])', mismatchBranch);
+  assert.notEqual(mismatchBranch, -1);
+  assert.ok(guardedUpdate > mismatchBranch, "mismatch review update must be restricted to non-fulfilled payment states");
+});
