@@ -277,6 +277,7 @@ The current multi-tenant bridge has a DEMO-only durable command queue for `START
 - The bridge refuses command polling and acknowledgements when the latest terminal heartbeat is stale or reports either terminal or broker disconnection.
 - A command acknowledgement is account-scoped and event-ID idempotent. Reusing an event ID with a different command, outcome or evidence is rejected.
 - A new acknowledgement arriving after command expiry is rejected. Exact replay of the original acknowledgement remains harmless.
+- Revoking a terminal or resetting a revoked binding to `PENDING` automatically cancels queued/delivered controls. Re-pairing cannot replay an old Start/Stop request.
 - REAL accounts cannot poll the DEMO command queue. Broker order commands remain unclaimable in the current release.
 - Before enabling the website Start/Stop controls, the EA must poll, validate and apply controls; report a distinct applied/rejected result; and the website must display the verified state rather than infer it from HTTP acceptance.
 
