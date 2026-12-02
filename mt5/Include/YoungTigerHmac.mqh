@@ -79,4 +79,17 @@ string YoungTigerBytesToLowerHex(const uchar &data[])
    return result;
 }
 
+bool YoungTigerConstantTimeEqual(const uchar &left[], const uchar &right[])
+{
+   int left_size = ArraySize(left);
+   int right_size = ArraySize(right);
+   if(left_size != right_size)
+      return false;
+
+   uint difference = 0;
+   for(int i = 0; i < left_size; i++)
+      difference |= (uint)(left[i] ^ right[i]);
+   return difference == 0;
+}
+
 #endif // YOUNG_TIGER_HMAC_MQH
