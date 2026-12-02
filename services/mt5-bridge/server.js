@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createMt5CommandStore } from "./command-store.js";
 
 const PORT = Number(process.env.PORT || 8080);
+const MULTI_TENANT_MODE = process.env.MT5_MULTI_TENANT_MODE === "true";
 const TOKEN = process.env.MT5_BRIDGE_API_TOKEN || "";
 const ACCOUNT_REF = process.env.MT5_EXPECTED_ACCOUNT_REF || "";
 const EXPECTED_LOGIN = String(process.env.MT5_EXPECTED_LOGIN || "");
@@ -13,7 +14,7 @@ const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const COMMAND_QUEUE_ENABLED = process.env.MT5_COMMAND_QUEUE_ENABLED === "true";
 const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const commandStore = COMMAND_QUEUE_ENABLED ? createMt5CommandStore({
+const commandStore = COMMAND_QUEUE_ENABLED && !MULTI_TENANT_MODE ? createMt5CommandStore({
   supabaseUrl: SUPABASE_URL,
   serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY
 }) : null;
@@ -180,8 +181,11 @@ function portfolioPayload(accountRef) {
 }
 
 async function handler(req, res) {
-  if (!authorized(req)) return send(res, 401, { error: "UNAUTHORIZED" });
   const path = new URL(req.url, "http://localhost").pathname;
+  if (req.method === "GET" && path === "/healthz") {
+    return send(res, 200, { service: "young-tiger-mt5-telemetry-bridge", status: "ok" });
+  }
+  if (!authorized(req)) return send(res, 401, { error: "UNAUTHORIZED" });
 
   if (req.method === "GET" && path === "/v1/health") {
     return send(res, 200, {
@@ -370,18 +374,31 @@ async function handler(req, res) {
   return send(res, 404, { error: "NOT_FOUND" });
 }
 
-if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
-    !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
-    (COMMAND_QUEUE_ENABLED && (EXPECTED_MODE !== "DEMO" || !validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY)))) {
-  throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
-}
-
-const server = http.createServer((req, res) => {
-  handler(req, res).catch(() => {
-    if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
-    else res.destroy();
+if (MULTI_TENANT_MODE) {
+  if (!validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY)) {
+    throw new Error("Multi-tenant MT5 bridge requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  }
+  const { startMultiTenantMt5Bridge } = await import("./multi-tenant-server.js");
+  startMultiTenantMt5Bridge({
+    port: PORT,
+    supabaseUrl: SUPABASE_URL,
+    serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
+    commandQueueEnabled: COMMAND_QUEUE_ENABLED
   });
-});
-server.listen(PORT, "0.0.0.0", () => {
-  console.log("Young Tiger MT5 " + EXPECTED_MODE + " telemetry-only bridge listening on", PORT);
-});
+} else {
+  if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\\d+$/.test(EXPECTED_LOGIN) ||
+      !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
+      (COMMAND_QUEUE_ENABLED && (EXPECTED_MODE !== "DEMO" || !validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY)))) {
+    throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
+  }
+
+  const server = http.createServer((req, res) => {
+    handler(req, res).catch(() => {
+      if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
+      else res.destroy();
+    });
+  });
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log("Young Tiger MT5 " + EXPECTED_MODE + " telemetry-only bridge listening on", PORT);
+  });
+}
