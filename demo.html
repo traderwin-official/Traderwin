@@ -11,7 +11,7 @@ header{padding:18px max(20px,calc((100% - 1040px)/2));border-bottom:1px solid va
 .brand{font-weight:900;letter-spacing:.08em}.brand span{color:var(--gold)}a{color:var(--gold);text-decoration:none}.wrap{max-width:1040px;margin:32px auto;padding:0 18px}
 h1{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:8px 0 12px}.muted{color:var(--muted)}.eyebrow{color:var(--gold);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:12px}
 .card{background:linear-gradient(145deg,rgba(18,39,64,.96),rgba(10,24,42,.98));border:1px solid var(--line);border-radius:18px;padding:22px;margin:18px 0;box-shadow:0 16px 42px #0003}
-.status{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #765b2b;background:#342912;border-radius:12px;color:#ffe2a0;font-weight:700}
+.status{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #765b2b;background:#342912;border-radius:12px;color:#ffe2a0;font-weight:700}.status.connected{border-color:#326d56;background:#102b25;color:#b6f2d5}
 .dot{width:9px;height:9px;border-radius:50%;background:#e8b84d;display:inline-block}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
 .info{border:1px solid var(--line);border-radius:12px;padding:14px}.info strong{display:block;margin-bottom:4px}
@@ -61,12 +61,70 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
  </section>
  <footer>Young Tiger FX · Broker-connected DEMO · No simulated orders on this page</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-(function(){
+(async function(){
  const start=document.getElementById("startBot");
  const stop=document.getElementById("stopBot");
- start.addEventListener("click",function(){start.disabled=true;document.getElementById("botMessage").textContent="Execution is unavailable until the secure MT5 command service is deployed and verified.";});
- stop.addEventListener("click",function(){stop.disabled=true;document.getElementById("botMessage").textContent="No broker bot session is active.";});
+ const connection=document.getElementById("connectionStatus");
+ const mode=document.getElementById("accountMode");
+ const broker=document.getElementById("brokerServer");
+ const accountStatus=document.getElementById("accountStatus");
+ const botMessage=document.getElementById("botMessage");
+ start.addEventListener("click",function(){start.disabled=true;botMessage.textContent="Execution is unavailable until the secure MT5 command service is deployed and verified.";});
+ stop.addEventListener("click",function(){stop.disabled=true;botMessage.textContent="No broker bot session is active.";});
+ try{
+  if(!window.supabase)throw new Error("Sign-in service unavailable.");
+  const SUPABASE_URL="https://whcmrzdvaiqfmgvlfqxo.supabase.co";
+  const SUPABASE_KEY="sb_publishable_EsWQFeqMpYC6ZVexRkCV7Q_qC1tvKJI";
+  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const {data,error}=await client.auth.getSession();
+  if(error||!data.session){window.location.replace("/auth.html");return;}
+  async function refreshConnection(){
+   try{
+    const {data:session,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!session.session){window.location.replace("/auth.html");return;}
+    const response=await fetch("/api/mt5/status",{
+     headers:{Authorization:"Bearer "+session.session.access_token},
+     credentials:"same-origin",cache:"no-store"
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Connection status unavailable.");
+    const active=(result.accounts||[]).find(item=>item.connected)||(result.accounts||[])[0]||null;
+    if(!active){
+     connection.classList.remove("connected");
+     connection.textContent="MT5 DEMO not paired — use secure pairing setup below";
+     mode.textContent="Not verified";
+     broker.textContent="Not connected";
+     accountStatus.textContent="No DEMO terminal paired";
+     botMessage.textContent="Pair your MT5 DEMO terminal first. Start Bot and Stop Bot remain disabled until the terminal execution lifecycle is tested.";
+     return;
+    }
+    const connected=active.connected===true&&result.connected===true;
+    connection.classList.toggle("connected",connected);
+    connection.textContent=connected
+     ?"MT5 DEMO terminal connected · heartbeat verified"
+     :"MT5 DEMO terminal "+String(active.connectionStatus||"PENDING").toLowerCase()+" · waiting for a fresh heartbeat";
+    mode.textContent="DEMO · "+(connected?"verified":"not yet verified");
+    broker.textContent=active.brokerServer+" · "+active.brokerLogin;
+    accountStatus.textContent=active.connectionStatus;
+    botMessage.textContent=connected
+     ?"Broker DEMO connection verified. Start Bot remains disabled until the broker order lifecycle is compiled, tested and separately approved."
+     :"The terminal is paired but not currently verified as connected. Start Bot remains disabled.";
+   }catch(error){
+    connection.classList.remove("connected");
+    connection.textContent="Unable to verify MT5 connection";
+    accountStatus.textContent=error.message||"Status unavailable";
+    botMessage.textContent="Trading controls remain disabled while connection status cannot be verified.";
+   }
+  }
+  await refreshConnection();
+  window.setInterval(refreshConnection,5000);
+ }catch(error){
+  connection.classList.remove("connected");
+  connection.textContent="Unable to verify sign-in or MT5 status";
+  accountStatus.textContent=error.message||"Sign-in required";
+ }
 })();
 </script>
 </body>
