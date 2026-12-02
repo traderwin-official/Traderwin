@@ -1,0 +1,150 @@
+const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
+const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "REJECTED", "UNKNOWN"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validText = value => typeof value === "string" && value.trim().length > 0;
+
+export function createMt5CommandStore({
+  supabaseUrl,
+  serviceRoleKey,
+  fetchImpl = globalThis.fetch,
+  now = () => Date.now(),
+  timeoutMs = 4000
+} = {}) {
+  if (!validText(supabaseUrl) || !validText(serviceRoleKey) || typeof fetchImpl !== "function") {
+    throw new TypeError("MT5 command store requires a Supabase URL, service-role key and fetch implementation.");
+  }
+  const baseUrl = supabaseUrl.replace(/\/+$/, "");
+  const parsed = new URL(baseUrl);
+  if (parsed.protocol !== "https:" && !["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)) {
+    throw new TypeError("MT5 command store requires HTTPS outside local tests.");
+  }
+
+  async function request(path, { method = "GET", body, prefer } = {}) {
+    const headers = {
+      apikey: serviceRoleKey,
+      Authorization: "Bearer " + serviceRoleKey,
+      Accept: "application/json"
+    };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (prefer) headers.Prefer = prefer;
+    const response = await fetchImpl(baseUrl + path, {
+      method, headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const raw = await response.text();
+    let data = null;
+    if (raw) {
+      try { data = JSON.parse(raw); }
+      catch { throw new Error("MT5 command store returned invalid JSON."); }
+    }
+    if (!response.ok) {
+      const code = validText(data?.code) ? data.code : "SUPABASE_REQUEST_FAILED";
+      throw new Error("MT5 command store request failed: " + code);
+    }
+    return data;
+  }
+
+  async function verifyAndTouchBinding(heartbeat) {
+    const params = new URLSearchParams({
+      account_ref: "eq." + heartbeat.accountRef,
+      select: "account_ref,user_id,account_mode,broker_login,broker_server,broker_company,connection_status"
+    });
+    const rows = await request("/rest/v1/mt5_terminal_bindings?" + params.toString());
+    if (!Array.isArray(rows) || rows.length !== 1) {
+      throw new Error("MT5_TERMINAL_BINDING_NOT_FOUND");
+    }
+    const binding = rows[0];
+    if (binding.connection_status === "REVOKED") {
+      throw new Error("MT5_TERMINAL_BINDING_REVOKED");
+    }
+    if (binding.account_ref !== heartbeat.accountRef ||
+        binding.account_mode !== heartbeat.accountMode ||
+        String(binding.broker_login) !== String(heartbeat.login) ||
+        binding.broker_server !== heartbeat.server ||
+        (validText(binding.broker_company) &&
+          binding.broker_company.trim().toLowerCase() !== String(heartbeat.company || "").trim().toLowerCase())) {
+      throw new Error("MT5_TERMINAL_BINDING_IDENTITY_MISMATCH");
+    }
+    const patchParams = new URLSearchParams({
+      account_ref: "eq." + heartbeat.accountRef,
+      account_mode: "eq." + heartbeat.accountMode,
+      connection_status: "not.eq.REVOKED"
+    });
+    const updated = await request("/rest/v1/mt5_terminal_bindings?" + patchParams.toString(), {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: {
+        connection_status: heartbeat.terminalConnected === true && heartbeat.brokerConnected === true
+          ? "CONNECTED" : "DISCONNECTED",
+        last_heartbeat_at: heartbeat.timestamp,
+        updated_at: new Date(now()).toISOString()
+      }
+    });
+    if (!Array.isArray(updated) || updated.length !== 1 ||
+        updated[0].account_ref !== heartbeat.accountRef ||
+        updated[0].account_mode !== heartbeat.accountMode) {
+      throw new Error("MT5_TERMINAL_BINDING_UPDATE_FAILED");
+    }
+    return { accountRef: binding.account_ref, accountMode: binding.account_mode };
+  }
+
+  async function claimCommands(accountRef, limit = 5) {
+    if (!validText(accountRef)) throw new TypeError("Invalid MT5 account reference.");
+    const rows = await request("/rest/v1/rpc/mt5_claim_execution_commands", {
+      method: "POST",
+      body: { p_account_ref: accountRef, p_limit: Math.min(10, Math.max(1, Number(limit) || 5)) }
+    });
+    if (!Array.isArray(rows)) throw new Error("MT5 command claim returned an invalid result.");
+    const nowMs = now();
+    return rows.map(row => {
+      const expiresAt = Date.parse(row.expires_at);
+      if (row.account_ref !== accountRef || row.account_mode !== "DEMO" ||
+          row.state !== "DELIVERED" || !VALID_COMMAND_TYPES.has(row.command_type) ||
+          !UUID_RE.test(row.id || "") || !validText(row.idempotency_key) ||
+          !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload) ||
+          !Number.isFinite(expiresAt) || expiresAt <= nowMs) {
+        throw new Error("MT5 command claim contained an invalid, expired or cross-account command.");
+      }
+      return {
+        id: row.id,
+        accountRef: row.account_ref,
+        accountMode: row.account_mode,
+        commandType: row.command_type,
+        clientOrderId: row.client_order_id || null,
+        idempotencyKey: row.idempotency_key,
+        payload: row.payload,
+        state: row.state,
+        expiresAt: row.expires_at,
+        deliveryAttempts: row.delivery_attempts
+      };
+    });
+  }
+
+  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {} } = {}) {
+    if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
+        !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
+        !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
+        Array.isArray(evidence) || Buffer.byteLength(JSON.stringify(evidence)) > 8192) {
+      throw new TypeError("Invalid MT5 terminal acknowledgement.");
+    }
+    const result = await request("/rest/v1/rpc/mt5_ack_execution_command", {
+      method: "POST",
+      body: {
+        p_account_ref: accountRef,
+        p_command_id: commandId,
+        p_event_id: eventId,
+        p_outcome: outcome,
+        p_evidence: evidence
+      }
+    });
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row || row.id !== commandId || row.account_ref !== accountRef ||
+        row.account_mode !== "DEMO" || !["ACKNOWLEDGED", "REJECTED", "UNKNOWN"].includes(row.state)) {
+      throw new Error("MT5 command acknowledgement result failed account/state validation.");
+    }
+    return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
+  }
+
+  return Object.freeze({ verifyAndTouchBinding, claimCommands, acknowledgeCommand });
+}

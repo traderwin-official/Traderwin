@@ -1,5 +1,6 @@
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
+import { createMt5CommandStore } from "./command-store.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const TOKEN = process.env.MT5_BRIDGE_API_TOKEN || "";
@@ -9,6 +10,13 @@ const EXPECTED_SERVER = process.env.MT5_EXPECTED_SERVER || "";
 const EXPECTED_COMPANY = process.env.MT5_EXPECTED_COMPANY || "";
 const EXPECTED_MODE = process.env.MT5_EXPECTED_ACCOUNT_MODE || "DEMO";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
+const COMMAND_QUEUE_ENABLED = process.env.MT5_COMMAND_QUEUE_ENABLED === "true";
+const SUPABASE_URL = process.env.SUPABASE_URL || "";
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const commandStore = COMMAND_QUEUE_ENABLED ? createMt5CommandStore({
+  supabaseUrl: SUPABASE_URL,
+  serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY
+}) : null;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
 const MAX_QUOTE_AGE_MS = 3000;
@@ -84,6 +92,15 @@ function uniqueBy(items, key) {
     seen.add(String(value));
   }
   return true;
+}
+function heartbeatIsCurrent() {
+  return Boolean(state.heartbeat &&
+    state.heartbeat.accountRef === ACCOUNT_REF &&
+    state.heartbeat.accountMode === EXPECTED_MODE &&
+    String(state.heartbeat.login) === EXPECTED_LOGIN &&
+    state.heartbeat.server === EXPECTED_SERVER &&
+    Date.now() - Date.parse(state.heartbeat.timestamp) >= 0 &&
+    Date.now() - Date.parse(state.heartbeat.timestamp) <= MAX_HEARTBEAT_AGE_MS);
 }
 function accountIsCurrent() {
   return state.heartbeat && state.snapshot &&
@@ -172,6 +189,7 @@ async function handler(req, res) {
       mode: EXPECTED_MODE + "_TELEMETRY_ONLY",
       connected: accountIsCurrent(),
       orderSubmissionEnabled: false,
+      commandQueueEnabled: COMMAND_QUEUE_ENABLED,
       asOf: new Date().toISOString()
     });
   }
@@ -196,8 +214,23 @@ async function handler(req, res) {
         body.eaExecutionMode !== "TELEMETRY_ONLY") {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
     }
+    if (commandStore) {
+      try {
+        await commandStore.verifyAndTouchBinding(body);
+      } catch (error) {
+        const bindingError = String(error?.message || "").startsWith("MT5_TERMINAL_BINDING_");
+        return send(res, bindingError ? 403 : 503, {
+          error: bindingError ? "MT5_TERMINAL_BINDING_UNVERIFIED" : "MT5_COMMAND_STORE_UNAVAILABLE"
+        });
+      }
+    }
     state.heartbeat = body;
-    return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, orderSubmissionEnabled: false });
+    return send(res, 202, {
+      accepted: true,
+      accountMode: EXPECTED_MODE,
+      orderSubmissionEnabled: false,
+      commandQueueEnabled: COMMAND_QUEUE_ENABLED
+    });
   }
 
   if (req.method === "POST" && path === "/v1/terminal/snapshot") {
@@ -249,6 +282,52 @@ async function handler(req, res) {
     return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, positions: body.positions.length, symbols: body.symbols.length });
   }
 
+  if (req.method === "GET" && path === "/v1/terminal/commands") {
+    if (!COMMAND_QUEUE_ENABLED || EXPECTED_MODE !== "DEMO") {
+      return send(res, 404, { error: "MT5_COMMAND_QUEUE_DISABLED" });
+    }
+    if (!heartbeatIsCurrent() || state.heartbeat.terminalConnected !== true ||
+        state.heartbeat.brokerConnected !== true) {
+      return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED" });
+    }
+    try {
+      const commands = await commandStore.claimCommands(ACCOUNT_REF, 5);
+      return send(res, 200, {
+        accountRef: ACCOUNT_REF,
+        accountMode: "DEMO",
+        commands,
+        orderSubmissionEnabled: false
+      });
+    } catch {
+      return send(res, 503, { error: "MT5_COMMAND_QUEUE_UNAVAILABLE" });
+    }
+  }
+
+  const acknowledgementMatch = path.match(/^\/v1\/terminal\/commands\/([0-9a-f-]{36})\/ack$/i);
+  if (req.method === "POST" && acknowledgementMatch) {
+    if (!COMMAND_QUEUE_ENABLED || EXPECTED_MODE !== "DEMO") {
+      return send(res, 404, { error: "MT5_COMMAND_QUEUE_DISABLED" });
+    }
+    if (!heartbeatIsCurrent()) {
+      return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE" });
+    }
+    let body;
+    try { body = await readJson(req); }
+    catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
+    try {
+      const acknowledgement = await commandStore.acknowledgeCommand({
+        accountRef: ACCOUNT_REF,
+        commandId: acknowledgementMatch[1],
+        eventId: body?.eventId,
+        outcome: body?.outcome,
+        evidence: body?.evidence || {}
+      });
+      return send(res, 200, { accepted: true, acknowledgement });
+    } catch {
+      return send(res, 400, { error: "MT5_COMMAND_ACKNOWLEDGEMENT_INVALID_OR_UNAVAILABLE" });
+    }
+  }
+
   const parsed = parseAccountPath(path);
   if (req.method === "GET" && parsed) {
     if (parsed.accountRef !== ACCOUNT_REF || !accountIsCurrent()) {
@@ -292,7 +371,8 @@ async function handler(req, res) {
 }
 
 if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
-    !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0) {
+    !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
+    (COMMAND_QUEUE_ENABLED && (EXPECTED_MODE !== "DEMO" || !validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY)))) {
   throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
 }
 

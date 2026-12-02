@@ -231,3 +231,15 @@ Migration `202612020001_mt5_demo_command_queue.sql` adds a server-owned terminal
 - RLS is enabled and browser roles have no table or RPC privileges. Only the server service role may read or mutate bindings, commands and events.
 
 This is storage and database RPC groundwork only. It does not yet provision terminal bindings, expose a user command API, connect the bridge poller, or execute MT5 orders. The queue migration has not been applied to the production Supabase project. No Start Bot control or REAL execution is enabled by this change.
+
+## DEMO bridge command transport (server-side polling layer)
+
+The MT5 bridge now has an optional Supabase-backed command transport layer, disabled by default:
+
+- When explicitly enabled, the bridge verifies the incoming heartbeat against one pre-provisioned `mt5_terminal_bindings` row (account reference, user-owned binding, account mode, broker login, broker server and optional company) before refreshing its server-side heartbeat.
+- The bridge polls `mt5_claim_execution_commands` only for a fresh, connected DEMO terminal and returns stable, unexpired, account-matched command envelopes. The initial poller returns `START_BOT` / `STOP_BOT` controls only; market-order, close and protection-modification rows remain unclaimable until the broker execution release is separately approved.
+- Terminal acknowledgements are passed to `mt5_ack_execution_command` with a unique event ID. Duplicate event IDs are idempotent; cross-account and REAL results are rejected.
+- The Supabase service-role key remains on the bridge host only. It is never returned to the terminal or browser.
+- Queue transport is opt-in via `MT5_COMMAND_QUEUE_ENABLED=true`; this setting is rejected for REAL bridge instances and requires `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY`. The existing telemetry-only deployment remains queue-disabled unless explicitly configured.
+
+The server transport is not the MT5 EA command receiver. The current EA still sends telemetry only and does not poll this endpoint or execute orders. The bridge continues to report `orderSubmissionEnabled=false`; Start Bot and broker order execution remain disabled until terminal-side polling, idempotency, broker order submission, protective SL/TP verification, ticket reconciliation, restart recovery and MetaEditor/broker DEMO acceptance are implemented and tested.

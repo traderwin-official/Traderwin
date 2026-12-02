@@ -1,0 +1,191 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMt5CommandStore } from "../services/mt5-bridge/command-store.js";
+
+const accountRef = "mt5-demo-account-074";
+const commandId = "11111111-1111-4111-8111-111111111111";
+const token = "service-role-test-token";
+const nowMs = 1_800_000_000_000;
+
+function response(data, ok = true, status = 200) {
+  return { ok, status, text: async () => JSON.stringify(data) };
+}
+
+test("MT5 command store requires HTTPS and server-side credentials", () => {
+  assert.throws(() => createMt5CommandStore({ supabaseUrl: "http://example.test", serviceRoleKey: token }), /HTTPS/);
+  assert.throws(() => createMt5CommandStore({ supabaseUrl: "https://db.example.test" }), /requires/);
+});
+
+test("MT5 heartbeat persists only an exact pre-provisioned account binding", async () => {
+  const calls = [];
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test",
+    serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      if (options.method === "GET") return response([{
+        account_ref: accountRef, user_id: "user-1", account_mode: "DEMO",
+        broker_login: "12345678", broker_server: "Broker-Demo",
+        broker_company: "Example Broker", connection_status: "PENDING"
+      }]);
+      return response([{
+        account_ref: accountRef, account_mode: "DEMO",
+        connection_status: "CONNECTED"
+      }]);
+    }
+  });
+  const result = await store.verifyAndTouchBinding({
+    accountRef, accountMode: "DEMO", login: "12345678",
+    server: "Broker-Demo", company: "Example Broker",
+    terminalConnected: true, brokerConnected: true,
+    timestamp: new Date(nowMs).toISOString()
+  });
+  assert.deepEqual(result, { accountRef, accountMode: "DEMO" });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.headers.apikey, token);
+  assert.equal(calls[0].options.headers.Authorization, "Bearer " + token);
+  assert.equal(calls[1].options.method, "PATCH");
+  assert.equal(JSON.parse(calls[1].options.body).connection_status, "CONNECTED");
+});
+
+test("MT5 heartbeat refuses a mismatched login, server or account mode before touching binding", async () => {
+  for (const overrides of [
+    { login: "87654321" },
+    { server: "Other-Server" },
+    { accountMode: "REAL" }
+  ]) {
+    let calls = 0;
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      fetchImpl: async () => {
+        calls++;
+        return response([{
+          account_ref: accountRef, user_id: "user-1", account_mode: "DEMO",
+          broker_login: "12345678", broker_server: "Broker-Demo",
+          broker_company: "Example Broker"
+        }]);
+      }
+    });
+    await assert.rejects(() => store.verifyAndTouchBinding({
+      accountRef, accountMode: "DEMO", login: "12345678",
+      server: "Broker-Demo", company: "Example Broker",
+      terminalConnected: true, brokerConnected: true,
+      timestamp: new Date(nowMs).toISOString(), ...overrides
+    }), /IDENTITY_MISMATCH/);
+    assert.equal(calls, 1);
+  }
+});
+
+test("MT5 command store returns only fresh DEMO commands bound to the requested terminal", async () => {
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      assert.match(String(url), /rpc\/mt5_claim_execution_commands$/);
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { p_account_ref: accountRef, p_limit: 5 });
+      return response([{
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+        payload: { reason: "user-request" }, state: "DELIVERED",
+        expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+      }]);
+    }
+  });
+  const commands = await store.claimCommands(accountRef);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].id, commandId);
+  assert.equal(commands[0].commandType, "STOP_BOT");
+  assert.equal(commands[0].accountMode, "DEMO");
+});
+
+test("MT5 command store rejects expired, REAL and cross-account queue rows", async () => {
+  const badRows = [
+    { id: commandId, account_ref: accountRef, account_mode: "REAL", command_type: "STOP_BOT",
+      idempotency_key: "idempotency-key-0001", payload: {}, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString() },
+    { id: commandId, account_ref: "other-account-0001", account_mode: "DEMO", command_type: "STOP_BOT",
+      idempotency_key: "idempotency-key-0001", payload: {}, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString() },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO", command_type: "STOP_BOT",
+      idempotency_key: "idempotency-key-0001", payload: {}, state: "DELIVERED",
+      expires_at: new Date(nowMs - 1).toISOString() },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO", command_type: "PLACE_MARKET_ORDER",
+      idempotency_key: "idempotency-key-0001", payload: {}, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString() }
+  ];
+  for (const row of badRows) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+      fetchImpl: async () => response([row])
+    });
+    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired or cross-account/);
+  }
+});
+
+test("MT5 command acknowledgements validate account identity and are sent as an idempotent RPC event", async () => {
+  let request;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return response({
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        state: "ACKNOWLEDGED", terminal_event_id: "event-terminal-0001"
+      });
+    }
+  });
+  const result = await store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-terminal-0001",
+    outcome: "RECEIVED", evidence: { terminalBuild: "1.0" }
+  });
+  assert.deepEqual(result, {
+    id: commandId, accountRef, state: "ACKNOWLEDGED", eventId: "event-terminal-0001"
+  });
+  assert.match(request.url, /rpc\/mt5_ack_execution_command$/);
+  assert.deepEqual(JSON.parse(request.options.body), {
+    p_account_ref: accountRef, p_command_id: commandId,
+    p_event_id: "event-terminal-0001", p_outcome: "RECEIVED",
+    p_evidence: { terminalBuild: "1.0" }
+  });
+});
+
+test("MT5 command acknowledgements reject malformed event IDs and non-DEMO RPC results", async () => {
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => response({
+      id: commandId, account_ref: accountRef, account_mode: "REAL",
+      state: "ACKNOWLEDGED", terminal_event_id: "event-terminal-0001"
+    })
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "short", outcome: "RECEIVED"
+  }), /Invalid MT5 terminal acknowledgement/);
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-terminal-0001", outcome: "RECEIVED"
+  }), /failed account\/state validation/);
+});
+
+
+test("MT5 revoked terminal bindings cannot be reactivated by a fresh heartbeat", async () => {
+  let patchCalled = false;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "PATCH") patchCalled = true;
+      return response([{
+        account_ref: accountRef, user_id: "user-1", account_mode: "DEMO",
+        broker_login: "12345678", broker_server: "Broker-Demo",
+        broker_company: "Example Broker", connection_status: "REVOKED"
+      }]);
+    }
+  });
+  await assert.rejects(() => store.verifyAndTouchBinding({
+    accountRef, accountMode: "DEMO", login: "12345678",
+    server: "Broker-Demo", company: "Example Broker",
+    terminalConnected: true, brokerConnected: true,
+    timestamp: new Date(nowMs).toISOString()
+  }), /BINDING_REVOKED/);
+  assert.equal(patchCalled, false);
+});
