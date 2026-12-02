@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMt5CommandStore } from "../services/mt5-bridge/command-store.js";
+import { hashMt5TerminalToken } from "../lib/mt5-terminal-pairing.js";
 
 const accountRef = "mt5-demo-account-074";
 const commandId = "11111111-1111-4111-8111-111111111111";
@@ -192,4 +193,73 @@ test("MT5 revoked terminal bindings cannot be reactivated by a fresh heartbeat",
     timestamp: new Date(nowMs).toISOString()
   }), /BINDING_REVOKED/);
   assert.equal(patchCalled, false);
+});
+
+
+test("MT5 multi-tenant authentication checks the per-account token hash in constant-time", async () => {
+  const terminalToken = "terminal-token-for-account-074-0123456789";
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => response([{
+      account_ref: accountRef, user_id: "user-1", account_mode: "DEMO",
+      broker_login: "12345678", broker_server: "Broker-Demo",
+      broker_company: "Example Broker", connection_status: "PENDING",
+      terminal_token_hash: hashMt5TerminalToken(terminalToken)
+    }])
+  });
+  const binding = await store.authenticateTerminal(accountRef, terminalToken);
+  assert.deepEqual(binding, {
+    accountRef, userId: "user-1", accountMode: "DEMO",
+    brokerLogin: "12345678", brokerServer: "Broker-Demo",
+    brokerCompany: "Example Broker", connectionStatus: "PENDING"
+  });
+  await assert.rejects(() => store.authenticateTerminal(accountRef, terminalToken + "wrong"), /AUTH_INVALID/);
+});
+
+test("MT5 multi-tenant authentication rejects revoked or tokenless bindings", async () => {
+  for (const binding of [
+    { connection_status: "REVOKED", terminal_token_hash: null },
+    { connection_status: "PENDING", terminal_token_hash: null }
+  ]) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      fetchImpl: async () => response([{
+        account_ref: accountRef, user_id: "user-1", account_mode: "DEMO",
+        broker_login: "12345678", broker_server: "Broker-Demo",
+        broker_company: "Example Broker", ...binding
+      }])
+    });
+    await assert.rejects(() => store.authenticateTerminal(accountRef, "terminal-token-for-account-074-0123456789"), /REVOKED/);
+  }
+});
+
+test("MT5 multi-tenant heartbeat touch is fenced to exact account mode, login, server and non-revoked state", async () => {
+  let request;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return response([{
+        account_ref: accountRef, account_mode: "DEMO",
+        connection_status: "CONNECTED"
+      }]);
+    }
+  });
+  await store.touchAuthenticatedBinding({
+    accountRef, userId: "user-1", accountMode: "DEMO",
+    brokerLogin: "12345678", brokerServer: "Broker-Demo",
+    brokerCompany: "Example Broker", connectionStatus: "PENDING"
+  }, {
+    accountRef, accountMode: "DEMO", login: "12345678",
+    server: "Broker-Demo", company: "Example Broker",
+    terminalConnected: true, brokerConnected: true,
+    timestamp: new Date(nowMs).toISOString()
+  });
+  const patchUrl = new URL(request.url);
+  assert.equal(patchUrl.searchParams.get("account_ref"), "eq." + accountRef);
+  assert.equal(patchUrl.searchParams.get("broker_login"), "eq.12345678");
+  assert.equal(patchUrl.searchParams.get("broker_server"), "eq.Broker-Demo");
+  assert.equal(patchUrl.searchParams.get("connection_status"), "not.eq.REVOKED");
+  assert.equal(JSON.parse(request.options.body).terminal_token_last_used_at, new Date(nowMs).toISOString());
 });
