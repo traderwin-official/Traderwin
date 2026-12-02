@@ -183,6 +183,7 @@ export function createMt5CommandStore({
           !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload) ||
           Buffer.byteLength(JSON.stringify(row.payload)) > 8192 ||
           !Number.isFinite(expiresAt) || expiresAt <= nowMs ||
+          expiresAt - nowMs > 60_000 ||
           seenIds.has(row.id) || seenIdempotencyKeys.has(row.idempotency_key)) {
         throw new Error("MT5 command claim contained an invalid, expired, duplicated or cross-account command.");
       }
