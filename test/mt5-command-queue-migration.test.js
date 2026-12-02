@@ -17,7 +17,7 @@ test("MT5 command queue stores only DEMO execution commands and binds them to an
   assert.match(sql, /expires_at <= created_at \+ interval '5 minutes'/i);
   assert.match(sql, /octet_length\(payload::text\) <= 16384/i);
   const commandTable = sql.split("create table if not exists public.mt5_execution_commands")[1].split(");")[0];
-  assert.match(commandTable, /account_mode text not null default 'DEMO' check \\(account_mode = 'DEMO'\\)/i);
+  assert.match(commandTable, /account_mode text not null default 'DEMO' check [(]account_mode = 'DEMO'[)]/i);
   assert.doesNotMatch(commandTable, /'REAL'/i);
 });
 
