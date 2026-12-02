@@ -206,7 +206,7 @@ async function handler(req, res) {
     catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
     if (body?.protocolVersion !== 1 || body.accountRef !== ACCOUNT_REF ||
         body.accountMode !== EXPECTED_MODE || String(body.login) !== EXPECTED_LOGIN || !validText(body.timestamp) ||
-        !validTimestamp(body.timestamp) ||
+        !validTimestamp(body.timestamp) || !state.heartbeat ||
         Date.parse(body.timestamp) < Date.parse(state.heartbeat.timestamp) ||
         (state.snapshot && Date.parse(body.timestamp) < Date.parse(state.snapshot.timestamp)) ||
         body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
@@ -215,7 +215,7 @@ async function handler(req, res) {
         !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
         body.positions.length > 500 || body.symbols.length > 100 ||
         !uniqueBy(body.positions, "ticket") || !uniqueBy(body.symbols, "symbol") ||
-        !state.heartbeat || state.heartbeat.accountRef !== ACCOUNT_REF ||
+        state.heartbeat.accountRef !== ACCOUNT_REF ||
         state.heartbeat.accountMode !== EXPECTED_MODE ||
         String(state.heartbeat.login) !== EXPECTED_LOGIN ||
         state.heartbeat.server !== EXPECTED_SERVER ||
