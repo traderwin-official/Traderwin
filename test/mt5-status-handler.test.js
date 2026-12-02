@@ -70,3 +70,20 @@ test("MT5 status requires authentication, configured storage and GET",async()=>{
  const missing=response();await createMt5StatusHandler({createClientImpl:()=>fake.client,env:{},now:()=>NOW})({method:"GET",headers:authHeaders},missing);
  assert.equal(missing.statusCode,503);
 });
+
+
+test("MT5 status omits malformed binding identities instead of exposing coerced or unsafe values",async()=>{
+ const rows=[
+  {account_ref:"not-a-uuid",broker_login:"123456",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000077",broker_login:undefined,broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000078",broker_login:"123456",broker_server:"Bad\\r\\nServer",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000079",broker_login:"123456",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()}
+ ];
+ const handler=createMt5StatusHandler({createClientImpl:()=>fakeClient(rows).client,env,now:()=>NOW});
+ const res=response();await handler({method:"GET",headers:authHeaders},res);
+ assert.equal(res.statusCode,200);
+ assert.equal(res.body.accounts.length,1);
+ assert.equal(res.body.accounts[0].brokerLogin,"123456");
+ assert.equal(JSON.stringify(res.body).includes("undefined"),false);
+ assert.equal(JSON.stringify(res.body).includes("Bad"),false);
+});
