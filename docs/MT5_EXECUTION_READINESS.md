@@ -107,7 +107,7 @@ Set these secrets only on the bridge host; do not commit them:
 - `MT5_BOT_MAGIC_NUMBER`: magic number reserved for Young Tiger bot trades (default `62026001`).
 - `PORT`: service port (default `8080`).
 
-The telemetry service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. Separately, the Supabase command ledger stores signed, non-executable PREPARE envelopes and durable delivery leases; it is not connected to the terminal poller and is not an order execution ledger. Broker positions must always be reconciled from the terminal.
+The telemetry service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. Separately, the Supabase command ledger stores signed, non-executable PREPARE envelopes only. It has no claim/poll RPC or delivery-lease adapter and is not connected to a terminal poller or order execution ledger. Broker positions must always be reconciled from the terminal.
 
 ### HMAC helper conformance check (not execution enablement)
 
@@ -144,7 +144,7 @@ Do not paste the bearer token into chat, GitHub, screenshots or a public reposit
 
 1. Deploy the telemetry-only bridge to an approved, secured host after cost/trial status is confirmed.
 2. Pair one dedicated MT5 DEMO terminal using a short-lived, single-use pairing flow; verify exact broker-reported mode, login, server, company and symbol names.
-3. Connect the signed PREPARE ledger and delivery-lease adapters to a terminal poll/ack protocol. The terminal must verify signatures, expiry, account binding and sequence, and durably store PREPARE records without executing them.
+3. Implement a service-only, atomic claim/lease and acknowledgement ledger for signed PREPARE records, then connect it to a terminal poll/ack protocol. The terminal must verify signatures, expiry, account binding and sequence, and durably store PREPARE records without executing them.
 4. Implement broker-side order submission, initial SL/TP attachment, broker ticket/deal reconciliation, close/modify and reconnect recovery behind a DEMO-only gate.
 5. Test restart, terminal disconnect, stale quote, wrong login, wrong account reference, non-USD account fail-closed behavior, idempotency and duplicate delivery.
 6. Compile the EA in MetaEditor and complete broker DEMO end-to-end acceptance before enabling any order action. Do not add a success-shaped order route to the telemetry service.
@@ -165,7 +165,7 @@ The repository also contains `lib/mt5-order-lifecycle.js`, a pure shared DEMO/RE
 - Recovery policy returns `DEMO_EXECUTION_DISABLED` for a PREPARED DEMO record, `REAL_LOCKED` for REAL, `RECONCILE_BY_CLIENT_ORDER_ID` for nonterminal modeled submissions, and `NO_ACTION` for terminal states.
 - Lifecycle evidence timestamps must be monotonic; a late or out-of-order event is rejected. Once a broker order ID is recorded, reconciliation cannot silently replace it. Broker deal-ID collections returned by transitions are immutable.
 
-This reducer is not connected to an order endpoint or terminal command poller. It does not send, retry, cancel, modify or close broker orders. A durable account-scoped Supabase ledger and at-least-once PREPARE delivery-lease RPCs now exist, but they are not wired to the bridge or EA and can only record/claim non-executable PREPARE envelopes. Terminal polling, cryptographic terminal-side verification/acknowledgement and the broker order lifecycle remain required before DEMO execution can be enabled.
+This reducer is not connected to an order endpoint or terminal command poller. It does not send, retry, cancel, modify or close broker orders. A durable account-scoped Supabase PREPARE ledger exists, but no at-least-once delivery-lease RPCs, claim/poll adapter or terminal acknowledgement path exists yet. Terminal polling, cryptographic terminal-side verification/acknowledgement and the broker order lifecycle remain required before DEMO execution can be enabled.
 
 
 ### Broker tick-value risk sizing (preflight only)
@@ -174,7 +174,7 @@ This reducer is not connected to an order endpoint or terminal command poller. I
 
 ### Shared DEMO + REAL engineering track
 
-DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable PREPARE only. The Supabase ledger and delivery leases are mode/account scoped, but no broker submission, modification or close action is exposed. The same lifecycle state machine now creates both DEMO and REAL preparation records; REAL records remain permanently blocked at PREPARED and cannot accept broker lifecycle events. This ensures DEMO acceptance exercises the shared implementation without creating a second REAL codebase. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
+DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable PREPARE only. The Supabase PREPARE ledger is mode/account scoped, but no delivery leases, terminal polling or broker submission, modification or close action is implemented. The same lifecycle state machine now creates both DEMO and REAL preparation records; REAL records remain permanently blocked at PREPARED and cannot accept broker lifecycle events. This ensures DEMO acceptance exercises the shared implementation without creating a second REAL codebase. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
 
 
 ## DEMO and REAL account linking (shared read-only terminal protocol)
@@ -206,7 +206,7 @@ The current bridge process holds one terminal/account snapshot in memory. It is 
 - The EA contains no OrderSend, CTrade, PositionClose or PositionModify calls.
 - The bridge health response reports orderSubmissionEnabled=false for both account modes.
 - REAL scalping execution remains locked. A connected REAL account is not permission to trade it.
-- DEMO scalping broker execution is not yet enabled; the next milestones are wiring the existing signed PREPARE ledger/leases to terminal polling and durable terminal acknowledgement, then implementing broker-side submit/protect/reconcile/close/modify, MetaEditor compilation and broker DEMO end-to-end acceptance.
+- DEMO scalping broker execution is not yet enabled; the next milestones are implementing atomic PREPARE delivery leases, then wiring the signed ledger to terminal polling and durable terminal acknowledgement, then implementing broker-side submit/protect/reconcile/close/modify, MetaEditor compilation and broker DEMO end-to-end acceptance.
 
 Connection must be labelled as read-only until those execution milestones pass. Never display a successful broker-connected scalping state based only on a saved login/server form.
 
