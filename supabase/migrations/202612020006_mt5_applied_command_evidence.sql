@@ -103,26 +103,26 @@ begin
         v_applied_evidence_valid :=
           v_evidence->>'brokerConfirmed' = 'true'
           and length(coalesce(v_evidence->>'brokerOrderId','')) > 0
-          and jsonb_typeof(v_evidence->'filledVolume') = 'number'
-          and (v_evidence->>'filledVolume')::numeric > 0
-          and jsonb_typeof(v_evidence->'averageFillPrice') = 'number'
-          and (v_evidence->>'averageFillPrice')::numeric > 0;
+          and case when jsonb_typeof(v_evidence->'filledVolume') = 'number'
+                   then (v_evidence->>'filledVolume')::numeric > 0 else false end
+          and case when jsonb_typeof(v_evidence->'averageFillPrice') = 'number'
+                   then (v_evidence->>'averageFillPrice')::numeric > 0 else false end;
       when 'MODIFY_PROTECTION' then
         v_applied_evidence_valid :=
           v_evidence->>'brokerConfirmed' = 'true'
           and length(coalesce(v_evidence->>'positionTicket','')) > 0
-          and jsonb_typeof(v_evidence->'confirmedStopLoss') = 'number'
-          and (v_evidence->>'confirmedStopLoss')::numeric > 0
-          and jsonb_typeof(v_evidence->'confirmedTakeProfit') = 'number'
-          and (v_evidence->>'confirmedTakeProfit')::numeric >= 0;
+          and case when jsonb_typeof(v_evidence->'confirmedStopLoss') = 'number'
+                   then (v_evidence->>'confirmedStopLoss')::numeric > 0 else false end
+          and case when jsonb_typeof(v_evidence->'confirmedTakeProfit') = 'number'
+                   then (v_evidence->>'confirmedTakeProfit')::numeric >= 0 else false end;
       when 'CLOSE_POSITION' then
         v_applied_evidence_valid :=
           v_evidence->>'brokerConfirmed' = 'true'
           and length(coalesce(v_evidence->>'positionTicket','')) > 0
-          and jsonb_typeof(v_evidence->'closedVolume') = 'number'
-          and (v_evidence->>'closedVolume')::numeric > 0
-          and jsonb_typeof(v_evidence->'remainingVolume') = 'number'
-          and (v_evidence->>'remainingVolume')::numeric >= 0;
+          and case when jsonb_typeof(v_evidence->'closedVolume') = 'number'
+                   then (v_evidence->>'closedVolume')::numeric > 0 else false end
+          and case when jsonb_typeof(v_evidence->'remainingVolume') = 'number'
+                   then (v_evidence->>'remainingVolume')::numeric >= 0 else false end;
       else
         v_applied_evidence_valid := false;
     end case;
