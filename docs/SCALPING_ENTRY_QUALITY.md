@@ -28,3 +28,7 @@ Unit tests cover bullish and bearish reclaim-then-break sequences, missing conti
 ## Execution boundary
 
 The current scalping worker still reports DEMO_PAPER_ONLY_NO_BROKER_ORDERS and uses the Deriv public quote/paper adapter. This entry-quality change does not connect the website scalper to an MT5 account and does not authorize actual MT5 orders. The MT5 EA remains telemetry-only until its command poll/apply/ack lifecycle is implemented, compiled in MetaEditor and verified end-to-end on a broker DEMO account. REAL execution remains locked.
+
+## Historical replay alignment and limits
+
+The offline replay now uses the same strict sweep → reclaim → continuation requirement as the worker and exits the entire position at one final TP or SL; it no longer models TP1/TP2/TP3 partial exits. It evaluates entries at the next M1 bar open and applies spread, adverse slippage and round-trip commission assumptions. It is still not a full production-equivalent replay: the 70% favorable-movement SL lock, M15/H1/H4 alignment, live news/calendar vetoes, independent gold-reference check, broker-specific fills and MT5 execution are not simulated. Do not interpret replay metrics as production performance until those gaps are modelled and validated against broker DEMO data.
