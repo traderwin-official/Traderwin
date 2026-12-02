@@ -78,8 +78,8 @@ test("MT5 status omits malformed binding identities instead of exposing coerced 
   {account_ref:"00000000-0000-4000-8000-000000000077",broker_login:undefined,broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
   {account_ref:"00000000-0000-4000-8000-000000000078",broker_login:"123456",broker_server:"Bad\r\nServer",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
   {account_ref:"00000000-0000-4000-8000-000000000079",broker_login:"123456",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
-  {account_ref:"00000000-0000-4000-8000-000000000080",broker_login:"123456",broker_server:"Bad\\tServer",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
-  {account_ref:"00000000-0000-4000-8000-000000000081",broker_login:"123456",broker_server:"Broker-Demo",broker_company:"Bad\\u0001Company",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()}
+  {account_ref:"00000000-0000-4000-8000-000000000080",broker_login:"123456",broker_server:"Bad\tServer",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000081",broker_login:"123456",broker_server:"Broker-Demo",broker_company:"Bad\u0001Company",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW).toISOString()}
  ];
  const handler=createMt5StatusHandler({createClientImpl:()=>fakeClient(rows).client,env,now:()=>NOW});
  const res=response();await handler({method:"GET",headers:authHeaders},res);
