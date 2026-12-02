@@ -382,7 +382,7 @@ async function handler(req, res) {
 }
 
 if ((!TERMINAL_TOKEN_AUTH_ENABLED && (!TOKEN || TOKEN.length < 24)) ||
-    !ACCOUNT_REF || !/^\\d+$/.test(EXPECTED_LOGIN) ||
+    !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
     !validText(EXPECTED_SERVER) ||
     !["DEMO", "REAL"].includes(EXPECTED_MODE) ||
     (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) ||
