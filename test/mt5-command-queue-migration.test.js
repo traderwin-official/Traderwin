@@ -98,3 +98,11 @@ test("latest MT5 command claim migration rejects future heartbeats and preserves
   assert.ok(sql.includes("revoke all on function public.mt5_claim_execution_commands(text, integer)"));
   assert.ok(sql.includes("grant execute on function public.mt5_claim_execution_commands(text, integer)"));
 });
+
+test("PostgreSQL CI applies the future-heartbeat migration before its integration assertions", async () => {
+  const workflow = await readFile(".github/workflows/traderwin-checks.yml", "utf8");
+  const migration = workflow.indexOf("supabase/migrations/202612030001_mt5_reject_future_heartbeats.sql");
+  const integration = workflow.indexOf("test/sql/mt5_command_queue_integration.sql");
+  assert.ok(migration >= 0, "CI must apply the latest MT5 heartbeat migration");
+  assert.ok(integration > migration, "the heartbeat migration must run before the integration test");
+});
