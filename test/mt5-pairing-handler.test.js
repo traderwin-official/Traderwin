@@ -113,7 +113,8 @@ test("MT5 pairing refuses to silently replace an existing active terminal bindin
     env: {
       SUPABASE_URL: "https://db.example.test",
       SUPABASE_SERVICE_ROLE_KEY: "service-role",
-      MT5_BRIDGE_PUBLIC_URL: "https://mt5-bridge.example.test"
+      MT5_BRIDGE_PUBLIC_URL: "https://mt5-bridge.example.test",
+      MT5_MULTI_TENANT_BRIDGE_ENABLED: "true"
     }
   });
   const res = makeResponse();
