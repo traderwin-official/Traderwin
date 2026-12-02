@@ -25,7 +25,9 @@ test("backtest rejects unrealistic or missing cost assumptions",()=>{
 test("backtest reports a no-signal market honestly without inventing trades",()=>{
  const result=runScalpingBacktest({instrument:"XAUUSD",candles:flatHistory(),spreadPriceUnits:0.1,slippagePriceUnits:0.02,commissionPriceUnitsRoundTrip:0.01});
  assert.equal(result.instrument,"XAUUSD");
- assert.equal(result.method,"M1_NEXT_BAR_OPEN_M5_CONFIRMED");
+ assert.equal(result.method,"M1_NEXT_BAR_OPEN_M5_CONFIRMED_SWEEP_CONTINUATION");
+ assert.equal(result.assumptions.requireLiquiditySweepContinuation,true);
+ assert.equal(result.assumptions.singleFullPositionTarget,true);
  assert.equal(result.totalTrades,0);
  assert.equal(result.winRatePct,0);
  assert.equal(result.expectancyR,0);
