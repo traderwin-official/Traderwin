@@ -239,10 +239,11 @@ int OnInit()
    if(StringFind(InpBridgeBaseUrl, "https://") != 0 ||
       StringLen(InpBridgeToken) < 24 ||
       StringLen(InpAccountRef) != 36 ||
+      InpBotMagicNumber <= 0 ||
       InpHeartbeatSeconds < 1 || InpHeartbeatSeconds > 10 ||
       InpHttpTimeoutMs < 500 || InpHttpTimeoutMs > 10000)
    {
-      Print("Young Tiger bridge configuration invalid. HTTPS, token, account ref and bounded intervals are required.");
+      Print("Young Tiger bridge configuration invalid. HTTPS, token, account ref, positive bot magic number and bounded intervals are required.");
       return INIT_PARAMETERS_INCORRECT;
    }
 
