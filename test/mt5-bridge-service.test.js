@@ -349,6 +349,8 @@ test("MT5 telemetry bridge never exposes an order-submission endpoint", async t 
 test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution calls", async () => {
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /ACCOUNT_TRADE_MODE_DEMO/);
+  assert.match(source, /CurrentAccountMode\(\) != "DEMO"/);
+  assert.match(source, /DEMO account required; REAL execution is locked/);
   assert.match(source, /WebRequest\("POST"/);
   assert.match(source, /\/v1\/terminal\/heartbeat/);
   assert.match(source, /\/v1\/terminal\/snapshot/);
