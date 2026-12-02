@@ -10,6 +10,7 @@ Status: implementation contract only. The current EA remains telemetry-only. Thi
 - No command may be interpreted as permission to bypass risk limits, stale-quote checks, the session guard, kill switch, symbol allowlist or the 15-position entry cap.
 - The strategy engine remains the sole authority for entry direction and signal quality. The execution adapter may validate, size and submit an approved intent; it must not invent or rewrite a strategy signal.
 - Manual positions must never be modified or closed by Young Tiger automation. Identify bot positions by the configured non-zero magic number and account binding, not by symbol alone.
+- The same configured magic number must be passed into both single-tenant and multi-tenant bridge portfolio classification; never hardcode a second magic value in the multi-tenant path.
 
 ## Command lifecycle
 
