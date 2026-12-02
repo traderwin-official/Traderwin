@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calculateMt5ProfitLock } from "../lib/mt5-profit-lock.js";
+const base = { entryPrice: 100, bid: 101, ask: 101.02, tickSize: 0.01, point: 0.01, stopsLevelPoints: 0 };
+
+test("BUY locks 70% of positive price movement immediately", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "BUY" });
+  assert.equal(r.status, "MODIFY_REQUIRED"); assert.equal(r.proposedStopLoss, 100.7);
+});
+test("SELL uses broker position direction and locks 70%", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "SELL", bid: 98.98, ask: 99 });
+  assert.equal(r.status, "MODIFY_REQUIRED"); assert.equal(r.proposedStopLoss, 99.3);
+});
+test("profit growth ratchets BUY stop further forward", () => {
+  const first = calculateMt5ProfitLock({ ...base, direction: "BUY" });
+  const next = calculateMt5ProfitLock({ ...base, direction: "BUY", bid: 102, ask: 102.02, currentStopLoss: first.proposedStopLoss });
+  assert.equal(next.status, "MODIFY_REQUIRED"); assert.equal(next.proposedStopLoss, 101.4);
+});
+test("BUY retracement never loosens an existing lock", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "BUY", bid: 100.8, ask: 100.82, currentStopLoss: 100.7 });
+  assert.equal(r.status, "UNCHANGED"); assert.equal(r.proposedStopLoss, 100.7);
+});
+test("SELL retracement never loosens an existing lock", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "SELL", bid: 98.98, ask: 99, currentStopLoss: 99.3 });
+  assert.equal(r.status, "UNCHANGED"); assert.equal(r.proposedStopLoss, 99.3);
+});
+test("no stop move before position becomes profitable", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "BUY", bid: 99.99, ask: 100.01 });
+  assert.equal(r.status, "NOT_PROFITABLE");
+});
+test("waits if broker stop-distance rules would reject modification", () => {
+  const r = calculateMt5ProfitLock({ ...base, direction: "BUY", stopsLevelPoints: 40 });
+  assert.equal(r.status, "WAIT_BROKER_DISTANCE");
+});
+test("rejects unknown direction and invalid lock percentages", () => {
+  assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "LONG" }), TypeError);
+  assert.throws(() => calculateMt5ProfitLock({ ...base, direction: "BUY", lockPct: 100 }), TypeError);
+});
