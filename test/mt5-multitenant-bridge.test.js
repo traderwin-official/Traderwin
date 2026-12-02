@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import { createMultiTenantMt5BridgeHandler } from "../services/mt5-bridge/multi-tenant-server.js";
 
 const accountRef = "44444444-4444-4444-8444-444444444444";
 const commandId = "55555555-5555-4555-8555-555555555555";
@@ -38,6 +39,16 @@ async function waitForBridge(baseUrl, child) {
   }
   throw new Error("Multi-tenant MT5 bridge did not become ready.");
 }
+
+test("multi-tenant MT5 bridge rejects an invalid bot magic number", () => {
+  for (const botMagicNumber of [0, -1, 1.5, NaN, Infinity]) {
+    assert.throws(() => createMultiTenantMt5BridgeHandler({
+      supabaseUrl: "https://example.supabase.co",
+      serviceRoleKey,
+      botMagicNumber
+    }), /positive bot magic number/);
+  }
+});
 
 test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetry and polls DEMO controls", async t => {
   const dbPort = await freePort();
@@ -315,6 +326,7 @@ test("MT5 EA sends the per-account reference header required by multi-tenant aut
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /X-MT5-Account-Ref: /);
   assert.match(source, /StringLen\(InpAccountRef\) != 36/);
+  assert.match(source, /InpBotMagicNumber <= 0/);
   assert.match(source, /Authorization: Bearer /);
   assert.match(source, /SYMBOL_TRADE_TICK_VALUE_LOSS/);
   assert.match(source, /tradeTickValueLoss/);
