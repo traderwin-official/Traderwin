@@ -381,9 +381,15 @@ async function handler(req, res) {
   return send(res, 404, { error: "NOT_FOUND" });
 }
 
-if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^\d+$/.test(EXPECTED_LOGIN) ||
-    !validText(EXPECTED_SERVER) || !["DEMO", "REAL"].includes(EXPECTED_MODE) || (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) || !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
-    ((COMMAND_QUEUE_ENABLED || TERMINAL_TOKEN_AUTH_ENABLED) && !validText(SUPABASE_URL)) ||\n    ((COMMAND_QUEUE_ENABLED || TERMINAL_TOKEN_AUTH_ENABLED) && !validText(SUPABASE_SERVICE_ROLE_KEY)) ||\n    (COMMAND_QUEUE_ENABLED && EXPECTED_MODE !== "DEMO")) {
+if ((!TERMINAL_TOKEN_AUTH_ENABLED && (!TOKEN || TOKEN.length < 24)) ||
+    !ACCOUNT_REF || !/^\\d+$/.test(EXPECTED_LOGIN) ||
+    !validText(EXPECTED_SERVER) ||
+    !["DEMO", "REAL"].includes(EXPECTED_MODE) ||
+    (EXPECTED_COMPANY && !validText(EXPECTED_COMPANY)) ||
+    !Number.isSafeInteger(BOT_MAGIC) || BOT_MAGIC < 0 ||
+    ((COMMAND_QUEUE_ENABLED || TERMINAL_TOKEN_AUTH_ENABLED) &&
+      (!validText(SUPABASE_URL) || !validText(SUPABASE_SERVICE_ROLE_KEY))) ||
+    (COMMAND_QUEUE_ENABLED && EXPECTED_MODE !== "DEMO")) {
   throw new Error("MT5 telemetry bridge requires API token, account reference, expected account mode/login/server, optional expected broker company and valid bot magic number.");
 }
 
