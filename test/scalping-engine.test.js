@@ -265,3 +265,37 @@ test("strict scalping entry mode waits for sweep-reclaim continuation instead of
  assert.equal(result.direction,"WAIT");
  assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION_NOT_CONFIRMED");
 });
+
+test("strict engine emits BUY only after a real completed bullish sweep reclaim and live Ask continuation",()=>{
+ const base=Math.floor(now/60000)*60-60*60;
+ const deltas=[0.18,-0.12,0.15,-0.10,0.20,-0.13,0.16,-0.11];
+ let price=2000;
+ const rows=Array.from({length:60},(_,i)=>{
+  const open=price,close=open+deltas[i%deltas.length];
+  price=close;
+  return {epoch:base+i*60,open,high:Math.max(open,close)+0.12,low:Math.min(open,close)-0.12,close};
+ });
+ rows[56].low=rows[56].open-1;
+ rows[59].low=rows[56].low-0.05;
+ rows[59].close=rows[59].open+0.18;
+ rows[59].high=rows[59].close+0.12;
+ const last=rows.at(-1),ask=last.high+0.03;
+ const tick={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote:ask-0.005,
+  bid:ask-0.01,ask,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const m5Base=Math.floor(now/1000/300)*300-30*300;
+ const trend=Array.from({length:30},(_,i)=>{
+  const close=1900+i*0.5;
+  return {epoch:m5Base+i*300,open:close-0.2,high:close+0.5,low:close-0.5,close};
+ });
+ const makeHigher=(interval)=>Array.from({length:30},(_,i)=>{
+  const close=1900+i*0.5;
+  return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,
+   open:close-0.2,high:close+0.5,low:close-0.5,close};
+ });
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,
+  contextCandles:{M15:makeHigher(900),H1:makeHigher(3600),H4:makeHigher(14400)},
+  tick,now,config:{requireLiquiditySweepContinuation:true}});
+ assert.equal(result.direction,"BUY");
+ assert.equal(result.indicators.marketStructure.liquiditySweep,"BUY");
+ assert.equal(result.indicators.marketStructure.sweepReclaimed,true);
+});
