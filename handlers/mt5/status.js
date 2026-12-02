@@ -75,8 +75,7 @@ export function createMt5StatusHandler({
           accountMode: "DEMO",
           brokerLogin: row.broker_login,
           brokerServer: row.broker_server,
-          brokerCompany: typeof row.broker_company === "string" && row.broker_company.trim()
-            ? row.broker_company.slice(0, 160) : null,
+          brokerCompany: safeBrokerLabel(row.broker_company) ? row.broker_company.slice(0, 160) : null,
           connectionStatus,
           connected,
           lastHeartbeatAt: Number.isFinite(heartbeatMs) ? new Date(heartbeatMs).toISOString() : null,
