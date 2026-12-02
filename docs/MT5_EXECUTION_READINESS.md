@@ -304,7 +304,7 @@ The planner only returns per-ticket decisions. It does not call MT5, modify SL/T
 
 ## Durable command receipt versus broker application
 
-Migration `202612020006_mt5_applied_command_evidence.sql` adds a distinct `APPLIED` terminal command state. `RECEIVED` remains only proof that the EA received a command; it must never be displayed as a successful broker action. `APPLIED` is accepted only with command-specific evidence: RUNNING/STOPPED bot state for controls, broker order ID plus filled volume and average fill for a market order, confirmed SL/TP and position ticket for protection changes, or confirmed closed/remaining volume for a close. REAL command rows remain structurally prohibited and the claim RPC still exposes only START_BOT/STOP_BOT.
+Migration `202612020007_mt5_applied_command_evidence.sql` adds a distinct `APPLIED` terminal command state. `RECEIVED` remains only proof that the EA received a command; it must never be displayed as a successful broker action. `APPLIED` is accepted only with command-specific evidence: RUNNING/STOPPED bot state for controls, broker order ID plus filled volume and average fill for a market order, confirmed SL/TP and position ticket for protection changes, or confirmed closed/remaining volume for a close. REAL command rows remain structurally prohibited and the claim RPC still exposes only START_BOT/STOP_BOT.
 
 This improves the durable protocol contract but does not make the EA execute commands. The EA currently sends `eaExecutionMode: TELEMETRY_ONLY`, has no command polling loop or CTrade calls, and does not emit APPLIED evidence. Order commands remain unclaimable until terminal execution code, broker integration tests and a separate review are complete.
 
