@@ -393,7 +393,8 @@ if (MULTI_TENANT_MODE) {
     port: PORT,
     supabaseUrl: SUPABASE_URL,
     serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
-    commandQueueEnabled: COMMAND_QUEUE_ENABLED
+    commandQueueEnabled: COMMAND_QUEUE_ENABLED,
+    botMagicNumber: BOT_MAGIC
   });
 } else {
   if (!TOKEN || TOKEN.length < 24 || !ACCOUNT_REF || !/^[0-9]+$/.test(EXPECTED_LOGIN) ||
