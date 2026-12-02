@@ -143,10 +143,14 @@ begin
   update public.mt5_terminal_bindings
      set last_heartbeat_at = clock_timestamp()
    where account_ref = 'mt5-demo-account-074';
-  update public.mt5_execution_commands
-     set expires_at = clock_timestamp() - interval '1 second'
-   where account_ref = 'mt5-demo-account-074'
-     and idempotency_key = 'idem-future-heartbeat-redelivery-074';
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074',
+    (select id from public.mt5_execution_commands
+      where account_ref = 'mt5-demo-account-074'
+        and idempotency_key = 'idem-future-heartbeat-redelivery-074'),
+    'event-future-heartbeat-ack-074', 'RECEIVED',
+    '{"terminal":"accepted-after-heartbeat-recovery"}'::jsonb
+  );
 
   -- The same event ID cannot be reused for a different command or altered evidence.
   insert into public.mt5_execution_commands(
