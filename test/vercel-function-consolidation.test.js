@@ -14,9 +14,9 @@ test("router explicitly dispatches active handlers and retired website-paper rou
   const routeBlock = source.match(/const ROUTES = \{([\s\S]*?)\n\};/)?.[1] || "";
   const activeRoutes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
   const allRoutes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+|retiredDemoPaper)/g)];
-  assert.equal(imports.length, 25, "only active API handlers are imported");
-  assert.equal(activeRoutes.length, 25, "each active handler has one public route");
-  assert.equal(allRoutes.length, 38, "active and retired API paths remain explicitly dispatched");
+  assert.equal(imports.length, 26, "only active API handlers are imported");
+  assert.equal(activeRoutes.length, 26, "each active handler has one public route");
+  assert.equal(allRoutes.length, 39, "active and retired API paths remain explicitly dispatched");
   assert.deepEqual(activeRoutes.map(match => match[2]).sort(), imports.map(match => match[1]).sort());
   assert.match(source, /const retiredDemoPaper/);
   for (const route of [
