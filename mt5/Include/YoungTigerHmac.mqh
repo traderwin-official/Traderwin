@@ -92,4 +92,15 @@ bool YoungTigerConstantTimeEqual(const uchar &left[], const uchar &right[])
    return difference == 0;
 }
 
+bool YoungTigerVerifyHmacSha256(const uchar &key[], const uchar &message[], const uchar &signature[])
+{
+   if(ArraySize(signature) != YT_HMAC_SHA256_DIGEST_SIZE)
+      return false;
+
+   uchar calculated[];
+   if(!YoungTigerHmacSha256(key, message, calculated))
+      return false;
+   return YoungTigerConstantTimeEqual(calculated, signature);
+}
+
 #endif // YOUNG_TIGER_HMAC_MQH
