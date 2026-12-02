@@ -131,7 +131,7 @@ test("MT5 control API replays an idempotent request without creating a second co
     command_type: "STOP_BOT", state: "APPLIED", expires_at: now.toISOString()
   };
   const mock = makeDb({ existing });
-  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
   const res = response();
   await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
   assert.equal(res.statusCode, 200);
@@ -161,7 +161,7 @@ test("MT5 control API resolves a concurrent idempotency insert race without dupl
       command_type: "START_BOT", state: "QUEUED"
     }
   });
-  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
   const res = response();
   await handler(request(), res);
   assert.equal(res.statusCode, 200);
