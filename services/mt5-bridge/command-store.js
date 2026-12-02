@@ -69,6 +69,8 @@ export function createMt5CommandStore({
     const patchParams = new URLSearchParams({
       account_ref: "eq." + heartbeat.accountRef,
       account_mode: "eq." + heartbeat.accountMode,
+      broker_login: "eq." + heartbeat.login,
+      broker_server: "eq." + heartbeat.server,
       connection_status: "not.eq.REVOKED"
     });
     const updated = await request("/rest/v1/mt5_terminal_bindings?" + patchParams.toString(), {
