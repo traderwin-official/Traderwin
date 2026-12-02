@@ -72,7 +72,8 @@ export function createMt5CommandStore({
       brokerLogin: String(binding.broker_login),
       brokerServer: binding.broker_server,
       brokerCompany: binding.broker_company || null,
-      connectionStatus: binding.connection_status
+      connectionStatus: binding.connection_status,
+      terminalTokenHash: binding.terminal_token_hash
     });
   }
 
@@ -89,6 +90,7 @@ export function createMt5CommandStore({
       account_mode: "eq." + binding.accountMode,
       broker_login: "eq." + binding.brokerLogin,
       broker_server: "eq." + binding.brokerServer,
+      terminal_token_hash: "eq." + binding.terminalTokenHash,
       connection_status: "not.eq.REVOKED"
     });
     const updated = await request("/rest/v1/mt5_terminal_bindings?" + patchParams.toString(), {
