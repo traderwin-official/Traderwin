@@ -7,12 +7,12 @@ const migration = readFileSync(new URL("../supabase/migrations/202612020008_bot_
 
 test("standalone license delivery recovers stale SENDING claims", () => {
   assert.match(delivery, /status:"PENDING",sending_started_at:null,next_attempt_at/);
-  assert.match(delivery, /eq\("status","SENDING"\)\.or\("sending_started_at\.is:null,sending_started_at\.lt:"\+staleBefore\)/);
+  assert.ok(delivery.includes('.eq("status","SENDING").or("sending_started_at.is.null,sending_started_at.lt."+staleBefore)'));
   assert.match(delivery, /15\*60\*1000/);
 });
 
 test("standalone license email retries use a stable provider idempotency key", () => {
-  assert.match(delivery, /Idempotency-Key":"bot-license-"\+row\.id/);
+  assert.match(delivery, /Idempotency-Key":"bot-license-"+row\.id/);
   assert.match(delivery, /sending_started_at:new Date\(\)\.toISOString\(\)/);
   assert.match(delivery, /status:"SENT",sending_started_at:null/);
 });
@@ -27,5 +27,5 @@ test("standalone license email provider calls have a bounded network timeout", (
 });
 
 test("recovery also catches pre-migration SENDING rows with no lease timestamp", () => {
-  assert.match(delivery, /sending_started_at\.is:null/);
+  assert.ok(delivery.includes("sending_started_at.is.null"));
 });
