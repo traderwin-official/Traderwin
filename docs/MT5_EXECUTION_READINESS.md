@@ -99,6 +99,9 @@ The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`
 
 Set these secrets only on the bridge host; do not commit them:
 
+- `MT5_TERMINAL_TOKEN_AUTH_ENABLED`: set to `true` when the bridge is configured for account pairing. The bridge then authenticates every request using the one-time terminal token issued by `/api/mt5/pairing`, verifies its SHA-256 hash against the exact account binding in Supabase, and updates the token last-used timestamp. The shared `MT5_BRIDGE_API_TOKEN` is not accepted in this mode.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: required on the bridge host when terminal-token authentication or the command queue is enabled. The service-role key must never be exposed to the EA or browser.
+- `MT5_COMMAND_QUEUE_ENABLED`: set to `true` only on a DEMO bridge after the durable command migrations are applied. The initial queue returns `START_BOT` / `STOP_BOT` controls only; it does not enable broker orders.
 - `MT5_BRIDGE_API_TOKEN`: unique random bearer token with at least 24 characters.
 - `MT5_EXPECTED_ACCOUNT_REF`: internal account reference.
 - `MT5_EXPECTED_LOGIN`: exact numeric MT5 DEMO login. The bridge checks this against the EA heartbeat and every snapshot.
