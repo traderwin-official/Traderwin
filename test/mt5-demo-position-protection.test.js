@@ -91,3 +91,41 @@ test("requires a verified DEMO account and positive bot magic number", () => {
     positions: [], quotesBySymbol, nowMs
   }), TypeError);
 });
+
+
+test("fails closed for missing, malformed and duplicated broker position tickets", () => {
+  const result = planMt5DemoPositionProtection({
+    accountRef, accountMode: "DEMO", botMagicNumber: 62026001,
+    positions: [
+      { ...botBuy, ticket: "" },
+      { ...botBuy, ticket: "0" },
+      { ...botBuy, ticket: "not-a-ticket" },
+      { ...botBuy, ticket: "9001" },
+      { ...botBuy, ticket: "9001" }
+    ],
+    quotesBySymbol, nowMs
+  });
+  assert.deepEqual(result.decisions.map(item => item.status), [
+    "POSITION_ID_INVALID",
+    "POSITION_ID_INVALID",
+    "POSITION_ID_INVALID",
+    "DUPLICATE_POSITION_TICKET",
+    "DUPLICATE_POSITION_TICKET"
+  ]);
+  assert.equal(result.modifyRequired, 0);
+});
+
+test("protection planning is read-only and preserves original position fields", () => {
+  const position = Object.freeze({ ...botBuy });
+  const positions = Object.freeze([position]);
+  const quote = Object.freeze({ ...quotesBySymbol.XAUUSD });
+  const result = planMt5DemoPositionProtection({
+    accountRef, accountMode: "DEMO", botMagicNumber: 62026001,
+    positions, quotesBySymbol: Object.freeze({ XAUUSD: quote }), nowMs
+  });
+  assert.equal(result.decisions[0].status, "MODIFY_REQUIRED");
+  assert.equal(position.stopLoss, 0);
+  assert.equal(position.takeProfit, 110);
+  assert.equal(position.entryPrice, 100);
+  assert.equal(result.decisions[0].takeProfit, 110);
+});
