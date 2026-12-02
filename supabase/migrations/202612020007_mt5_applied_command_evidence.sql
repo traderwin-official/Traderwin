@@ -130,7 +130,7 @@ begin
         and case when jsonb_typeof(v_evidence->'remainingVolume') = 'number'
                  then (v_evidence->>'remainingVolume')::numeric >= 0 else false end;
     end if;
-    if not v_applied_evidence_valid then
+    if v_applied_evidence_valid is not true then
       raise exception 'APPLIED requires command-specific terminal/broker evidence'
         using errcode = '22023';
     end if;
