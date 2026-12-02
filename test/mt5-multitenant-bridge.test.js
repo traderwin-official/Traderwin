@@ -151,6 +151,21 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   });
   assert.equal(snapshotResponse.status, 202);
 
+  const missingLossValueSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    symbols: snapshot.symbols.map(({ tradeTickValueLoss, ...symbol }) => ({
+      ...symbol,
+      quoteTimeMsc: Date.now()
+    }))
+  };
+  const missingLossValueResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(missingLossValueSnapshot)
+  });
+  assert.equal(missingLossValueResponse.status, 400);
+
   const invalidLossValueSnapshot = {
     ...snapshot,
     timestamp: new Date().toISOString(),
