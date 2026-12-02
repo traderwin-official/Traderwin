@@ -116,11 +116,100 @@ begin
     clock_timestamp() + interval '2 minutes'
   ) returning * into v_again;
 
+  -- APPLIED requires a terminal-confirmed state matching the requested control.
+  select * into v_command
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_command.id <> v_again.id or v_command.state <> 'DELIVERED' then
+    raise exception 'START_BOT command was not delivered for APPLIED evidence test';
+  end if;
+
   begin
     perform public.mt5_ack_execution_command(
-      'mt5-demo-account-074', v_again.id,
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-invalid-0001', 'APPLIED', '{"botState":"RUNNING"}'::jsonb
+    );
+    raise exception 'APPLIED without terminal confirmation unexpectedly succeeded';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-wrong-state-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","botState":"STOPPED"}'::jsonb
+    );
+    raise exception 'START_BOT accepted a STOPPED state';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-applied-start-0001', 'APPLIED',
+    '{"terminalStatus":"CONFIRMED","botState":"RUNNING"}'::jsonb
+  );
+  select * into v_command
+    from public.mt5_execution_commands where id = v_command.id;
+  if v_command.state <> 'APPLIED' then
+    raise exception 'confirmed START_BOT was not recorded as APPLIED';
+  end if;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-downgrade-01', 'RECEIVED',
+      '{"terminal":"late-receipt"}'::jsonb
+    );
+    raise exception 'APPLIED command was allowed to move backwards';
+  exception when object_not_in_prerequisite_state then
+    null;
+  end;
+
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-stop-bot-second-074',
+    '{"reason":"verify-stop-evidence"}'::jsonb,
+    clock_timestamp() + interval '2 minutes'
+  );
+
+  select * into v_command
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_command.command_type <> 'STOP_BOT' or v_command.state <> 'DELIVERED' then
+    raise exception 'STOP_BOT command was not delivered for APPLIED evidence test';
+  end if;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-stop-wrong-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","botState":"RUNNING"}'::jsonb
+    );
+    raise exception 'STOP_BOT accepted a RUNNING state';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-applied-stop-0001', 'APPLIED',
+    '{"terminalStatus":"CONFIRMED","botState":"STOPPED"}'::jsonb
+  );
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
       'event-received-account-074', 'RECEIVED', '{"terminal":"accepted"}'::jsonb
     );
+    raise exception 'terminal event ID reuse across commands unexpectedly accepted';
+  exception when unique_violation then
+    null;
+  end;
+
     raise exception 'terminal event ID reuse across commands unexpectedly accepted';
   exception when unique_violation then
     null;
