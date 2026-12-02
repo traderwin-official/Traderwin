@@ -313,3 +313,18 @@ This improves the durable protocol contract but does not make the EA execute com
 `POST /api/mt5/control` now provides a server-side control-command creation boundary. It requires a valid signed-in user session, a binding owned by that user, an exact DEMO account mode, CONNECTED status and a heartbeat no older than five seconds. Only `START_BOT` and `STOP_BOT` are accepted. Commands expire after 30 seconds, and the bridge claim validator independently rejects any returned command with more than 60 seconds of remaining lifetime, payloads larger than 8 KB, duplicate command IDs/idempotency keys, or batches larger than 10. Account-scoped idempotency keys prevent duplicate actions, including concurrent retry races. A queued response explicitly reports `applied: false`; only a later terminal-confirmed `APPLIED` state can be displayed as applied.
 
 The route is deliberately disabled unless `MT5_COMMAND_API_ENABLED=true`. Do not enable this flag in production or the test environment until the EA polls commands, applies controls, sends matching APPLIED evidence and passes terminal reconnect/replay tests. This API does not submit broker orders, close positions, modify SL/TP or activate the strategy.
+
+## Verified implementation boundary — 2026-12-02
+
+This section supersedes any earlier single-account or readiness wording above where it conflicts with the current code:
+
+- The current EA source supports DEMO and REAL account telemetry modes, but it remains telemetry-only. Its account-mode reporting is not an execution authorization and must never be interpreted as permission to trade a REAL account.
+- The Railway-hosted multi-tenant bridge and Supabase command queue are separate from the EA's telemetry loop. The EA currently does not poll the command queue, parse command payloads, submit broker orders, modify stops, close positions or reconcile order/deal history.
+- The command-store claim path is currently restricted to `START_BOT` and `STOP_BOT`. It validates account scope, DEMO mode, command state, UUID and idempotency-key uniqueness, delivery-attempt count, payload size, batch size and a short expiry window. This is queue-side validation only; it is not terminal-side execution or proof that a command was applied.
+- An `APPLIED` acknowledgement is not accepted merely because a terminal reports receipt. The bridge requires explicit confirmed terminal status and a recognized running/stopped bot state; the eventual EA must additionally provide command-specific evidence tied to broker-confirmed state.
+- The 70% per-position profit-lock module is currently a calculation/planning layer. Until the EA calls the broker modification API and verifies the resulting position, no profit-lock action has occurred at the broker.
+- Therefore the MT5 DEMO page's Start/Stop controls must remain disabled. Do not represent the account as execution-ready, do not place simulated trades as a substitute, and keep REAL execution locked.
+
+### Remaining proof required
+
+A complete terminal implementation, successful MetaEditor compile, and broker DEMO end-to-end evidence are mandatory before enabling controls. Evidence must cover command delivery and idempotent restart recovery; actual broker-visible DEMO orders; per-position SL/TP preservation and 70% stop modification; the 15-position new-entry cap without abandoning management of existing positions; manual-position exclusion; stop behavior; disconnect/reconnect; and broker-confirmed outcomes. Unit tests of the bridge or queue do not satisfy these terminal and broker proof requirements.
