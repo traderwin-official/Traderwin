@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv } from "../lib/mt5-bridge-adapter.js";
+import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv, createMt5BridgeAdaptersFromEnv } from "../lib/mt5-bridge-adapter.js";
 
 const scope = { userId: "user-1", accountMode: "DEMO", broker: "MT5", accountRef: "acct-7" };
 const portfolio = {
@@ -86,9 +86,16 @@ test("sends idempotent close request to the correct MT5 account and ticket", asy
   assert.equal(JSON.parse(captured.options.body).expectedPositionSource, "MANUAL");
 });
 
-test("rejects REAL snapshots and stale or future-dated DEMO quotes", async () => {
-  const adapter = makeAdapter();
-  await assert.rejects(() => adapter.loadSnapshot({ ...scope, accountMode: "REAL" }), /DEMO-only/);
+test("supports REAL read-only snapshots while rejecting stale or future-dated quotes", async () => {
+  const realPortfolio = {
+    ...portfolio,
+    accountMode: "REAL",
+    positions: portfolio.positions.map(position => ({ ...position, accountMode: "REAL" }))
+  };
+  const adapter = makeAdapter(realPortfolio);
+  const realSnapshot = await adapter.loadSnapshot({ ...scope, accountMode: "REAL" });
+  assert.equal(realSnapshot.accountMode, "REAL");
+  assert.equal(realSnapshot.positions[0].accountMode, "REAL");
   await assert.rejects(() => makeAdapter({ ...portfolio, asOf: new Date(990_000).toISOString() }).loadSnapshot(scope), /stale/);
   await assert.rejects(() => makeAdapter({ ...portfolio, asOf: new Date(1_000_001).toISOString() }).loadSnapshot(scope), /stale/);
 });
@@ -166,4 +173,171 @@ test("rejects missing, malformed or stale MT5 emergency heartbeat state", async 
     }
   };
   await assert.rejects(() => makeAdapter(future).loadSnapshot(scope), /emergency state or broker heartbeat/);
+});
+
+
+test("prepares MT5 DEMO market intents from broker symbol rules and live quotes without submitting orders", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a",
+    digits: 2,
+    point: 0.01,
+    tradeTickSize: 0.01,
+    tradeTickValue: 1,
+    contractSize: 100,
+    volumeMin: 0.01,
+    volumeMax: 50,
+    volumeStep: 0.01,
+    stopsLevelPoints: 20,
+    freezeLevelPoints: 10,
+    tradeMode: "FULL"
+  };
+  const quote = {
+    symbol: "XAUUSD.a",
+    bid: 2350,
+    ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(),
+    tradeAllowed: true
+  };
+  const requests = [];
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      const payload = url.endsWith("/specification") ? symbolSpec : quote;
+      return { ok: true, status: 200, json: async () => payload };
+    }
+  });
+  const intent = await adapter.prepareMarketOrder(scope, {
+    symbol: "XAUUSD.a",
+    side: "BUY",
+    requestedVolume: 0.037,
+    stopLoss: 2349.5,
+    takeProfit: 2351
+  });
+  assert.equal(intent.broker, "MT5");
+  assert.equal(intent.volume, 0.03);
+  assert.equal(intent.accountRef, "acct-7");
+  assert.equal(intent.accountMode, "DEMO");
+  assert.equal(intent.executionAuthorized, false);
+  assert.equal(requests.length, 2);
+  assert.ok(requests.every(item => item.options.method === "GET"));
+  assert.ok(requests.some(item => item.url.endsWith("/symbols/XAUUSD.a/specification")));
+  assert.ok(requests.some(item => item.url.endsWith("/symbols/XAUUSD.a/quote")));
+});
+
+test("MT5 market intent preflight blocks REAL mode and stale broker quotes", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a",
+    digits: 2,
+    point: 0.01,
+    tradeTickSize: 0.01,
+    tradeTickValue: 1,
+    contractSize: 100,
+    volumeMin: 0.01,
+    volumeMax: 50,
+    volumeStep: 0.01,
+    stopsLevelPoints: 20,
+    freezeLevelPoints: 10,
+    tradeMode: "FULL"
+  };
+  const staleQuote = {
+    symbol: "XAUUSD.a",
+    bid: 2350,
+    ask: 2350.2,
+    asOf: new Date(nowMs - 5000).toISOString(),
+    tradeAllowed: true
+  };
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async url => ({
+      ok: true,
+      status: 200,
+      json: async () => url.endsWith("/specification") ? symbolSpec : staleQuote
+    })
+  });
+  const order = {
+    symbol: "XAUUSD.a", side: "BUY", requestedVolume: 0.1,
+    stopLoss: 2349.5, takeProfit: 2351
+  };
+  await assert.rejects(
+    () => adapter.prepareMarketOrder({ ...scope, accountMode: "REAL" }, order),
+    /DEMO-only/
+  );
+  await assert.rejects(() => adapter.prepareMarketOrder(scope, order), /unavailable, stale/);
+});
+
+
+test("MT5 adapter exposes USD risk-budget sizing from broker tick value without submitting", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a", digits: 2, point: 0.01,
+    tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+    volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+    stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL",
+    currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD"
+  };
+  const quote = {
+    symbol: "XAUUSD.a", bid: 2350, ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(), tradeAllowed: true
+  };
+  const requests = [];
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return {
+        ok: true, status: 200,
+        json: async () => url.endsWith("/specification") ? symbolSpec : quote
+      };
+    }
+  });
+  const intent = await adapter.prepareMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    riskBudgetAccountCurrency: 10, accountCurrency: "USD",
+    stopLoss: 2349.5, takeProfit: 2351, riskBufferPct: 10
+  });
+  assert.equal(intent.volume, 0.12);
+  assert.ok(intent.bufferedLossAccountCurrency <= 10);
+  assert.equal(intent.executionAuthorized, false);
+  assert.ok(requests.every(item => item.options.method === "GET"));
+});
+
+
+test("builds separate DEMO and REAL MT5 bridge adapters with distinct server-side tokens", () => {
+  const adapters = createMt5BridgeAdaptersFromEnv({
+    env: {
+      MT5_DEMO_BRIDGE_URL: "https://demo-bridge.example.test",
+      MT5_DEMO_BRIDGE_API_TOKEN: "demo-server-token-long-enough-123",
+      MT5_REAL_BRIDGE_URL: "https://real-bridge.example.test",
+      MT5_REAL_BRIDGE_API_TOKEN: "real-server-token-long-enough-456",
+      MT5_DEMO_CLOSE_ENABLED: "true"
+    }
+  });
+  assert.equal(adapters.DEMO.broker, "MT5");
+  assert.equal(adapters.REAL.broker, "MT5");
+  assert.throws(() => createMt5BridgeAdaptersFromEnv({
+    env: {
+      MT5_DEMO_BRIDGE_URL: "https://demo-bridge.example.test",
+      MT5_REAL_BRIDGE_API_TOKEN: "real-server-token-long-enough-456"
+    }
+  }), /configuration is incomplete/);
+});
+
+test("legacy single MT5 bridge environment variables configure DEMO only", () => {
+  const adapters = createMt5BridgeAdaptersFromEnv({
+    env: {
+      MT5_BRIDGE_URL: "https://demo-bridge.example.test",
+      MT5_BRIDGE_API_TOKEN: "demo-server-token-long-enough-123"
+    }
+  });
+  assert.equal(adapters.DEMO.broker, "MT5");
+  assert.equal(adapters.REAL, undefined);
 });

@@ -1,0 +1,294 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import net from "node:net";
+import { readFile } from "node:fs/promises";
+import { createMt5BridgeAdapter } from "../lib/mt5-bridge-adapter.js";
+
+const token = "mt5-bridge-test-token-with-sufficient-length";
+const accountRef = "mt5-demo-primary";
+const login = "12345678";
+
+async function freePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => server.listen(0, "127.0.0.1", resolve).once("error", reject));
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+async function waitForServer(baseUrl, child) {
+  for (let i = 0; i < 80; i++) {
+    if (child.exitCode !== null) throw new Error("MT5 bridge child exited before becoming ready: " + (child.bridgeStderr || "no stderr captured"));
+    try {
+      const response = await fetch(baseUrl + "/v1/health", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (response.status === 200) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error("MT5 bridge did not become ready.");
+}
+
+test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker snapshots only", async t => {
+  const port = await freePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      MT5_BRIDGE_API_TOKEN: token,
+      MT5_EXPECTED_ACCOUNT_REF: accountRef,
+      MT5_EXPECTED_LOGIN: login,
+      MT5_EXPECTED_SERVER: "Broker-Demo",
+      MT5_EXPECTED_COMPANY: "Exness Technologies Ltd",
+      MT5_BOT_MAGIC_NUMBER: "62026001"
+    },
+    stdio: ["ignore", "ignore", "pipe"]
+  });
+  child.bridgeStderr = "";
+  child.stderr.on("data", chunk => { child.bridgeStderr += chunk.toString(); });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  await waitForServer(baseUrl, child);
+
+  const auth = { Authorization: "Bearer " + token };
+  const jsonHeaders = { ...auth, "Content-Type": "application/json" };
+  const unauthorized = await fetch(baseUrl + "/v1/health");
+  assert.equal(unauthorized.status, 401);
+
+  const wrongLogin = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321",
+      broker: "MT5", server: "Broker-Demo", company: "Different Broker", terminalConnected: true, brokerConnected: true,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(wrongLogin.status, 403);
+
+  const wrongServer = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+      broker: "MT5", server: "Different-Broker-Server",
+      terminalConnected: true, brokerConnected: true,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(wrongServer.status, 403);
+
+  const wrongCompany = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+      broker: "MT5", server: "Broker-Demo", company: "Different Broker",
+      terminalConnected: true, brokerConnected: true,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(wrongCompany.status, 403);
+
+  const heartbeat = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login,
+    broker: "MT5", server: "Broker-Demo", company: "Exness Technologies Ltd", terminalConnected: true, brokerConnected: true,
+    terminalTradeAllowed: true, mqlTradeAllowed: true,
+    accountTradeAllowed: true, expertTradeAllowed: true,
+    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    timestamp: new Date().toISOString()
+  };
+  const acceptedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(heartbeat)
+  });
+  assert.equal(acceptedHeartbeat.status, 202);
+
+  const outOfOrderHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...heartbeat, timestamp: new Date(Date.parse(heartbeat.timestamp) - 1).toISOString() })
+  });
+  assert.equal(outOfOrderHeartbeat.status, 403);
+
+  const now = Date.now();
+  const wrongSnapshotServer = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Different-Broker-Server",
+    timestamp: new Date(now).toISOString(), accountCurrency: "USD",
+    balance: 10000, equity: 10000, freeMargin: 10000, positions: [], symbols: []
+  };
+  const rejectedWrongServerSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(wrongSnapshotServer)
+  });
+  assert.equal(rejectedWrongServerSnapshot.status, 403);
+
+  const wrongSnapshotLogin = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login: "87654321", server: "Broker-Demo",
+    timestamp: new Date(now).toISOString(), accountCurrency: "USD",
+    balance: 10000, equity: 10000, freeMargin: 10000, positions: [], symbols: []
+  };
+  const rejectedWrongLoginSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(wrongSnapshotLogin)
+  });
+  assert.equal(rejectedWrongLoginSnapshot.status, 403);
+
+  const snapshot = {
+    protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Broker-Demo",
+    timestamp: new Date(now).toISOString(),
+    accountCurrency: "USD",
+    balance: 10000, equity: 10020, margin: 10,
+    freeMargin: 10010, marginLevel: 100200, leverage: 500,
+    positions: [{
+      ticket: "9001", symbol: "XAUUSD.a", direction: "BUY",
+      volume: 0.02, entryPrice: 2350, stopLoss: 2348,
+      takeProfit: 2355, profitAccountCurrency: 4.5,
+      profitCurrency: "USD", magic: 62026001
+    }],
+    symbols: [{
+      symbol: "XAUUSD.a", digits: 2, point: 0.01,
+      tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+      volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+      stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: 4,
+      currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD",
+      bid: 2350, ask: 2350.2, quoteTimeMsc: now, tradeAllowed: true
+    }]
+  };
+  const acceptedSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(snapshot)
+  });
+  assert.equal(acceptedSnapshot.status, 202);
+
+  const outOfOrderSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...snapshot, timestamp: new Date(now - 1).toISOString() })
+  });
+  assert.equal(outOfOrderSnapshot.status, 403);
+
+  const duplicateTimestamp = new Date().toISOString();
+  const refreshedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...heartbeat, timestamp: duplicateTimestamp })
+  });
+  assert.equal(refreshedHeartbeat.status, 202);
+
+  const duplicateSymbolSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({
+      ...snapshot,
+      timestamp: duplicateTimestamp,
+      symbols: [...snapshot.symbols, snapshot.symbols[0]]
+    })
+  });
+  assert.equal(duplicateSymbolSnapshot.status, 403);
+
+  const health = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
+  assert.equal(health.mode, "DEMO_TELEMETRY_ONLY");
+  assert.equal(health.orderSubmissionEnabled, false);
+  assert.equal(health.connected, true);
+
+  const portfolioResponse = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers: auth }
+  );
+  assert.equal(portfolioResponse.status, 200);
+  const portfolio = await portfolioResponse.json();
+  assert.equal(portfolio.accountMode, "DEMO");
+  assert.equal(portfolio.positions[0].source, "BOT");
+  assert.equal(portfolio.positions[0].valuationStatus, "VERIFIED");
+  assert.equal(portfolio.emergency.killSwitchActive, true);
+
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test", apiToken: token, now: () => Date.now(),
+    fetchImpl: (url, options) => fetch(url.replace("https://mt5-bridge.example.test", baseUrl), options)
+  });
+  const normalized = await adapter.loadSnapshot({
+    userId: "integration-user", accountMode: "DEMO", broker: "MT5", accountRef
+  });
+  assert.equal(normalized.positions.length, 1);
+  assert.equal(normalized.positions[0].broker, "MT5");
+  assert.equal(normalized.positions[0].source, "BOT");
+  assert.equal(normalized.positions[0].profitUsd, 4.5);
+  assert.equal(normalized.emergency.killSwitchActive, true);
+
+  const spec = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/specification",
+    { headers: auth }
+  ).then(r => r.json());
+  assert.equal(spec.symbol, "XAUUSD.a");
+  assert.equal(spec.tradeMode, "FULL");
+  const quote = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/quote",
+    { headers: auth }
+  ).then(r => r.json());
+  assert.equal(quote.bid, 2350);
+  assert.equal(quote.ask, 2350.2);
+  assert.equal(quote.tradeAllowed, true);
+
+  const staleSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    symbols: snapshot.symbols.map(item => ({ ...item, quoteTimeMsc: Date.now() - 5000 }))
+  };
+  const staleAccepted = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(staleSnapshot)
+  });
+  assert.equal(staleAccepted.status, 202);
+  const staleHealth = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
+  assert.equal(staleHealth.connected, false);
+  const stalePortfolio = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers: auth }
+  );
+  assert.equal(stalePortfolio.status, 503);
+
+  const realSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ ...snapshot, accountMode: "REAL" })
+  });
+  assert.equal(realSnapshot.status, 403);
+
+  const otherAccount = await fetch(
+    baseUrl + "/v1/accounts/someone-else/portfolio", { headers: auth }
+  );
+  assert.equal(otherAccount.status, 503);
+});
+
+test("MT5 telemetry bridge never exposes an order-submission endpoint", async t => {
+  const port = await freePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env, PORT: String(port),
+      MT5_BRIDGE_API_TOKEN: token,
+      MT5_EXPECTED_ACCOUNT_REF: accountRef,
+      MT5_EXPECTED_LOGIN: login,
+      MT5_EXPECTED_SERVER: "Broker-Demo"
+    },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  await waitForServer(baseUrl, child);
+  const response = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/orders", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ side: "BUY", volume: 0.01 })
+  });
+  assert.equal(response.status, 404);
+});
+
+test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution calls", async () => {
+  const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
+  assert.match(source, /ACCOUNT_TRADE_MODE_DEMO/);
+  assert.match(source, /WebRequest\("POST"/);
+  assert.match(source, /\/v1\/terminal\/heartbeat/);
+  assert.match(source, /\/v1\/terminal\/snapshot/);
+  assert.match(source, /TELEMETRY_ONLY/);
+  assert.match(source, /InpBotMagicNumber/);
+  assert.match(source, /AccountInfoString\(ACCOUNT_COMPANY\)/);
+  assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
+  assert.doesNotMatch(source, /\bCTrade\b/);
+  assert.doesNotMatch(source, /\bPositionClose\s*\(/);
+  assert.doesNotMatch(source, /\bPositionModify\s*\(/);
+  assert.doesNotMatch(source, /\bOrderModify\s*\(/);
+});

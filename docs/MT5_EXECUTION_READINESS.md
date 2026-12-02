@@ -1,0 +1,218 @@
+# MT5 execution readiness contract
+
+## Primary broker target
+
+MetaTrader 5 is the primary broker execution target for Young Tiger FX. The MT5 path is a separately hosted, authenticated service running beside a broker-authorized MT5 terminal. The website, Vercel functions and strategy worker must not attempt to import the desktop terminal or store a user's MT5 master password.
+
+The bridge must report the broker's exact symbol name. Do not assume that `XAUUSD`, `XAUUSD.a`, `XAUUSDm` or another suffix are interchangeable. Symbol mapping is explicit and account-specific.
+
+## Current repository boundary
+
+- `lib/mt5-bridge-adapter.js` is a server-only HTTPS client for portfolio snapshots and guarded close requests.
+- `lib/mt5-execution-guard.js` validates MT5 symbol rules, fresh bid/ask quotes, volume step rounding, spread and protective-stop distance, and builds a non-executable market-order intent.
+- The intent deliberately includes `executionAuthorized: false` and `requiresBrokerRevalidation: true`. It is a validated request proposal, not a broker order.
+- The MT5 terminal host, bridge endpoints, account verification, server credentials and end-to-end DEMO order lifecycle are not provisioned or verified by these repository modules.
+
+## Required bridge API before any DEMO order can be sent
+
+All endpoints must use TLS, authenticated requests, account-scoped authorization, rate limits, replay protection and structured audit logs. Responses must include a request/correlation ID and server timestamp.
+
+### 1. Terminal and account health
+
+`GET /v1/health`
+
+Return terminal process status, terminal connection state, broker trade-server connection state, account login/reference, broker server, account currency, account mode, heartbeat timestamp and kill-switch state. The bridge must not expose passwords, access tokens or terminal data directories.
+
+`GET /v1/accounts/{accountRef}`
+
+Return the authenticated account identity and mode, broker/server identity, account currency, balance, equity, free margin, margin level, leverage, trade permissions and verification timestamp. A requested account must be matched against the terminal's currently logged-in account; a caller-supplied account reference alone is never proof of identity.
+
+### 2. Symbol specification and live quote
+
+`GET /v1/accounts/{accountRef}/symbols/{symbol}/specification`
+
+Return the exact broker symbol, digits, point, trade tick size/value, contract size, base/profit/margin currencies, volume minimum/maximum/step, stop level, freeze level and trade mode. Unknown or unsupported fields must block entry rather than be guessed.
+
+`GET /v1/accounts/{accountRef}/symbols/{symbol}/quote`
+
+Return exact symbol, bid, ask, quote timestamp, trade permission and source. The server validates timestamp freshness and spread. A stale, future-dated, crossed, mismatched or non-tradeable quote blocks entry.
+
+### 3. Order lifecycle
+
+`POST /v1/accounts/{accountRef}/orders`
+
+The bridge must re-read account identity, symbol specification and quote immediately before submission. Validate side, order type, exact symbol, normalized volume, price deviation, margin sufficiency, SL and TP against current broker stop/freeze rules, exposure limits and kill-switch state. The request requires an idempotency key and a stable client order ID. The response distinguishes request accepted, order placed, partially filled, filled, rejected and unknown; acceptance is not a fill.
+
+`GET /v1/accounts/{accountRef}/orders/{clientOrderId}`
+
+Return authoritative broker order/deal identifiers, state, requested and filled volume, average fill price, rejection reason and timestamps. The worker reconciles after timeout or restart before retrying.
+
+`GET /v1/accounts/{accountRef}/positions`
+
+Return every open position with ticket, symbol, side, volume, entry, current bid/ask, SL, TP, profit in account currency, verified USD conversion status, magic number, client order ID and BOT/MANUAL ownership classification. Position identity must be scoped to the verified account.
+
+`POST /v1/accounts/{accountRef}/positions/{ticket}/modify-protection`
+
+Require idempotency, expected current SL/TP, desired SL/TP and a fresh quote. The bridge verifies the position still exists and belongs to the requested account, then confirms the broker's accepted protection values. Stops may be tightened but never silently loosened.
+
+`POST /v1/accounts/{accountRef}/positions/{ticket}/close`
+
+Require idempotency, account and mode revalidation, expected symbol/side/volume/source, and a fresh broker position snapshot. Report a close only after the trade server confirms the resulting deal and remaining volume.
+
+## MT5 scalping execution rules
+
+- Use the broker's own quote and exact symbol specification for execution. Independent XAUS/Standard Bullion prices remain reference-integrity checks only; they are not executable prices.
+- Use the ask for BUY entry and bid for SELL entry. Evaluate spread in broker points and ticks, not generic pips.
+- Normalize volume downward to the broker's volume step. Never round up and increase risk. Reject below-minimum and above-maximum volumes.
+- Recalculate monetary risk using the broker's tick size and tick value (per lot, in the terminal account currency). The current risk-sized preflight is USD-account-only, rounds volume down to the broker step, and applies a configurable 0–50% risk buffer (10% default). Non-USD accounts are blocked until a timestamped, independently verified conversion path exists. This is a conservative estimate, not a guarantee against slippage, gaps, commission or execution loss.
+- Attach one full-position SL and one final TP to each scalping position. Do not use TP1/TP2/TP3 partial exits for the scalping strategy.
+- Every position is tracked and reconciled independently. A batch request may create up to the configured 15 DEMO positions only after each child order passes account, margin, spread, price, risk and position-cap checks. A batch is not permission to exceed broker/account limits.
+- A timeout is an UNKNOWN order state, not a rejection. Reconcile by idempotency/client order ID before any retry.
+- If the terminal, broker heartbeat, quote, account identity, margin snapshot or kill-switch state is stale/unknown, block new entries. Existing broker-side SL/TP is the primary protection during a bridge outage.
+- MANUAL positions are monitoring-only unless the account owner separately grants close-management permission for that account. Monitoring permission is not close permission.
+- DEMO and REAL credentials, positions, balances, authorizations and ledgers must remain isolated.
+
+## Release gates
+
+1. Provision a secured MT5 terminal host and bridge without enabling live trading.
+2. Verify the exact broker/server/account identity using a DEMO account.
+3. Verify symbol specification and live quote parity against the terminal.
+4. Run DEMO order lifecycle tests: place, fill, reject, partial fill, cancel, modify SL/TP, close, timeout reconciliation, restart recovery and duplicate submission.
+5. Validate margin, tick value, volume step, stop/freeze levels, slippage and USD conversion for each supported symbol and broker.
+6. Exercise bridge loss, stale heartbeat, market closure, kill switch, broker rejection and rate-limit scenarios.
+7. Only after the above pass may separately approved DEMO order submission be enabled. REAL execution requires its own subscription, broker verification, risk acknowledgement and explicit per-account live authorization; DEMO approval never grants REAL permission.
+
+
+## Terminal telemetry implementation (DEMO only)
+
+The repository now includes:
+
+- `mt5/Experts/YoungTigerBridge.mq5`: a MetaTrader 5 Expert Advisor that reports terminal/account heartbeat, account metrics, open positions and configured symbol specifications/quotes.
+- `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
+- `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
+- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
+- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that do not explicitly declare the EA as telemetry-only with the kill switch active.
+
+The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It refuses to initialize on a non-DEMO account. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
+
+### Required bridge environment
+
+Set these secrets only on the bridge host; do not commit them:
+
+- `MT5_BRIDGE_API_TOKEN`: unique random bearer token with at least 24 characters.
+- `MT5_EXPECTED_ACCOUNT_REF`: internal account reference.
+- `MT5_EXPECTED_LOGIN`: exact numeric MT5 DEMO login. The bridge checks this against the EA heartbeat and every snapshot.
+- `MT5_EXPECTED_SERVER`: exact MT5 broker server name shown in the terminal; mismatches are rejected.
+- `MT5_BOT_MAGIC_NUMBER`: magic number reserved for Young Tiger bot trades (default `62026001`).
+- `PORT`: service port (default `8080`).
+
+The service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. This is not a durable order ledger and must not be used as the sole record of positions.
+
+### Installing the EA on an MT5 DEMO terminal
+
+1. Open MetaTrader 5 and sign in to the intended DEMO account.
+2. In MetaEditor, open `mt5/Experts/YoungTigerBridge.mq5`, compile it, and attach the resulting EA to one chart.
+3. In MT5, open **Tools → Options → Expert Advisors** and add the bridge's exact HTTPS origin to the WebRequest allowlist.
+4. Set `InpBridgeBaseUrl` to the HTTPS bridge origin without a trailing slash, `InpBridgeToken` to the bridge bearer token, and `InpAccountRef` to the configured internal account reference.
+5. Set `InpSymbolsCSV` to exact broker symbol names, including suffixes (for example `XAUUSD.a` rather than assuming `XAUUSD`).
+6. Set `InpBotMagicNumber` to the same value as `MT5_BOT_MAGIC_NUMBER`. Positions with other magic numbers are classified as MANUAL; classification is a hint and must be reconciled against the platform's own order records.
+7. Confirm the MT5 Experts log reports the telemetry bridge initialized, then inspect the authenticated bridge health and portfolio endpoints.
+
+Do not paste the bearer token into chat, GitHub, screenshots or a public repository. Use a unique token for this one DEMO account and rotate it if exposed.
+
+### Current limitations
+
+- The bridge is single-account and in-memory. It is suitable for isolated DEMO telemetry validation, not multi-user production.
+- The current adapter requires verified USD P&L. Accounts denominated in another currency are deliberately rejected until a timestamped, independently verified account-currency-to-USD conversion path is implemented.
+- The EA's source classification uses a configured magic number; manual trade management remains disabled.
+- The EA uses MT5's WebRequest allowlist and requires an HTTPS endpoint reachable from the terminal.
+- The MQL5 source has not yet been compiled in MetaEditor or exercised against a real broker DEMO terminal in this environment.
+- The service exposes no order, modify-protection or close endpoints. No trading action can be initiated through this bridge.
+
+### Next release gates
+
+1. Deploy this telemetry-only bridge to an approved, secured host after cost/trial status is confirmed.
+2. Install the EA on the user's MT5 DEMO terminal and verify exact login, broker server, symbol names, bid/ask timestamps and account metrics.
+3. Test restart, terminal disconnect, stale quote, wrong login, wrong account reference, and non-USD account fail-closed behavior.
+4. Only after telemetry is verified, design and separately review a DEMO order-command protocol with idempotent order state and broker-side SL/TP. Do not add that protocol by simply exposing an order route on this telemetry service.
+
+## Non-goals
+
+This contract does not create an MT5 terminal, establish broker permission, certify strategy profitability, or authorize live trading. Do not claim the MT5 bot is connected or ready until a real broker DEMO terminal and the full order lifecycle have been tested.
+
+
+## Order lifecycle guard (non-executing)
+
+The repository also contains `lib/mt5-order-lifecycle.js`, a pure DEMO-only state machine for the order protocol design. It accepts only a validated, explicitly non-executable MT5 market intent and records a stable client order ID plus idempotency key.
+
+- A command starts in `PREPARED`; the submission-start event may occur only once.
+- A transport timeout becomes `UNKNOWN`. It is never treated as rejection and must be reconciled by the same client order ID before any state change or retry decision.
+- Broker acceptance is not a fill. Partial fills are monotonic and bounded by requested volume; `FILLED` requires the complete requested volume and a broker average fill price.
+- Rejection requires a broker reason. Terminal states cannot be rewritten; duplicate acknowledgements are harmless.
+- Recovery policy is `SUBMIT_ONCE` only for a never-submitted `PREPARED` record, `RECONCILE_BY_CLIENT_ORDER_ID` for every nonterminal submitted state, and `NO_ACTION` for terminal states.
+- Lifecycle evidence timestamps must be monotonic; a late or out-of-order event is rejected. Once a broker order ID is recorded, reconciliation cannot silently replace it. Broker deal-ID collections returned by transitions are immutable.
+
+This module is deliberately not connected to an order endpoint, durable ledger or terminal command poller. It does not send, retry, cancel, modify or close orders. The MT5 bridge remains telemetry-only and its kill switch remains active. A durable, account-scoped ledger and a separately reviewed terminal command protocol are still required before any DEMO order execution can be enabled.
+
+
+### Broker tick-value risk sizing (preflight only)
+
+`calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size/value, entry quote and stop distance to size volume against a hard USD risk budget. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
+
+### Shared DEMO + REAL engineering track
+
+DEMO and REAL are being built against one shared MT5 protocol and lifecycle so REAL does not require a second implementation after DEMO acceptance. The shared account-mode policy is in lib/mt5-account-mode-policy.js and the account binding requires exact mode, account reference, numeric login and broker server. Both modes currently permit non-executable preparation only; broker submission, modification and close actions are blocked. The same lifecycle state machine now creates both DEMO and REAL preparation records; REAL records remain permanently blocked at PREPARED and cannot accept broker lifecycle events. This ensures DEMO acceptance exercises the shared implementation without creating a second REAL codebase. DEMO terminal acceptance remains the first release gate. REAL still requires its own explicit security review, isolated credentials/risk state and per-account authorization, but not a protocol or EA rewrite.
+
+
+## DEMO and REAL account linking (shared read-only terminal protocol)
+
+The MT5 telemetry bridge and EA now share one account-mode-aware protocol. The EA detects the broker-reported MT5 account trade mode directly from the logged-in terminal and reports either DEMO or REAL; it does not accept a browser-supplied mode as proof. The bridge is configured with the expected mode and rejects any heartbeat or snapshot that reports a different mode.
+
+Configure one isolated bridge instance per connected MT5 terminal/account using:
+- MT5_BRIDGE_API_TOKEN: a unique high-entropy secret for this terminal/account.
+- MT5_EXPECTED_ACCOUNT_REF: the platform-generated opaque account reference.
+- MT5_EXPECTED_LOGIN: the exact numeric login reported by MT5.
+- MT5_EXPECTED_SERVER: the exact broker server string reported by MT5.
+- MT5_EXPECTED_COMPANY: optional exact broker company check.
+- MT5_EXPECTED_ACCOUNT_MODE: DEMO or REAL (defaults to DEMO; must be explicit for REAL).
+
+A user logs into the broker account inside their own MT5 terminal. The EA does not collect or transmit the broker master password. It sends account identity, terminal/broker connectivity, account mode, account metrics, quotes and positions to the authenticated bridge. Keep DEMO and REAL on separate bridge instances, tokens, account references, queues and risk state. Do not reuse the DEMO bridge token for a REAL terminal. Do not store MT5 passwords in the website, Supabase or ChatGPT.
+
+The current bridge process holds one terminal/account snapshot in memory. It is therefore a single-account connection endpoint, not yet a multi-tenant broker connection service. Multiple accounts require separately configured bridge instances until durable per-account connection storage and routing are implemented.
+
+### What this enables now
+
+- Link and verify a broker MT5 DEMO account for read-only account/position monitoring.
+- Link and verify a broker MT5 REAL account for read-only account/position monitoring, with a distinct REAL mode binding.
+- Display the broker-confirmed account mode, exact server/login binding, connection heartbeat, balance/equity and MT5 positions.
+- Monitor the same broker positions in the user's MT5 terminal and MT5 mobile app.
+
+### What this does not enable
+
+- No broker order submission, modification or close is exposed by the telemetry bridge.
+- The EA contains no OrderSend, CTrade, PositionClose or PositionModify calls.
+- The bridge health response reports orderSubmissionEnabled=false for both account modes.
+- REAL scalping execution remains locked. A connected REAL account is not permission to trade it.
+- DEMO scalping broker execution is not yet enabled; the next milestone is the signed command queue and terminal-side order lifecycle, followed by MetaEditor compilation and broker DEMO end-to-end acceptance.
+
+Connection must be labelled as read-only until those execution milestones pass. Never display a successful broker-connected scalping state based only on a saved login/server form.
+
+
+### Server-side application adapter configuration
+
+The application can instantiate independent read-only adapters from server-side environment variables:
+- DEMO: MT5_DEMO_BRIDGE_URL and MT5_DEMO_BRIDGE_API_TOKEN.
+- REAL: MT5_REAL_BRIDGE_URL and MT5_REAL_BRIDGE_API_TOKEN.
+
+Each pair must point to its own bridge instance and token. A partial pair is a configuration error. The legacy MT5_BRIDGE_URL and MT5_BRIDGE_API_TOKEN pair remains a DEMO-only fallback and never configures REAL. The REAL adapter supports portfolio monitoring only; market-order preparation and close requests remain DEMO-only.
+
+
+## Product decision: broker-connected DEMO only
+
+The user-facing website DEMO paper terminal has been retired from the navigation and dashboard. The Trade DEMO shortcut now opens `/demo.html`, which is the broker-connected DEMO entry point. The previous `#demoSimulator` virtual-balance interface is hidden and must not be reintroduced as a fallback.
+
+The API router now returns HTTP 410 (`WEBSITE_DEMO_PAPER_RETIRED`) for every legacy website-paper trade, close, control, positions, history, pending-batch, scalping, portfolio-permission, session, identity-sync and scheduled paper-worker route. The retired scalping-preferences endpoint also returns HTTP 410 without reading or writing the database. The legacy scalping session-eligibility policy permanently blocks new website-paper entries. It may continue to include an already-open historical virtual position for reconciliation/management while that legacy ledger is drained; it cannot create new entries.
+
+The historical paper ledger tables and records are intentionally preserved for audit/history and are not dropped by this product change. This is not a broker order path. The new `/demo.html` page does not show a virtual balance, does not create simulated positions, and has Start Bot / Stop Bot controls only. Both controls remain disabled until a verified MT5 DEMO account and a tested broker order lifecycle are actually available. An offline bridge must never trigger paper fallback.
+
+Current acceptance limitation: the MT5 bridge/EA currently supports account telemetry only. Broker-side command polling, acknowledgement, order submission, protective SL/TP verification and ticket reconciliation still need implementation and MetaEditor plus broker DEMO end-to-end testing. REAL remains telemetry-only and locked.
