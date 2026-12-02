@@ -318,8 +318,10 @@ export function createMultiTenantMt5BridgeHandler({
       if (!commandQueueEnabled || binding.accountMode !== "DEMO") {
         return send(res, 404, { error: "MT5_DEMO_COMMAND_QUEUE_DISABLED" });
       }
-      if (!heartbeatIsCurrent(accountState, binding)) {
-        return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE" });
+      if (!heartbeatIsCurrent(accountState, binding) ||
+          accountState.heartbeat.terminalConnected !== true ||
+          accountState.heartbeat.brokerConnected !== true) {
+        return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED" });
       }
       let body;
       try { body = await readJson(req); }
