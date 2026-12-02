@@ -49,9 +49,9 @@ export function createMt5StatusHandler({
         return res.status(503).json({ error: "MT5 status clock is unavailable." });
       }
       const accounts = rows.filter(row => row && validMt5AccountRef(row.account_ref) &&
-        typeof row.broker_login === "string" && /^\\d{3,24}$/.test(row.broker_login) &&
+        typeof row.broker_login === "string" && /^\d{3,24}$/.test(row.broker_login) &&
         typeof row.broker_server === "string" && row.broker_server.trim().length >= 2 &&
-        row.broker_server.length <= 160 && !/[\\r\\n\\0]/.test(row.broker_server)
+        row.broker_server.length <= 160 && !/[\r\n\0]/.test(row.broker_server)
       ).map(row => {
         const heartbeatMs = Date.parse(row.last_heartbeat_at || "");
         const heartbeatAgeMs = observedNow - heartbeatMs;
