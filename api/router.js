@@ -38,6 +38,15 @@ import h34 from "../handlers/bots/demo/scalping-feed.js";
 import h35 from "../handlers/bots/demo/scalping-preferences.js";
 import h36 from "../handlers/mt5/pairing.js";
 
+const retiredDemoPaper = (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  return res.status(410).json({
+    error: "WEBSITE_DEMO_PAPER_RETIRED",
+    mode: "BROKER_CONNECTED_DEMO_ONLY",
+    message: "Website paper DEMO is retired. Use the broker-connected DEMO terminal; order execution remains gated until MT5 pairing and end-to-end testing are complete."
+  });
+};
+
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
   "/api/admin/instruments": h1,
@@ -46,21 +55,21 @@ const ROUTES = {
   "/api/bot-license/activate": h4,
   "/api/bot-shop-status": h5,
   "/api/bot-shop": h6,
-  "/api/bots/demo/close": h7,
-  "/api/bots/demo/history": h31,
-  "/api/bots/demo/positions": h32,
-  "/api/bots/demo/pending-batches": h33,
-  "/api/bots/demo/scalping-feed": h34,
-  "/api/bots/demo/scalping-preferences": h35,
-  "/api/bots/demo/control": h8,
-  "/api/bots/demo/mark": h9,
-  "/api/bots/demo/portfolio-permissions": h10,
-  "/api/bots/demo/trade": h11,
+  "/api/bots/demo/close": retiredDemoPaper,
+  "/api/bots/demo/history": retiredDemoPaper,
+  "/api/bots/demo/positions": retiredDemoPaper,
+  "/api/bots/demo/pending-batches": retiredDemoPaper,
+  "/api/bots/demo/scalping-feed": retiredDemoPaper,
+  "/api/bots/demo/scalping-preferences": retiredDemoPaper,
+  "/api/bots/demo/control": retiredDemoPaper,
+  "/api/bots/demo/mark": retiredDemoPaper,
+  "/api/bots/demo/portfolio-permissions": retiredDemoPaper,
+  "/api/bots/demo/trade": retiredDemoPaper,
   "/api/bots/emergency/control": h12,
   "/api/callback": h13,
   "/api/cron/bot-license-delivery": h14,
-  "/api/cron/demo-auto-worker": h15,
-  "/api/demo/sessions": h16,
+  "/api/cron/demo-auto-worker": retiredDemoPaper,
+  "/api/demo/sessions": retiredDemoPaper,
   "/api/deriv/account-snapshot": h17,
   "/api/deriv/accounts": h18,
   "/api/deriv/active-symbols": h19,
