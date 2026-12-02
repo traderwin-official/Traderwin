@@ -5,7 +5,7 @@
 ## Goals and non-goals
 
 - MT5 is the primary broker integration. The terminal is the authority for account identity, symbol rules, executable prices, margin, fills, positions and trade-server results.
-- The shared MT5 terminal protocol supports both `DEMO` and `REAL` account modes. The first broker execution target is one explicitly configured MT5 DEMO account. The website DEMO remains paper-only and is a separate product mode.
+- The shared MT5 terminal protocol supports both `DEMO` and `REAL` account modes. The first broker execution target is one explicitly configured MT5 DEMO account. The legacy website paper DEMO is being retired in draft PR #71; the intended user-facing DEMO is broker-connected, but that replacement is not live until the PR is merged and deployed.
 - The same EA binary and server protocol must support both modes through explicit account-mode policy and strict account binding. Do not fork the codebase or require a second REAL implementation after DEMO acceptance.
 - REAL preparation, identity validation, telemetry, command serialization and lifecycle tests are included in the shared build now. REAL submission, modification and close remain hard-disabled until a separate release review and explicit per-account authorization.
 - Support up to 15 independently managed DEMO scalping positions, subject to account, broker, strategy and risk limits. Fifteen is a ceiling, never a target or entitlement.
