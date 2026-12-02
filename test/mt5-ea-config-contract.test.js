@@ -33,3 +33,21 @@ test("MT5 EA remains telemetry-only and has no broker order execution calls", ()
   assert.doesNotMatch(ea, /#include\s*<Trade\\Trade\.mqh>/);
   assert.doesNotMatch(ea, /\bCTrade\b|\bOrderSend\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
 });
+
+test("MT5 telemetry EA cannot poll or acknowledge the DEMO command queue", () => {
+  assert.doesNotMatch(ea, /\/v1\/terminal\/commands/);
+  assert.doesNotMatch(ea, /commandQueue|claimCommands|acknowledgeCommand|START_BOT|STOP_BOT/);
+  const timerStart = ea.indexOf("void OnTimer()");
+  const deinitStart = ea.indexOf("void OnDeinit(", timerStart);
+  assert.ok(timerStart >= 0 && deinitStart > timerStart);
+  const timerBody = ea.slice(timerStart, deinitStart);
+  assert.match(timerBody, /PublishSnapshot\(\);/);
+  assert.doesNotMatch(timerBody, /WebRequest|OrderSend|CTrade|PositionModify|PositionClose/);
+});
+
+test("MT5 telemetry EA timer cadence is bounded and initialization fails closed on invalid configuration", () => {
+  assert.match(ea, /InpHeartbeatSeconds < 1 \|\| InpHeartbeatSeconds > 10/);
+  assert.match(ea, /InpHttpTimeoutMs < 500 \|\| InpHttpTimeoutMs > 10000/);
+  assert.match(ea, /return INIT_PARAMETERS_INCORRECT;/);
+  assert.match(ea, /return INIT_FAILED;/);
+});
