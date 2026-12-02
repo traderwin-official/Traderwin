@@ -337,7 +337,8 @@ test("MT5 command claim rejects duplicate IDs, duplicate idempotency keys and in
     [{ ...validRow }, { ...validRow, idempotency_key: "idempotency-key-0002" }],
     [{ ...validRow, delivery_attempts: 0 }],
     [{ ...validRow, delivery_attempts: 1.5 }],
-    [{ ...validRow, idempotency_key: "x".repeat(129) }]
+    [{ ...validRow, idempotency_key: "x".repeat(129) }],
+    [{ ...validRow, payload: { data: "x".repeat(8193) } }]
   ];
   for (const rows of invalidBatches) {
     const store = createMt5CommandStore({
@@ -349,4 +350,27 @@ test("MT5 command claim rejects duplicate IDs, duplicate idempotency keys and in
       /invalid, expired, duplicated or cross-account/
     );
   }
+});
+
+
+test("MT5 command claim rejects a server response exceeding the hard ten-command batch cap", async () => {
+  const row = {
+    id: commandId, account_ref: accountRef, account_mode: "DEMO",
+    command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+    payload: {}, state: "DELIVERED",
+    expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+  };
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    ...row,
+    id: String(index + 1).padStart(8, "0") + "-1111-4111-8111-111111111111",
+    idempotency_key: "idempotency-key-" + String(index).padStart(4, "0")
+  }));
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs, fetchImpl: async () => response(rows)
+  });
+  await assert.rejects(
+    () => store.claimCommands(accountRef),
+    /exceeded the delivery batch limit/
+  );
 });
