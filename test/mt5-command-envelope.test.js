@@ -90,7 +90,7 @@ test("rejects account cross-routing and altered signed payloads", () => {
   }), /mismatch/);
   assert.throws(() => verifyMt5PrepareEnvelope({
     ...envelope, payload: { ...envelope.payload, volume: 0.02 }
-  }, { secret, terminal, now }), /digest mismatch|signature is invalid/);
+  }, { secret, terminal, now }), /signed payload bytes do not match|digest mismatch|signature is invalid/);
 });
 
 test("rejects invalid signatures, expiry, excessive TTL and executable payloads", () => {
