@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import {
   createMt5PrepareEnvelope,
   verifyMt5PrepareEnvelope,
@@ -29,6 +30,15 @@ const terminal = {
   accountMode: "DEMO", accountRef: "mt5-demo-1",
   login: 123456, server: "Broker-Demo"
 };
+
+
+test("published MQL5 HMAC-SHA256 conformance vector matches Node byte-for-byte", () => {
+  const key = "YoungTiger-MT5-HMAC-Test-Secret-2026";
+  const message = '{"accountMode":"DEMO","accountRef":"mt5-demo-1","action":"PREPARE","sequence":7}';
+  const expected = "a0f2be2e79cbcafd4d4d0e271255831d57136d9a61b8a6bc495d6880caf5b9f9";
+  const actual = createHmac("sha256", key).update(message, "utf8").digest("hex");
+  assert.equal(actual, expected);
+});
 
 test("creates and verifies a signed, short-lived PREPARE envelope", () => {
   const envelope = createMt5PrepareEnvelope(base);
