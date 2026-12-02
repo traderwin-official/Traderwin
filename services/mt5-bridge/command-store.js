@@ -197,6 +197,11 @@ export function createMt5CommandStore({
         Array.isArray(evidence) || Buffer.byteLength(JSON.stringify(evidence)) > 8192) {
       throw new TypeError("Invalid MT5 terminal acknowledgement.");
     }
+    if (outcome === "APPLIED" &&
+        (evidence.terminalStatus !== "CONFIRMED" ||
+         !["RUNNING", "STOPPED"].includes(evidence.botState))) {
+      throw new TypeError("APPLIED MT5 acknowledgements require confirmed terminal status and a RUNNING or STOPPED bot state.");
+    }
     const result = await request("/rest/v1/rpc/mt5_ack_execution_command", {
       method: "POST",
       body: {
