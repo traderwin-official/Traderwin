@@ -347,7 +347,7 @@ async function handler(req, res) {
 
   const acknowledgementMatch = path.match(/^\/v1\/terminal\/commands\/([0-9a-f-]{36})\/ack$/i);
   if (req.method === "POST" && acknowledgementMatch) {
-    if (!COMMAND_QUEUE_ENABLED || EXPECTED_MODE !== "DEMO") {
+    if (!COMMAND_QUEUE_ENABLED || !TERMINAL_COMMAND_PROTOCOL_ENABLED || EXPECTED_MODE !== "DEMO") {
       return send(res, 404, { error: "MT5_COMMAND_QUEUE_DISABLED" });
     }
     if (!heartbeatIsCurrent() ||
