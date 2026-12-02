@@ -92,6 +92,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       PORT: String(bridgePort),
       MT5_MULTI_TENANT_MODE: "true",
       MT5_COMMAND_QUEUE_ENABLED: "true",
+      MT5_BOT_MAGIC_NUMBER: "62026002",
       SUPABASE_URL: "http://127.0.0.1:" + dbPort,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
     },
@@ -134,7 +135,18 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     server: "Broker-Demo", timestamp: new Date().toISOString(),
     balance: 10000, equity: 10000, freeMargin: 9000,
     marginLevel: 0, leverage: 100, accountCurrency: "USD",
-    positions: [],
+    positions: [
+      {
+        ticket: "70001", symbol: "XAUUSD", direction: "BUY", volume: 0.01,
+        entryPrice: 2000, stopLoss: 1990, takeProfit: 2020,
+        profitAccountCurrency: 2, profitCurrency: "USD", magic: 62026002
+      },
+      {
+        ticket: "70002", symbol: "XAUUSD", direction: "SELL", volume: 0.01,
+        entryPrice: 2001, stopLoss: 2011, takeProfit: 1981,
+        profitAccountCurrency: -1, profitCurrency: "USD", magic: 62026001
+      }
+    ],
     symbols: [{
       symbol: "XAUUSD", bid: 2000, ask: 2000.5,
       quoteTimeMsc: Date.now(), digits: 2, point: 0.01,
@@ -188,6 +200,8 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountRef, accountRef);
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.connected, true);
+  assert.equal(portfolio.positions[0].source, "BOT");
+  assert.equal(portfolio.positions[1].source, "MANUAL");
 
   const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
   const tradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
