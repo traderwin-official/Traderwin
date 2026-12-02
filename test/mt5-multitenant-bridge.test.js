@@ -231,3 +231,81 @@ test("MT5 EA sends the per-account reference header required by multi-tenant aut
   assert.match(source, /StringLen\(InpAccountRef\) != 36/);
   assert.match(source, /Authorization: Bearer /);
 });
+
+
+test("multi-tenant REAL MT5 accounts remain telemetry-only and cannot poll the DEMO command queue", async t => {
+  const realAccountRef = "66666666-6666-4666-8666-666666666666";
+  const realToken = "real-telemetry-token-0123456789abcdef";
+  const realHash = createHash("sha256").update(realToken).digest("hex");
+  const dbPort = await freePort();
+  const binding = {
+    account_ref: realAccountRef, user_id: "00000000-0000-4000-8000-000000000077",
+    account_mode: "REAL", broker_login: "87654321", broker_server: "Broker-Live",
+    broker_company: "Example Broker", connection_status: "PENDING",
+    terminal_token_hash: realHash
+  };
+  const fakeDb = createServer(async (req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    const body = await readBody(req);
+    if (req.method === "GET" && url.pathname === "/rest/v1/mt5_terminal_bindings") {
+      return send(res, 200, [binding]);
+    }
+    if (req.method === "PATCH" && url.pathname === "/rest/v1/mt5_terminal_bindings") {
+      binding.connection_status = body.connection_status;
+      binding.last_heartbeat_at = body.last_heartbeat_at;
+      return send(res, 200, [{ ...binding }]);
+    }
+    return send(res, 200, []);
+  });
+  await new Promise(resolve => fakeDb.listen(dbPort, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => fakeDb.close(resolve)));
+
+  const bridgePort = await freePort();
+  const baseUrl = "http://127.0.0.1:" + bridgePort;
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(bridgePort),
+      MT5_MULTI_TENANT_MODE: "true",
+      MT5_COMMAND_QUEUE_ENABLED: "true",
+      SUPABASE_URL: "http://127.0.0.1:" + dbPort,
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
+    },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  await waitForBridge(baseUrl, child);
+  const headers = {
+    Authorization: "Bearer " + realToken,
+    "X-MT5-Account-Ref": realAccountRef,
+    "Content-Type": "application/json"
+  };
+  const heartbeat = {
+    protocolVersion: 1, accountRef: realAccountRef, accountMode: "REAL", login: "87654321",
+    broker: "MT5", server: "Broker-Live", company: "Example Broker",
+    terminalConnected: true, brokerConnected: true,
+    terminalTradeAllowed: true, mqlTradeAllowed: true,
+    accountTradeAllowed: true, expertTradeAllowed: true,
+    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    timestamp: new Date().toISOString()
+  };
+  const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers, body: JSON.stringify(heartbeat)
+  });
+  assert.equal(heartbeatResponse.status, 202);
+
+  const health = await fetch(baseUrl + "/v1/health", {
+    headers: { Authorization: headers.Authorization, "X-MT5-Account-Ref": realAccountRef }
+  }).then(response => response.json());
+  assert.equal(health.accountMode, "REAL");
+  assert.equal(health.commandQueueEnabled, false);
+  assert.equal(health.orderSubmissionEnabled, false);
+
+  const commands = await fetch(baseUrl + "/v1/terminal/commands", {
+    headers: { Authorization: headers.Authorization, "X-MT5-Account-Ref": realAccountRef }
+  });
+  assert.equal(commands.status, 404);
+});
