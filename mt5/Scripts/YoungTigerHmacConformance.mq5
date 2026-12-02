@@ -39,5 +39,27 @@ void OnStart()
       return;
    }
 
-   Print("YOUNG TIGER HMAC TEST PASSED: HMAC-SHA256 matches the Node.js conformance vector.");
+   // RFC 4231 test case 6 also checks the key-longer-than-block-size path.
+   string long_message_text = "Test Using Larger Than Block-Size Key - Hash Key First";
+   string long_expected = "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54";
+   uchar long_key[];
+   uchar long_message[];
+   uchar long_mac[];
+   ArrayResize(long_key, 131);
+   ArrayInitialize(long_key, 0xAA);
+   int long_message_bytes = StringToCharArray(long_message_text, long_message, 0, WHOLE_ARRAY, CP_UTF8);
+   if(long_message_bytes <= 1)
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: long-vector UTF-8 encoding failed.");
+      return;
+   }
+   ArrayResize(long_message, long_message_bytes - 1);
+   if(!YoungTigerHmacSha256(long_key, long_message, long_mac) ||
+      YoungTigerBytesToLowerHex(long_mac) != long_expected)
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: RFC 4231 long-key vector mismatch.");
+      return;
+   }
+
+   Print("YOUNG TIGER HMAC TEST PASSED: both Node.js and RFC 4231 vectors match.");
 }
