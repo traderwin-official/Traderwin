@@ -292,5 +292,4 @@ begin
   if v_count <> 1 then
     raise exception 'terminal re-pair unexpectedly revived a cancelled command';
   end if;
-end;
-$;
+end;$$;
