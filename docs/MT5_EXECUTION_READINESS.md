@@ -289,3 +289,9 @@ The terminal must report both `SYMBOL_TRADE_TICK_VALUE` and `SYMBOL_TRADE_TICK_V
 ## Terminal trade-permission gate
 
 A fresh broker quote is marked tradeable only when the symbol itself allows trading and the terminal reports all of `terminalConnected`, `brokerConnected`, `terminalTradeAllowed`, `mqlTradeAllowed`, `accountTradeAllowed` and `expertTradeAllowed` as true. A healthy network/quote alone is not authorization to open an order. Disabling MT5 AutoTrading, account trading permission or Expert Advisor trading permission makes the quote non-tradeable and blocks order-intent preparation.
+
+## Dynamic MT5 position profit lock (70%)
+
+The new `lib/mt5-profit-lock.js` helper calculates a direction-aware stop for each position using MT5's broker-reported BUY/SELL direction and the executable close-side quote. Once price moves into profit, the target SL locks 70% of the favorable entry-to-market price movement. It ratchets forward as profit grows and never loosens on a retracement. It rounds conservatively to tick size and defers changes that violate broker stop-distance rules. Unit coverage is in `test/mt5-profit-lock.test.js`.
+
+The broker-confirmed position SL is intended to be the visible moving protection in MT5's chart and Trade/Positions panel. The helper only calculates a requested stop; it does not modify a broker position. The EA still needs a compiled, DEMO-only `CTrade::PositionModify` integration, ticket-level bot/manual ownership checks, freeze-level handling, modification-result telemetry and broker-terminal acceptance tests. Until those pass, do not claim that the moving 70% lock is active; Start Bot remains disabled and REAL remains locked.
