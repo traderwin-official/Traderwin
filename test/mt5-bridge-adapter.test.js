@@ -346,7 +346,7 @@ test("legacy single MT5 bridge environment variables configure DEMO only", () =>
 });
 
 
-test("MT5 risk sizing uses loss-side tick value and refuses missing loss-side valuation", async () => {
+test("MT5 risk sizing uses loss-side tick value and refuses missing or zero loss-side valuation", async () => {
   const nowMs = 1_000_000;
   const symbolSpec = {
     symbol: "XAUUSD.a", digits: 2, point: 0.01,
@@ -378,6 +378,10 @@ test("MT5 risk sizing uses loss-side tick value and refuses missing loss-side va
   assert.equal(tradeTickValueLoss, 1);
   await assert.rejects(
     () => create(withoutLossValue).prepareMarketOrder(scope, order),
+    /incomplete, invalid/
+  );
+  await assert.rejects(
+    () => create({ ...symbolSpec, tradeTickValueLoss: 0 }).prepareMarketOrder(scope, order),
     /incomplete, invalid/
   );
 });
