@@ -1,10 +1,9 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from "../../lib/standalone-license-policy.js";
 
 const noStore=res=>{res.setHeader("Cache-Control","no-store");res.setHeader("Pragma","no-cache");};
 const hashKey=key=>crypto.createHash("sha256").update(key).digest("hex");
-const validLogin=v=>/^\d{4,20}$/.test(String(v||""));
-const validServer=v=>typeof v==="string"&&v.length>=2&&v.length<=100&&v.trim()===v&&/^[\x20-\x7E]+$/.test(v);
 export default async function handler(req,res) {
   noStore(res);
   if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed."});}
@@ -16,7 +15,7 @@ export default async function handler(req,res) {
     const mt5Login=String(body.mt5Login||"").trim();
     const mt5Server=String(body.mt5Server||"");
     const action=String(body.action||"ACTIVATE").toUpperCase();
-    if(!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(key)||!validLogin(mt5Login)||!validServer(mt5Server)||!["ACTIVATE","VERIFY"].includes(action)){
+    if(!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(key)||!isValidMt5Login(mt5Login)||!isValidMt5Server(mt5Server)||!["ACTIVATE","VERIFY"].includes(action)){
       return res.status(400).json({valid:false,error:"Provide a valid Traderwin license key, MT5 account number, broker server and action."});
     }
     const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -27,7 +26,7 @@ export default async function handler(req,res) {
       await db.from("bot_licenses").update({status:"EXPIRED"}).eq("id",license.id);
       return res.status(403).json({valid:false,error:"This license has expired."});
     }
-    if(action==="VERIFY"&&!license.bound_mt5_login){
+    if(action==="VERIFY"&&!isLicenseBoundToMt5Account(license,mt5Login,mt5Server)){
       return res.status(403).json({valid:false,error:"This license has not been activated on an MT5 account yet."});
     }
     if(license.bound_mt5_login&&(license.bound_mt5_login!==mt5Login||license.bound_mt5_server!==mt5Server)){
