@@ -312,8 +312,10 @@ async function handler(req, res) {
     if (!COMMAND_QUEUE_ENABLED || EXPECTED_MODE !== "DEMO") {
       return send(res, 404, { error: "MT5_COMMAND_QUEUE_DISABLED" });
     }
-    if (!heartbeatIsCurrent()) {
-      return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE" });
+    if (!heartbeatIsCurrent() ||
+        state.heartbeat.terminalConnected !== true ||
+        state.heartbeat.brokerConnected !== true) {
+      return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED" });
     }
     let body;
     try { body = await readJson(req); }

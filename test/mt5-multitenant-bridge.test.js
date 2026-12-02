@@ -176,6 +176,29 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(ackResponse.status, 200);
   assert.equal((await ackResponse.json()).acknowledgement.state, "ACKNOWLEDGED");
   assert.ok(requests.some(item => item.path === "/rest/v1/mt5_terminal_bindings" && item.method === "PATCH"));
+
+  const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...heartbeat,
+      terminalConnected: false,
+      brokerConnected: false,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(disconnectedHeartbeat.status, 202);
+  const ackWhileDisconnected = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "multi-tenant-disconnect-ack-02",
+      outcome: "RECEIVED",
+      evidence: { eaVersion: "1.04" }
+    })
+  });
+  assert.equal(ackWhileDisconnected.status, 503);
+  assert.equal(requests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 1);
 });
 
 test("multi-tenant MT5 bridge rejects missing, wrong and revoked per-account tokens", async t => {
