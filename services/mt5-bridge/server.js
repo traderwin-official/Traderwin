@@ -41,17 +41,29 @@ function authorized(req) {
 }
 
 function parseAccountPath(path) {
-  const symbolMatch = path.match(/^\/v1\/accounts\/([^/]+)\/symbols\/([^/]+)\/(specification|quote)$/);
-  if (symbolMatch) return {
-    accountRef: decodeURIComponent(symbolMatch[1]),
-    symbol: decodeURIComponent(symbolMatch[2]),
-    resource: symbolMatch[3]
+  const decodeSegment = value => {
+    try {
+      const decoded = decodeURIComponent(value);
+      if (!decoded || /[\\/\\\\\\u0000-\\u001f\\u007f]/.test(decoded)) return null;
+      return decoded;
+    } catch {
+      return null;
+    }
   };
-  const portfolioMatch = path.match(/^\/v1\/accounts\/([^/]+)\/portfolio$/);
-  if (portfolioMatch) return { accountRef: decodeURIComponent(portfolioMatch[1]), resource: "portfolio" };
+  const symbolMatch = path.match(/^\\/v1\\/accounts\\/([^/]+)\\/symbols\\/([^/]+)\\/(specification|quote)$/);
+  if (symbolMatch) {
+    const accountRef = decodeSegment(symbolMatch[1]);
+    const symbol = decodeSegment(symbolMatch[2]);
+    if (!accountRef || !symbol) return null;
+    return { accountRef, symbol, resource: symbolMatch[3] };
+  }
+  const portfolioMatch = path.match(/^\\/v1\\/accounts\\/([^/]+)\\/portfolio$/);
+  if (portfolioMatch) {
+    const accountRef = decodeSegment(portfolioMatch[1]);
+    return accountRef ? { accountRef, resource: "portfolio" } : null;
+  }
   return null;
 }
-
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let body = "";
