@@ -179,7 +179,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       symbols: [...snapshot.symbols, snapshot.symbols[0]]
     })
   });
-  assert.equal(duplicateSymbolSnapshot.status, 400);
+  assert.equal(duplicateSymbolSnapshot.status, 403);
 
   const health = await fetch(baseUrl + "/v1/health", { headers: auth }).then(r => r.json());
   assert.equal(health.mode, "DEMO_TELEMETRY_ONLY");
