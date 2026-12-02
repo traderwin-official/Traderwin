@@ -271,7 +271,7 @@ export function createMultiTenantMt5BridgeHandler({
         validText(symbol.symbol) && positive(symbol.bid) && positive(symbol.ask) &&
         symbol.ask >= symbol.bid && Number.isSafeInteger(symbol.quoteTimeMsc) &&
         Number.isInteger(symbol.digits) && symbol.digits >= 0 && symbol.digits <= 8 &&
-        positive(symbol.point) && positive(symbol.tradeTickSize) && positive(symbol.tradeTickValue) &&
+        positive(symbol.point) && positive(symbol.tradeTickSize) && positive(symbol.tradeTickValue) && positive(symbol.tradeTickValueLoss) &&
         positive(symbol.contractSize) && positive(symbol.volumeMin) && positive(symbol.volumeMax) &&
         positive(symbol.volumeStep) && symbol.volumeMax >= symbol.volumeMin &&
         symbol.volumeStep <= symbol.volumeMax &&
@@ -365,6 +365,7 @@ export function createMultiTenantMt5BridgeHandler({
         point: item.point,
         tradeTickSize: item.tradeTickSize,
         tradeTickValue: item.tradeTickValue,
+        tradeTickValueLoss: item.tradeTickValueLoss,
         contractSize: item.contractSize,
         volumeMin: item.volumeMin,
         volumeMax: item.volumeMax,
