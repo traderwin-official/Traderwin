@@ -12,6 +12,8 @@ function response(data) {
 
 test("command store accepts APPLIED only as a distinct broker-confirmable terminal outcome", async () => {
   const evidence = {
+    terminalStatus: "CONFIRMED",
+    botState: "RUNNING",
     brokerConfirmed: true,
     brokerOrderId: "987654321",
     filledVolume: 0.02,
@@ -66,7 +68,7 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
   });
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", evidence: { brokerConfirmed: true }
+    outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", botState: "RUNNING", brokerConfirmed: true }
   }), /failed account\/state validation/);
 });
 
