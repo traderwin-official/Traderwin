@@ -266,3 +266,40 @@ test("MT5 multi-tenant heartbeat touch is fenced to exact account mode, login, s
   assert.equal(patchUrl.searchParams.get("terminal_token_hash"), "eq." + hashMt5TerminalToken("terminal-token-for-account-074-0123456789"));
   assert.equal(JSON.parse(request.options.body).terminal_token_last_used_at, new Date(nowMs).toISOString());
 });
+
+test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed state", async () => {
+  let request;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return response({
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        state: "APPLIED", terminal_event_id: "event-applied-000001"
+      });
+    }
+  });
+  const result = await store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED",
+    evidence: { botState: "RUNNING", terminalStatus: "CONFIRMED" }
+  });
+  assert.equal(result.state, "APPLIED");
+  assert.equal(JSON.parse(request.options.body).p_outcome, "APPLIED");
+  assert.deepEqual(JSON.parse(request.options.body).p_evidence, {
+    botState: "RUNNING", terminalStatus: "CONFIRMED"
+  });
+});
+
+test("MT5 command store refuses unknown acknowledgement outcomes before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response({}); }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED_NOW", evidence: {}
+  }), /Invalid MT5 terminal acknowledgement/);
+  assert.equal(calls, 0);
+});
