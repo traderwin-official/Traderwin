@@ -122,7 +122,8 @@ begin
                  then (v_evidence->>'confirmedTakeProfit')::numeric >= 0 else false end;
     elsif v_command.command_type = 'CLOSE_POSITION' then
       v_applied_evidence_valid :=
-        v_evidence->>'brokerConfirmed' = 'true'
+        v_evidence->>'terminalStatus' = 'CONFIRMED'
+        and v_evidence->>'brokerConfirmed' = 'true'
         and length(coalesce(v_evidence->>'positionTicket','')) > 0
         and case when jsonb_typeof(v_evidence->'closedVolume') = 'number'
                  then (v_evidence->>'closedVolume')::numeric > 0 else false end
