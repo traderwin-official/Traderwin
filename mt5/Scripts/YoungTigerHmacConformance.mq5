@@ -39,6 +39,20 @@ void OnStart()
       return;
    }
 
+   uchar expected_mac[];
+   if(!YoungTigerLowerHexToBytes(expected, expected_mac) ||
+      !YoungTigerVerifyHmacSha256(key, message, expected_mac))
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: signature verifier rejected the valid vector.");
+      return;
+   }
+   expected_mac[0] = (uchar)(expected_mac[0] ^ 0x01);
+   if(YoungTigerVerifyHmacSha256(key, message, expected_mac))
+   {
+      Print("YOUNG TIGER HMAC TEST FAILED: signature verifier accepted a tampered MAC.");
+      return;
+   }
+
    uchar matching_mac[];
    ArrayResize(matching_mac, ArraySize(mac));
    if(ArrayCopy(matching_mac, mac) != ArraySize(mac) ||
