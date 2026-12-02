@@ -86,16 +86,17 @@ export function createMt5PairingHandler({
         return res.status(400).json({ error: "Unsupported MT5 pairing action." });
       }
 
-      let pairing;
-      try { pairing = validateMt5PairingRequest(body); }
-      catch (error) { return res.status(400).json({ error: error.message }); }
-      // This pairing surface is strictly DEMO-only. REAL accounts must never
-      // receive terminal credentials through the website pairing endpoint.
-      if (pairing.accountMode !== "DEMO") {
+      // Enforce the REAL lock before validation, binding lookup or mutation.
+      // The validator independently accepts only DEMO as defence in depth.
+      const requestedMode = String(body.accountMode || "DEMO").trim().toUpperCase();
+      if (requestedMode !== "DEMO") {
         return res.status(403).json({
           error: "REAL MT5 pairing is locked. Only an explicitly approved DEMO workflow is available."
         });
       }
+      let pairing;
+      try { pairing = validateMt5PairingRequest(body); }
+      catch (error) { return res.status(400).json({ error: error.message }); }
 
       const bridgeUrl = String(env.MT5_BRIDGE_PUBLIC_URL || "").trim().replace(/\/+$/, "");
       if (env.MT5_MULTI_TENANT_BRIDGE_ENABLED !== "true") {
