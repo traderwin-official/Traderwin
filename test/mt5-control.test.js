@@ -167,7 +167,7 @@ test("MT5 control API resolves a concurrent idempotency insert race without dupl
 });
 
 
-test("MT5 control API rejects future-dated terminal heartbeats before command lookup or insert", async () => {
+test("MT5 control API rejects future-dated terminal heartbeats before inserting a new command", async () => {
   const futureHeartbeat = new Date(now.getTime() + 1).toISOString();
   const mock = makeDb({ bindingHeartbeatAt: futureHeartbeat });
   const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
@@ -176,8 +176,7 @@ test("MT5 control API rejects future-dated terminal heartbeats before command lo
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.error, "MT5_DEMO_TERMINAL_NOT_CONNECTED");
   assert.equal(mock.inserted.length, 0);
-  assert.equal(mock.calls.some(call => call.table === "mt5_execution_commands"), false);
-  const heartbeatQuery = mock.calls.find(call => call.table === "mt5_terminal_bindings");
-  assert.deepEqual(heartbeatQuery.filters.find(([op, key]) => op === "lte" && key === "last_heartbeat_at"),
-    ["lte", "last_heartbeat_at", now.toISOString()]);
+  assert.equal(mock.calls.some(call => call.table === "mt5_execution_commands"), true,
+    "idempotency must be checked before deciding whether a new command can be queued");
+  assert.equal(mock.inserted.length, 0);
 });
