@@ -1,0 +1,81 @@
+# Young Tiger FX — broker-neutral adapter architecture
+
+## Product requirement
+
+Young Tiger FX should be able to integrate with any broker that permits the intended third-party connection and automated-trading activity. "Any broker" means an extensible adapter framework with broker-specific implementations and approval checks; it does not mean bypassing broker restrictions or pretending one protocol works for every provider.
+
+A broker is eligible only when all of the following are true:
+- The broker offers an official, documented API, SDK, FIX session, OAuth flow, or terminal integration path for the required capability.
+- Its current terms, API policy, customer agreement and relevant jurisdiction permit this product's intended use, including automated trading and any commercial/third-party use where applicable.
+- The user's account type, region, instruments and requested order operations are eligible.
+- Credentials/scopes are issued by the broker or user through an approved authorization flow. Never ask for a broker master/investor password in ChatGPT or store plaintext broker credentials.
+- The adapter passes provider-specific certification, security, DEMO lifecycle and operational tests.
+
+If permission is unclear, expired, withdrawn or contradicted by the broker, the adapter remains BLOCKED. No scraping, private browser-session automation, undocumented endpoints, credential sharing, rate-limit evasion or other circumvention is permitted.
+
+## Adapter boundary
+
+Keep strategy and risk logic independent from broker protocols. A provider adapter translates the normalized platform contract into the provider's documented API and normalizes the provider's responses back into platform events.
+
+Required adapter operations are capability-scoped and may be absent:
+- `discoverCapabilities`: report supported account modes, instruments, order types, time-in-force, quote types, position model, modify/cancel/close support and documented limits.
+- `authorize` / `refreshAuthorization` / `revokeAuthorization`: least-privilege provider authorization and lifecycle.
+- `getAccount` / `getPositions` / `getOrders`: reconcile authoritative account and broker state.
+- `getQuote` / `getInstrumentSpecification`: timestamped bid/ask, tick size/value, contract size, volume step/min/max, trading sessions, margin and stop/freeze constraints where supplied.
+- `placeOrder`, `modifyPosition`, `cancelOrder`, `closePosition`: only where the broker explicitly supports and permits the operation.
+- `normalizeError`: map provider errors without hiding permission, market, margin, rate-limit or execution failures.
+
+Do not require every adapter to implement every method. The capability registry must explicitly advertise each operation and the execution service must reject unsupported operations before contacting the provider.
+
+## Provider-neutral execution contract
+
+Normalized requests must include:
+- Internal user, broker connection and account references; DEMO/REAL mode; instrument identity and provider symbol mapping.
+- Unique idempotency key, client order reference, command expiry and strategy/risk decision reference.
+- Side, order type, volume, price constraints, SL/TP and time-in-force where supported.
+- Quote timestamp, instrument-specification version and expected account state.
+
+Normalized responses/events must preserve:
+- Provider order/deal/position identifiers and exact account/instrument identity.
+- Accepted/rejected/partial/filled/cancelled/expired state, executed quantity, average fill, fees and timestamps.
+- Raw provider error code plus a sanitized normalized reason.
+- Reconciliation evidence sufficient to distinguish an HTTP/API acknowledgement from a real broker-side fill.
+
+A successful HTTP response is not proof of a fill. Never mark an order APPLIED until broker-side evidence confirms the requested lifecycle state. Retries must reuse the same idempotency key and reconcile before resubmission.
+
+## Broker approval registry
+
+Maintain server-only approval records per provider, API product, jurisdiction and capability. At minimum record:
+- Provider identity and official documentation/terms URLs with review date and document/version hash where available.
+- Integration method and approved API scopes.
+- Approved account modes, jurisdictions, instruments, order operations and rate limits.
+- Whether third-party commercial bot usage is expressly allowed, prohibited or still under review.
+- Evidence owner, reviewer, approval state, expiry/review date and reason for any block.
+- Adapter release/version and completed DEMO/security/certification test evidence.
+
+Approval states are DENIED, REVIEW_REQUIRED, DEMO_ONLY and APPROVED. Missing, stale or ambiguous approval data is REVIEW_REQUIRED and cannot authorize execution. DEMO_ONLY never implies REAL permission. Approval changes must be audited and must not be writable by browser clients.
+
+## Adapter onboarding workflow
+
+1. Identify the broker's legal entity, API product, target user jurisdictions and intended Young Tiger feature.
+2. Read current official API documentation, API terms, customer agreement and automation/commercial-use rules. Obtain written broker confirmation where terms do not clearly cover third-party automation.
+3. Record provider-specific capability and permission matrix. Mark unsupported features unavailable rather than emulating them.
+4. Build an isolated adapter using official endpoints/SDKs only; validate TLS, authorization, scopes, secret handling, rate limits and provider error mapping.
+5. Complete DEMO tests for authorization, quote/specification accuracy, order create/modify/cancel/close, partial fills, rejections, timeouts, duplicate retries, reconnects and full reconciliation.
+6. Complete independent security and operational review, monitoring, kill-switch and disaster-recovery checks.
+7. Enable only the exact approved capabilities and account modes. Re-review on terms/API changes, new regions, new products or permission withdrawal.
+
+## Current platform constraints
+
+- Deriv: OAuth/account verification foundation exists; this is not evidence of a complete order adapter or permission for every account/product/region.
+- MetaTrader 5: the terminal bridge currently provides DEMO pairing/telemetry foundations only. The EA does not yet poll and execute the full command protocol, reconcile broker orders or apply stop modifications. No broker's MT5 server is automatically approved just because it exposes an MT5 terminal.
+- REST/WebSocket/FIX: future provider-specific adapters; each requires its own official documentation, authorization and certification.
+- Browser-only/manual brokers: unsupported unless the broker publishes and permits an official automation interface.
+
+## Non-negotiable execution gates
+
+- DEMO and REAL authorization, credentials, queues, records and positions remain isolated.
+- REAL remains disabled until separate broker/legal approval, user authorization and explicit Young Tiger release approval.
+- A broker connection never overrides instrument approval, risk limits, daily-loss controls, position caps, stale-price checks, emergency stop or user revocation.
+- Missing permission, capability, quote, instrument specification, margin data or broker confirmation fails closed.
+- Never advertise "all brokers supported" or "regulator approved". The accurate product statement is: "Designed for extensible integration with brokers that provide and permit a supported API or terminal connection; availability is verified broker by broker."
