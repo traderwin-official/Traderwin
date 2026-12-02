@@ -11,7 +11,8 @@ const quotesBySymbol = {
     timestampMs: nowMs,
     tickSize: 0.01,
     point: 0.01,
-    stopsLevelPoints: 0
+    stopsLevelPoints: 0,
+    freezeLevelPoints: 0
   }
 };
 const botBuy = {
