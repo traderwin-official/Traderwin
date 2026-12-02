@@ -2,7 +2,7 @@
 #property script_show_inputs
 #property description "Checks the Young Tiger MT5 HMAC-SHA256 implementation against a fixed non-production test vector."
 
-#include "..\\Include\\YoungTigerHmac.mqh"
+#include "..\Include\YoungTigerHmac.mqh"
 
 void OnStart()
 {
