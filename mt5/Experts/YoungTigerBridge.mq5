@@ -14,6 +14,86 @@ bool g_ready = false;
 bool g_mode_ready = false;
 string g_last_error = "";
 
+bool IsHexCharacter(const ushort ch)
+{
+   return (ch >= '0' && ch <= '9') ||
+          (ch >= 'a' && ch <= 'f') ||
+          (ch >= 'A' && ch <= 'F');
+}
+
+bool IsValidAccountRef(const string value)
+{
+   if(StringLen(value) != 36) return false;
+   for(int i = 0; i < 36; i++)
+   {
+      ushort ch = StringGetCharacter(value, i);
+      if(i == 8 || i == 13 || i == 18 || i == 23)
+      {
+         if(ch != '-') return false;
+      }
+      else if(!IsHexCharacter(ch)) return false;
+   }
+   return true;
+}
+
+// Header values must be printable ASCII without whitespace or CR/LF.
+// This prevents user-supplied inputs from injecting additional HTTP headers.
+bool IsSafeHeaderValue(const string value, const int min_length, const int max_length)
+{
+   int length = StringLen(value);
+   if(length < min_length || length > max_length) return false;
+   for(int i = 0; i < length; i++)
+   {
+      ushort ch = StringGetCharacter(value, i);
+      if(ch < 33 || ch > 126) return false;
+   }
+   return true;
+}
+
+bool IsSafeBridgeUrl(const string value)
+{
+   if(StringFind(value, "https://") != 0 || StringLen(value) > 240)
+      return false;
+   if(StringFind(value, "?") >= 0 || StringFind(value, "#") >= 0 ||
+      StringGetCharacter(value, StringLen(value) - 1) == '/')
+      return false;
+   for(int i = 0; i < StringLen(value); i++)
+   {
+      ushort ch = StringGetCharacter(value, i);
+      if(ch <= 32 || ch == 127) return false;
+   }
+   return true;
+}
+
+bool IsSafeSymbolsList(const string value)
+{
+   if(StringLen(value) < 1 || StringLen(value) > 1024) return false;
+   string symbols[];
+   int count = StringSplit(value, ',', symbols);
+   if(count < 1 || count > 32) return false;
+   for(int i = 0; i < count; i++)
+   {
+      StringTrimLeft(symbols[i]);
+      StringTrimRight(symbols[i]);
+      int length = StringLen(symbols[i]);
+      if(length < 1 || length > 32) return false;
+      for(int j = 0; j < length; j++)
+      {
+         ushort ch = StringGetCharacter(symbols[i], j);
+         bool allowed = (ch >= 'A' && ch <= 'Z') ||
+                        (ch >= 'a' && ch <= 'z') ||
+                        (ch >= '0' && ch <= '9') ||
+                        ch == '.' || ch == '_' || ch == '-';
+         if(!allowed) return false;
+      }
+      for(int prior = 0; prior < i; prior++)
+      {
+         if(symbols[i] == symbols[prior]) return false;
+      }
+   }
+   return true;
+}
+
 string JsonEscape(const string value)
 {
    string out = value;
@@ -236,9 +316,10 @@ void PublishSnapshot()
 
 int OnInit()
 {
-   if(StringFind(InpBridgeBaseUrl, "https://") != 0 ||
-      StringLen(InpBridgeToken) < 24 ||
-      StringLen(InpAccountRef) != 36 ||
+   if(!IsSafeBridgeUrl(InpBridgeBaseUrl) ||
+      !IsSafeHeaderValue(InpBridgeToken, 24, 512) ||
+      !IsValidAccountRef(InpAccountRef) ||
+      !IsSafeSymbolsList(InpSymbolsCSV) ||
       InpBotMagicNumber <= 0 ||
       InpHeartbeatSeconds < 1 || InpHeartbeatSeconds > 10 ||
       InpHttpTimeoutMs < 500 || InpHttpTimeoutMs > 10000)
