@@ -225,7 +225,12 @@ async function handler(req, res) {
     return send(res, 200, {
       service: "young-tiger-mt5-telemetry-bridge",
       mode: EXPECTED_MODE + "_TELEMETRY_ONLY",
-      connected: accountIsCurrent(),
+      connected: accountIsCurrent() &&
+        state.heartbeat.terminalConnected === true &&
+        state.heartbeat.brokerConnected === true,
+      terminalConnected: state.heartbeat?.terminalConnected === true,
+      brokerConnected: state.heartbeat?.brokerConnected === true,
+      marketDataFresh: Boolean(accountIsCurrent()),
       orderSubmissionEnabled: false,
       commandQueueEnabled: COMMAND_QUEUE_ENABLED && TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
       terminalCommandProtocolEnabled: TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
