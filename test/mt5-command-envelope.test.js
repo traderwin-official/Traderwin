@@ -113,6 +113,9 @@ test("rejects invalid signatures, expiry, excessive TTL and executable payloads"
   assert.throws(() => createMt5PrepareEnvelope({
     ...base, payload: { ...base.payload, executionAuthorized: true }
   }), /non-executable/);
+  assert.throws(() => createMt5PrepareEnvelope({
+    ...base, payload: { ...base.payload, oversizedNote: "x".repeat(25_000) }
+  }), /transport limit/);
 });
 
 test("rejects unsupported actions, malformed sequences and weak account secrets", () => {
