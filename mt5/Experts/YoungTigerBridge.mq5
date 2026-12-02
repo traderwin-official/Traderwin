@@ -96,15 +96,22 @@ bool IsSafeSymbolsList(const string value)
 
 string JsonEscape(const string value)
 {
-   string out = value;
-   StringReplace(out, "\\", "\\\\");
-   StringReplace(out, "\"", "\\\"");
-   StringReplace(out, "\r", "\\r");
-   StringReplace(out, "\n", "\\n");
-   StringReplace(out, "\t", "\\t");
+   string out = "";
+   for(int i = 0; i < StringLen(value); i++)
+   {
+      ushort ch = StringGetCharacter(value, i);
+      if(ch == '\\') out += "\\\\";
+      else if(ch == '"') out += "\\\"";
+      else if(ch == 8) out += "\\b";
+      else if(ch == 9) out += "\\t";
+      else if(ch == 10) out += "\\n";
+      else if(ch == 12) out += "\\f";
+      else if(ch == 13) out += "\\r";
+      else if(ch < 32) out += StringFormat("\\u%04X", (int)ch);
+      else out += StringSubstr(value, i, 1);
+   }
    return out;
 }
-
 string IsoUtcNow()
 {
    MqlDateTime dt;
