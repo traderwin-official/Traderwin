@@ -110,7 +110,10 @@ test("MT5 command store rejects expired, REAL and cross-account queue rows", asy
       expires_at: new Date(nowMs + 30_000).toISOString() },
     { id: commandId, account_ref: accountRef, account_mode: "DEMO", command_type: "STOP_BOT",
       idempotency_key: "idempotency-key-0001", payload: {}, state: "DELIVERED",
-      expires_at: new Date(nowMs - 1).toISOString() }
+      expires_at: new Date(nowMs - 1).toISOString() },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO", command_type: "PLACE_MARKET_ORDER",
+      idempotency_key: "idempotency-key-0001", payload: {}, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString() }
   ];
   for (const row of badRows) {
     const store = createMt5CommandStore({
@@ -162,4 +165,27 @@ test("MT5 command acknowledgements reject malformed event IDs and non-DEMO RPC r
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "event-terminal-0001", outcome: "RECEIVED"
   }), /failed account\/state validation/);
+});
+
+
+test("MT5 revoked terminal bindings cannot be reactivated by a fresh heartbeat", async () => {
+  let patchCalled = false;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "PATCH") patchCalled = true;
+      return response([{
+        account_ref: accountRef, user_id: "user-1", account_mode: "DEMO",
+        broker_login: "12345678", broker_server: "Broker-Demo",
+        broker_company: "Example Broker", connection_status: "REVOKED"
+      }]);
+    }
+  });
+  await assert.rejects(() => store.verifyAndTouchBinding({
+    accountRef, accountMode: "DEMO", login: "12345678",
+    server: "Broker-Demo", company: "Example Broker",
+    terminalConnected: true, brokerConnected: true,
+    timestamp: new Date(nowMs).toISOString()
+  }), /BINDING_REVOKED/);
+  assert.equal(patchCalled, false);
 });
