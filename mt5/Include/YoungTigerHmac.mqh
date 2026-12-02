@@ -79,6 +79,35 @@ string YoungTigerBytesToLowerHex(const uchar &data[])
    return result;
 }
 
+int YoungTigerHexNibble(const ushort character)
+{
+   if(character >= '0' && character <= '9') return (int)(character - '0');
+   if(character >= 'a' && character <= 'f') return (int)(character - 'a') + 10;
+   if(character >= 'A' && character <= 'F') return (int)(character - 'A') + 10;
+   return -1;
+}
+
+bool YoungTigerLowerHexToBytes(const string hex, uchar &data[])
+{
+   int length = StringLen(hex);
+   if(length == 0 || (length % 2) != 0)
+      return false;
+
+   ArrayResize(data, length / 2);
+   for(int i = 0; i < length / 2; i++)
+   {
+      int high = YoungTigerHexNibble(StringGetCharacter(hex, i * 2));
+      int low = YoungTigerHexNibble(StringGetCharacter(hex, i * 2 + 1));
+      if(high < 0 || low < 0)
+      {
+         ArrayResize(data, 0);
+         return false;
+      }
+      data[i] = (uchar)((high << 4) | low);
+   }
+   return true;
+}
+
 bool YoungTigerConstantTimeEqual(const uchar &left[], const uchar &right[])
 {
    int left_size = ArraySize(left);
