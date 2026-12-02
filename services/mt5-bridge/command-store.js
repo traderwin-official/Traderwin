@@ -160,9 +160,12 @@ export function createMt5CommandStore({
 
   async function claimCommands(accountRef, limit = 5) {
     if (!validText(accountRef)) throw new TypeError("Invalid MT5 account reference.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+      throw new TypeError("MT5 command claim limit must be an integer between 1 and 10.");
+    }
     const rows = await request("/rest/v1/rpc/mt5_claim_execution_commands", {
       method: "POST",
-      body: { p_account_ref: accountRef, p_limit: Math.min(10, Math.max(1, Number(limit) || 5)) }
+      body: { p_account_ref: accountRef, p_limit: limit }
     });
     if (!Array.isArray(rows) || rows.length > 10) {
       throw new Error("MT5 command claim returned an invalid result or exceeded the delivery batch limit.");
