@@ -13,7 +13,7 @@ function response() {
   return result;
 }
 
-function makeDb({ binding = true, existing = null, insertError = null, raceExisting = null } = {}) {
+function makeDb({ binding = true, bindingHeartbeatAt = now.toISOString(), existing = null, insertError = null, raceExisting = null } = {}) {
   const inserted = [];
   const calls = [];
   let commandLookups = 0;
@@ -23,12 +23,19 @@ function makeDb({ binding = true, existing = null, insertError = null, raceExist
       select(columns) { q.selected = columns; return chain; },
       eq(key, value) { q.filters.push(["eq", key, value]); return chain; },
       gte(key, value) { q.filters.push(["gte", key, value]); return chain; },
+      lte(key, value) { q.filters.push(["lte", key, value]); return chain; },
       maybeSingle: async () => {
         calls.push(q);
-        if (table === "mt5_terminal_bindings") return { data: binding ? {
-          account_ref: accountRef, user_id: userId, account_mode: "DEMO",
-          connection_status: "CONNECTED", last_heartbeat_at: now.toISOString()
-        } : null, error: null };
+        if (table === "mt5_terminal_bindings") {
+          const lower = q.filters.find(([op, key]) => op === "gte" && key === "last_heartbeat_at")?.[2];
+          const upper = q.filters.find(([op, key]) => op === "lte" && key === "last_heartbeat_at")?.[2];
+          const fresh = Date.parse(bindingHeartbeatAt) >= Date.parse(lower) &&
+            Date.parse(bindingHeartbeatAt) <= Date.parse(upper);
+          return { data: binding && fresh ? {
+            account_ref: accountRef, user_id: userId, account_mode: "DEMO",
+            connection_status: "CONNECTED", last_heartbeat_at: bindingHeartbeatAt
+          } : null, error: null };
+        }
         if (table === "mt5_execution_commands") {
           commandLookups++;
           return { data: commandLookups === 1 ? existing : raceExisting, error: null };
@@ -161,4 +168,20 @@ test("MT5 control API resolves a concurrent idempotency insert race without dupl
   assert.equal(res.body.duplicate, true);
   assert.equal(res.body.commandType, "START_BOT");
   assert.equal(mock.inserted.length, 1);
+});
+
+
+test("MT5 control API rejects future-dated terminal heartbeats before command lookup or insert", async () => {
+  const futureHeartbeat = new Date(now.getTime() + 1).toISOString();
+  const mock = makeDb({ bindingHeartbeatAt: futureHeartbeat });
+  const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
+  const res = response();
+  await handler(request(), res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.error, "MT5_DEMO_TERMINAL_NOT_CONNECTED");
+  assert.equal(mock.inserted.length, 0);
+  assert.equal(mock.calls.some(call => call.table === "mt5_execution_commands"), false);
+  const heartbeatQuery = mock.calls.find(call => call.table === "mt5_terminal_bindings");
+  assert.deepEqual(heartbeatQuery.filters.find(([op, key]) => op === "lte" && key === "last_heartbeat_at"),
+    ["lte", "last_heartbeat_at", now.toISOString()]);
 });
