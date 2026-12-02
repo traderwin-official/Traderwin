@@ -356,7 +356,7 @@ export function createMultiTenantMt5BridgeHandler({
 
     const ackMatch = path.match(/^\/v1\/terminal\/commands\/([0-9a-f-]{36})\/ack$/i);
     if (req.method === "POST" && ackMatch) {
-      if (!commandQueueEnabled || binding.accountMode !== "DEMO") {
+      if (!commandQueueEnabled || !terminalCommandProtocolEnabled || binding.accountMode !== "DEMO") {
         return send(res, 404, { error: "MT5_DEMO_COMMAND_QUEUE_DISABLED" });
       }
       if (!heartbeatIsCurrent(accountState, binding) ||
