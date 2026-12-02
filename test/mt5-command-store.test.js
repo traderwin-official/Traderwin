@@ -51,6 +51,7 @@ test("MT5 heartbeat persists only an exact pre-provisioned account binding", asy
   assert.equal(patchUrl.searchParams.get("broker_login"), "eq.12345678");
   assert.equal(patchUrl.searchParams.get("broker_server"), "eq.Broker-Demo");
   assert.equal(patchUrl.searchParams.get("connection_status"), "not.eq.REVOKED");
+  assert.equal(patchUrl.searchParams.get("terminal_token_hash"), "eq." + hashMt5TerminalToken("terminal-token-for-account-074-0123456789"));
   assert.equal(JSON.parse(calls[1].options.body).connection_status, "CONNECTED");
 });
 
@@ -211,7 +212,8 @@ test("MT5 multi-tenant authentication checks the per-account token hash in const
   assert.deepEqual(binding, {
     accountRef, userId: "user-1", accountMode: "DEMO",
     brokerLogin: "12345678", brokerServer: "Broker-Demo",
-    brokerCompany: "Example Broker", connectionStatus: "PENDING"
+    brokerCompany: "Example Broker", connectionStatus: "PENDING",
+    terminalTokenHash: hashMt5TerminalToken(terminalToken)
   });
   await assert.rejects(() => store.authenticateTerminal(accountRef, terminalToken + "wrong"), /AUTH_INVALID/);
 });
@@ -249,7 +251,8 @@ test("MT5 multi-tenant heartbeat touch is fenced to exact account mode, login, s
   await store.touchAuthenticatedBinding({
     accountRef, userId: "user-1", accountMode: "DEMO",
     brokerLogin: "12345678", brokerServer: "Broker-Demo",
-    brokerCompany: "Example Broker", connectionStatus: "PENDING"
+    brokerCompany: "Example Broker", connectionStatus: "PENDING",
+    terminalTokenHash: hashMt5TerminalToken("terminal-token-for-account-074-0123456789")
   }, {
     accountRef, accountMode: "DEMO", login: "12345678",
     server: "Broker-Demo", company: "Example Broker",
