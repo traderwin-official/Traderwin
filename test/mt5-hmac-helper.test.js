@@ -23,7 +23,7 @@ test("MQL5 HMAC helper exposes constant-time verification and strict signature d
 });
 
 test("MetaTrader conformance script resolves the helper through a relative MQL5 include path", () => {
-  assert.match(script, /^#include "\.\.\\\\Include\\\\YoungTigerHmac\.mqh"$/m);
+  assert.match(script, /^#include "\.\.\\Include\\YoungTigerHmac\.mqh"$/m);
 });
 
 test("MetaTrader conformance script covers Node, RFC 4231 long-key and tamper vectors", () => {
