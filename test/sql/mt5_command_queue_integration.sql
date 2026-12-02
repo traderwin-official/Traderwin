@@ -210,6 +210,105 @@ begin
     null;
   end;
 
+  -- Broker execution evidence is command-specific. These future executor
+  -- command types are deliberately not claimable by the current bridge release;
+  -- direct DELIVERED fixtures exercise the database acknowledgement contract.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'PLACE_MARKET_ORDER', 'idem-place-order-evidence-074',
+    '{"symbol":"XAUUSD","side":"BUY"}'::jsonb,
+    clock_timestamp() + interval '2 minutes', 'DELIVERED'
+  ) returning * into v_command;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-order-no-fill-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"brokerOrderId":"10001"}'::jsonb
+    );
+    raise exception 'PLACE_MARKET_ORDER accepted without fill evidence';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-order-fill-000001', 'APPLIED',
+    '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"brokerOrderId":"10001","filledVolume":0.01,"averageFillPrice":2300.50}'::jsonb
+  );
+  select * into v_again from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'APPLIED' then
+    raise exception 'broker-confirmed market order fill was not recorded as APPLIED';
+  end if;
+
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'MODIFY_PROTECTION', 'idem-modify-protection-074',
+    '{"positionTicket":"10001"}'::jsonb,
+    clock_timestamp() + interval '2 minutes', 'DELIVERED'
+  ) returning * into v_command;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-protection-no-sl-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","confirmedTakeProfit":2400}'::jsonb
+    );
+    raise exception 'MODIFY_PROTECTION accepted without confirmed stop loss';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-protection-confirm-01', 'APPLIED',
+    '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","confirmedStopLoss":2290.25,"confirmedTakeProfit":2400}'::jsonb
+  );
+  select * into v_again from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'APPLIED' then
+    raise exception 'broker-confirmed protection modification was not recorded as APPLIED';
+  end if;
+
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'CLOSE_POSITION', 'idem-close-position-074',
+    '{"positionTicket":"10001"}'::jsonb,
+    clock_timestamp() + interval '2 minutes', 'DELIVERED'
+  ) returning * into v_command;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-close-no-volume-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","remainingVolume":0}'::jsonb
+    );
+    raise exception 'CLOSE_POSITION accepted without closed volume evidence';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-close-confirm-0001', 'APPLIED',
+    '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","closedVolume":0.01,"remainingVolume":0}'::jsonb
+  );
+  select * into v_again from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'APPLIED' then
+    raise exception 'broker-confirmed position close was not recorded as APPLIED';
+  end if;
+
   -- Expired commands cannot be acknowledged even if they were delivered earlier.
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
