@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.03"
+#property version   "1.04"
 #property description "Young Tiger FX MT5 DEMO/REAL telemetry bridge. Never places or modifies trades."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
@@ -49,7 +49,8 @@ bool SendJson(const string path, const string body)
    string url = InpBridgeBaseUrl + path;
    string headers = "Content-Type: application/json\r\n"
                     "Accept: application/json\r\n"
-                    "Authorization: Bearer " + InpBridgeToken + "\r\n";
+                    "Authorization: Bearer " + InpBridgeToken + "\r\n" +
+                    "X-MT5-Account-Ref: " + InpAccountRef + "\r\n";
    char request_data[];
    char response_data[];
    string response_headers;
@@ -236,7 +237,7 @@ int OnInit()
 {
    if(StringFind(InpBridgeBaseUrl, "https://") != 0 ||
       StringLen(InpBridgeToken) < 24 ||
-      StringLen(InpAccountRef) < 1 ||
+      StringLen(InpAccountRef) != 36 ||
       InpHeartbeatSeconds < 1 || InpHeartbeatSeconds > 10 ||
       InpHttpTimeoutMs < 500 || InpHttpTimeoutMs > 10000)
    {

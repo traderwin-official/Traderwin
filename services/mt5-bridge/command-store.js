@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -43,6 +44,72 @@ export function createMt5CommandStore({
       throw new Error("MT5 command store request failed: " + code);
     }
     return data;
+  }
+
+  async function authenticateTerminal(accountRef, token) {
+    if (!validText(accountRef) || !validText(token) || token.length < 32 || token.length > 128) {
+      throw new Error("MT5_TERMINAL_AUTH_INVALID");
+    }
+    const params = new URLSearchParams({
+      account_ref: "eq." + accountRef,
+      select: "account_ref,user_id,account_mode,broker_login,broker_server,broker_company,connection_status,terminal_token_hash"
+    });
+    const rows = await request("/rest/v1/mt5_terminal_bindings?" + params.toString());
+    if (!Array.isArray(rows) || rows.length !== 1) throw new Error("MT5_TERMINAL_BINDING_NOT_FOUND");
+    const binding = rows[0];
+    if (binding.connection_status === "REVOKED" || !/^[0-9a-f]{64}$/.test(binding.terminal_token_hash || "")) {
+      throw new Error("MT5_TERMINAL_BINDING_REVOKED");
+    }
+    const suppliedHash = createHash("sha256").update(token, "utf8").digest();
+    const storedHash = Buffer.from(binding.terminal_token_hash, "hex");
+    if (suppliedHash.length !== storedHash.length || !timingSafeEqual(suppliedHash, storedHash)) {
+      throw new Error("MT5_TERMINAL_AUTH_INVALID");
+    }
+    return Object.freeze({
+      accountRef: binding.account_ref,
+      userId: binding.user_id,
+      accountMode: binding.account_mode,
+      brokerLogin: String(binding.broker_login),
+      brokerServer: binding.broker_server,
+      brokerCompany: binding.broker_company || null,
+      connectionStatus: binding.connection_status,
+      terminalTokenHash: binding.terminal_token_hash
+    });
+  }
+
+  async function touchAuthenticatedBinding(binding, heartbeat) {
+    if (!binding || heartbeat.accountRef !== binding.accountRef ||
+        heartbeat.accountMode !== binding.accountMode ||
+        String(heartbeat.login) !== binding.brokerLogin ||
+        heartbeat.server !== binding.brokerServer ||
+        (binding.brokerCompany && String(heartbeat.company || "").trim().toLowerCase() !== binding.brokerCompany.trim().toLowerCase())) {
+      throw new Error("MT5_TERMINAL_BINDING_IDENTITY_MISMATCH");
+    }
+    const patchParams = new URLSearchParams({
+      account_ref: "eq." + binding.accountRef,
+      account_mode: "eq." + binding.accountMode,
+      broker_login: "eq." + binding.brokerLogin,
+      broker_server: "eq." + binding.brokerServer,
+      terminal_token_hash: "eq." + binding.terminalTokenHash,
+      connection_status: "not.eq.REVOKED"
+    });
+    const updated = await request("/rest/v1/mt5_terminal_bindings?" + patchParams.toString(), {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: {
+        connection_status: heartbeat.terminalConnected === true && heartbeat.brokerConnected === true
+          ? "CONNECTED" : "DISCONNECTED",
+        last_heartbeat_at: heartbeat.timestamp,
+        terminal_token_last_used_at: new Date(now()).toISOString(),
+        updated_at: new Date(now()).toISOString()
+      }
+    });
+    if (!Array.isArray(updated) || updated.length !== 1 ||
+        updated[0].account_ref !== binding.accountRef ||
+        updated[0].account_mode !== binding.accountMode) {
+      throw new Error("MT5_TERMINAL_BINDING_UPDATE_FAILED");
+    }
+    return { accountRef: binding.accountRef, accountMode: binding.accountMode };
   }
 
   async function verifyAndTouchBinding(heartbeat) {
@@ -148,5 +215,5 @@ export function createMt5CommandStore({
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
   }
 
-  return Object.freeze({ verifyAndTouchBinding, claimCommands, acknowledgeCommand });
+  return Object.freeze({ authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding, claimCommands, acknowledgeCommand });
 }
