@@ -91,6 +91,9 @@ export function createMt5PairingHandler({
       catch (error) { return res.status(400).json({ error: error.message }); }
 
       const bridgeUrl = String(env.MT5_BRIDGE_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+      if (env.MT5_MULTI_TENANT_BRIDGE_ENABLED !== "true") {
+        return res.status(503).json({ error: "Secure multi-tenant MT5 bridge is not enabled yet. No terminal pairing was created." });
+      }
       if (!bridgeUrl) {
         return res.status(503).json({ error: "Secure MT5 bridge is not deployed/configured yet. No terminal pairing was created." });
       }
