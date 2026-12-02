@@ -42,6 +42,11 @@ small{color:var(--muted)}footer{padding:20px 0;color:var(--muted);font-size:13px
   </form>
   <div id="pairStatus" class="status" role="status" aria-live="polite">Checking your Young Tiger FX sign-in…</div>
  </section>
+ <section class="card" id="existingBindings" aria-live="polite">
+  <h2>Your paired DEMO terminals</h2>
+  <p class="muted">Review the DEMO accounts already paired to your signed-in profile. You can revoke a pairing you no longer use; revocation invalidates its terminal token.</p>
+  <div id="bindingList" class="status">Loading your paired DEMO accounts…</div>
+ </section>
  <section id="pairResult" class="card result" aria-live="polite">
   <h2>One-time terminal credentials</h2>
   <p class="notice">The terminal token is shown only in this page session. Copy it now and keep it private. It is not saved in browser storage or sent to analytics.</p>
@@ -73,7 +78,48 @@ small{color:var(--muted)}footer{padding:20px 0;color:var(--muted);font-size:13px
   if(error||!data.session){window.location.replace("/auth.html");return;}
   accessToken=data.session.access_token;
   status.textContent="Signed in. Enter the exact MT5 DEMO login and broker server shown in your terminal.";
+  await refreshBindings();
  }catch(error){showError(error.message||"Could not verify your sign-in.");return;}
+ async function refreshBindings(){
+  const list=document.getElementById("bindingList");
+  try{
+   const response=await fetch("/api/mt5/status",{headers:{Authorization:"Bearer "+accessToken},credentials:"same-origin",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"Could not load paired accounts.");
+   list.replaceChildren();
+   if(!Array.isArray(result.accounts)||result.accounts.length===0){
+    list.textContent="No MT5 DEMO accounts are paired to this profile yet.";
+    return;
+   }
+   for(const account of result.accounts){
+    const item=document.createElement("div");
+    item.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #263c56";
+    const details=document.createElement("span");
+    details.textContent=account.brokerServer+" · "+account.brokerLogin+" · "+account.connectionStatus;
+    const revoke=document.createElement("button");
+    revoke.type="button";
+    revoke.textContent="Revoke pairing";
+    revoke.addEventListener("click",async()=>{
+     if(!window.confirm("Revoke this MT5 DEMO terminal token? The terminal will stop authenticating."))return;
+     revoke.disabled=true;
+     try{
+      const revoked=await fetch("/api/mt5/pairing",{method:"POST",credentials:"same-origin",cache:"no-store",
+       headers:{"Content-Type":"application/json",Authorization:"Bearer "+accessToken},
+       body:JSON.stringify({action:"REVOKE",accountRef:account.accountRef})});
+      const body=await revoked.json().catch(()=>({}));
+      if(!revoked.ok)throw new Error(body.error||"Could not revoke this pairing.");
+      status.className="status success";
+      status.textContent="MT5 terminal token revoked. The old EA token is no longer valid.";
+      await refreshBindings();
+     }catch(error){
+      status.className="status error";status.textContent=error.message||"Revocation failed.";
+      revoke.disabled=false;
+     }
+    });
+    item.append(details,revoke);list.append(item);
+   }
+  }catch(error){list.className="status error";list.textContent=error.message||"Paired account status unavailable.";}
+ }
  form.addEventListener("submit",async event=>{
   event.preventDefault();
   if(!accessToken){showError("Your sign-in session is unavailable. Sign in again.");return;}
@@ -107,6 +153,7 @@ small{color:var(--muted)}footer{padding:20px 0;color:var(--muted);font-size:13px
    status.className="status success";
    status.textContent="DEMO pairing created. Copy the one-time token now. The terminal must still connect and report a fresh heartbeat.";
    form.reset();
+   await refreshBindings();
   }catch(error){
    showError(error.message||"Pairing could not be completed safely.");
   }finally{button.disabled=false;}
