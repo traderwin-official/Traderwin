@@ -182,6 +182,6 @@ test("gold-reference veto fails closed before any paper-entry attempt", async ()
  assert.match(blocked,/state\.lastEntryReason=/);
  assert.match(blocked,/return;/);
  assert.doesNotMatch(blocked,/saveSignal|openScalpingPaperPosition/);
- assert.match(source,/getStandardBullionGoldReference\(\)/);
- assert.match(source,/compareGoldReferenceConsensus\(/);
+ assert.match(source,/getXausGoldReference\(\)/);
+ assert.match(source,/compareGoldReference\(/);
 });
