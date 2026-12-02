@@ -75,6 +75,7 @@ export function createMt5ControlHandler({
         .eq("account_mode", "DEMO")
         .eq("connection_status", "CONNECTED")
         .gte("last_heartbeat_at", freshSince)
+        .lte("last_heartbeat_at", nowIso)
         .maybeSingle();
       if (bindingError) return res.status(503).json({ error: "Could not verify the MT5 DEMO terminal heartbeat." });
       if (!binding) return res.status(409).json({ error: "MT5_DEMO_TERMINAL_NOT_CONNECTED", message: "Pair the correct DEMO terminal and wait for a fresh heartbeat before sending controls." });
