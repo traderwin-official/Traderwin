@@ -66,7 +66,6 @@ export function createMt5ControlHandler({
       const userId = auth.user.id;
       const timestamp = now();
       const nowIso = timestamp.toISOString();
-      const freshSince = new Date(timestamp.getTime() - 5000).toISOString();
 
       const { data: binding, error: bindingError } = await db.from("mt5_terminal_bindings")
         .select("account_ref,user_id,account_mode,connection_status,last_heartbeat_at")
