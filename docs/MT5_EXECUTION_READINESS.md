@@ -313,3 +313,22 @@ This improves the durable protocol contract but does not make the EA execute com
 Migration `202612020006_mt5_applied_acknowledgement.sql` adds an explicit `APPLIED` terminal event/state for the existing DEMO-only START/STOP control path. `RECEIVED` remains only a receipt acknowledgement and cannot be presented as a successful bot start or stop. `APPLIED` is accepted only when the command type and terminal evidence agree (`START_BOT` + `botState=RUNNING`, or `STOP_BOT` + `botState=STOPPED`, with `terminalStatus=CONFIRMED`). The bridge client now recognizes this state and has regression tests.
 
 This is a safer command lifecycle contract, not a claim that the current EA sends these events or executes trades. The EA remains telemetry-only. Order commands remain deliberately unclaimable; broker order placement, actual SL/TP modification, per-position reconciliation, and broker-confirmed emergency close still require the terminal execution implementation and DEMO validation.
+
+## DEMO entry admission gate (non-executing)
+
+`lib/mt5-demo-entry-gate.js` adds a fail-closed final admission check for a future terminal order executor. It requires exact account identity, DEMO mode, fresh broker connectivity, all four MT5 trading permissions, an explicitly released kill switch, an active bot, a BUY/SELL strategy signal, a fresh tradeable quote, and available daily and portfolio risk budgets. It hard-caps concurrent bot-owned entries at 15 even if a caller supplies a larger setting.
+
+This gate does not generate or alter strategy signals, size orders, send orders or manage open positions. Broker-specific symbol validation, loss-side tick-value sizing, stop geometry, and volume-step normalization remain separate in `lib/mt5-execution-guard.js`. The independent open-position protection planner is in `lib/mt5-demo-position-protection.js`. Both layers are pure and testable, but neither is connected to terminal execution yet.
+
+## Remaining release blockers (must all be closed before DEMO activation)
+
+- [ ] Implement terminal-side authenticated command polling and durable local idempotency in the EA.
+- [ ] Implement broker DEMO market-order execution with pre-send and post-send validation; reconcile uncertain outcomes without duplicate orders.
+- [ ] Implement broker-confirmed START/STOP behavior, including a stop that blocks new entries immediately while continuing to protect/reconcile existing bot-owned positions.
+- [ ] Wire the independent 70% protection planner to MT5 ticket-level SL modifications; preserve original TP, entry, side and volume, and report APPLIED only after the broker confirms the resulting SL.
+- [ ] Enforce the 15-position entry cap using current terminal positions and account-scoped bot magic; do not stop protecting already-open positions if a count temporarily exceeds 15.
+- [ ] Reconcile positions and command outcomes after EA restart, bridge restart, network loss and terminal reconnect.
+- [ ] Add a broker-side emergency close-all-bot-positions action with explicit DEMO/account/magic checks, idempotent per-ticket close handling and verified terminal results. STOP BOT alone must not be misrepresented as close-all.
+- [ ] Compile the EA in MetaEditor and fix all compiler warnings/errors.
+- [ ] Test with a real broker DEMO terminal: BUY and SELL, original TP exit, moving-SL exit, broker stop/freeze restrictions, multiple concurrent tickets, manual-position exclusion, duplicate command delivery, restart/reconnect and emergency shutdown.
+- [ ] Only after the above evidence is reviewed may the Start/Stop UI be enabled. REAL remains structurally gated and production remains untouched.
