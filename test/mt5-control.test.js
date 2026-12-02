@@ -13,9 +13,10 @@ function response() {
   return result;
 }
 
-function makeDb({ binding = true, existing = null, insertError = null } = {}) {
+function makeDb({ binding = true, existing = null, insertError = null, raceExisting = null } = {}) {
   const inserted = [];
   const calls = [];
+  let commandLookups = 0;
   function query(table) {
     const q = { table, filters: [], selected: null, payload: null };
     const chain = {
@@ -28,7 +29,10 @@ function makeDb({ binding = true, existing = null, insertError = null } = {}) {
           account_ref: accountRef, user_id: userId, account_mode: "DEMO",
           connection_status: "CONNECTED", last_heartbeat_at: now.toISOString()
         } : null, error: null };
-        if (table === "mt5_execution_commands") return { data: existing, error: null };
+        if (table === "mt5_execution_commands") {
+          commandLookups++;
+          return { data: commandLookups === 1 ? existing : raceExisting, error: null };
+        }
         return { data: null, error: null };
       },
       insert(payload) { q.payload = payload; inserted.push(payload); return chain; },
@@ -139,4 +143,22 @@ test("MT5 control API rejects idempotency-key reuse for a different command", as
   await handler(request({ body: { accountRef, commandType: "STOP_BOT" } }), res);
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.error, "MT5_IDEMPOTENCY_KEY_CONFLICT");
+});
+
+
+test("MT5 control API resolves a concurrent idempotency insert race without duplicating the command", async () => {
+  const mock = makeDb({
+    insertError: { code: "23505" },
+    raceExisting: {
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      command_type: "START_BOT", state: "QUEUED"
+    }
+  });
+  const handler = createMt5ControlHandler({ env, createClientImpl: () => mock.db });
+  const res = response();
+  await handler(request(), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.duplicate, true);
+  assert.equal(res.body.commandType, "START_BOT");
+  assert.equal(mock.inserted.length, 1);
 });
