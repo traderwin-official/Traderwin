@@ -27,10 +27,10 @@ const authHeaders={authorization:"Bearer valid-token"};
 
 test("MT5 status returns only the authenticated user's DEMO bindings and checks heartbeat freshness",async()=>{
  const rows=[
-  {account_ref:"demo-current",account_mode:"DEMO",broker_login:"12345678",broker_server:"Broker-Demo",broker_company:"Example Broker",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW-1000).toISOString(),updated_at:new Date(NOW).toISOString(),terminal_token_hash:"must-not-leak"},
-  {account_ref:"demo-stale",account_mode:"DEMO",broker_login:"87654321",broker_server:"Broker-Demo-2",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW-6000).toISOString(),updated_at:new Date(NOW-1000).toISOString()},
-  {account_ref:"demo-disconnected",account_mode:"DEMO",broker_login:"22222222",broker_server:"Broker-Demo-3",connection_status:"DISCONNECTED",last_heartbeat_at:new Date(NOW-500).toISOString(),updated_at:new Date(NOW-2000).toISOString()},
-  {account_ref:"demo-revoked",account_mode:"DEMO",broker_login:"33333333",broker_server:"Broker-Demo-4",connection_status:"REVOKED",last_heartbeat_at:null,updated_at:new Date(NOW-3000).toISOString()}
+  {account_ref:"00000000-0000-4000-8000-000000000101",account_mode:"DEMO",broker_login:"12345678",broker_server:"Broker-Demo",broker_company:"Example Broker",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW-1000).toISOString(),updated_at:new Date(NOW).toISOString(),terminal_token_hash:"must-not-leak"},
+  {account_ref:"00000000-0000-4000-8000-000000000102",account_mode:"DEMO",broker_login:"87654321",broker_server:"Broker-Demo-2",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW-6000).toISOString(),updated_at:new Date(NOW-1000).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000103",account_mode:"DEMO",broker_login:"22222222",broker_server:"Broker-Demo-3",connection_status:"DISCONNECTED",last_heartbeat_at:new Date(NOW-500).toISOString(),updated_at:new Date(NOW-2000).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000104",account_mode:"DEMO",broker_login:"33333333",broker_server:"Broker-Demo-4",connection_status:"REVOKED",last_heartbeat_at:null,updated_at:new Date(NOW-3000).toISOString()}
  ];
  const fake=fakeClient(rows);
  const handler=createMt5StatusHandler({createClientImpl:()=>fake.client,env,now:()=>NOW});
@@ -52,9 +52,9 @@ test("MT5 status returns only the authenticated user's DEMO bindings and checks 
 
 test("MT5 status fails closed for future, absent and stale heartbeat timestamps",async()=>{
  const rows=[
-  {account_ref:"future",broker_login:"123456",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW+1).toISOString()},
-  {account_ref:"missing",broker_login:"123457",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:null},
-  {account_ref:"old",broker_login:"123458",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW-5001).toISOString()}
+  {account_ref:"00000000-0000-4000-8000-000000000105",broker_login:"123456",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW+1).toISOString()},
+  {account_ref:"00000000-0000-4000-8000-000000000106",broker_login:"123457",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:null},
+  {account_ref:"00000000-0000-4000-8000-000000000107",broker_login:"123458",broker_server:"Broker-Demo",connection_status:"CONNECTED",last_heartbeat_at:new Date(NOW-5001).toISOString()}
  ];
  const handler=createMt5StatusHandler({createClientImpl:()=>fakeClient(rows).client,env,now:()=>NOW});
  const res=response();await handler({method:"GET",headers:authHeaders},res);
