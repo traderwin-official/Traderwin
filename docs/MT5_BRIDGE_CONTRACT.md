@@ -42,3 +42,8 @@ MetaQuotes' official Python integration communicates with an installed MetaTrade
 ## Not yet operational
 
 The bridge host/terminal, MT5 account verification flow, API credentials, server environment, and end-to-end DEMO tests still need to be provisioned. The repository adapter is a tested client boundary only; it does not create or connect an MT5 terminal. This repository client is an integration component, not proof of a connected or trading MT5 account.
+
+
+## Loss-side risk valuation
+
+The terminal telemetry schema includes both `SYMBOL_TRADE_TICK_VALUE` and `SYMBOL_TRADE_TICK_VALUE_LOSS`. Any future risk sizing must use the loss-side value only. A missing, zero or invalid loss-side value blocks order preparation; the generic tick value is never used as a fallback for adverse-loss estimates.
