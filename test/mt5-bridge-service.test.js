@@ -356,6 +356,7 @@ test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution cal
   assert.match(source, /WebRequest\("POST"/);
   assert.match(source, /\/v1\/terminal\/heartbeat/);
   assert.match(source, /\/v1\/terminal\/snapshot/);
+  assert.match(source, /#property description "Young Tiger FX MT5 DEMO telemetry bridge/);
   assert.match(source, /TELEMETRY_ONLY/);
   assert.match(source, /InpBotMagicNumber/);
   assert.match(source, /AccountInfoString\(ACCOUNT_COMPANY\)/);
