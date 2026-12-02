@@ -4,7 +4,7 @@
 The same market-analysis engine is account-mode neutral: liquidity sweep, displacement/continuation, M1/M5 entry context and M15 directional context produce a candidate signal. It does not place orders.
 
 ## DEMO
-- The website's virtual/paper DEMO terminal and browser-only practice sandbox are retired from user-facing navigation. Trade DEMO routes to `/demo.html`, the broker-connected MT5 DEMO workspace.
+- In this feature branch, the website's virtual/paper DEMO terminal and browser-only practice sandbox are retired from user-facing navigation. Trade DEMO routes to `/demo.html`, the broker-connected MT5 DEMO workspace. This change is not live until PR #71 is merged and deployed.
 - The legacy paper ledger and historical records are retained for audit/reconciliation only. The legacy worker is blocked from opening new paper entries; there is no paper fallback from the broker-connected DEMO page.
 - The MT5 bridge currently provides broker-reported account telemetry and quote/symbol validation. The durable command ledger and lease adapter can store and claim signed, non-executable PREPARE envelopes, but the EA does not yet poll/acknowledge commands and no broker order is submitted.
 - Start Bot and Stop Bot remain disabled until secure terminal pairing, command transport, broker-side submission, protective SL/TP verification, ticket reconciliation and end-to-end MT5 DEMO acceptance are complete.
