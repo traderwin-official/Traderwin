@@ -12,6 +12,7 @@ const EXPECTED_COMPANY = process.env.MT5_EXPECTED_COMPANY || "";
 const EXPECTED_MODE = process.env.MT5_EXPECTED_ACCOUNT_MODE || "DEMO";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const COMMAND_QUEUE_ENABLED = process.env.MT5_COMMAND_QUEUE_ENABLED === "true";
+const TERMINAL_COMMAND_PROTOCOL_ENABLED = process.env.MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED === "true";
 const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const commandStore = COMMAND_QUEUE_ENABLED && !MULTI_TENANT_MODE ? createMt5CommandStore({
@@ -226,7 +227,8 @@ async function handler(req, res) {
       mode: EXPECTED_MODE + "_TELEMETRY_ONLY",
       connected: accountIsCurrent(),
       orderSubmissionEnabled: false,
-      commandQueueEnabled: COMMAND_QUEUE_ENABLED,
+      commandQueueEnabled: COMMAND_QUEUE_ENABLED && TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
+      terminalCommandProtocolEnabled: TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
       asOf: new Date().toISOString()
     });
   }
@@ -248,7 +250,8 @@ async function handler(req, res) {
         typeof body.accountTradeAllowed !== "boolean" ||
         typeof body.expertTradeAllowed !== "boolean" ||
         body.killSwitchActive !== true ||
-        body.eaExecutionMode !== "TELEMETRY_ONLY") {
+        (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
+         !(TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
     }
     if (commandStore) {
@@ -266,7 +269,8 @@ async function handler(req, res) {
       accepted: true,
       accountMode: EXPECTED_MODE,
       orderSubmissionEnabled: false,
-      commandQueueEnabled: COMMAND_QUEUE_ENABLED
+      commandQueueEnabled: COMMAND_QUEUE_ENABLED && TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO",
+      terminalCommandProtocolEnabled: TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO"
     });
   }
 
@@ -321,7 +325,7 @@ async function handler(req, res) {
   }
 
   if (req.method === "GET" && path === "/v1/terminal/commands") {
-    if (!COMMAND_QUEUE_ENABLED || EXPECTED_MODE !== "DEMO") {
+    if (!COMMAND_QUEUE_ENABLED || !TERMINAL_COMMAND_PROTOCOL_ENABLED || EXPECTED_MODE !== "DEMO") {
       return send(res, 404, { error: "MT5_COMMAND_QUEUE_DISABLED" });
     }
     if (!heartbeatIsCurrent() || state.heartbeat.terminalConnected !== true ||
@@ -427,6 +431,7 @@ if (MULTI_TENANT_MODE) {
     supabaseUrl: SUPABASE_URL,
     serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
     commandQueueEnabled: COMMAND_QUEUE_ENABLED,
+    terminalCommandProtocolEnabled: TERMINAL_COMMAND_PROTOCOL_ENABLED,
     botMagicNumber: BOT_MAGIC
   });
 } else {
