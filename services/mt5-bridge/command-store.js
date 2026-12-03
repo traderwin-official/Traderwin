@@ -215,6 +215,21 @@ export function createMt5CommandStore({
       throw new TypeError("Invalid MT5 terminal acknowledgement.");
     }
     if (outcome === "APPLIED") {
+      // Resolve the command type from the private durable ledger, never from
+      // terminal-supplied acknowledgement fields.
+      const commandParams = new URLSearchParams({
+        id: "eq." + commandId,
+        account_ref: "eq." + accountRef,
+        account_mode: "eq.DEMO",
+        select: "command_type"
+      });
+      const commandRows = await request("/rest/v1/mt5_execution_commands?" + commandParams.toString());
+      if (!Array.isArray(commandRows) || commandRows.length !== 1 ||
+          !VALID_COMMAND_TYPES.has(commandRows[0].command_type) &&
+          !["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"].includes(commandRows[0].command_type)) {
+        throw new Error("MT5 command type could not be verified against the DEMO command ledger.");
+      }
+      commandType = commandRows[0].command_type;
       const confirmed = evidence.terminalStatus === "CONFIRMED";
       const brokerConfirmed = evidence.brokerConfirmed === true;
       const positive = value => typeof value === "number" && Number.isFinite(value) && value > 0;
