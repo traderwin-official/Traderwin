@@ -186,4 +186,6 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - The heartbeat may still be sent so terminal connectivity remains visible, but the prior account snapshot ages naturally and must fail freshness checks. This avoids treating missing positions/orders/deals as if the broker confirmed their absence.
 - Recent deal history is no longer silently truncated to the last 100 rows; all rows are included when within the bound.
 - Added source-contract tests for inventory failure detection, bounded full-history handling and snapshot withholding.
+
+- The same completeness gate now covers every configured market-data symbol: an unavailable symbol or missing/invalid broker tick withholds the whole snapshot rather than silently publishing a reduced symbol list.
 - This is telemetry/reconciliation hardening only. It does not enable order submission or make the terminal executor complete.
