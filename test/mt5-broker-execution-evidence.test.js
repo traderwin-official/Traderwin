@@ -111,3 +111,33 @@ test("broker execution verification fails closed for stale, future, wrong-accoun
     }));
   }
 });
+
+test("manual positions and deals cannot satisfy bot execution evidence", () => {
+  const manualDealSnapshot = {
+    ...base,
+    recentDeals: [{
+      ticket: "701", orderTicket: "9001", positionId: "8001",
+      entryType: 0, magic: botMagicNumber + 1, volume: 0.02, price: 2350.2
+    }]
+  };
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+    snapshot: manualDealSnapshot, botMagicNumber, nowMs,
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
+      brokerDealTickets: ["701"], filledVolume: 0.02, averageFillPrice: 2350.2
+    }
+  }));
+  const manualPositionSnapshot = {
+    ...base,
+    positions: [{ ticket: "8001", magic: botMagicNumber + 1, stopLoss: 2345, takeProfit: 2370 }]
+  };
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
+    snapshot: manualPositionSnapshot, botMagicNumber, nowMs,
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "8001", confirmedStopLoss: 2345, confirmedTakeProfit: 2370
+    }
+  }));
+});
