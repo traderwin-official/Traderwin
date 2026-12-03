@@ -118,3 +118,9 @@ The development branch now includes:
 - `createApprovedBrokerAdapter`: a server-only dispatcher that checks the stored approval on every capability invocation and refuses missing, mismatched or unsupported approvals before calling the provider adapter.
 
 These are enforcement primitives, not a completed live broker integration. They are not yet wired to an actual provider execution endpoint, and no adapter is certified by merely implementing the contract. Each provider still requires a documented adapter, official permission review, DEMO execution and reconciliation tests, and separate release approval.
+
+## Durable mutation idempotency
+
+The normalized request validator in `lib/broker-execution-request.js` requires a user/account-bound request ID, idempotency key, short expiry, capability match, and (for order placement) side, volume, strategy-decision reference, stop loss and take profit. The approval dispatcher checks the exact submitted instrument and order type, passes one immutable normalized request to the provider adapter, and keeps REAL blocked unless both the platform release gate and user authorization gate independently approve it.
+
+`lib/broker-execution-ledger.js` reserves each broker mutation in the service-role-only `broker_execution_requests` table before calling the approval-enforced adapter. A duplicate key returns the prior state without resubmitting. A timeout or ambiguous result is recorded as UNKNOWN and must be reconciled against broker-side evidence before any further action. A provider acknowledgement is recorded as SUBMITTED, never as a confirmed fill.
