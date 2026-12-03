@@ -96,7 +96,7 @@ test("provider approval is checked against the exact instrument and order type s
  let called=0;
  const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;}}),approvalLoader:async()=>approval,now});
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{instrument:"GBPUSD"})),e=>e.code==="BROKER_INSTRUMENT_NOT_APPROVED");
- await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_LIMIT_ORDER",{capability:"PLACE_LIMIT_ORDER",orderType:"LIMIT",limitPrice:1.1})),e=>e.code==="BROKER_ORDER_TYPE_NOT_APPROVED");
+ await assert.rejects(adapter.invoke("PLACE_LIMIT_ORDER",context,makeRequest("PLACE_LIMIT_ORDER",{capability:"PLACE_LIMIT_ORDER",orderType:"LIMIT",limitPrice:1.1})),e=>e.code==="BROKER_ORDER_TYPE_NOT_APPROVED");
  assert.equal(called,0);
 });
 
