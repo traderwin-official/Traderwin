@@ -509,8 +509,20 @@ bool SendJson(const string path, const string body)
    return true;
 }
 
+int CurrentBrokerUtcOffsetSeconds()
+{
+   datetime serverNow=TimeTradeServer();
+   datetime utcNow=TimeGMT();
+   if(serverNow<=0 || utcNow<=0) return 2147483647;
+   int offset=(int)MathRound((double)(serverNow-utcNow)/60.0)*60;
+   if(offset < -50400 || offset > 50400) return 2147483647;
+   return offset;
+}
+
 string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,const int count)
 {
+   int brokerUtcOffsetSeconds=CurrentBrokerUtcOffsetSeconds();
+   if(brokerUtcOffsetSeconds==2147483647) return "";
    MqlRates rates[];
    ArraySetAsSeries(rates,false);
    int copied=CopyRates(symbol,timeframe,1,count,rates);
@@ -528,7 +540,8 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
    string json="[";
    for(int i=0;i<count;i++)
    {
-      long epoch=(long)rates[i].time;
+      // MT5 candle open times use broker-server time; the bridge contract is UTC.
+      long epoch=(long)rates[i].time-(long)brokerUtcOffsetSeconds;
       if(epoch<=0 || epoch%interval!=0 ||
          rates[i].open<=0 || rates[i].high<rates[i].low ||
          rates[i].low<=0 || rates[i].open<rates[i].low ||
@@ -573,6 +586,20 @@ string BuildSymbolSnapshots()
          Print("Young Tiger snapshot incomplete: configured symbol has no valid broker tick: ", symbol);
          continue;
       }
+      int brokerUtcOffsetSeconds=CurrentBrokerUtcOffsetSeconds();
+      if(brokerUtcOffsetSeconds==2147483647)
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: broker UTC offset is unavailable.");
+         continue;
+      }
+      long quoteTimeUtcMsc=tick.time_msc-(long)brokerUtcOffsetSeconds*1000;
+      if(quoteTimeUtcMsc<=0)
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: normalized UTC quote time is invalid.");
+         continue;
+      }
       long digits = SymbolInfoInteger(symbol, SYMBOL_DIGITS);
       long trade_mode = SymbolInfoInteger(symbol, SYMBOL_TRADE_MODE);
       string currency_base = SymbolInfoString(symbol, SYMBOL_CURRENCY_BASE);
@@ -608,7 +635,7 @@ string BuildSymbolSnapshots()
          (int)SymbolInfoInteger(symbol, SYMBOL_TRADE_FREEZE_LEVEL),
          (int)trade_mode, JsonEscape(currency_base),
          JsonEscape(currency_profit), JsonEscape(currency_margin),
-         tick.bid, tick.ask, tick.time_msc,
+         tick.bid, tick.ask, quoteTimeUtcMsc,
          (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false")
       );
       if(m1Candles!="" && m5Candles!="" && m15Candles!="" && h1Candles!="" && h4Candles!="")
