@@ -120,7 +120,16 @@ bool FindLedgerResult(const string commandId,string &idem,string &eventId,
       }
       if(f[0]==commandId)
       {
-         if(found && idem!=f[1])
+         bool validTransition=true;
+         if(found)
+         {
+            if(idem!=f[1] || eventId!=f[2]) validTransition=false;
+            else if(outcome=="PENDING")
+               validTransition=(f[3]=="APPLIED" || f[3]=="UNKNOWN");
+            else
+               validTransition=(outcome==f[3] && state==f[4]);
+         }
+         if(!validTransition)
          {
             idem="CORRUPT"; eventId=commandId; outcome="UNKNOWN"; state="UNKNOWN";
             FileClose(handle);
