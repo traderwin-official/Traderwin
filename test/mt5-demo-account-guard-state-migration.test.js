@@ -14,6 +14,8 @@ test("MT5 DEMO account guard state is durable, monotonic and service-role only",
   assert.match(sql, /baseline_evidence_sha256 = excluded\.baseline_evidence_sha256/i);
   assert.match(sql, /alter table public\.mt5_demo_account_guard_state enable row level security/i);
   assert.match(sql, /revoke all on public\.mt5_demo_account_guard_state from public, anon, authenticated/i);
+  assert.match(sql, /from public, anon, authenticated, service_role/i);
+  assert.doesNotMatch(sql, /grant select, insert, update on public\\.mt5_demo_account_guard_state to service_role/i);
   assert.match(sql, /mt5_update_demo_account_guard_state/i);
 });
 
