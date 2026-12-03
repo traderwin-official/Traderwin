@@ -121,7 +121,8 @@ test("supports REAL read-only snapshots while rejecting stale or future-dated qu
   const realPortfolio = {
     ...portfolio,
     accountMode: "REAL",
-    positions: portfolio.positions.map(position => ({ ...position, accountMode: "REAL" }))
+    positions: portfolio.positions.map(position => ({ ...position, accountMode: "REAL" })),
+    pendingOrders: portfolio.pendingOrders.map(order => ({ ...order, accountMode: "REAL" }))
   };
   const adapter = makeAdapter(realPortfolio);
   const realSnapshot = await adapter.loadSnapshot({ ...scope, accountMode: "REAL" });
