@@ -21,7 +21,7 @@ const payload = {
     brokerConnected: true,
     botEnabled: false,
     killSwitchSupported: true,
-     killSwitchActive: null,
+    killSwitchActive: true,
     brokerHeartbeatAsOf: new Date(now).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000
   }
