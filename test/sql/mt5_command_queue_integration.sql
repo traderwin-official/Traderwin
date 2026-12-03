@@ -207,6 +207,13 @@ begin
   if v_again.state <> 'DELIVERED' then
     raise exception 'blocked START_BOT acknowledgement changed durable command state';
   end if;
+  -- Explicitly reject this unsupported START command so it is not redelivered
+  -- during the following STOP_BOT fixture.
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-start-executor-disabled-01', 'REJECTED',
+    '{"errorCode":"EXECUTOR_NOT_DEPLOYED"}'::jsonb
+  );
 
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
