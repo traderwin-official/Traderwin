@@ -359,6 +359,9 @@ test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution cal
   assert.match(source, /#property description "Young Tiger FX MT5 DEMO telemetry bridge/);
   assert.match(source, /TELEMETRY_ONLY/);
   assert.match(source, /InpBotMagicNumber/);
+  assert.match(source, /BuildPendingOrderSnapshots\(\)/);
+  assert.match(source, /BuildRecentDealSnapshots\(\)/);
+  assert.ok(source.includes(String.raw`\"ticket\"`), "pending/deal snapshots must emit JSON-escaped property names");
   assert.match(source, /AccountInfoString\(ACCOUNT_COMPANY\)/);
   assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
   assert.doesNotMatch(source, /\bCTrade\b/);
