@@ -85,7 +85,7 @@ The bridge now verifies order/position APPLIED evidence against the latest owner
 
 - Market fills must include the exact broker deal ticket list. Every listed deal must belong to the reported broker order, be an entry/in-out deal, and the aggregated deal volume and volume-weighted average price must match the reported fill.
 - Protection changes must be confirmed by re-reading the same position ticket and matching its current SL and TP. TP must remain unchanged.
-- Position closes must include exact exit deal tickets for the same position. Their aggregate volume and the remaining open position volume must match the broker snapshot.
+- Position closes must include exact exit deal tickets for the same position. MT5 `DEAL_POSITION_ID` is matched to the position’s `POSITION_IDENTIFIER`, not `POSITION_TICKET`; the current ticket is separately used to locate any remaining open volume. Their aggregate volume and the remaining open position volume must match the broker snapshot.
 - The snapshot must be fresh (five seconds maximum), non-future-dated, DEMO-mode and bound to the same account reference. Missing history, stale data, duplicate tickets or mismatches reject APPLIED.
 - The brokerDealTickets field is execution evidence, not an order instruction. It is required for both market-fill and close reconciliation.
 
