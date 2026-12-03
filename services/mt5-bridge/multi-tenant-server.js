@@ -78,6 +78,57 @@ function validBrokerCandles(symbol) {
     validCandleSeries(symbol.h1Candles, 3600, 40) &&
     validCandleSeries(symbol.h4Candles, 14400, 30);
 }
+
+function validBrokerDayHistory(history, snapshot) {
+  if (!history || typeof history !== "object" || Array.isArray(history) ||
+      history.source !== "MT5_ACCOUNT_HISTORY" ||
+      history.accountRef !== snapshot.accountRef ||
+      history.accountMode !== "DEMO" ||
+      String(history.brokerLogin) !== String(snapshot.login) ||
+      history.brokerServer !== snapshot.server ||
+      typeof history.dayKey !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(history.dayKey) ||
+      !Number.isFinite(Date.parse(history.dayKey + "T00:00:00.000Z")) ||
+      new Date(history.dayKey + "T00:00:00.000Z").toISOString().slice(0,10) !== history.dayKey ||
+      !Number.isInteger(history.brokerUtcOffsetSeconds) ||
+      history.brokerUtcOffsetSeconds < -50400 || history.brokerUtcOffsetSeconds > 50400 ||
+      !Number.isFinite(history.currentBalance) || history.currentBalance <= 0 ||
+      Math.abs(history.currentBalance - snapshot.balance) > 0.011 ||
+      !Number.isInteger(history.declaredDealCount) ||
+      history.declaredDealCount < 0 || history.declaredDealCount > 2000 ||
+      !Array.isArray(history.deals) ||
+      history.declaredDealCount !== history.deals.length) return false;
+
+  const dayStart = Date.parse(history.dayStartAt);
+  const historyFrom = Date.parse(history.historyFrom);
+  const historyThrough = Date.parse(history.historyThrough);
+  const snapshotAt = Date.parse(history.snapshotAt);
+  const offsetMs = history.brokerUtcOffsetSeconds * 1000;
+  if (![dayStart, historyFrom, historyThrough, snapshotAt].every(Number.isFinite) ||
+      historyFrom > dayStart || historyThrough < snapshotAt ||
+      dayStart > snapshotAt || snapshotAt > Date.now() + 1000 ||
+      Date.now() - snapshotAt > 10000) return false;
+  const brokerMidnight = new Date(dayStart + offsetMs);
+  if (brokerMidnight.toISOString().slice(0,10) !== history.dayKey ||
+      brokerMidnight.getUTCHours() !== 0 ||
+      brokerMidnight.getUTCMinutes() !== 0 ||
+      brokerMidnight.getUTCSeconds() !== 0 ||
+      brokerMidnight.getUTCMilliseconds() !== 0) return false;
+
+  const tickets = new Set();
+  for (const deal of history.deals) {
+    if (!deal || typeof deal.ticket !== "string" ||
+        !/^\d{1,24}$/.test(deal.ticket) || tickets.has(deal.ticket) ||
+        !Number.isInteger(deal.dealType) || deal.dealType < 0 || deal.dealType > 17 ||
+        !Number.isSafeInteger(deal.timeMsc) ||
+        deal.timeMsc < dayStart || deal.timeMsc > historyThrough + 999 ||
+        !finite(deal.profit) || !finite(deal.commission) ||
+        !finite(deal.swap) || !finite(deal.fee)) return false;
+    tickets.add(deal.ticket);
+  }
+  return true;
+}
+
 function hasBrokerCandles(symbol) {
   return Object.hasOwn(symbol, "m1Candles") &&
     Object.hasOwn(symbol, "m5Candles") &&
@@ -421,6 +472,7 @@ export function createMultiTenantMt5BridgeHandler({
         Number.isSafeInteger(Number(deal.magic)) &&
         Number.isSafeInteger(deal.timeMsc) && deal.timeMsc > 0 &&
         deal.timeMsc <= Date.now() + 1000);
+      const brokerDayHistoryValid = body.brokerDayHistory === undefined || validBrokerDayHistory(body.brokerDayHistory, body);
       const symbolsValid = body.symbols.every(symbol =>
         validText(symbol.symbol) && positive(symbol.bid) && positive(symbol.ask) &&
         symbol.ask >= symbol.bid && Number.isSafeInteger(symbol.quoteTimeMsc) &&
@@ -435,7 +487,7 @@ export function createMultiTenantMt5BridgeHandler({
         Number.isInteger(symbol.tradeMode) && symbol.tradeMode >= 0 && symbol.tradeMode <= 4 &&
         validBrokerCandles(symbol)
       );
-      if (!positionsValid || !symbolsValid || !pendingOrdersValid || !recentDealsValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
+      if (!positionsValid || !symbolsValid || !pendingOrdersValid || !recentDealsValid || !brokerDayHistoryValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
       accountState.snapshot = body;
       accountState.updatedAt = Date.now();
       return send(res, 202, {
