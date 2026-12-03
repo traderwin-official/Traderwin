@@ -417,7 +417,7 @@ test("loads strict broker-native MT5 DEMO scalping market data without submittin
   });
   const result = await adapter.loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a");
   assert.equal(result.tick.source, "MT5");
-  assert.equal(result.tick.accountRef, "acct-7");
+  assert.equal(result.tick.accountRef, "550e8400-e29b-41d4-a716-446655440000");
   assert.equal(result.candles.length, 180);
   assert.equal(result.trendCandles.length, 120);
   assert.equal(result.contextCandles.M15.length, 60);
