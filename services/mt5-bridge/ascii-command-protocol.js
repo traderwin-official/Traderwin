@@ -8,7 +8,8 @@ function fail(message) { throw new TypeError("Invalid MT5 text protocol record: 
 function assertAsciiLine(value, maxBytes) {
   if (typeof value !== "string" || value.length < 1 || Buffer.byteLength(value, "utf8") > maxBytes) fail("length");
   if (/[\r\0\x01-\x08\x0B\x0C\x0E-\x1F\x7F-\uFFFF]/.test(value)) fail("non-ASCII or control character");
-  if (value.includes("\n")) fail("multiple records");
+  const withoutFinalLf = value.endsWith("\n") ? value.slice(0, -1) : value;
+  if (withoutFinalLf.includes("\n")) fail("multiple records");
 }
 function fieldsOf(line, maxBytes) {
   assertAsciiLine(line, maxBytes);
