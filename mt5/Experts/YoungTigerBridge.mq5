@@ -146,13 +146,22 @@ bool ProcessCommandLine(const string line)
       if(idem!=f[5] || eventId!=f[1]) return false;
       if(outcome=="APPLIED")
          return PostAck(f[1],eventId,"APPLIED","CONFIRMED",state);
+      if(outcome=="REJECTED")
+         return PostAck(f[1],eventId,"REJECTED","UNCONFIRMED","UNKNOWN");
       return PostAck(f[1],eventId,"UNKNOWN","UNCONFIRMED","UNKNOWN");
    }
 
-   // Persist intent before changing the desired bot state.
+   // This build has no strategy or broker order executor. Refuse START rather
+   // than falsely reporting RUNNING. Keep the rejection durable and replayable.
+   if(f[4]=="START_BOT")
+   {
+      if(!AppendLedger(f[1],f[5],"REJECTED","UNKNOWN")) return false;
+      return PostAck(f[1],f[1],"REJECTED","UNCONFIRMED","UNKNOWN");
+   }
+
+   // STOP remains safe: persist intent before disabling the desired state.
    if(!AppendLedger(f[1],f[5],"PENDING","UNKNOWN")) return false;
-   if(f[4]=="START_BOT") g_bot_enabled=true;
-   else g_bot_enabled=false;
+   g_bot_enabled=false;
 
    string globalKey="YT.BOT."+InpAccountRef;
    if(GlobalVariableSet(globalKey,g_bot_enabled ? 1.0 : 0.0)==0)
