@@ -19,6 +19,10 @@ input int    InpCommandLedgerMaxBytes = 2097152;
 bool g_bot_enabled = false;
 datetime g_last_command_poll = 0;
 string g_ledger_file = "";
+bool g_ready = false;
+bool g_mode_ready = false;
+string g_last_error = "";
+bool IsHexCharacter(const ushort ch);
 
 bool IsUuid(const string value)
 {
@@ -198,10 +202,6 @@ void PollDemoCommands()
    }
 }
 
-
-bool g_ready = false;
-bool g_mode_ready = false;
-string g_last_error = "";
 
 bool IsHexCharacter(const ushort ch)
 {
