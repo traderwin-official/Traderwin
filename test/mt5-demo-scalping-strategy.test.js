@@ -38,7 +38,7 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
       return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
         ...(includePendingOrders ? { pendingOrders } : {}),
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
-        emergency: { marketDataConnected: true, brokerConnected: true, killSwitchActive: false },
+        emergency: { marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: false },
         accountGuardState: storedGuardState };
     },
     async prepareScalpingMarketOrder(receivedScope, order) {
@@ -196,8 +196,8 @@ test("broker kill switch blocks new scalping intents before broker preparation",
 
 test("broker or market-data disconnect blocks new scalping intents", async () => {
   for (const emergency of [
-    { marketDataConnected: true, brokerConnected: false, killSwitchActive: false },
-    { marketDataConnected: false, brokerConnected: true, killSwitchActive: false }
+    { marketDataConnected: true, brokerConnected: false, botEnabled: true, killSwitchActive: false },
+    { marketDataConnected: false, brokerConnected: true, botEnabled: true, killSwitchActive: false }
   ]) {
     const adapter = makeAdapter();
     const original = adapter.loadSnapshot;
