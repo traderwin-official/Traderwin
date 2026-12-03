@@ -14,7 +14,8 @@ const market = {
   tick: { source: "MT5", accountRef: scope.accountRef, instrument: "XAUUSD.a" },
   candles: [], trendCandles: [], contextCandles: {}
 };
-const guardState = { accountRef: scope.accountRef, dayKey: "2026-12-03", expectedDayKey: "2026-12-03", dayStartBalance: 10000, peakBotFloatingProfitUsd: 0 };\nconst signal = {
+const guardState = { accountRef: scope.accountRef, dayKey: "2026-12-03", expectedDayKey: "2026-12-03", dayStartBalance: 10000, peakBotFloatingProfitUsd: 0 };
+const signal = {
   direction: "BUY", instrument: "XAUUSD.a", brokerAccountRef: scope.accountRef,
   marketDataSource: "MT5", entry: 2300, stopLoss: 2298, takeProfit: 2304,
   riskReward: 2, confidence: 80, signalAsOf: "2026-12-03T10:00:00.000Z",
