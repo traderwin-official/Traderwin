@@ -57,6 +57,12 @@ The 70% favorable-price stop lock is a sidecar manager, not part of signal gener
 - Do not mark a change APPLIED until the terminal receives broker success and re-reads the position to confirm the resulting SL and unchanged TP.
 - TP remains an independent exit path. The moving SL is the second exit path; neither is represented as a guaranteed net currency profit because of spread, commission, swap, gaps and slippage.
 
+## Broker-native completed candle telemetry
+
+The authenticated MT5 DEMO snapshot now includes 60 completed M1 candles and 40 completed M5 candles per configured symbol, sourced directly from terminal history with `CopyRates`. The forming candle is excluded. The EA checks OHLC bounds, timeframe alignment and contiguous timestamps; unavailable or incomplete history withholds the entire account snapshot rather than publishing a partial market-data set. The bridge validates both arrays, their exact bounded lengths, OHLC values, timeframe alignment, ordering and timestamp sanity. Legacy telemetry clients that omit candle arrays remain compatible, but they cannot supply scalping analysis inputs.
+
+These arrays are broker-native telemetry, not an execution signal. The analyser/website still needs a server-side owner-bound reader to consume them, apply quote/candle freshness and spread limits, and then pass a candidate through the separate risk and execution boundary. No order execution is enabled by this change.
+
 ## Recovery and reconciliation
 
 On initialization, reconnect and every command retry:
