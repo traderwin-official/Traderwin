@@ -90,6 +90,10 @@ test("position close must match exact exit deals and remaining broker position v
     accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, botMagicNumber, nowMs,
     evidence: { ...evidence, remainingVolume: 0 }
   }));
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, botMagicNumber, nowMs,
+    evidence: { ...evidence, positionIdentifier: "8001" }
+  }), /exit deals/);
 });
 
 test("broker execution verification fails closed for stale, future, wrong-account and non-DEMO snapshots", () => {
