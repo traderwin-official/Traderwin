@@ -33,6 +33,8 @@ bool IsUuid(const string value)
       if(i==8 || i==13 || i==18 || i==23)
       { if(ch!='-') return false; }
       else if(!IsHexCharacter(ch)) return false;
+      if(i==14 && !((ch>='1' && ch<='8'))) return false;
+      if(i==19 && !(ch=='8' || ch=='9' || ch=='a' || ch=='b' || ch=='A' || ch=='B')) return false;
    }
    return true;
 }
@@ -72,7 +74,7 @@ bool AppendLedger(const string commandId,const string idem,const string outcome,
    { FileClose(handle); return false; }
    FileSeek(handle,0,SEEK_END);
    string row=commandId+"|"+idem+"|"+commandId+"|"+outcome+"|"+state;
-   FileWriteString(handle,row+"\r\n");
+   FileWriteString(handle,row+"\n");
    FileFlush(handle);
    FileClose(handle);
    return true;
@@ -188,7 +190,7 @@ void PollDemoCommands()
    if(StringLen(response)<1 || StringLen(response)>4096) return;
    string lines[];
    int count=StringSplit(response,'\n',lines);
-   if(count<1 || count>5) return;
+   if(count<1 || count>6) return;
    for(int i=0;i<count;i++)
    {
       string line=lines[i];
