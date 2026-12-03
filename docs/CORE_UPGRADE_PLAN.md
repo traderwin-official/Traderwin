@@ -6,7 +6,7 @@ This document describes the isolated integration branch `integration/young-tiger
 
 ## Current verified progress
 
-- Young Tiger FX branding is applied across the public dashboard, authentication, onboarding and bot-shop pages.
+- Young Tiger Forex Platform branding is applied across the public dashboard, authentication, onboarding and bot-shop pages.
 - Supabase authentication and the DEMO/REAL onboarding preference flow remain in the platform foundation.
 - Deriv public quote and OHLC adapters provide verified market data for a limited supported-instrument allow-list. Unsupported instruments or unavailable USD conversions fail closed.
 - The authenticated research-only market analyst fetches completed Deriv OHLC candles and a fresh public quote; compares M5→M15, M15→H1 and H1→H4 direction; and can return indicative bid/ask-based entry, ATR stop, 1.5R/2R target levels. It reports confidence as a technical score, not a probability of profit. H4 has no higher timeframe in the current feed. The market-intelligence gate still blocks signals when independent evidence, spread limits or news status are missing. It does not execute trades.
