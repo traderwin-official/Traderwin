@@ -22,7 +22,7 @@ const signal = {
   reason: "TEST_CONFIRMED_SETUP", indicators: {}
 };
 
-function makeAdapter({ positions = [], feed = market, storedGuardState = guardState } = {}) {
+function makeAdapter({ positions = [], pendingOrders = [], feed = market, storedGuardState = guardState } = {}) {
   const calls = [];
   return {
     calls,
@@ -35,7 +35,7 @@ function makeAdapter({ positions = [], feed = market, storedGuardState = guardSt
     async loadSnapshot(receivedScope) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
+      return { accountMode: "DEMO", accountRef: scope.accountRef, positions, pendingOrders,
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
         accountGuardState: storedGuardState };
     },
@@ -106,6 +106,28 @@ test("qualified signal waits until the user enters a lot size", async () => {
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "MANUAL_LOT_SIZE_REQUIRED");
   assert.deepEqual(adapter.calls, ["market"]);
+});
+
+test("14 open bot positions plus one pending bot order block another signal", async () => {
+  const positions = Array.from({ length: 14 }, () => ({
+    source: "BOT", status: "OPEN", accountMode: "DEMO",
+    accountRef: scope.accountRef, profitUsd: 0
+  }));
+  const pendingOrders = [{
+    source: "BOT", status: "PENDING", accountMode: "DEMO",
+    accountRef: scope.accountRef, volume: 0.01
+  }];
+  const adapter = makeAdapter({ positions, pendingOrders });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BOT_POSITION_LIMIT_REACHED");
+  assert.equal(result.botOpenPositions, 14);
+  assert.equal(result.botPendingOrders, 1);
+  assert.equal(result.botExposureCount, 15);
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
 
 test("15 existing bot positions block another signal", async () => {
