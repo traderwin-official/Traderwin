@@ -128,3 +128,12 @@ The acknowledgement body is one line:
 ### Implementation and enablement boundary
 
 This is a protocol specification, not a claim that the EA parser or text endpoints have been implemented. The implementation must add bounded byte readers, exact field-count and character validation, durable command/event replay storage, and route-level DEMO/account/heartbeat gates with integration tests. No order command is included in v1. JSON telemetry endpoints remain unchanged. The command queue stays disabled until the EA is implemented, compiled in MetaEditor, and verified against a broker DEMO terminal.
+
+
+## ASCII control transport implementation status (2026-12-03)
+
+- Added a strict server-side codec for the seven-field `YTMT5CMD1` command record, explicit empty-queue record, and five-field `YTMT5ACK1` acknowledgement. It enforces ASCII/control-character rules, exact field counts, canonical UUIDs, account binding, DEMO-only mode, command allowlist, idempotency-key grammar, expiry bounds and command-specific APPLIED state evidence.
+- Added authenticated multi-tenant `GET /v1/terminal/commands.txt` and `POST /v1/terminal/commands/:id/ack.txt` endpoints. They reuse the existing terminal bearer-token/account binding, fresh heartbeat checks, durable claim/ack store and broker snapshot validation. The existing JSON telemetry and control endpoints remain unchanged.
+- Added unit and HTTP integration tests for valid command delivery, malformed records, cross-account and REAL-mode rejection, invalid APPLIED acknowledgements and replay-safe durable acknowledgements.
+- These are bridge-side components only. The MQL5 EA still does not poll these endpoints or persist command/event replay state, and it still has no strategy execution or broker order adapter. The bridge flags remain disabled by default; no trade can be opened by this change.
+- GitHub Actions are running for the current branch head. MetaEditor compilation and a connected broker DEMO terminal test remain required before Start/Stop controls can be enabled.
