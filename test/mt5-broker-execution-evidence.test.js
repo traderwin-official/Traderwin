@@ -4,6 +4,7 @@ import { verifyMt5BrokerExecutionEvidence } from "../lib/mt5-broker-execution-ev
 
 const nowMs = Date.parse("2026-12-03T08:00:00.000Z");
 const botMagicNumber = 62026001;
+const marketIntent = { symbol: "XAUUSD.a", direction: "BUY", requestedVolume: 0.02, stopLoss: 2345, takeProfit: 2360 };
 const base = {
   accountRef: "12345678-1234-4234-8234-123456789012",
   accountMode: "DEMO",
@@ -16,14 +17,14 @@ test("market fill is accepted only when exact broker deals match order, volume a
   const snapshot = {
     ...base,
     recentDeals: [
-      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, magic: botMagicNumber, volume: 0.01, price: 2350.1 },
-      { ticket: "502", orderTicket: "9001", positionId: "8001", entryType: 0, magic: botMagicNumber, volume: 0.01, price: 2350.3 }
+      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, dealType: 0, symbol: "XAUUSD.a", magic: botMagicNumber, volume: 0.01, price: 2350.1 },
+      { ticket: "502", orderTicket: "9001", positionId: "8001", entryType: 0, dealType: 0, symbol: "XAUUSD.a", magic: botMagicNumber, volume: 0.01, price: 2350.3 }
     ]
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, botMagicNumber, nowMs,
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", intent: marketIntent, snapshot, botMagicNumber, nowMs,
     evidence: {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
+      terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
       brokerDealTickets: ["501", "502"], filledVolume: 0.02, averageFillPrice: 2350.2
     }
   }), true);
@@ -33,11 +34,11 @@ test("market fill rejects unrelated, duplicate, incomplete or mismatched broker 
   const snapshot = {
     ...base,
     recentDeals: [
-      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, magic: botMagicNumber, volume: 0.02, price: 2350.2 }
+      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, dealType: 0, symbol: "XAUUSD.a", magic: botMagicNumber, volume: 0.02, price: 2350.2 }
     ]
   };
   const valid = {
-    terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
+    terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
     brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.2
   };
   for (const evidence of [
@@ -48,7 +49,7 @@ test("market fill rejects unrelated, duplicate, incomplete or mismatched broker 
     { ...valid, brokerConfirmed: false }
   ]) {
     assert.throws(() => verifyMt5BrokerExecutionEvidence({
-      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, botMagicNumber, nowMs, evidence
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", intent: marketIntent, snapshot, botMagicNumber, nowMs, evidence
     }));
   }
 });
@@ -162,14 +163,14 @@ test("manual positions and deals cannot satisfy bot execution evidence", () => {
     ...base,
     recentDeals: [{
       ticket: "701", orderTicket: "9001", positionId: "8001",
-      entryType: 0, magic: botMagicNumber + 1, volume: 0.02, price: 2350.2
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a", magic: botMagicNumber + 1, volume: 0.02, price: 2350.2
     }]
   };
   assert.throws(() => verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", intent: marketIntent,
     snapshot: manualDealSnapshot, botMagicNumber, nowMs,
     evidence: {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
+      terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
       brokerDealTickets: ["701"], filledVolume: 0.02, averageFillPrice: 2350.2
     }
   }));
@@ -222,8 +223,8 @@ test("broker execution evidence rejects duplicate deal identifiers in a snapshot
   const deal = {ticket:"501",orderTicket:"9001",positionId:"8001",entryType:0,magic:botMagicNumber,volume:0.02,price:2350.2};
   const snapshot = {...base,recentDeals:[deal,{...deal,price:2350.3}]};
   assert.throws(()=>verifyMt5BrokerExecutionEvidence({
-    accountRef:base.accountRef,commandType:"PLACE_MARKET_ORDER",snapshot,botMagicNumber,nowMs,
-    evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,brokerOrderId:"9001",
+    accountRef:base.accountRef,commandType:"PLACE_MARKET_ORDER",intent:marketIntent,snapshot,botMagicNumber,nowMs,
+    evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,brokerOrderId:"9001",symbol:"XAUUSD.a",direction:"BUY",
       brokerDealTickets:["501"],filledVolume:0.02,averageFillPrice:2350.2}
   }),/fill deals/);
 });
