@@ -83,7 +83,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       }]);
     }
     if (req.method === "GET" && url.pathname === "/rest/v1/mt5_execution_commands") {
-      return send(res, 200, [{ command_type: "PLACE_MARKET_ORDER" }]);
+      return send(res, 200, [{ command_type: "STOP_BOT" }]);
     }
     if (req.method === "POST" && url.pathname === "/rest/v1/rpc/mt5_ack_execution_command") {
       return send(res, 200, {
@@ -329,9 +329,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
 
   const appliedCommandId = "66666666-6666-4666-8666-666666666666";
   const appliedEvidence = {
-    terminalStatus: "CONFIRMED", brokerConfirmed: true,
-    brokerOrderId: "80000", brokerDealTickets: ["90001"],
-    filledVolume: 0.01, averageFillPrice: 2000
+    terminalStatus: "CONFIRMED", botState: "STOPPED"
   };
   const rpcCountBeforeRejectedApplied = requests.filter(item =>
     item.path === "/rest/v1/rpc/mt5_ack_execution_command").length;
@@ -340,14 +338,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       eventId: "multi-tenant-bad-applied-01", outcome: "APPLIED",
-      evidence: { ...appliedEvidence, averageFillPrice: 2099 },
-      brokerSnapshot: {
-        accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(),
-        positions: [], recentDeals: [{
-          ticket: "90001", orderTicket: "80000", positionId: "70000",
-          entryType: 0, magic: 62026002, volume: 0.01, price: 2099
-        }]
-      }
+      evidence: { ...appliedEvidence, botState: "RUNNING" }
     })
   });
   assert.equal(mismatchedApplied.status, 400);
