@@ -133,6 +133,8 @@ test("MT5 EA journal enforces monotonic command outcome transitions", () => {
 test("MT5 EA withholds account snapshots when position, pending-order or deal inventory is incomplete", () => {
   assert.match(ea, /bool g_snapshot_inventory_complete = true/);
   assert.match(ea, /cannot inspect position inventory row/);
+  assert.match(ea, /configured symbol is unavailable/);
+  assert.match(ea, /configured symbol has no valid broker tick/);
   assert.match(ea, /pending-order inventory exceeds the 500-record safety bound/);
   assert.match(ea, /cannot inspect pending-order inventory row/);
   assert.match(ea, /recent broker deal history exceeds the 500-record safety bound/);
