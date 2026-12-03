@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { verifyMt5BrokerExecutionEvidence } from "../lib/mt5-broker-execution-evidence.js";
 
 const nowMs = Date.parse("2026-12-03T08:00:00.000Z");
+const botMagicNumber = 62026001;
 const base = {
   accountRef: "12345678-1234-4234-8234-123456789012",
   accountMode: "DEMO",
@@ -15,12 +16,12 @@ test("market fill is accepted only when exact broker deals match order, volume a
   const snapshot = {
     ...base,
     recentDeals: [
-      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.01, price: 2350.1 },
-      { ticket: "502", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.01, price: 2350.3 }
+      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, magic: botMagicNumber, volume: 0.01, price: 2350.1 },
+      { ticket: "502", orderTicket: "9001", positionId: "8001", entryType: 0, magic: botMagicNumber, volume: 0.01, price: 2350.3 }
     ]
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, nowMs,
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, botMagicNumber, nowMs,
     evidence: {
       terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
       brokerDealTickets: ["501", "502"], filledVolume: 0.02, averageFillPrice: 2350.2
@@ -32,7 +33,7 @@ test("market fill rejects unrelated, duplicate, incomplete or mismatched broker 
   const snapshot = {
     ...base,
     recentDeals: [
-      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.2 }
+      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, magic: botMagicNumber, volume: 0.02, price: 2350.2 }
     ]
   };
   const valid = {
@@ -47,7 +48,7 @@ test("market fill rejects unrelated, duplicate, incomplete or mismatched broker 
     { ...valid, brokerConfirmed: false }
   ]) {
     assert.throws(() => verifyMt5BrokerExecutionEvidence({
-      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, nowMs, evidence
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, botMagicNumber, nowMs, evidence
     }));
   }
 });
@@ -55,17 +56,17 @@ test("market fill rejects unrelated, duplicate, incomplete or mismatched broker 
 test("protection modification must match the current broker position SL and unchanged TP", () => {
   const snapshot = {
     ...base,
-    positions: [{ ticket: "8001", volume: 0.02, stopLoss: 2345, takeProfit: 2370 }]
+    positions: [{ ticket: "8001", volume: 0.02, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }]
   };
   const evidence = {
     terminalStatus: "CONFIRMED", brokerConfirmed: true,
     positionTicket: "8001", confirmedStopLoss: 2345, confirmedTakeProfit: 2370
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, nowMs, evidence
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, botMagicNumber, nowMs, evidence
   }), true);
   assert.throws(() => verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, nowMs,
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, botMagicNumber, nowMs,
     evidence: { ...evidence, confirmedTakeProfit: 2371 }
   }));
 });
@@ -73,9 +74,9 @@ test("protection modification must match the current broker position SL and unch
 test("position close must match exact exit deals and remaining broker position volume", () => {
   const snapshot = {
     ...base,
-    positions: [{ ticket: "8001", volume: 0.01, stopLoss: 2345, takeProfit: 2370 }],
+    positions: [{ ticket: "8001", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
     recentDeals: [
-      { ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, volume: 0.01, price: 2340 }
+      { ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
     ]
   };
   const evidence = {
@@ -83,10 +84,10 @@ test("position close must match exact exit deals and remaining broker position v
     brokerDealTickets: ["601"], closedVolume: 0.01, remainingVolume: 0.01
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, nowMs, evidence
+    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, botMagicNumber, nowMs, evidence
   }), true);
   assert.throws(() => verifyMt5BrokerExecutionEvidence({
-    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, nowMs,
+    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, botMagicNumber, nowMs,
     evidence: { ...evidence, remainingVolume: 0 }
   }));
 });
@@ -104,8 +105,8 @@ test("broker execution verification fails closed for stale, future, wrong-accoun
   ];
   for (const snapshot of snapshots) {
     assert.throws(() => verifyMt5BrokerExecutionEvidence({
-      accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
-      snapshot: { ...snapshot, positions: [{ ticket: "8001", stopLoss: 2345, takeProfit: 2370 }] },
+      accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", botMagicNumber,
+      snapshot: { ...snapshot, positions: [{ ticket: "8001", magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }] },
       nowMs, evidence
     }));
   }
