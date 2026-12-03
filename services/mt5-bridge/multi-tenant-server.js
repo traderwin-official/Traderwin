@@ -95,7 +95,7 @@ export function validBrokerDayHistory(history, snapshot) {
       !Number.isFinite(history.currentBalance) || history.currentBalance <= 0 ||
       Math.abs(history.currentBalance - snapshot.balance) > 0.011 ||
       !Number.isInteger(history.declaredDealCount) ||
-      history.declaredDealCount < 0 || history.declaredDealCount > 2000 ||
+      history.declaredDealCount < 0 || history.declaredDealCount > 750 ||
       !Array.isArray(history.deals) ||
       history.declaredDealCount !== history.deals.length) return false;
 
