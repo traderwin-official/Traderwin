@@ -78,3 +78,15 @@ On initialization, reconnect and every command retry:
 10. Reconnect recovery and emergency shutdown verified on DEMO, including an unconfirmed result when terminal connectivity is lost.
 
 Until every required test is evidenced, the website Start/Stop controls stay disabled, production stays unchanged, and REAL stays locked.
+
+
+## Server-side broker evidence requirements (2026-12-03)
+The bridge now verifies order/position APPLIED evidence against the latest owner-scoped DEMO snapshot before calling the durable acknowledgement RPC:
+
+- Market fills must include the exact broker deal ticket list. Every listed deal must belong to the reported broker order, be an entry/in-out deal, and the aggregated deal volume and volume-weighted average price must match the reported fill.
+- Protection changes must be confirmed by re-reading the same position ticket and matching its current SL and TP. TP must remain unchanged.
+- Position closes must include exact exit deal tickets for the same position. Their aggregate volume and the remaining open position volume must match the broker snapshot.
+- The snapshot must be fresh (five seconds maximum), non-future-dated, DEMO-mode and bound to the same account reference. Missing history, stale data, duplicate tickets or mismatches reject APPLIED.
+- The brokerDealTickets field is execution evidence, not an order instruction. It is required for both market-fill and close reconciliation.
+
+This server gate is covered by pure reconciliation tests and a multi-tenant HTTP integration test. It does not enable the claim RPC for order commands or replace MetaEditor compilation and terminal testing.
