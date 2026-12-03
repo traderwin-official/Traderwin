@@ -14,8 +14,8 @@ test("router explicitly dispatches active handlers and retired website-paper rou
   const routeBlock = source.match(/const ROUTES = \{([\s\S]*?)\n\};/)?.[1] || "";
   const activeRoutes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
   const allRoutes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+|retiredDemoPaper)/g)];
-  assert.equal(imports.length, 27, "only active API handlers are imported");
-  assert.equal(activeRoutes.length, 27, "each active handler has one public route");
+  assert.equal(imports.length, 28, "only active API handlers are imported");
+  assert.equal(activeRoutes.length, 28, "each active handler has one public route");
   assert.equal(allRoutes.length, 40, "active and retired API paths remain explicitly dispatched");
   assert.deepEqual(activeRoutes.map(match => match[2]).sort(), imports.map(match => match[1]).sort());
   assert.match(source, /const retiredDemoPaper/);
@@ -31,6 +31,7 @@ test("router explicitly dispatches active handlers and retired website-paper rou
   }
   assert.ok(routeBlock.includes('"/api/admin/instruments": h1'));
   assert.ok(routeBlock.includes('"/api/mt5/status": h38'));
+  assert.ok(routeBlock.includes('"/api/mt5/scalping-settings": h39'));
   assert.match(source, /req\.query\?\.__vercel_route/);
 });
 
