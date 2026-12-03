@@ -25,6 +25,14 @@ test("20 percent daily drawdown halts entries and requests bot-position liquidat
   assert.ok(r.reasons.includes("DAILY_LOSS_LIMIT_REACHED"));
 });
 
+test("zero equity and zero free margin still trigger the day-start loss guard", () => {
+  const r = evaluateMt5DemoAccountGuards({ ...base, currentEquity: 0 });
+  assert.equal(r.valid, true);
+  assert.equal(r.daily.limitReached, true);
+  assert.equal(r.haltBot, true);
+  assert.equal(r.allowNewEntries, false);
+});
+
 test("floating losses count toward daily limit before realization", () => {
   const r = evaluateMt5DemoAccountGuards({ ...base, currentEquity: 790 });
   assert.equal(r.daily.dailyLossUsd, 210);
