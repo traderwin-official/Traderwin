@@ -277,8 +277,10 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     const verifiedUsd = snap.accountCurrency === "USD" && position.profitCurrency === "USD";
     return {
       ticket: position.ticket,
+      status: "OPEN",
       source: Number(position.magic) === botMagicNumber ? "BOT" : "MANUAL",
       valuationStatus: verifiedUsd ? "VERIFIED" : "UNAVAILABLE",
+      profitUsd: verifiedUsd ? position.profitAccountCurrency : null,
       unrealizedProfitUsd: verifiedUsd ? position.profitAccountCurrency : null,
       accountRef: binding.accountRef,
       accountMode: binding.accountMode,
@@ -305,7 +307,8 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     accountCurrency: snap.accountCurrency,
     positions,
     pendingOrders: snap.pendingOrders.map(order => ({
-      ...order, source: Number(order.magic) === botMagicNumber ? "BOT" : "MANUAL",
+      ...order, status: "PENDING",
+      source: Number(order.magic) === botMagicNumber ? "BOT" : "MANUAL",
       accountRef: binding.accountRef, accountMode: binding.accountMode
     })),
     recentDeals: (Array.isArray(snap.recentDeals) ? snap.recentDeals : []).map(deal => ({
