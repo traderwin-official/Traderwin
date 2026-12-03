@@ -362,3 +362,6 @@ Both single-account and multi-tenant bridge health responses expose terminal con
 - This is an additional server-side reconciliation gate and test coverage, not an order executor. Order commands remain unclaimable, the EA remains telemetry-only, and MetaEditor compilation plus real broker DEMO terminal lifecycle tests are still required.
 
 - The broker-evidence verifier also requires the configured non-zero Young Tiger magic number on every fill/exit deal and on a currently open position being modified. A manual position or deal cannot be used to satisfy a bot command acknowledgement.
+
+
+- Protection APPLIED evidence is now bound to the exact broker position identifier as well as ticket and bot magic number. The verifier also compares the broker-reported direction and entry price, then independently proves the confirmed stop remains strictly between entry and the unchanged take-profit (BUY: entry < SL < TP; SELL: entry > SL > TP). A terminal echo, stale ticket reuse, wrong-direction stop or stop at/beyond TP cannot satisfy the acknowledgement.
