@@ -82,3 +82,8 @@ test("MT5 EA command journal fails closed on malformed or conflicting persisted 
   assert.match(ea, /finalSize==size\+rowBytes/);
   assert.match(ea, /size\+rowBytes>\(ulong\)InpCommandLedgerMaxBytes/);
 });
+
+test("MT5 EA journal writes exactly one newline byte per record", () => {
+  assert.match(ea, /FileWriteString\(handle,candidate\+"\\n"\)/);
+  assert.doesNotMatch(ea, /FileWriteString\(handle,candidate\+"\\\\n"\)/);
+});
