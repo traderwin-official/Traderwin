@@ -15,6 +15,7 @@ const payload = {
     unrealizedProfitUsd: 12.5, accountRef: "fxpro-real-account",
     accountMode: "REAL", symbol: "XAUUSD", direction: "BUY", volume: 0.01
   }],
+  pendingOrders: [],
   emergency: {
     marketDataConnected: true,
     brokerConnected: true,
