@@ -490,7 +490,7 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
   const intent = await adapter.prepareScalpingMarketOrder(scope, {
     symbol: "XAUUSD.a", side: "BUY",
     stopLoss: 2349.507, takeProfit: 2352.003,
-    riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+    requestedVolume: 0.01, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
   });
   assert.equal(intent.stopLoss, 2349.5);
   assert.equal(intent.takeProfit, 2352.01);
@@ -498,4 +498,15 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
   assert.ok(intent.rewardRisk >= 1.5 && intent.rewardRisk <= 3);
   assert.equal(intent.executionAuthorized, false);
   assert.equal(intent.accountMode, "DEMO");
+  assert.equal(intent.volume, 0.01, "the user-entered lot size must not be silently resized");
+  await assert.rejects(() => adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.5, takeProfit: 2352.01,
+    requestedVolume: 1, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  }), /exceeds the 0.25% account risk budget/);
+  await assert.rejects(() => adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.5, takeProfit: 2352.01,
+    requestedVolume: 0.015, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  }), /exact volume step/);
 });
