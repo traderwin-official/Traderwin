@@ -108,6 +108,30 @@ function readJson(req) {
 function validText(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
+function validCandleSeries(rows, intervalSeconds, expectedCount) {
+  if (!Array.isArray(rows) || rows.length !== expectedCount) return false;
+  let previous = 0;
+  for (const candle of rows) {
+    if (!candle || !Number.isSafeInteger(candle.epoch) || candle.epoch <= 0 ||
+        candle.epoch % intervalSeconds !== 0 ||
+        ![candle.open,candle.high,candle.low,candle.close].every(finite) ||
+        candle.low <= 0 || candle.high < candle.low ||
+        candle.open < candle.low || candle.open > candle.high ||
+        candle.close < candle.low || candle.close > candle.high ||
+        candle.epoch * 1000 > Date.now() + 1000 ||
+        (previous && candle.epoch !== previous + intervalSeconds)) return false;
+    previous = candle.epoch;
+  }
+  return true;
+}
+function validBrokerCandles(symbol) {
+  const hasM1 = Object.hasOwn(symbol, "m1Candles");
+  const hasM5 = Object.hasOwn(symbol, "m5Candles");
+  if (!hasM1 && !hasM5) return true;
+  return hasM1 && hasM5 &&
+    validCandleSeries(symbol.m1Candles, 60, 60) &&
+    validCandleSeries(symbol.m5Candles, 300, 40);
+}
 function positive(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
@@ -328,7 +352,8 @@ async function handler(req, res) {
       positive(s.volumeStep) && s.volumeMax >= s.volumeMin && s.volumeStep <= s.volumeMax &&
       Number.isInteger(s.stopsLevelPoints) && s.stopsLevelPoints >= 0 &&
       Number.isInteger(s.freezeLevelPoints) && s.freezeLevelPoints >= 0 &&
-      Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4
+      Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4 &&
+      validBrokerCandles(s)
     );
     if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
     state.snapshot = body;
