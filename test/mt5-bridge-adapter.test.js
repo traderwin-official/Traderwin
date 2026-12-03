@@ -385,3 +385,75 @@ test("MT5 risk sizing uses loss-side tick value and refuses missing or zero loss
     /incomplete, invalid/
   );
 });
+
+test("loads strict broker-native MT5 DEMO scalping market data without submitting orders", async () => {
+  const nowMs = 1_800_000_000_000;
+  const makeCandles = (interval, count) => {
+    const end = Math.floor(nowMs / (interval * 1000)) * interval - interval;
+    return Array.from({ length: count }, (_, i) => {
+      const epoch = end - (count - 1 - i) * interval;
+      const price = 2300 + i * 0.01;
+      return { epoch, open: price, high: price + 0.05, low: price - 0.05, close: price + 0.02 };
+    });
+  };
+  const market = {
+    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "acct-7",
+    login: "12345678", server: "Broker-Demo", instrument: "XAUUSD.a",
+    bid: 2350, ask: 2350.2, quoteAsOf: new Date(nowMs).toISOString(),
+    receivedAt: new Date(nowMs).toISOString(),
+    m1Candles: makeCandles(60,180), m5Candles: makeCandles(300,120),
+    m15Candles: makeCandles(900,60), h1Candles: makeCandles(3600,40),
+    h4Candles: makeCandles(14400,30)
+  };
+  let captured;
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return { ok: true, status: 200, json: async () => market };
+    }
+  });
+  const result = await adapter.loadScalpingMarketData(scope, "XAUUSD.a");
+  assert.equal(result.tick.source, "MT5");
+  assert.equal(result.tick.accountRef, "acct-7");
+  assert.equal(result.candles.length, 180);
+  assert.equal(result.trendCandles.length, 120);
+  assert.equal(result.contextCandles.M15.length, 60);
+  assert.equal(result.contextCandles.H1.length, 40);
+  assert.equal(result.contextCandles.H4.length, 30);
+  assert.match(captured.url, /acct-7\/symbols\/XAUUSD\.a\/market$/);
+  assert.equal(captured.options.method, "GET");
+  assert.equal(captured.options.headers.Authorization, "Bearer server-side-test-token-long-enough");
+});
+test("MT5 scalping market reader rejects REAL mode, identity mismatch, stale quotes and incomplete candles", async () => {
+  const nowMs = 1_800_000_000_000;
+  const makeCandles = (interval, count) => {
+    const end = Math.floor(nowMs / (interval * 1000)) * interval - interval;
+    return Array.from({ length: count }, (_, i) => {
+      const epoch = end - (count - 1 - i) * interval;
+      return { epoch, open: 2300, high: 2301, low: 2299, close: 2300.5 };
+    });
+  };
+  const base = {
+    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "acct-7",
+    login: "12345678", server: "Broker-Demo", instrument: "XAUUSD.a",
+    bid: 2350, ask: 2350.2, quoteAsOf: new Date(nowMs).toISOString(),
+    receivedAt: new Date(nowMs).toISOString(),
+    m1Candles: makeCandles(60,180), m5Candles: makeCandles(300,120),
+    m15Candles: makeCandles(900,60), h1Candles: makeCandles(3600,40),
+    h4Candles: makeCandles(14400,30)
+  };
+  const make = payload => createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => payload })
+  });
+  await assert.rejects(() => make(base).loadScalpingMarketData({ ...scope, accountMode: "REAL" }, "XAUUSD.a"), /DEMO-only/);
+  await assert.rejects(() => make({ ...base, accountRef: "other" }).loadScalpingMarketData(scope, "XAUUSD.a"), /identity is invalid/);
+  await assert.rejects(() => make({ ...base, quoteAsOf: new Date(nowMs - 5000).toISOString() }).loadScalpingMarketData(scope, "XAUUSD.a"), /stale/);
+  const broken = { ...base, m1Candles: base.m1Candles.map((row, i) => i === 20 ? { ...row, epoch: row.epoch + 60 } : row) };
+  await assert.rejects(() => make(broken).loadScalpingMarketData(scope, "XAUUSD.a"), /incomplete, malformed or non-contiguous/);
+});
