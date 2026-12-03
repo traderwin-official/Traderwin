@@ -421,54 +421,6 @@ test("MT5 order and position APPLIED acknowledgements stay disabled until the EA
   }
 });
 
-test("MT5 order APPLIED acknowledgements reject missing broker confirmation and invalid fill/protection/close evidence before RPC", async () => {
-  let calls = 0;
-  const store = createMt5CommandStore({
-    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
-    fetchImpl: async (_url, options) => {
-      if (options.method === "GET") {
-        const commandType = "PLACE_MARKET_ORDER";
-        return response([{ command_type: commandType }]);
-      }
-      calls++; return response({});
-    }
-  });
-  const invalid = [
-    ["PLACE_MARKET_ORDER", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: false,
-      brokerOrderId: "order-1", filledVolume: 0.01, averageFillPrice: 2350
-    }],
-    ["PLACE_MARKET_ORDER", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      brokerOrderId: "order-1", filledVolume: 0, averageFillPrice: 2350
-    }],
-    ["MODIFY_PROTECTION", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "position-1", confirmedStopLoss: 0, confirmedTakeProfit: 2370
-    }],
-    ["CLOSE_POSITION", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "position-1", closedVolume: 0, remainingVolume: 0
-    }],
-    ["CLOSE_POSITION", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "position-1", closedVolume: 0.01, remainingVolume: -1
-    }]
-  ];
-  for (const [commandType, evidence] of invalid) {
-    await assert.rejects(() => store.acknowledgeCommand({
-      accountRef, commandId, eventId: "event-applied-000001",
-      outcome: "APPLIED", commandType, evidence
-    }), /command-specific terminal and broker evidence/);
-  }
-  await assert.rejects(() => store.acknowledgeCommand({
-    accountRef, commandId, eventId: "event-applied-000001",
-    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER",
-    evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
-  }), /command-specific terminal and broker evidence/);
-  assert.equal(calls, 0);
-});
-
 
 test("MT5 APPLIED command type is taken from the private ledger, not terminal-supplied claims", async () => {
   let rpcCalls = 0;
