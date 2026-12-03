@@ -1040,7 +1040,7 @@ void PublishSnapshot()
       "\"accountMode\":\"%s\",\"terminalConnected\":%s,"
       "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
       "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
-      "\"expertTradeAllowed\":%s,\"killSwitchActive\":true,"
+      "\"expertTradeAllowed\":%s,\"killSwitchSupported\":true,"
       "\"broker\":\"MT5\",\"login\":\"%I64d\","
       "\"server\":\"%s\",\"company\":\"%s\","
       "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
