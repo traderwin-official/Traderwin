@@ -189,3 +189,13 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 
 - The same completeness gate now covers every configured market-data symbol: an unavailable symbol or missing/invalid broker tick withholds the whole snapshot rather than silently publishing a reduced symbol list.
 - This is telemetry/reconciliation hardening only. It does not enable order submission or make the terminal executor complete.
+
+
+## Broker fill evidence bound to immutable order intent (2026-12-03)
+
+- Market-fill verification now requires the immutable server-side order intent as a separate input. The intent binds the expected broker symbol, BUY/SELL direction, requested volume, stop-loss and take-profit corridor; the terminal acknowledgement cannot redefine these fields.
+- Each corroborating broker deal must match the exact order ticket, symbol, BUY/SELL deal type, Young Tiger magic number and an opening/in-out entry classification. All selected fills must belong to one broker position identifier.
+- Aggregate deal volume must match the reported fill and may not exceed the originally requested volume. The volume-weighted average fill price must match broker history.
+- This closes a false-positive gap where valid bot-owned deals for a different symbol or opposite side could otherwise corroborate a claimed order.
+- Regression coverage includes wrong symbol, wrong side, wrong broker deal type, invalid intent, overfill, partial fill and duplicate/inconsistent deal evidence.
+- This verifier is still not wired to an MT5 order executor or an acknowledgement route. It is a stricter verification building block, not proof that market orders can currently be submitted.
