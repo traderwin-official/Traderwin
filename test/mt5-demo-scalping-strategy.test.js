@@ -62,6 +62,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
   const adapter = makeAdapter();
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
+    lotSize: 0.01,
     analyse: input => {
       assert.equal(input.config.requireLiquiditySweepContinuation, true);
       return { direction: "WAIT", reason: "NO_QUALIFIED_SETUP" };
@@ -78,6 +79,7 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
   });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
+    lotSize: 0.01,
     analyse: input => {
       assert.equal(input.config.requireLiquiditySweepContinuation, true);
       return signal;
@@ -92,6 +94,18 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
   assert.deepEqual(adapter.calls, ["market", "portfolio", "prepare"]);
 });
 
+
+test("qualified signal waits until the user enters a lot size", async () => {
+  const adapter = makeAdapter();
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "MANUAL_LOT_SIZE_REQUIRED");
+  assert.deepEqual(adapter.calls, ["market"]);
+});
+
 test("15 existing bot positions block another signal", async () => {
   const positions = Array.from({ length: 15 }, () => ({
     source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef, profitUsd: 0
@@ -99,6 +113,7 @@ test("15 existing bot positions block another signal", async () => {
   const adapter = makeAdapter({ positions });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
+    lotSize: 0.01,
     analyse: () => signal
   });
   assert.equal(result.status, "WAIT");
@@ -122,6 +137,7 @@ test("feed and strategy identity mismatches fail closed", async () => {
   });
   await assert.rejects(() => evaluateMt5DemoScalpingCycle({
     adapter: mismatchedPortfolio, scope, symbol: "XAUUSD.a", accountGuardState: guardState,
+    lotSize: 0.01,
     analyse: () => signal
   }), /owner-matched/);
 });
@@ -130,6 +146,7 @@ test("missing durable account guard baseline blocks scalping entries", async () 
   const adapter = makeAdapter();
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    lotSize: 0.01,
     analyse: () => signal
   });
   assert.equal(result.status, "WAIT");
@@ -143,6 +160,7 @@ test("daily loss guard halts signal admission and requires protective close work
     adapter, scope, symbol: "XAUUSD.a",
     accountGuardState: { ...guardState, dayStartBalance: 13000 },
     now: () => 1_800_000_000_000,
+    lotSize: 0.01,
     analyse: () => signal
   });
   assert.equal(result.status, "HALT_REQUIRED");
@@ -160,6 +178,7 @@ test("portfolio profit retention breach halts new scalping entries", async () =>
     adapter, scope, symbol: "XAUUSD.a",
     accountGuardState: { ...guardState, peakBotFloatingProfitUsd: 25 },
     now: () => 1_800_000_000_000,
+    lotSize: 0.01,
     analyse: () => signal
   });
   assert.equal(result.status, "HALT_REQUIRED");
