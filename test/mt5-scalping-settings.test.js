@@ -13,7 +13,7 @@ function fakeDb({binding=true,stored=null}={}){
   from(table){
    const q={table,filters:[],select(columns){this.columns=columns;return this;},eq(k,v){this.filters.push([k,v]);return this;},
     maybeSingle:async()=>{calls.push({table,filters:this.filters,columns:this.columns});return table==="mt5_terminal_bindings"?{data:binding?{account_ref:ACCOUNT,account_mode:"DEMO"}:null,error:null}:{data:stored,error:null};},
-    upsert:async(values,options)=>{calls.push({table,values,options});return {select:()=>({single:async()=>({data:{account_ref:ACCOUNT,symbol:"XAUUSD",lot_size:values.lot_size,updated_at:"2026-12-03T10:00:00.000Z"},error:null})})};}
+    upsert(values,options){calls.push({table,values,options});return {select:()=>({single:async()=>({data:{account_ref:ACCOUNT,symbol:"XAUUSD",lot_size:values.lot_size,updated_at:"2026-12-03T10:00:00.000Z"},error:null})})};}
    };return q;
   }
  };
