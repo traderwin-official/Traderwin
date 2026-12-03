@@ -507,6 +507,48 @@ bool SendJson(const string path, const string body)
    return true;
 }
 
+string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,const int count)
+{
+   MqlRates rates[];
+   ArraySetAsSeries(rates,false);
+   int copied=CopyRates(symbol,timeframe,1,count,rates);
+   if(copied!=count)
+   {
+      g_snapshot_inventory_complete=false;
+      Print("Young Tiger snapshot incomplete: candle history is not ready. Symbol=",symbol,
+            " timeframe=",EnumToString(timeframe)," requested=",count," copied=",copied);
+      return "[]";
+   }
+   int interval=PeriodSeconds(timeframe);
+   if(interval<=0)
+   {
+      g_snapshot_inventory_complete=false;
+      return "[]";
+   }
+   string json="[";
+   for(int i=0;i<count;i++)
+   {
+      long epoch=(long)rates[i].time;
+      if(epoch<=0 || epoch%interval!=0 ||
+         rates[i].open<=0 || rates[i].high<rates[i].low ||
+         rates[i].low<=0 || rates[i].open<rates[i].low ||
+         rates[i].open>rates[i].high || rates[i].close<rates[i].low ||
+         rates[i].close>rates[i].high ||
+         (i>0 && (long)rates[i-1].time+interval!=epoch))
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: invalid or non-contiguous completed candles. Symbol=",symbol,
+               " timeframe=",EnumToString(timeframe)," index=",i);
+         return "[]";
+      }
+      if(i>0) json+=",";
+      json+=StringFormat("{\"epoch\":%I64d,\"open\":%.10f,\"high\":%.10f,\"low\":%.10f,\"close\":%.10f}",
+                         epoch,rates[i].open,rates[i].high,rates[i].low,rates[i].close);
+   }
+   json+="]";
+   return json;
+}
+
 string BuildSymbolSnapshots()
 {
    string symbols[];
@@ -537,6 +579,9 @@ string BuildSymbolSnapshots()
       string currency_base = SymbolInfoString(symbol, SYMBOL_CURRENCY_BASE);
       string currency_profit = SymbolInfoString(symbol, SYMBOL_CURRENCY_PROFIT);
       string currency_margin = SymbolInfoString(symbol, SYMBOL_CURRENCY_MARGIN);
+      string m1Candles=BuildCandleSnapshots(symbol,PERIOD_M1,60);
+      string m5Candles=BuildCandleSnapshots(symbol,PERIOD_M5,40);
+      if(!g_snapshot_inventory_complete) continue;
       if(!first) json += ",";
       first = false;
       json += StringFormat(
@@ -548,7 +593,8 @@ string BuildSymbolSnapshots()
          "\"tradeMode\":%d,\"currencyBase\":\"%s\","
          "\"currencyProfit\":\"%s\",\"currencyMargin\":\"%s\","
          "\"bid\":%.10f,\"ask\":%.10f,"
-         "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s}",
+         "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s,"
+         "\"m1Candles\":%s,\"m5Candles\":%s}",
          JsonEscape(symbol), (int)digits,
          SymbolInfoDouble(symbol, SYMBOL_POINT),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE),
@@ -563,7 +609,8 @@ string BuildSymbolSnapshots()
          (int)trade_mode, JsonEscape(currency_base),
          JsonEscape(currency_profit), JsonEscape(currency_margin),
          tick.bid, tick.ask, tick.time_msc,
-         (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false")
+         (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false"),
+         m1Candles,m5Candles
       );
    }
    json += "]";
