@@ -12,7 +12,7 @@ const approval={
  instruments:["EURUSD"],orderTypes:["MARKET"]
 };
 const context={userId:"user-1",accountRef:"account-1",accountMode:"DEMO",jurisdiction:"KE",instrument:"EURUSD",orderType:"MARKET"};
-const makeRequest=(capability,overrides={})=>({requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:new Date(Date.parse("2026-12-03T12:00:00.000Z")+10000).toISOString(),userId:"user-1",accountRef:"account-1",accountMode:"DEMO",capability,instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,clientOrderRef:"yt-123",strategyDecisionId:"decision-123",stopLoss:1.09,takeProfit:1.12,...overrides});
+const makeRequest=(capability,overrides={})=>({requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:new Date(Date.parse("2026-12-03T12:00:00.000Z")+10000).toISOString(),userId:"user-1",accountRef:"account-1",accountMode:"DEMO",capability,instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,expectedPrice:1.1,clientOrderRef:"yt-123",strategyDecisionId:"decision-123",stopLoss:1.09,takeProfit:1.12,...overrides});
 const makeAdapter=overrides=>({
  providerId:"sample-broker",apiProduct:"Official Trading API",integrationMethod:"OFFICIAL_API",
  version:"1.0.0",capabilities:["PLACE_MARKET_ORDER","GET_QUOTE","GET_ACCOUNT"],
