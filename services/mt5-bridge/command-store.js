@@ -1,3 +1,4 @@
+import { verifyMt5BrokerExecutionEvidence } from "../../lib/mt5-broker-execution-evidence.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
@@ -207,7 +208,7 @@ export function createMt5CommandStore({
     });
   }
 
-  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, commandType } = {}) {
+  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, commandType, brokerSnapshot } = {}) {
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
         !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
         !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
@@ -239,18 +240,14 @@ export function createMt5CommandStore({
         valid = confirmed && evidence.botState === "RUNNING";
       } else if (commandType === "STOP_BOT") {
         valid = confirmed && evidence.botState === "STOPPED";
-      } else if (commandType === "PLACE_MARKET_ORDER") {
-        valid = confirmed && brokerConfirmed &&
-          validText(evidence.brokerOrderId) &&
-          positive(evidence.filledVolume) && positive(evidence.averageFillPrice);
-      } else if (commandType === "MODIFY_PROTECTION") {
-        valid = confirmed && brokerConfirmed &&
-          validText(evidence.positionTicket) &&
-          positive(evidence.confirmedStopLoss) && nonNegative(evidence.confirmedTakeProfit);
-      } else if (commandType === "CLOSE_POSITION") {
-        valid = confirmed && brokerConfirmed &&
-          validText(evidence.positionTicket) &&
-          positive(evidence.closedVolume) && nonNegative(evidence.remainingVolume);
+      } else if (["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"].includes(commandType)) {
+        try {
+          valid = verifyMt5BrokerExecutionEvidence({
+            accountRef, commandType, evidence, snapshot: brokerSnapshot, nowMs: now()
+          }) === true;
+        } catch {
+          valid = false;
+        }
       }
       if (!valid) {
         throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
