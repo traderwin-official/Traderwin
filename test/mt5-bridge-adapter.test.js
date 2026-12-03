@@ -13,6 +13,7 @@ const portfolio = {
   emergency: {
     marketDataConnected: true,
     brokerConnected: true,
+    killSwitchSupported: true,
     killSwitchActive: false,
     brokerHeartbeatAsOf: new Date(1_000_000).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000
