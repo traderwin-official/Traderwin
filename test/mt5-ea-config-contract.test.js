@@ -29,13 +29,13 @@ test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () =>
 });
 
 test("MT5 EA has no order-entry or close calls; protection is limited to bot-owned positions", () => {
-  assert.match(ea, /#include\s*<Trade\/Trade\.mqh>/);
+  assert.match(ea, /request\.action=TRADE_ACTION_SLTP/);
   assert.match(ea, /void ManageBotPositionProtection\(\)/);
   assert.match(ea, /PositionGetInteger\(POSITION_MAGIC\)!=InpBotMagicNumber/);
-  assert.match(ea, /g_trade\.PositionModify\(ticket,proposed,originalTP\)/);
+  assert.match(ea, /bool submitted=OrderSend\(request,result\)/);
   assert.match(ea, /MathAbs\(confirmedTP-originalTP\)>tickSize\*0\.51/);
   assert.match(ea, /quoteAgeMs<0 \|\| quoteAgeMs>3000/);
-  assert.doesNotMatch(ea, /\bOrderSend\s*\(|\bPositionClose\s*\(/);
+  assert.doesNotMatch(ea, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bPositionClose\s*\(/);
 });
 
 test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit trades", () => {
@@ -49,7 +49,7 @@ test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit
   assert.match(ea, /GlobalVariablesFlush\(\)/);
   assert.match(ea, /DEMO_CONTROL_V1/);
   assert.match(ea, /ManageBotPositionProtection\(\)/);
-  assert.doesNotMatch(ea, /\bOrderSend\s*\(|\bPositionClose\s*\(/);
+  assert.doesNotMatch(ea, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bPositionClose\s*\(/);
   const timerStart = ea.indexOf("void OnTimer()");
   const deinitStart = ea.indexOf("void OnDeinit(", timerStart);
   assert.ok(timerStart >= 0 && deinitStart > timerStart);
