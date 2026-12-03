@@ -90,7 +90,7 @@ bool AppendLedger(const string commandId,const string idem,const string outcome,
       size+rowBytes>(ulong)InpCommandLedgerMaxBytes)
    { FileClose(handle); return false; }
    FileSeek(handle,0,SEEK_END);
-   uint written=FileWriteString(handle,candidate+"\\n");
+   uint written=FileWriteString(handle,candidate+"\n");
    FileFlush(handle);
    ulong finalSize=FileSize(handle);
    FileClose(handle);
