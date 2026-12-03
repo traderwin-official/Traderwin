@@ -16,7 +16,7 @@ const makeRequest=(capability,overrides={})=>({requestId:"request-0001",idempote
 const makeAdapter=overrides=>({
  providerId:"sample-broker",apiProduct:"Official Trading API",integrationMethod:"OFFICIAL_API",
  version:"1.0.0",capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],
- authorize:async()=>({}),normalizeError:error=>error,
+ authorize:async()=>({}),discoverCapabilities:async()=>({capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],accountModes:["DEMO"],instruments:["EURUSD"],orderTypes:["MARKET"]}),normalizeError:error=>error,
  placeOrder:async request=>({accepted:true,request}),getQuote:async()=>({bid:1.1}),getAccount:async()=>({currency:"USD"}),
  ...overrides
 });
