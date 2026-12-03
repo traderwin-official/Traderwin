@@ -932,7 +932,11 @@ void ManageBotPositionProtection()
       MqlTick tick;
       if(!SymbolInfoTick(symbol,tick) || tick.bid<=0 || tick.ask<tick.bid ||
          tick.time_msc<=0) continue;
-      long quoteAgeMs=(long)TimeGMT()*1000-tick.time_msc;
+      // MqlTick.time_msc is broker-server time, not UTC. Compare it with
+      // the terminal's estimated broker-server clock; the +999ms allowance
+      // accounts for TimeTradeServer() exposing whole-second precision.
+      long serverNowMs=(long)TimeTradeServer()*1000+999;
+      long quoteAgeMs=serverNowMs-tick.time_msc;
       if(quoteAgeMs<0 || quoteAgeMs>3000) continue;
       double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
       double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
