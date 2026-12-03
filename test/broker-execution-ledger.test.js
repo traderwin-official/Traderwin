@@ -44,6 +44,10 @@ function fakeDb({insertError=null,existing=null,updateError=null}={}) {
     maybeSingle:async()=>{
      if(stored)stored={...stored,...value};
      return {data:updateError?null:{id:"ledger-1",...value},error:updateError};
+    },
+    then(resolve,reject){
+     if(stored)stored={...stored,...value};
+     return Promise.resolve({error:updateError}).then(resolve,reject);
     }};
    return builder;
   }
