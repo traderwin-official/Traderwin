@@ -177,3 +177,13 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - A modification is treated as confirmed only after the trade-server return code is successful and the EA re-reads the same position to verify the new SL and unchanged TP.
 - Protection continues independently of the bot's desired RUNNING/STOPPED latch so existing bot-owned positions are not abandoned when Start is stopped. It remains gated by DEMO mode and terminal/account trading permissions.
 - This is a terminal-side protection implementation, not a complete trading engine. START_BOT is still rejected; no scalping signal dispatch, market-order entry, pending-order cancellation, full reconciliation/recovery, or emergency liquidation is implemented. The website controls remain disabled pending full validation and connected broker DEMO tests.
+
+
+## Fail-closed broker snapshot inventory (2026-12-03)
+
+- The EA now builds position, pending-order and recent-deal snapshot sections before publishing the account snapshot.
+- If a position or pending-order row cannot be selected, pending orders exceed the 500-row bound, recent deal history cannot be selected, or recent deals exceed the 500-row bound, the EA withholds the entire account snapshot instead of publishing a partial inventory.
+- The heartbeat may still be sent so terminal connectivity remains visible, but the prior account snapshot ages naturally and must fail freshness checks. This avoids treating missing positions/orders/deals as if the broker confirmed their absence.
+- Recent deal history is no longer silently truncated to the last 100 rows; all rows are included when within the bound.
+- Added source-contract tests for inventory failure detection, bounded full-history handling and snapshot withholding.
+- This is telemetry/reconciliation hardening only. It does not enable order submission or make the terminal executor complete.
