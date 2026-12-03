@@ -352,3 +352,11 @@ A complete terminal implementation, successful MetaEditor compile, and broker DE
 ## Health reporting invariant
 
 Both single-account and multi-tenant bridge health responses expose terminal connection, broker connection and market-data freshness separately. The top-level `connected` flag is true only when the account snapshot/quotes are fresh and the terminal and broker connection flags are both true. A fresh cached snapshot cannot mask a disconnected terminal. This is status reporting only; order submission remains disabled.
+
+
+## Broker-snapshot proof for APPLIED order lifecycle (2026-12-03)
+- The bridge no longer accepts a market-order APPLIED claim from terminal/broker flags and numeric fill fields alone. It also requires a fresh, same-account DEMO snapshot containing the exact broker deal tickets; those deals must match the reported order ticket, entry classification, aggregate fill volume and volume-weighted average fill price.
+- A protection-modification APPLIED claim must match the latest broker position snapshot's actual SL and TP for that exact position ticket. This prevents a terminal response from claiming a successful stop update while the broker still shows the old protection.
+- A close APPLIED claim must match the exact broker exit deal tickets, position identifier, aggregate closed volume and the remaining position volume in the latest snapshot.
+- Missing, stale, future-dated, wrong-account, REAL-mode, duplicate, truncated or mismatched evidence fails closed. The multi-tenant bridge passes only its in-memory owner-scoped snapshot into this verification; the terminal cannot submit a replacement snapshot inside the acknowledgement.
+- This is an additional server-side reconciliation gate and test coverage, not an order executor. Order commands remain unclaimable, the EA remains telemetry-only, and MetaEditor compilation plus real broker DEMO terminal lifecycle tests are still required.
