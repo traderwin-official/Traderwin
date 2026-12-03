@@ -112,6 +112,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     broker: "MT5", server: "Broker-Demo", company: "Exness Technologies Ltd", terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
+    botEnabled: false,
     killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
     timestamp: new Date().toISOString()
   };
