@@ -6,6 +6,15 @@ MetaTrader 5 is the primary broker execution target for Young Tiger FX. The MT5 
 
 The bridge must report the broker's exact symbol name. Do not assume that `XAUUSD`, `XAUUSD.a`, `XAUUSDm` or another suffix are interchangeable. Symbol mapping is explicit and account-specific.
 
+## Reconciliation telemetry added
+
+The DEMO terminal snapshot now includes bounded inventories of:
+- Open positions (including magic number and broker ticket)
+- Pending broker orders (ticket, type, remaining/initial volume, entry, SL/TP, magic and setup timestamp)
+- Recent deal history (deal/order/position identifiers, side/entry classification, volume, price, P/L, commission, swap, magic and broker timestamp)
+
+The bridge validates unique identifiers, bounded counts, numeric fields and future timestamps, then labels pending orders and deals as BOT or MANUAL using the configured magic number. These are read-only observations used to support restart/timeout reconciliation. They do not authorize order submission or make the current EA executable.
+
 ## Current repository boundary
 
 - `lib/mt5-bridge-adapter.js` is a server-only HTTPS client for portfolio snapshots and guarded close requests.
