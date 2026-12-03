@@ -72,6 +72,14 @@ On initialization, reconnect and every command retry:
 - Treat uncertain submissions as UNKNOWN until reconciled. Never duplicate an order to resolve uncertainty.
 - If heartbeat/quote freshness expires, block entries and new SL modifications. Continue to rely on already-attached broker-side SL/TP; resume manager updates only after fresh verified telemetry returns.
 
+## Durable MT5 DEMO account-guard state
+
+- Added a service-role-only daily guard-state table keyed by exact paired account and broker day. The baseline is immutable for that account/day; the bot floating-profit peak is updated atomically and can only increase.
+- The RPC refuses to initialize from a current balance. It requires complete MT5 account-history coverage spanning the broker-day opening boundary, a positive day-start balance, a hashed history-evidence record, and a fresh owner-matched DEMO snapshot with its own evidence digest.
+- The server repository validates exact DEMO identity, broker login/server, evidence digests, timestamps and returned row identity before exposing the state shape consumed by the account guard planner.
+- Migration and disposable-PostgreSQL integration coverage verify baseline immutability, monotonic peak tracking, unverified-baseline rejection and browser-role denial.
+- **Not yet operational:** the current EA snapshot provides bounded recent deal history, not independently verified full broker account history from the broker-day boundary. No caller currently supplies this full-history proof to the repository and strategy cycle. Until that terminal history source and orchestration are implemented, guard-state initialization must fail closed and new entries remain disabled.
+
 ## User-entered scalping lot size
 
 The scalping start flow has one manual trading input: **lot size per trade**. The user enters it before requesting Start Bot; strategy, entry timing, direction, stop-loss, take-profit, concurrency and position management remain automatic. The user does not enter a symbol-specific order, direction, SL or TP for each trade.
