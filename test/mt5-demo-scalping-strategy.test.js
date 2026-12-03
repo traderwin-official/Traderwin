@@ -22,7 +22,7 @@ const signal = {
   reason: "TEST_CONFIRMED_SETUP", indicators: {}
 };
 
-function makeAdapter({ positions = [], pendingOrders = [], feed = market, storedGuardState = guardState } = {}) {
+function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders = true, feed = market, storedGuardState = guardState } = {}) {
   const calls = [];
   return {
     calls,
@@ -35,7 +35,8 @@ function makeAdapter({ positions = [], pendingOrders = [], feed = market, stored
     async loadSnapshot(receivedScope) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      return { accountMode: "DEMO", accountRef: scope.accountRef, positions, pendingOrders,
+      return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
+        ...(includePendingOrders ? { pendingOrders } : {}),
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
         accountGuardState: storedGuardState };
     },
@@ -127,6 +128,15 @@ test("14 open bot positions plus one pending bot order block another signal", as
   assert.equal(result.botOpenPositions, 14);
   assert.equal(result.botPendingOrders, 1);
   assert.equal(result.botExposureCount, 15);
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+});
+
+test("missing pending-order inventory blocks scalping admission", async () => {
+  const adapter = makeAdapter({ includePendingOrders: false });
+  await assert.rejects(() => evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  }), /fresh, owner-matched MT5 DEMO portfolio/);
   assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
 
