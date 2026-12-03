@@ -214,3 +214,10 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - The application command store already enforced this narrower allowlist; the database function now mirrors it so a direct service-role RPC cannot bypass the application guard.
 - PostgreSQL integration coverage now verifies that apparently complete terminal-supplied order/protection/close evidence is rejected and the durable command remains DELIVERED. The same test also verifies START_BOT cannot be marked APPLIED.
 - This does not enable order commands, does not enable the queue for trading, and does not alter production. Only STOP_BOT remains eligible for APPLIED.
+
+## Authenticated strategy market-data read path
+
+The single-account and multi-tenant MT5 bridge now expose `GET /v1/accounts/:accountRef/symbols/:symbol/market`. It requires the existing terminal bearer authentication, a current owner-bound heartbeat/snapshot, and DEMO account mode. The response maps the terminal snapshot into the scalping analyser's MT5 quote contract: broker/account identity, symbol, Bid/Ask, server-receive timestamp, and completed M1/M5 candle arrays. Missing or malformed candle history is denied. The endpoint is read-only and does not expose an order-submission action.
+
+The website's authenticated service layer still needs to call this endpoint and feed its response to the strategy analyser; no browser-side terminal token exposure is permitted. Signal analysis remains separate from risk authorization and broker execution.
+
