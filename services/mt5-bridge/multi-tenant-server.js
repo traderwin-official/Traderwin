@@ -460,7 +460,7 @@ export function createMultiTenantMt5BridgeHandler({
           !validTimestamp(body.timestamp, MAX_QUOTE_AGE_MS) || !accountState.heartbeat ||
           Date.parse(body.timestamp) < Date.parse(accountState.heartbeat.timestamp) ||
           !heartbeatIsCurrent(accountState, binding) ||
-          !validText(body.accountCurrency) || !positive(body.balance) ||
+          !validText(body.accountCurrency) || !finite(body.balance) || body.balance < 0 ||
           !finite(body.equity) || body.equity < 0 ||
           !finite(body.freeMargin) || body.freeMargin < 0 ||
           !Array.isArray(body.positions) || !Array.isArray(body.pendingOrders) ||
