@@ -162,6 +162,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
+    botEnabled: false,
     killSwitchSupported: true, eaExecutionMode: "DEMO_CONTROL_V1",
     timestamp: new Date().toISOString()
   };
@@ -606,7 +607,7 @@ test("MT5 multi-tenant bridge rejects duplicate and malformed reconciliation sna
  const child=spawn(process.execPath,["services/mt5-bridge/server.js"],{cwd:process.cwd(),env:{...process.env,PORT:String(bridgePort),MT5_MULTI_TENANT_MODE:"true",SUPABASE_URL:"http://127.0.0.1:"+dbPort,SUPABASE_SERVICE_ROLE_KEY:serviceRoleKey},stdio:"ignore"});
  t.after(()=>{if(child.exitCode===null)child.kill("SIGTERM");});await waitForBridge(baseUrl,child);
  const headers={Authorization:"Bearer "+token,"X-MT5-Account-Ref":accountRef,"Content-Type":"application/json"};
- const heartbeat={protocolVersion:1,accountRef,accountMode:"DEMO",login:"12345678",broker:"MT5",server:"Broker-Demo",company:"Example Broker",terminalConnected:true,brokerConnected:true,terminalTradeAllowed:true,mqlTradeAllowed:true,accountTradeAllowed:true,expertTradeAllowed:true,killSwitchSupported:true,eaExecutionMode:"TELEMETRY_ONLY",timestamp:new Date().toISOString()};
+ const heartbeat={protocolVersion:1,accountRef,accountMode:"DEMO",login:"12345678",broker:"MT5",server:"Broker-Demo",company:"Example Broker",terminalConnected:true,brokerConnected:true,terminalTradeAllowed:true,mqlTradeAllowed:true,accountTradeAllowed:true,expertTradeAllowed:true,botEnabled:false,killSwitchSupported:true,eaExecutionMode:"TELEMETRY_ONLY",timestamp:new Date().toISOString()};
  assert.equal((await fetch(baseUrl+"/v1/terminal/heartbeat",{method:"POST",headers,body:JSON.stringify(heartbeat)})).status,202);
  const base={protocolVersion:1,accountRef,accountMode:"DEMO",login:"12345678",server:"Broker-Demo",timestamp:new Date().toISOString(),balance:10000,equity:10000,freeMargin:9000,marginLevel:0,leverage:100,accountCurrency:"USD",positions:[],pendingOrders:[],symbols:[{symbol:"XAUUSD",bid:2000,ask:2000.5,quoteTimeMsc:Date.now(),digits:2,point:0.01,tradeTickSize:0.01,tradeTickValue:2,tradeTickValueLoss:1,contractSize:100,volumeMin:0.01,volumeMax:100,volumeStep:0.01,stopsLevelPoints:0,freezeLevelPoints:0,tradeMode:4,tradeAllowed:true}]};
  const missingInventory={...base};delete missingInventory.pendingOrders;
