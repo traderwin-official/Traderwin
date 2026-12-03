@@ -1,6 +1,6 @@
 # Young Tiger FX MT5 DEMO execution contract
 
-Status: implementation contract only. The current EA supports DEMO telemetry plus authenticated polling, parsing, durable journaling and acknowledgement for START_BOT/STOP_BOT desired-state commands only. These commands toggle a persisted bot-state latch; they do not submit, modify or close broker orders. The order executor, broker position lifecycle and protection manager are not implemented. This document does not authorize orders, enable the website controls, or unlock REAL.
+Status: implementation contract only. The current EA supports DEMO telemetry plus authenticated polling, parsing, durable journaling and acknowledgement for STOP_BOT. START_BOT is explicitly rejected and durably recorded because this build has no strategy or broker order executor. STOP_BOT only persists the stopped desired state; it does not submit, modify or close broker orders. The order executor, broker position lifecycle and protection manager are not implemented. This document does not authorize orders, enable the website controls, or unlock REAL.
 
 ## Non-negotiable execution boundary
 
@@ -28,8 +28,9 @@ A duplicate command ID must return the stored result and must not create a secon
 
 ## Start and stop semantics
 
-- `START_BOT` sets a durable desired state to RUNNING only after the EA validates the current DEMO binding and all safety gates. It does not itself create an order.
-- `STOP_BOT` immediately blocks new entries, cancels bot-owned pending orders, and continues managing existing bot-owned positions. A stop request must not silently abandon protective SL/TP management.
+- Current build: `START_BOT` is rejected with an unconfirmed/unknown bot state and the rejection is durably replayed. It must not report RUNNING until an actual strategy and broker execution engine are implemented and validated.
+- Current build: `STOP_BOT` persists STOPPED. There are no bot orders to cancel or manage yet because broker order execution is not implemented.
+- Future executor contract: once the broker lifecycle exists, START must pass all DEMO safety gates before running; STOP must block new entries, cancel bot-owned pending orders, and continue managing existing bot-owned positions. A stop request must not silently abandon protective SL/TP management.
 - Emergency shutdown is distinct from ordinary stop: block entries first, cancel pending bot orders, then close only bot-owned positions if the explicit emergency policy requests liquidation. Record each broker-confirmed close independently. If disconnected, report shutdown as unconfirmed and never claim success.
 
 ## Market execution contract
