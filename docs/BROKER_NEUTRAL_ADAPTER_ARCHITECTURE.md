@@ -89,3 +89,22 @@ The server-only approval registry is introduced by `supabase/migrations/20261203
 ## Execution adapter implementation contract
 
 `lib/broker-execution-adapter-contract.js` validates provider adapters before trusted server registration. Every adapter must identify its provider, API product, integration method and semantic version, and implement authorization plus provider-error normalization. It advertises only the operations it actually implements; quote, account, order and position methods are capability-scoped, not mandatory for every broker. A capability without its required method invalidates the adapter. This keeps strategy/risk code independent of provider-specific protocols without pretending that unsupported broker features exist.
+
+## Provider-specific policy notes reviewed on 2026-12-03
+
+### Deriv API
+
+Deriv's current API User Terms (version R26|03, last updated 2026-11-16) grant a limited, revocable licence to build and support an application and allow customers to use the integration, subject to the terms. They prohibit sublicensing and require compliance with API limits. Most importantly for this platform, API-derived content/feed data must not be stored; caching is permitted for up to 24 hours. This is why the DEMO scalping quote and signal cache now has explicit 24-hour expiry, read-time expiry filters, and scheduled deletion. Do not persist Deriv API market data in long-term analytics or training stores without a separately documented permission basis. Re-check the live terms and obtain broker confirmation before expanding to a new Deriv API product or commercial use case.
+
+Official references:
+- [Deriv API User Terms](https://deriv.com/terms-and-conditions/api-users)
+- [Deriv API overview](https://developers.deriv.com/docs/intro/api-overview/)
+- [Deriv trading operations](https://developers.deriv.com/docs/trading/)
+
+Deriv's current WebSocket trading-operation documentation describes proposals, buy/sell and contract management for its options product. Do not treat that as a universal FX/CFD execution API or as a substitute for the separate Deriv MT5 terminal adapter.
+
+### MetaTrader 5 account-level permission
+
+A terminal-side MT5 adapter must check terminal permission, EA permission and broker-server account permission before any automated order operation. In MQL5 these include `TERMINAL_TRADE_ALLOWED`, `MQL_TRADE_ALLOWED`, `ACCOUNT_TRADE_EXPERT`, and `ACCOUNT_TRADE_ALLOWED`; server-side account restrictions must fail closed. The user/terminal must not be encouraged to bypass a broker's disabled permission.
+
+Official reference: [MQL5 Trade Permission](https://www.mql5.com/en/docs/runtime/tradepermission)
