@@ -76,6 +76,14 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.maxAgeMs, 3000);
 });
 
+test("fails closed when the bridge omits pending-order inventory", async () => {
+  const { pendingOrders, ...incomplete } = portfolio;
+  await assert.rejects(
+    () => makeAdapter(incomplete).loadSnapshot(scope),
+    /pending-order inventory is missing or invalid/
+  );
+});
+
 test("rejects malformed or cross-account pending-order inventory", async () => {
   await assert.rejects(() => makeAdapter({
     ...portfolio,
