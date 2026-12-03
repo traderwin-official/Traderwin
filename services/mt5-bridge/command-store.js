@@ -207,17 +207,39 @@ export function createMt5CommandStore({
     });
   }
 
-  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {} } = {}) {
+  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, commandType } = {}) {
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
         !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
         !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
         Array.isArray(evidence) || Buffer.byteLength(JSON.stringify(evidence)) > 8192) {
       throw new TypeError("Invalid MT5 terminal acknowledgement.");
     }
-    if (outcome === "APPLIED" &&
-        (evidence.terminalStatus !== "CONFIRMED" ||
-         !["RUNNING", "STOPPED"].includes(evidence.botState))) {
-      throw new TypeError("APPLIED MT5 acknowledgements require confirmed terminal status and a RUNNING or STOPPED bot state.");
+    if (outcome === "APPLIED") {
+      const confirmed = evidence.terminalStatus === "CONFIRMED";
+      const brokerConfirmed = evidence.brokerConfirmed === true;
+      const positive = value => typeof value === "number" && Number.isFinite(value) && value > 0;
+      const nonNegative = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
+      let valid = false;
+      if (commandType === "START_BOT") {
+        valid = confirmed && evidence.botState === "RUNNING";
+      } else if (commandType === "STOP_BOT") {
+        valid = confirmed && evidence.botState === "STOPPED";
+      } else if (commandType === "PLACE_MARKET_ORDER") {
+        valid = confirmed && brokerConfirmed &&
+          validText(evidence.brokerOrderId) &&
+          positive(evidence.filledVolume) && positive(evidence.averageFillPrice);
+      } else if (commandType === "MODIFY_PROTECTION") {
+        valid = confirmed && brokerConfirmed &&
+          validText(evidence.positionTicket) &&
+          positive(evidence.confirmedStopLoss) && nonNegative(evidence.confirmedTakeProfit);
+      } else if (commandType === "CLOSE_POSITION") {
+        valid = confirmed && brokerConfirmed &&
+          validText(evidence.positionTicket) &&
+          positive(evidence.closedVolume) && nonNegative(evidence.remainingVolume);
+      }
+      if (!valid) {
+        throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
+      }
     }
     const result = await request("/rest/v1/rpc/mt5_ack_execution_command", {
       method: "POST",
