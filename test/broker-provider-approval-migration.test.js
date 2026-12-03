@@ -15,6 +15,9 @@ test("broker provider approval registry is server-only, scoped and auditable",as
  assert.match(sql,/alter table public\.broker_provider_approvals enable row level security/i);
  assert.match(sql,/revoke all on public\.broker_provider_approvals,public\.broker_provider_approval_audit\s+from public,anon,authenticated/i);
  assert.match(sql,/create trigger broker_provider_approval_audit_trigger/i);
+ assert.match(sql,/create or replace function public\.broker_provider_capability_is_approved/i);
+ assert.match(sql,/revoke all on function public\.broker_provider_capability_is_approved/i);
+ assert.match(sql,/grant execute on function public\.broker_provider_capability_is_approved/i);
 });
 test("PostgreSQL CI applies and verifies broker provider approval registry",async()=>{
  const workflow=await readFile(".github/workflows/traderwin-checks.yml","utf8");
