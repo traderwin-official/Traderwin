@@ -100,8 +100,8 @@ string JsonEscape(const string value)
    for(int i = 0; i < StringLen(value); i++)
    {
       ushort ch = StringGetCharacter(value, i);
-      if(ch == '\\') out += "\\\\";
-      else if(ch == '"') out += "\\\"";
+      if(ch == '\\') out += "\\\";
+      else if(ch == '"') out += "\\"";
       else if(ch == 8) out += "\\b";
       else if(ch == 9) out += "\\t";
       else if(ch == 10) out += "\\n";
@@ -276,10 +276,10 @@ string BuildPendingOrderSnapshots()
       if(!first) json += ",";
       first = false;
       json += StringFormat(
-         "{\\"ticket\\":\\"%I64u\\",\\"symbol\\":\\"%s\\","
-         "\\"orderType\\":%d,\\"volumeInitial\\":%.8f,\\"volumeCurrent\\":%.8f,"
-         "\\"priceOpen\\":%.10f,\\"stopLoss\\":%.10f,\\"takeProfit\\":%.10f,"
-         "\\"magic\\":%I64d,\\"setupTimeMsc\\":%I64d}",
+         "{\"ticket\":\"%I64u\",\"symbol\":\"%s\","
+         "\"orderType\":%d,\"volumeInitial\":%.8f,\"volumeCurrent\":%.8f,"
+         "\"priceOpen\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
+         "\"magic\":%I64d,\"setupTimeMsc\":%I64d}",
          ticket, JsonEscape(symbol), (int)OrderGetInteger(ORDER_TYPE),
          initialVolume, currentVolume, priceOpen,
          OrderGetDouble(ORDER_SL), OrderGetDouble(ORDER_TP),
@@ -311,11 +311,11 @@ string BuildRecentDealSnapshots()
          if(!first) json += ",";
          first = false;
          json += StringFormat(
-            "{\\"ticket\\":\\"%I64u\\",\\"orderTicket\\":\\"%I64u\\","
-            "\\"positionId\\":\\"%I64u\\",\\"symbol\\":\\"%s\\","
-            "\\"dealType\\":%d,\\"entryType\\":%d,\\"volume\\":%.8f,"
-            "\\"price\\":%.10f,\\"profit\\":%.2f,\\"commission\\":%.2f,"
-            "\\"swap\\":%.2f,\\"magic\\":%I64d,\\"timeMsc\\":%I64d}",
+            "{\"ticket\":\"%I64u\",\"orderTicket\":\"%I64u\","
+            "\"positionId\":\"%I64u\",\"symbol\":\"%s\","
+            "\"dealType\":%d,\"entryType\":%d,\"volume\":%.8f,"
+            "\"price\":%.10f,\"profit\":%.2f,\"commission\":%.2f,"
+            "\"swap\":%.2f,\"magic\":%I64d,\"timeMsc\":%I64d}",
             ticket, HistoryDealGetInteger(ticket, DEAL_ORDER),
             HistoryDealGetInteger(ticket, DEAL_POSITION_ID), JsonEscape(symbol),
             (int)HistoryDealGetInteger(ticket, DEAL_TYPE),
