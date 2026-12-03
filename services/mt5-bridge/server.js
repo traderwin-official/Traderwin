@@ -129,8 +129,11 @@ function validBrokerCandles(symbol) {
   const hasM5 = Object.hasOwn(symbol, "m5Candles");
   if (!hasM1 && !hasM5) return true;
   return hasM1 && hasM5 &&
-    validCandleSeries(symbol.m1Candles, 60, 60) &&
-    validCandleSeries(symbol.m5Candles, 300, 40);
+    validCandleSeries(symbol.m1Candles, 60, 180) &&
+    validCandleSeries(symbol.m5Candles, 300, 120) &&
+    validCandleSeries(symbol.m15Candles, 900, 60) &&
+    validCandleSeries(symbol.h1Candles, 3600, 40) &&
+    validCandleSeries(symbol.h4Candles, 14400, 30);
 }
 function positive(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -452,7 +455,10 @@ async function handler(req, res) {
         quoteAsOf: item.asOf,
         receivedAt: new Date().toISOString(),
         m1Candles: item.m1Candles,
-        m5Candles: item.m5Candles
+        m5Candles: item.m5Candles,
+        m15Candles: item.m15Candles,
+        h1Candles: item.h1Candles,
+        h4Candles: item.h4Candles
       });
     }
     return send(res, 200, {
