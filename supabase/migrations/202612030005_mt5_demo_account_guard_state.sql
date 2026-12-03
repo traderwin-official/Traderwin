@@ -4,6 +4,7 @@
 create table if not exists public.mt5_demo_account_guard_state (
   account_ref text not null check (account_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   user_id uuid not null references auth.users(id) on delete cascade,
+  account_mode text not null default 'DEMO' check (account_mode = 'DEMO'),
   day_key date not null,
   broker_login text not null check (broker_login ~ '^[0-9]{3,24}$'),
   broker_server text not null check (length(trim(broker_server)) between 2 and 128),
@@ -23,6 +24,8 @@ create table if not exists public.mt5_demo_account_guard_state (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (account_ref, day_key),
+  foreign key (account_ref, user_id, account_mode)
+    references public.mt5_terminal_bindings(account_ref, user_id, account_mode) on delete cascade,
   check (baseline_history_from <= day_start_at),
   check (baseline_history_through >= last_snapshot_at)
 );
