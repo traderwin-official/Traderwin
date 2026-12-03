@@ -128,6 +128,11 @@ test("shared MT5 EA detects both account modes but has no broker order functions
   assert.match(source, /ACCOUNT_TRADE_MODE_REAL/);
   assert.match(source, /CurrentAccountMode\(\)/);
   assert.match(source, /TELEMETRY_ONLY/);
+  assert.match(source, /string BuildBrokerDayHistorySnapshot\(\)/);
+  assert.match(source, /HistorySelect\(dayStartServer,serverNow\)/);
+  assert.match(source, /total>250/);
+  assert.match(source, /\\"brokerDayHistory\\":%s/);
+  assert.match(source, /declaredDealCount/);
   assert.match(source, /else if\(ch < 32\) out \+= StringFormat\("\\\\u%04X"/);
   assert.match(source, /else if\(ch == 8\) out \+= "\\\\b"/);
   assert.match(source, /else if\(ch == 12\) out \+= "\\\\f"/);
