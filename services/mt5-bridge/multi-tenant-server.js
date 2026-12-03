@@ -178,8 +178,14 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     leverage: snap.leverage,
     accountCurrency: snap.accountCurrency,
     positions,
-    pendingOrders: Array.isArray(snap.pendingOrders) ? snap.pendingOrders : [],
-    recentDeals: Array.isArray(snap.recentDeals) ? snap.recentDeals : [],
+    pendingOrders: (Array.isArray(snap.pendingOrders) ? snap.pendingOrders : []).map(order => ({
+      ...order, source: Number(order.magic) === botMagicNumber ? "BOT" : "MANUAL",
+      accountRef: binding.accountRef, accountMode: binding.accountMode
+    })),
+    recentDeals: (Array.isArray(snap.recentDeals) ? snap.recentDeals : []).map(deal => ({
+      ...deal, source: Number(deal.magic) === botMagicNumber ? "BOT" : "MANUAL",
+      accountRef: binding.accountRef, accountMode: binding.accountMode
+    })),
     reconciliationAsOf: snap.timestamp,
     emergency: {
       marketDataConnected: marketDataFresh,
