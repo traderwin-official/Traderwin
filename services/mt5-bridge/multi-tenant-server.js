@@ -62,7 +62,7 @@ function validCandleSeries(rows, intervalSeconds, expectedCount) {
         candle.open < candle.low || candle.open > candle.high ||
         candle.close < candle.low || candle.close > candle.high ||
         candle.epoch * 1000 > Date.now() + 1000 ||
-        (previous && candle.epoch !== previous + intervalSeconds)) return false;
+        (previous && candle.epoch <= previous)) return false;
     previous = candle.epoch;
   }
   return true;
