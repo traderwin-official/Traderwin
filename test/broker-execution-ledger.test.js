@@ -23,8 +23,9 @@ function fakeDb({insertError=null,existing=null,updateError=null}={}) {
 }
 test("ledger reserves a unique execution before dispatch and stores SUBMITTED, not FILLED",async()=>{
  const {db,calls}=fakeDb();let dispatched=0;
- const ledger=createBrokerExecutionLedger({db,now,invoke:async()=>{dispatched++;return {accepted:true,orderId:"provider-order-1"};}});
- const result=await ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request});
+ const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;return {accepted:true,orderId:"provider-order-1"};}};
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ const result=await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
  assert.deepEqual(result,{duplicate:false,state:"SUBMITTED",providerOrderId:"provider-order-1",providerDealId:null,providerStatus:null,errorCode:null});
  assert.equal(dispatched,1);assert.equal(calls.insert[0].state,"DISPATCHING");
  assert.equal(calls.update[0].state,"SUBMITTED");
@@ -35,25 +36,29 @@ test("duplicate idempotency key returns existing state and never calls provider 
   provider_order_id:null,provider_deal_id:null,provider_status:null,error_code:"TIMEOUT"
  })});
  let dispatched=0;
- const ledger=createBrokerExecutionLedger({db,now,invoke:async()=>{dispatched++;}});
+ const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;}};
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  const result=await ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request});
  assert.equal(result.duplicate,true);assert.equal(result.state,"UNKNOWN");
  assert.equal(dispatched,0);
 });
 test("reusing an idempotency key for a different payload is rejected",async()=>{
  const {db}=fakeDb({insertError:{code:"23505"},existing:{id:"ledger-old",request_sha256:"0".repeat(64),state:"SUBMITTED"}});
- const ledger=createBrokerExecutionLedger({db,now,invoke:async()=>{throw new Error("must not dispatch");}});
+ const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{throw new Error("must not dispatch");}};
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await assert.rejects(ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request}),/BROKER_IDEMPOTENCY_KEY_CONFLICT/);
 });
 test("provider timeout is recorded UNKNOWN and does not become an automatic retry",async()=>{
  const {db,calls}=fakeDb();let dispatched=0;
- const ledger=createBrokerExecutionLedger({db,now,invoke:async()=>{dispatched++;const e=new Error("timeout");e.code="TIMEOUT";throw e;}});
+ const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;const e=new Error("timeout");e.code="TIMEOUT";throw e;}};
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await assert.rejects(ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request}),/timeout/);
  assert.equal(dispatched,1);assert.equal(calls.update[0].state,"UNKNOWN");assert.equal(calls.update[0].error_code,"TIMEOUT");
 });
 test("rejects incomplete mutation identity before database or provider access",async()=>{
  const {db,calls}=fakeDb();let dispatched=0;
- const ledger=createBrokerExecutionLedger({db,now,invoke:async()=>{dispatched++;}});
+ const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;}};
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await assert.rejects(ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"GET_QUOTE",context,request}),/complete broker mutation identity/);
  assert.equal(calls.insert.length,0);assert.equal(dispatched,0);
 });
