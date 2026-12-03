@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateBrokerExecutionAdapter,brokerExecutionAdapterSupports} from "../lib/broker-execution-adapter-contract.js";
+import {validateBrokerExecutionAdapter,brokerExecutionAdapterSupports,validateBrokerCapabilityDiscovery} from "../lib/broker-execution-adapter-contract.js";
 
 const base={
   providerId:"sample-broker",
@@ -9,6 +9,7 @@ const base={
   version:"1.0.0",
   capabilities:["GET_ACCOUNT","GET_QUOTE","PLACE_MARKET_ORDER"],
   authorize:async()=>({ok:true}),
+  discoverCapabilities:async()=>({capabilities:["GET_ACCOUNT","GET_QUOTE","PLACE_MARKET_ORDER"],accountModes:["DEMO"],instruments:["EURUSD"],orderTypes:["MARKET"]}),
   getAccount:async()=>({}),
   getPositions:async()=>[],
   getOrders:async()=>[],
@@ -42,8 +43,20 @@ test("does not allow malformed optional methods or duplicate capabilities",()=>{
 test("supports narrow brokers without forcing unrelated optional capabilities",()=>{
  const quoteOnly={
   providerId:"quote-provider",apiProduct:"Market Data API",integrationMethod:"OFFICIAL_WEBSOCKET",
-  version:"2.1.0",capabilities:["GET_QUOTE"],authorize:async()=>({ok:true}),
+  version:"2.1.0",capabilities:["GET_QUOTE"],authorize:async()=>({ok:true}),discoverCapabilities:async()=>({capabilities:["GET_QUOTE"],accountModes:["DEMO"]}),
   normalizeError:error=>({code:"PROVIDER_ERROR",message:String(error)}),getQuote:async()=>({})
  };
  assert.equal(validateBrokerExecutionAdapter(quoteOnly).valid,true);
+});
+
+
+
+test("runtime discovery is scoped to account mode instrument and order type",()=>{
+ const ceiling=["GET_QUOTE","PLACE_MARKET_ORDER"];
+ const discovery={capabilities:ceiling,accountModes:["DEMO"],instruments:["EURUSD"],orderTypes:["MARKET"],rateLimitPerMinute:30};
+ assert.equal(validateBrokerCapabilityDiscovery(discovery,ceiling,{accountMode:"DEMO",instrument:"EURUSD",orderType:"MARKET"}).valid,true);
+ assert.equal(validateBrokerCapabilityDiscovery(discovery,ceiling,{accountMode:"REAL"}).reason,"BROKER_ACCOUNT_MODE_UNAVAILABLE");
+ assert.equal(validateBrokerCapabilityDiscovery(discovery,ceiling,{accountMode:"DEMO",instrument:"GBPUSD"}).reason,"BROKER_INSTRUMENT_UNAVAILABLE");
+ assert.equal(validateBrokerCapabilityDiscovery(discovery,ceiling,{accountMode:"DEMO",orderType:"LIMIT"}).reason,"BROKER_ORDER_TYPE_UNAVAILABLE");
+ assert.equal(validateBrokerCapabilityDiscovery({...discovery,capabilities:["CLOSE_POSITION"]},ceiling).reason,"BROKER_DISCOVERY_EXCEEDS_ADAPTER_CONTRACT");
 });
