@@ -249,7 +249,17 @@ test("missing durable account guard baseline blocks scalping entries", async () 
 });
 
 test("daily loss guard halts signal admission and requires protective close workflow", async () => {
-  const adapter = makeAdapter({ storedGuardState: { ...guardState, dayStartBalance: 13000 } });
+  const adapter = makeAdapter({
+    positions: [
+      { id: "bot-101", brokerPositionId: "101", source: "BOT", status: "OPEN",
+        accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+        direction: "BUY", volume: 0.01, profitUsd: -100 },
+      { id: "manual-202", brokerPositionId: "202", source: "MANUAL", status: "OPEN",
+        accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+        direction: "SELL", volume: 0.02, profitUsd: -50 }
+    ],
+    storedGuardState: { ...guardState, dayStartBalance: 13000 }
+  });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a",
     now: () => 1_800_000_000_000,
@@ -259,6 +269,12 @@ test("daily loss guard halts signal admission and requires protective close work
   assert.equal(result.status, "HALT_REQUIRED");
   assert.equal(result.reason, "ACCOUNT_PROTECTION_TRIGGERED");
   assert.equal(result.closeBotPositionsRequired, true);
+  assert.deepEqual(result.closePositionIntents, [{
+    broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+    positionTicket: "101", symbol: "XAUUSD.a", side: "BUY", volume: 0.01,
+    reason: "ACCOUNT_PROTECTION_TRIGGERED", executionAuthorized: false
+  }]);
+  assert.equal(result.executionAuthorized, false);
   assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
 
