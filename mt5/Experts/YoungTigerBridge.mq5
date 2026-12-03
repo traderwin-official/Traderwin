@@ -164,6 +164,82 @@ bool PostAck(const string commandId,const string eventId,
    return (StringFind(response,"YTMT5ACKED1|"+eventId+"|")==0);
 }
 
+bool IsBotPendingOrderType(const ENUM_ORDER_TYPE type)
+{
+   return type==ORDER_TYPE_BUY_LIMIT || type==ORDER_TYPE_SELL_LIMIT ||
+          type==ORDER_TYPE_BUY_STOP || type==ORDER_TYPE_SELL_STOP ||
+          type==ORDER_TYPE_BUY_STOP_LIMIT || type==ORDER_TYPE_SELL_STOP_LIMIT;
+}
+
+// Cancel only pending orders owned by this EA's magic number. Open positions
+// are deliberately left alone and continue to receive broker-side protection.
+bool CancelBotPendingOrders()
+{
+   bool allConfirmed=true;
+   for(int i=OrdersTotal()-1;i>=0;i--)
+   {
+      ulong ticket=OrderGetTicket(i);
+      if(ticket==0 || !OrderSelect(ticket)) continue;
+      if(OrderGetInteger(ORDER_MAGIC)!=InpBotMagicNumber) continue;
+      ENUM_ORDER_TYPE type=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
+      if(!IsBotPendingOrderType(type)) continue;
+
+      MqlTradeRequest request;
+      MqlTradeResult result;
+      ZeroMemory(request);
+      ZeroMemory(result);
+      request.action=TRADE_ACTION_REMOVE;
+      request.order=ticket;
+      request.magic=(ulong)InpBotMagicNumber;
+      ResetLastError();
+      bool submitted=OrderSend(request,result);
+      uint retcode=result.retcode;
+      if(!submitted || retcode!=TRADE_RETCODE_DONE)
+      {
+         allConfirmed=false;
+         Print("Young Tiger STOP could not confirm pending-order cancellation. Ticket=",
+               ticket," retcode=",retcode," terminal_error=",GetLastError());
+         continue;
+      }
+
+      // Re-read terminal state; an accepted remove request is not enough.
+      if(OrderSelect(ticket))
+      {
+         allConfirmed=false;
+         Print("Young Tiger STOP pending order still exists after remove response. Ticket=",ticket);
+      }
+   }
+
+   // Final account-wide pass ensures no bot-owned pending order remains.
+   for(int j=OrdersTotal()-1;j>=0;j--)
+   {
+      ulong remainingTicket=OrderGetTicket(j);
+      if(remainingTicket==0 || !OrderSelect(remainingTicket)) continue;
+      if(OrderGetInteger(ORDER_MAGIC)!=InpBotMagicNumber) continue;
+      ENUM_ORDER_TYPE remainingType=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
+      if(IsBotPendingOrderType(remainingType)) allConfirmed=false;
+   }
+   return allConfirmed;
+}
+
+bool ApplyStopCommand(const string commandId,const string idem)
+{
+   g_bot_enabled=false;
+   string globalKey="YT.BOT."+InpAccountRef;
+   bool persisted=(GlobalVariableSet(globalKey,0.0)!=0);
+   GlobalVariablesFlush();
+   bool pendingOrdersCancelled=CancelBotPendingOrders();
+   if(!persisted || !pendingOrdersCancelled)
+   {
+      AppendLedger(commandId,idem,"UNKNOWN","UNKNOWN");
+      return PostAck(commandId,commandId,"UNKNOWN","UNCONFIRMED","UNKNOWN");
+   }
+
+   if(!AppendLedger(commandId,idem,"APPLIED","STOPPED"))
+      return PostAck(commandId,commandId,"UNKNOWN","UNCONFIRMED","UNKNOWN");
+   return PostAck(commandId,commandId,"APPLIED","CONFIRMED","STOPPED");
+}
+
 bool ProcessCommandLine(const string line)
 {
    if(!IsAsciiLine(line,512)) return false;
@@ -192,6 +268,10 @@ bool ProcessCommandLine(const string line)
          return PostAck(f[1],eventId,"APPLIED","CONFIRMED",state);
       if(outcome=="REJECTED")
          return PostAck(f[1],eventId,"REJECTED","UNCONFIRMED","UNKNOWN");
+      // A STOP interrupted after its durable PENDING record is safe to resume:
+      // disabling is idempotent and cancellation is re-verified from broker state.
+      if(outcome=="PENDING" && f[4]=="STOP_BOT")
+         return ApplyStopCommand(f[1],f[5]);
       return PostAck(f[1],eventId,"UNKNOWN","UNCONFIRMED","UNKNOWN");
    }
 
@@ -204,21 +284,10 @@ bool ProcessCommandLine(const string line)
       return PostAck(f[1],f[1],"REJECTED","UNCONFIRMED","UNKNOWN");
    }
 
-   // STOP remains safe: persist intent before disabling the desired state.
+   // STOP persists intent, disables future entries, then cancels only bot-owned
+   // pending orders. Existing bot positions remain open and protected.
    if(!AppendLedger(f[1],f[5],"PENDING","UNKNOWN")) return false;
-   g_bot_enabled=false;
-
-   string globalKey="YT.BOT."+InpAccountRef;
-   if(GlobalVariableSet(globalKey,g_bot_enabled ? 1.0 : 0.0)==0)
-   {
-      AppendLedger(f[1],f[5],"UNKNOWN","UNKNOWN");
-      return PostAck(f[1],f[1],"UNKNOWN","UNCONFIRMED","UNKNOWN");
-   }
-   GlobalVariablesFlush();
-   state=(g_bot_enabled ? "RUNNING" : "STOPPED");
-   if(!AppendLedger(f[1],f[5],"APPLIED",state))
-      return PostAck(f[1],f[1],"UNKNOWN","UNCONFIRMED","UNKNOWN");
-   return PostAck(f[1],f[1],"APPLIED","CONFIRMED",state);
+   return ApplyStopCommand(f[1],f[5]);
 }
 
 void PollDemoCommands()
