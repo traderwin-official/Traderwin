@@ -19,7 +19,8 @@ const payload = {
   emergency: {
     marketDataConnected: true,
     brokerConnected: true,
-    killSwitchActive: true,
+    killSwitchSupported: true,
+     killSwitchActive: null,
     brokerHeartbeatAsOf: new Date(now).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000
   }
