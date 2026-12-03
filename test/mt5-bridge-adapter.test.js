@@ -397,7 +397,7 @@ test("loads strict broker-native MT5 DEMO scalping market data without submittin
     });
   };
   const market = {
-    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "acct-7",
+    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "550e8400-e29b-41d4-a716-446655440000",
     login: "12345678", server: "Broker-Demo", instrument: "XAUUSD.a",
     bid: 2350, ask: 2350.2, quoteAsOf: new Date(nowMs).toISOString(),
     receivedAt: new Date(nowMs).toISOString(),
@@ -415,7 +415,7 @@ test("loads strict broker-native MT5 DEMO scalping market data without submittin
       return { ok: true, status: 200, json: async () => market };
     }
   });
-  const result = await adapter.loadScalpingMarketData(scope, "XAUUSD.a");
+  const result = await adapter.loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a");
   assert.equal(result.tick.source, "MT5");
   assert.equal(result.tick.accountRef, "acct-7");
   assert.equal(result.candles.length, 180);
@@ -437,7 +437,7 @@ test("MT5 scalping market reader rejects REAL mode, identity mismatch, stale quo
     });
   };
   const base = {
-    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "acct-7",
+    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "550e8400-e29b-41d4-a716-446655440000",
     login: "12345678", server: "Broker-Demo", instrument: "XAUUSD.a",
     bid: 2350, ask: 2350.2, quoteAsOf: new Date(nowMs).toISOString(),
     receivedAt: new Date(nowMs).toISOString(),
@@ -451,9 +451,9 @@ test("MT5 scalping market reader rejects REAL mode, identity mismatch, stale quo
     now: () => nowMs,
     fetchImpl: async () => ({ ok: true, status: 200, json: async () => payload })
   });
-  await assert.rejects(() => make(base).loadScalpingMarketData({ ...scope, accountMode: "REAL" }, "XAUUSD.a"), /DEMO-only/);
-  await assert.rejects(() => make({ ...base, accountRef: "other" }).loadScalpingMarketData(scope, "XAUUSD.a"), /identity is invalid/);
-  await assert.rejects(() => make({ ...base, quoteAsOf: new Date(nowMs - 5000).toISOString() }).loadScalpingMarketData(scope, "XAUUSD.a"), /stale/);
+  await assert.rejects(() => make(base).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000", accountMode: "REAL" }, "XAUUSD.a"), /DEMO-only/);
+  await assert.rejects(() => make({ ...base, accountRef: "other" }).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /identity is invalid/);
+  await assert.rejects(() => make({ ...base, quoteAsOf: new Date(nowMs - 5000).toISOString() }).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /stale/);
   const broken = { ...base, m1Candles: base.m1Candles.map((row, i) => i === 20 ? { ...row, epoch: row.epoch + 60 } : row) };
-  await assert.rejects(() => make(broken).loadScalpingMarketData(scope, "XAUUSD.a"), /incomplete, malformed or non-contiguous/);
+  await assert.rejects(() => make(broken).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /incomplete, malformed or non-contiguous/);
 });
