@@ -264,5 +264,19 @@ export function createMt5CommandStore({
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
   }
 
-  return Object.freeze({ authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding, claimCommands, acknowledgeCommand });
+  async function updateDemoAccountGuardState(args) {
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      throw new TypeError("MT5 DEMO guard-state RPC arguments are required.");
+    }
+    return request("/rest/v1/rpc/mt5_update_demo_account_guard_state", {
+      method: "POST",
+      body: args,
+      prefer: "return=representation"
+    });
+  }
+
+  return Object.freeze({
+    authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding,
+    claimCommands, acknowledgeCommand, updateDemoAccountGuardState
+  });
 }
