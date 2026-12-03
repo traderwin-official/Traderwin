@@ -92,6 +92,20 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
         terminal_event_id: body.p_event_id
       });
     }
+    if (req.method === "POST" && url.pathname === "/rest/v1/rpc/mt5_update_demo_account_guard_state") {
+      return send(res, 200, [{
+        account_ref: body.p_account_ref,
+        user_id: body.p_user_id,
+        day_key: body.p_day_key,
+        broker_login: body.p_broker_login,
+        broker_server: body.p_broker_server,
+        day_start_balance: body.p_day_start_balance,
+        baseline_evidence_sha256: body.p_baseline_evidence_sha256,
+        peak_bot_floating_profit_usd: Math.max(0, body.p_bot_floating_profit_usd),
+        last_snapshot_at: body.p_snapshot_at,
+        last_snapshot_evidence_sha256: body.p_snapshot_evidence_sha256
+      }]);
+    }
     return send(res, 404, { code: "NOT_FOUND" });
   });
   await new Promise(resolve => fakeDb.listen(dbPort, "127.0.0.1", resolve));
@@ -159,10 +173,30 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(heartbeatResponse.status, 202);
   assert.equal(binding.connection_status, "CONNECTED");
 
+  const snapshotAt = new Date().toISOString();
+  const brokerDayStart = new Date(Date.UTC(
+    new Date(snapshotAt).getUTCFullYear(),
+    new Date(snapshotAt).getUTCMonth(),
+    new Date(snapshotAt).getUTCDate()
+  ));
   const snapshot = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login: "12345678",
-    server: "Broker-Demo", timestamp: new Date().toISOString(),
+    server: "Broker-Demo", timestamp: snapshotAt,
     balance: 10000, equity: 10000, freeMargin: 9000,
+    brokerDayHistory: {
+      source: "MT5_ACCOUNT_HISTORY",
+      accountRef, accountMode: "DEMO", brokerLogin: "12345678",
+      brokerServer: "Broker-Demo",
+      dayKey: brokerDayStart.toISOString().slice(0, 10),
+      dayStartAt: brokerDayStart.toISOString(),
+      historyFrom: brokerDayStart.toISOString(),
+      historyThrough: snapshotAt,
+      snapshotAt,
+      brokerUtcOffsetSeconds: 0,
+      currentBalance: 10000,
+      declaredDealCount: 0,
+      deals: []
+    },
     marginLevel: 0, leverage: 100, accountCurrency: "USD",
     positions: [
       {
@@ -245,6 +279,9 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.recentDeals[0].ticket, "90001");
   assert.equal(portfolio.recentDeals[0].source, "BOT");
   assert.equal(portfolio.reconciliationAsOf, snapshot.timestamp);
+  assert.equal(portfolio.accountGuardState.accountRef, accountRef);
+  assert.equal(portfolio.accountGuardState.dayStartBalance, 10000);
+  assert.equal(portfolio.accountGuardState.peakBotFloatingProfitUsd, 2);
 
   const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
   const tradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
