@@ -225,6 +225,12 @@ test("rejects missing, malformed or stale MT5 emergency heartbeat state", async 
     }
   };
   await assert.rejects(() => makeAdapter(future).loadSnapshot(scope), /emergency state or broker heartbeat/);
+
+  const unknownKillSwitch = {
+    ...portfolio,
+    emergency: { ...portfolio.emergency, killSwitchActive: null }
+  };
+  await assert.rejects(() => makeAdapter(unknownKillSwitch).loadSnapshot(scope), /emergency state or broker heartbeat/);
 });
 
 
