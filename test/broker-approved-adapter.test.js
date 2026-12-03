@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createApprovedBrokerAdapter} from "../lib/broker-approved-adapter.js";
+import {createApprovedBrokerAdapter,createBrokerApprovalLoader} from "../lib/broker-approved-adapter.js";
 
 const approval={
  providerId:"sample-broker",apiProduct:"Official Trading API",status:"DEMO_ONLY",
@@ -60,4 +60,23 @@ test("account-level capability does not require a dummy instrument or order type
 test("dispatcher rejects an approval record for a different provider or API product",async()=>{
  const adapter=createApprovedBrokerAdapter({adapter:makeAdapter(),approvalLoader:async()=>({...approval,providerId:"other-broker"}),now});
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,{}),e=>e.code==="BROKER_APPROVAL_IDENTITY_MISMATCH");
+});
+
+test("Supabase approval loader queries the exact provider product and jurisdiction",async()=>{
+ const filters=[];
+ const row={provider_id:"sample-broker",api_product:"Official Trading API",jurisdiction:"KE"};
+ const query={
+  select(value){assert.equal(value,"*");return this;},
+  eq(key,value){filters.push([key,value]);return this;},
+  async maybeSingle(){return {data:row,error:null};}
+ };
+ const loader=createBrokerApprovalLoader({db:{from(table){assert.equal(table,"broker_provider_approvals");return query;}}});
+ assert.equal(await loader({providerId:"sample-broker",apiProduct:"Official Trading API",jurisdiction:"KE"}),row);
+ assert.deepEqual(filters,[["provider_id","sample-broker"],["api_product","Official Trading API"],["jurisdiction","KE"]]);
+});
+test("Supabase approval loader treats missing records as unapproved and database errors as failures",async()=>{
+ const missing=createBrokerApprovalLoader({db:{from(){return {select(){return this;},eq(){return this;},async maybeSingle(){return {data:null,error:null};}};}}});
+ assert.equal(await missing({providerId:"sample-broker",apiProduct:"Official Trading API",jurisdiction:"KE"}),null);
+ const broken=createBrokerApprovalLoader({db:{from(){return {select(){return this;},eq(){return this;},async maybeSingle(){return {data:null,error:new Error("db offline")};}};}}});
+ await assert.rejects(broken({providerId:"sample-broker",apiProduct:"Official Trading API",jurisdiction:"KE"}),/BROKER_APPROVAL_LOOKUP_FAILED/);
 });
