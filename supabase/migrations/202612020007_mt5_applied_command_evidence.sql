@@ -1,6 +1,8 @@
 -- Distinguish terminal receipt from broker-confirmed application.
 -- This migration does NOT enable order commands in the claim function.
--- It only makes the durable command ledger capable of recording APPLIED safely.
+-- It records APPLIED only for the currently implemented STOP_BOT control.
+-- START_BOT and all broker order/position mutations remain blocked until a
+-- complete terminal executor and server-side broker evidence verifier ship.
 
 alter table public.mt5_execution_commands
   drop constraint if exists mt5_execution_commands_state_check;
@@ -96,39 +98,13 @@ begin
   end if;
 
   if p_outcome = 'APPLIED' then
-    if v_command.command_type = 'START_BOT' then
-      v_applied_evidence_valid := v_evidence->>'terminalStatus' = 'CONFIRMED'
-        and v_evidence->>'botState' = 'RUNNING';
-    elsif v_command.command_type = 'STOP_BOT' then
+    -- The currently released EA can only confirm STOP_BOT. START_BOT has
+    -- no strategy executor, and order/protection/close commands have no
+    -- deployed broker execution path. Never treat terminal-supplied JSON
+    -- booleans/numbers as independent broker evidence at the database layer.
+    if v_command.command_type = 'STOP_BOT' then
       v_applied_evidence_valid := v_evidence->>'terminalStatus' = 'CONFIRMED'
         and v_evidence->>'botState' = 'STOPPED';
-    elsif v_command.command_type = 'PLACE_MARKET_ORDER' then
-      v_applied_evidence_valid :=
-        v_evidence->>'terminalStatus' = 'CONFIRMED'
-        and v_evidence->>'brokerConfirmed' = 'true'
-        and length(coalesce(v_evidence->>'brokerOrderId','')) > 0
-        and case when jsonb_typeof(v_evidence->'filledVolume') = 'number'
-                 then (v_evidence->>'filledVolume')::numeric > 0 else false end
-        and case when jsonb_typeof(v_evidence->'averageFillPrice') = 'number'
-                 then (v_evidence->>'averageFillPrice')::numeric > 0 else false end;
-    elsif v_command.command_type = 'MODIFY_PROTECTION' then
-      v_applied_evidence_valid :=
-        v_evidence->>'terminalStatus' = 'CONFIRMED'
-        and v_evidence->>'brokerConfirmed' = 'true'
-        and length(coalesce(v_evidence->>'positionTicket','')) > 0
-        and case when jsonb_typeof(v_evidence->'confirmedStopLoss') = 'number'
-                 then (v_evidence->>'confirmedStopLoss')::numeric > 0 else false end
-        and case when jsonb_typeof(v_evidence->'confirmedTakeProfit') = 'number'
-                 then (v_evidence->>'confirmedTakeProfit')::numeric >= 0 else false end;
-    elsif v_command.command_type = 'CLOSE_POSITION' then
-      v_applied_evidence_valid :=
-        v_evidence->>'terminalStatus' = 'CONFIRMED'
-        and v_evidence->>'brokerConfirmed' = 'true'
-        and length(coalesce(v_evidence->>'positionTicket','')) > 0
-        and case when jsonb_typeof(v_evidence->'closedVolume') = 'number'
-                 then (v_evidence->>'closedVolume')::numeric > 0 else false end
-        and case when jsonb_typeof(v_evidence->'remainingVolume') = 'number'
-                 then (v_evidence->>'remainingVolume')::numeric >= 0 else false end;
     end if;
     if v_applied_evidence_valid is not true then
       raise exception 'APPLIED requires command-specific terminal/broker evidence'
@@ -160,4 +136,4 @@ revoke all on function public.mt5_ack_execution_command(text, uuid, text, text, 
 grant execute on function public.mt5_ack_execution_command(text, uuid, text, text, jsonb) to service_role;
 
 comment on function public.mt5_ack_execution_command(text, uuid, text, text, jsonb) is
-  'DEMO-only command acknowledgement. RECEIVED is not execution success; APPLIED requires command-specific evidence, including broker confirmation for order/position actions.';
+  'DEMO-only command acknowledgement. Only verified STOP_BOT may be APPLIED; START_BOT and order/position mutations remain blocked until their executors and independent evidence verification are deployed.';
