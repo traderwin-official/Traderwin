@@ -258,6 +258,80 @@ string BuildPositionSnapshots()
    return json;
 }
 
+string BuildPendingOrderSnapshots()
+{
+   string json = "[";
+   bool first = true;
+   int total = MathMin(OrdersTotal(), 500);
+   for(int i = 0; i < total; i++)
+   {
+      ulong ticket = OrderGetTicket(i);
+      if(ticket == 0 || !OrderSelect(ticket)) continue;
+      string symbol = OrderGetString(ORDER_SYMBOL);
+      double initialVolume = OrderGetDouble(ORDER_VOLUME_INITIAL);
+      double currentVolume = OrderGetDouble(ORDER_VOLUME_CURRENT);
+      double priceOpen = OrderGetDouble(ORDER_PRICE_OPEN);
+      if(symbol == "" || initialVolume <= 0 || currentVolume <= 0 || priceOpen <= 0)
+         continue;
+      if(!first) json += ",";
+      first = false;
+      json += StringFormat(
+         "{\\"ticket\\":\\"%I64u\\",\\"symbol\\":\\"%s\\","
+         "\\"orderType\\":%d,\\"volumeInitial\\":%.8f,\\"volumeCurrent\\":%.8f,"
+         "\\"priceOpen\\":%.10f,\\"stopLoss\\":%.10f,\\"takeProfit\\":%.10f,"
+         "\\"magic\\":%I64d,\\"setupTimeMsc\\":%I64d}",
+         ticket, JsonEscape(symbol), (int)OrderGetInteger(ORDER_TYPE),
+         initialVolume, currentVolume, priceOpen,
+         OrderGetDouble(ORDER_SL), OrderGetDouble(ORDER_TP),
+         OrderGetInteger(ORDER_MAGIC), OrderGetInteger(ORDER_TIME_SETUP_MSC)
+      );
+   }
+   json += "]";
+   return json;
+}
+
+string BuildRecentDealSnapshots()
+{
+   string json = "[";
+   bool first = true;
+   datetime toTime = TimeCurrent();
+   datetime fromTime = toTime - 86400;
+   if(HistorySelect(fromTime, toTime))
+   {
+      int total = HistoryDealsTotal();
+      int start = MathMax(0, total - 100);
+      for(int i = start; i < total; i++)
+      {
+         ulong ticket = HistoryDealGetTicket(i);
+         if(ticket == 0) continue;
+         string symbol = HistoryDealGetString(ticket, DEAL_SYMBOL);
+         double volume = HistoryDealGetDouble(ticket, DEAL_VOLUME);
+         double price = HistoryDealGetDouble(ticket, DEAL_PRICE);
+         if(symbol == "" || volume <= 0 || price <= 0) continue;
+         if(!first) json += ",";
+         first = false;
+         json += StringFormat(
+            "{\\"ticket\\":\\"%I64u\\",\\"orderTicket\\":\\"%I64u\\","
+            "\\"positionId\\":\\"%I64u\\",\\"symbol\\":\\"%s\\","
+            "\\"dealType\\":%d,\\"entryType\\":%d,\\"volume\\":%.8f,"
+            "\\"price\\":%.10f,\\"profit\\":%.2f,\\"commission\\":%.2f,"
+            "\\"swap\\":%.2f,\\"magic\\":%I64d,\\"timeMsc\\":%I64d}",
+            ticket, HistoryDealGetInteger(ticket, DEAL_ORDER),
+            HistoryDealGetInteger(ticket, DEAL_POSITION_ID), JsonEscape(symbol),
+            (int)HistoryDealGetInteger(ticket, DEAL_TYPE),
+            (int)HistoryDealGetInteger(ticket, DEAL_ENTRY), volume, price,
+            HistoryDealGetDouble(ticket, DEAL_PROFIT),
+            HistoryDealGetDouble(ticket, DEAL_COMMISSION),
+            HistoryDealGetDouble(ticket, DEAL_SWAP),
+            HistoryDealGetInteger(ticket, DEAL_MAGIC),
+            HistoryDealGetInteger(ticket, DEAL_TIME_MSC)
+         );
+      }
+   }
+   json += "]";
+   return json;
+}
+
 void PublishSnapshot()
 {
    // Re-check on every timer cycle as well as OnInit. Account changes must
@@ -316,7 +390,7 @@ void PublishSnapshot()
       AccountInfoDouble(ACCOUNT_MARGIN_LEVEL),
       (int)AccountInfoInteger(ACCOUNT_LEVERAGE),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
-      BuildPositionSnapshots(), BuildSymbolSnapshots()
+      BuildPositionSnapshots(), BuildSymbolSnapshots(),\n      BuildPendingOrderSnapshots(), BuildRecentDealSnapshots()
    );
    bool snapshot_ok = SendJson("/v1/terminal/snapshot", snapshot);
    if(!heartbeat_ok || !snapshot_ok)
