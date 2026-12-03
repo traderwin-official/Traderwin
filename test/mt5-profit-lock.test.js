@@ -63,3 +63,15 @@ test("waits when the broker freeze-level distance blocks a stop modification", (
   const r = calculateMt5ProfitLock({ ...base, direction: "BUY", freezeLevelPoints: 40 });
   assert.equal(r.status, "WAIT_BROKER_DISTANCE");
 });
+
+test("rejects a BUY stop already at or above the executable Bid", () => {
+  assert.throws(() => calculateMt5ProfitLock({
+    ...base, direction: "BUY", currentStopLoss: 101
+  }), TypeError);
+});
+
+test("rejects a SELL stop already at or below the executable Ask", () => {
+  assert.throws(() => calculateMt5ProfitLock({
+    ...base, direction: "SELL", takeProfit: 90, currentStopLoss: 99
+  }), TypeError);
+});
