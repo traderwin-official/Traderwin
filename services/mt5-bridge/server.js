@@ -315,7 +315,8 @@ function portfolioPayload(accountRef) {
     emergency: {
       marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
-      killSwitchActive: true,
+      killSwitchActive: null,
+      killSwitchSupported: true,
       brokerHeartbeatAsOf: hb.timestamp,
       maxBrokerHeartbeatAgeMs: MAX_HEARTBEAT_AGE_MS
     }
@@ -362,7 +363,7 @@ async function handler(req, res) {
         typeof body.mqlTradeAllowed !== "boolean" ||
         typeof body.accountTradeAllowed !== "boolean" ||
         typeof body.expertTradeAllowed !== "boolean" ||
-        body.killSwitchActive !== true ||
+        body.killSwitchSupported !== true ||
         (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
          !(TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
       return send(res, 403, { error: "MT5_DEMO_ACCOUNT_IDENTITY_OR_HEARTBEAT_INVALID" });
