@@ -199,3 +199,12 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - This closes a false-positive gap where valid bot-owned deals for a different symbol or opposite side could otherwise corroborate a claimed order.
 - Regression coverage includes wrong symbol, wrong side, wrong broker deal type, invalid intent, overfill, partial fill and duplicate/inconsistent deal evidence.
 - This verifier is still not wired to an MT5 order executor or an acknowledgement route. It is a stricter verification building block, not proof that market orders can currently be submitted.
+
+
+## Database APPLIED acknowledgement hardening (2026-12-03)
+
+- The durable Supabase acknowledgement RPC now allows APPLIED only for the currently implemented STOP_BOT control, and only with terminal-confirmed STOPPED state.
+- START_BOT remains blocked because no strategy executor is deployed. PLACE_MARKET_ORDER, MODIFY_PROTECTION and CLOSE_POSITION remain blocked because the EA has no broker order executor and terminal-supplied JSON is not independent broker evidence.
+- The application command store already enforced this narrower allowlist; the database function now mirrors it so a direct service-role RPC cannot bypass the application guard.
+- PostgreSQL integration coverage now verifies that apparently complete terminal-supplied order/protection/close evidence is rejected and the durable command remains DELIVERED. The same test also verifies START_BOT cannot be marked APPLIED.
+- This does not enable order commands, does not enable the queue for trading, and does not alter production. Only STOP_BOT remains eligible for APPLIED.
