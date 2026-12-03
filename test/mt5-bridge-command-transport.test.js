@@ -119,7 +119,7 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
     terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
-    killSwitchActive: true, eaExecutionMode: "DEMO_CONTROL_V1",
+    killSwitchSupported: true, eaExecutionMode: "DEMO_CONTROL_V1",
     timestamp: new Date().toISOString()
   };
   const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
