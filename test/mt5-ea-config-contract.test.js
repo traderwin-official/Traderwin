@@ -158,7 +158,10 @@ test("MT5 EA publishes completed broker-native multi-timeframe candle history an
   assert.match(ea, /string BuildCandleSnapshots\(const string symbol,const ENUM_TIMEFRAMES timeframe,const int count\)/);
   assert.match(ea, /CopyRates\(symbol,timeframe,1,count,rates\)/);
   assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M1,180\)/);
-  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M5,120\)/);\n  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M15,60\)/);\n  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_H1,40\)/);\n  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_H4,30\)/);
+  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M5,120\)/);
+  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M15,60\)/);
+  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_H1,40\)/);
+  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_H4,30\)/);
   assert.match(ea, /\\"m15Candles\\":%s,\\"h1Candles\\":%s,\\"h4Candles\\":%s/);
   assert.match(ea, /candle history is not ready/);
   assert.match(ea, /invalid or non-contiguous completed candles/);
