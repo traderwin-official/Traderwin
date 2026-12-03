@@ -12,6 +12,12 @@ The scalping signal engine may identify a candidate, but a fast breakout by itse
 4. Continue to require the existing momentum, M5 trend, M15/H1/H4 alignment (when supplied), spread, quote freshness, market-structure conflict, news/calendar and gold-reference gates.
 5. Revalidate account, broker quote, position cap, risk, margin and protective SL/TP at the execution boundary. A signal is not execution authorization.
 
+## Broker-native MT5 quote contract
+
+The generic signal analyser accepts an MT5 quote only when it is explicitly marked as MT5 DEMO data and carries a valid paired account reference, positive decimal login, broker-server identity, matching instrument, fresh timestamp and executable Bid/Ask. It does not require or infer a Deriv provider symbol for MT5. REAL mode, missing account identity, malformed server labels, crossed quotes and stale timestamps fail closed. BUY analysis uses Ask and SELL analysis uses Bid.
+
+This is an input-contract change only. It does not authenticate a terminal on its own, create an account binding, submit an order, or make a signal execution authorization. The EA/server pairing layer must supply the exact owner-bound account identity and fresh terminal quote; the eventual execution boundary must independently revalidate it.
+
 ## Fail-closed behavior
 
 - A sweep without reclaim is not confirmation.
@@ -27,7 +33,7 @@ Unit tests cover bullish and bearish reclaim-then-break sequences, missing conti
 
 ## Execution boundary
 
-The current scalping worker still reports DEMO_PAPER_ONLY_NO_BROKER_ORDERS and uses the Deriv public quote/paper adapter. This entry-quality change does not connect the website scalper to an MT5 account and does not authorize actual MT5 orders. The MT5 EA now polls, parses, journals and acknowledges DEMO START_BOT/STOP_BOT desired-state commands, but those commands only toggle a persisted state latch. The EA still has no broker order submission, position reconciliation, or protective-stop manager. MetaEditor compilation covers this telemetry/control EA only; actual broker DEMO order-lifecycle testing remains outstanding. REAL execution remains locked.
+The current scalping worker still reports DEMO_PAPER_ONLY_NO_BROKER_ORDERS and uses the Deriv public quote/paper adapter. The MT5 quote contract added here makes the pure strategy analyser compatible with a verified paired-account DEMO tick, but it does not connect the website scalper to an MT5 account or authorize actual MT5 orders. The MT5 EA polls, parses and journals DEMO START_BOT/STOP_BOT commands; START is rejected, while STOP disables the desired-state latch and cancels bot-magic pending orders. The EA also has a broker-side SL-only protection manager for existing bot-owned positions. It still has no scalping market-order submission or complete position/deal reconciliation and recovery. Actual broker DEMO order-lifecycle testing remains outstanding. REAL execution remains locked.
 
 ## Historical replay alignment and limits
 
