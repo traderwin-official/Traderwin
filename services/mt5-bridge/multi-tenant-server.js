@@ -419,7 +419,8 @@ export function createMultiTenantMt5BridgeHandler({
           commandId: ackMatch[1],
           eventId: body?.eventId,
           outcome: body?.outcome,
-          evidence: body?.evidence || {}
+          evidence: body?.evidence || {},
+          brokerSnapshot: accountState.snapshot
         });
         return send(res, 200, { accepted: true, acknowledgement });
       } catch {
