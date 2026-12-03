@@ -77,6 +77,26 @@ test("rejects incomplete mutation identity before database or provider access",a
  assert.equal(calls.insert.length,0);assert.equal(dispatched,0);
 });
 
+test("ledger rejects mismatched, expired or incorrectly scoped requests before reserving them",async()=>{
+ const {db,calls}=fakeDb();let dispatched=0;
+ const approvedAdapter=makeApprovedAdapter(async()=>{dispatched++;});
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ for(const invalid of [
+  {...request,accountRef:"another-account"},
+  {...request,accountMode:"REAL"},
+  {...request,userId:"another-user"},
+  {...request,capability:"CLOSE_POSITION"},
+  {...request,expiresAt:"2026-12-03T11:59:59.000Z"}
+ ]) {
+  await assert.rejects(
+   ledger.execute({capability:"PLACE_MARKET_ORDER",context,request:invalid}),
+   /BROKER_EXECUTION_REQUEST_INVALID/
+  );
+ }
+ assert.equal(calls.insert.length,0);
+ assert.equal(dispatched,0);
+});
+
 test("provider references and status are sanitized before durable storage",async()=>{
  const {db,calls}=fakeDb();
  const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"bad/order\nsecret",status:"FILLED\nBearer token"}));
