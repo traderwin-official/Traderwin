@@ -174,8 +174,11 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: 4,
       currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD",
       bid: 2350, ask: 2350.2, quoteTimeMsc: now, tradeAllowed: true,
-      m1Candles: makeCandles(m1End, 60, 60),
-      m5Candles: makeCandles(m5End, 300, 40)
+      m1Candles: makeCandles(m1End, 60, 180),
+      m5Candles: makeCandles(m5End, 300, 120),
+      m15Candles: makeCandles(Math.floor(now / 900000) * 900 - 900, 900, 60),
+      h1Candles: makeCandles(Math.floor(now / 3600000) * 3600 - 3600, 3600, 40),
+      h4Candles: makeCandles(Math.floor(now / 14400000) * 14400 - 14400, 14400, 30)
     }]
   };
   const malformedCandles = {
@@ -208,8 +211,11 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(marketData.login, login);
   assert.equal(marketData.server, "Broker-Demo");
   assert.equal(marketData.instrument, "XAUUSD.a");
-  assert.equal(marketData.m1Candles.length, 60);
-  assert.equal(marketData.m5Candles.length, 40);
+  assert.equal(marketData.m1Candles.length, 180);
+  assert.equal(marketData.m5Candles.length, 120);
+  assert.equal(marketData.m15Candles.length, 60);
+  assert.equal(marketData.h1Candles.length, 40);
+  assert.equal(marketData.h4Candles.length, 30);
   assert.ok(Date.parse(marketData.receivedAt) > 0);
 
   const outOfOrderSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
