@@ -59,6 +59,7 @@ test("DEMO_ONLY approval can never authorize REAL execution",()=>{
 test("rejects malformed account mode and non-official integration methods",()=>{
   assert.equal(evaluateBrokerCapability({...request,accountMode:"PAPER"}).reason,"ACCOUNT_MODE_INVALID");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,integrationMethod:"BROWSER_SCRAPE"}}).reason,"BROKER_METHOD_NOT_APPROVED");
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,integrationMethod:"OFFICIAL_WEBSOCKET"}}).allowed,true);
 });
 
 test("normalizes persisted SQL approval rows and enforces their account-mode scope",()=>{
