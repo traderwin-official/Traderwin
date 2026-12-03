@@ -646,6 +646,22 @@ string BuildPositionSnapshots()
       long magic = PositionGetInteger(POSITION_MAGIC);
       string source = (InpBotMagicNumber > 0 && magic == InpBotMagicNumber)
                       ? "BOT" : "MANUAL";
+      double floatingProfit=PositionGetDouble(POSITION_PROFIT);
+      double floatingSwap=PositionGetDouble(POSITION_SWAP);
+      if(!MathIsValidNumber(floatingProfit) || !MathIsValidNumber(floatingSwap))
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: position floating valuation is unreadable. Ticket=",ticket);
+         continue;
+      }
+      // The account guard tracks net open-position floating P/L, including swap.
+      double netFloatingProfit=floatingProfit+floatingSwap;
+      if(!MathIsValidNumber(netFloatingProfit))
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: net floating valuation overflowed. Ticket=",ticket);
+         continue;
+      }
       if(!first) json += ",";
       first = false;
       json += StringFormat(
@@ -660,7 +676,7 @@ string BuildPositionSnapshots()
          PositionGetDouble(POSITION_PRICE_OPEN),
          PositionGetDouble(POSITION_SL),
          PositionGetDouble(POSITION_TP),
-         PositionGetDouble(POSITION_PROFIT),
+         netFloatingProfit,
          JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
          magic, source, JsonEscape(InpAccountRef), CurrentAccountMode()
       );
