@@ -72,7 +72,7 @@ bool IsValidLedgerRecord(const string &fields[],const int count)
    if(fields[3]=="PENDING" || fields[3]=="UNKNOWN" || fields[3]=="REJECTED")
       return fields[4]=="UNKNOWN";
    if(fields[3]=="APPLIED")
-      return fields[4]=="RUNNING" || fields[4]=="STOPPED";
+      return fields[4]=="STOPPED";
    return false;
 }
 
