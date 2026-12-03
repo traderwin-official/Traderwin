@@ -6,6 +6,7 @@ test("broker provider approval registry is server-only, scoped and auditable",as
  const sql=await readFile("supabase/migrations/202612030002_broker_provider_approval_registry.sql","utf8");
  assert.match(sql,/create table if not exists public\.broker_provider_approvals/i);
  assert.match(sql,/unique\(provider_id,api_product,jurisdiction\)/i);
+ assert.match(sql,/OFFICIAL_WEBSOCKET/i);
  assert.match(sql,/approval_status in \('DENIED','REVIEW_REQUIRED','DEMO_ONLY','APPROVED'\)/i);
  assert.match(sql,/automated_trading_allowed = true/i);
  assert.match(sql,/third_party_automation_allowed = true/i);
