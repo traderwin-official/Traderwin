@@ -272,7 +272,7 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test", serviceRoleKey: token,
     fetchImpl: async (url, options) => {
-      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      if (options.method === "GET") return response([{ command_type: "STOP_BOT" }]);
       request = { url: String(url), options };
       return response({
         id: commandId, account_ref: accountRef, account_mode: "DEMO",
@@ -282,13 +282,13 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   });
   const result = await store.acknowledgeCommand({
     accountRef, commandId, eventId: "event-applied-000001",
-    outcome: "APPLIED", commandType: "START_BOT",
-    evidence: { botState: "RUNNING", terminalStatus: "CONFIRMED" }
+    outcome: "APPLIED", commandType: "STOP_BOT",
+    evidence: { botState: "STOPPED", terminalStatus: "CONFIRMED" }
   });
   assert.equal(result.state, "APPLIED");
   assert.equal(JSON.parse(request.options.body).p_outcome, "APPLIED");
   assert.deepEqual(JSON.parse(request.options.body).p_evidence, {
-    botState: "RUNNING", terminalStatus: "CONFIRMED"
+    botState: "STOPPED", terminalStatus: "CONFIRMED"
   });
 });
 
