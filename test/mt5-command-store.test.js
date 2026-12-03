@@ -415,10 +415,11 @@ test("MT5 APPLIED order acknowledgements require broker-confirmed order, protect
     }],
     ["MODIFY_PROTECTION", {
       terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "8001", confirmedStopLoss: 2340, confirmedTakeProfit: 2370
+      positionTicket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350,
+      confirmedStopLoss: 2360, confirmedTakeProfit: 2370
     }, {
       accountRef, accountMode: "DEMO", timestamp: asOf,
-      positions: [{ ticket: "8001", volume: 0.02, magic: 62026001, stopLoss: 2340, takeProfit: 2370 }], recentDeals: []
+      positions: [{ ticket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350, volume: 0.02, magic: 62026001, stopLoss: 2360, takeProfit: 2370 }], recentDeals: []
     }],
     ["CLOSE_POSITION", {
       terminalStatus: "CONFIRMED", brokerConfirmed: true,
