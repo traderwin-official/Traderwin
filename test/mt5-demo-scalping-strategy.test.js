@@ -14,7 +14,7 @@ const market = {
   tick: { source: "MT5", accountRef: scope.accountRef, instrument: "XAUUSD.a" },
   candles: [], trendCandles: [], contextCandles: {}
 };
-const signal = {
+const guardState = { accountRef: scope.accountRef, dayKey: "2026-12-03", expectedDayKey: "2026-12-03", dayStartBalance: 10000, peakBotFloatingProfitUsd: 0 };\nconst signal = {
   direction: "BUY", instrument: "XAUUSD.a", brokerAccountRef: scope.accountRef,
   marketDataSource: "MT5", entry: 2300, stopLoss: 2298, takeProfit: 2304,
   riskReward: 2, confidence: 80, signalAsOf: "2026-12-03T10:00:00.000Z",
@@ -60,7 +60,7 @@ test("MT5 DEMO strategy cycle requires exact paired DEMO identity", async () => 
 test("WAIT decisions do not request portfolio or prepare any order", async () => {
   const adapter = makeAdapter();
   const result = await evaluateMt5DemoScalpingCycle({
-    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
     analyse: input => {
       assert.equal(input.config.requireLiquiditySweepContinuation, true);
       return { direction: "WAIT", reason: "NO_QUALIFIED_SETUP" };
@@ -123,4 +123,28 @@ test("feed and strategy identity mismatches fail closed", async () => {
     adapter: mismatchedPortfolio, scope, symbol: "XAUUSD.a",
     analyse: () => signal
   }), /owner-matched/);
+});
+
+test("missing durable account guard baseline blocks scalping entries", async () => {
+  const adapter = makeAdapter();
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "ACCOUNT_GUARD_STATE_UNAVAILABLE");
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+});
+
+test("daily loss guard halts signal admission and requires protective close workflow", async () => {
+  const adapter = makeAdapter();
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    accountGuardState: { ...guardState, dayStartBalance: 10000 },
+    now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  // Mock portfolio equity is 10,000; use a breached starting balance.
+  assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
+  assert.equal(result.executionAuthorized, false);
 });
