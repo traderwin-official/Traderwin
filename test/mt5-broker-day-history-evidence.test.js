@@ -48,6 +48,17 @@ test("rejects unknown deal types and deals outside the broker-day interval", () 
   }), /out-of-range/);
 });
 
+test("rejects impossible broker day keys and deals outside the selected history envelope", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, dayKey: "2026-02-30", deals, declaredDealCount: 2
+  }), /DEMO account identity/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity,
+    deals: [{ ...deals[0], timeMsc: Date.parse("2026-12-02T21:50:00Z") }],
+    declaredDealCount: 1
+  }), /out-of-range/);
+});
+
 test("rejects REAL accounts, invalid interval and non-finite financial evidence", () => {
   assert.throws(() => buildMt5BrokerDayHistoryEvidence({
     ...identity, accountMode: "REAL", deals, declaredDealCount: 2
