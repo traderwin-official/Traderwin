@@ -72,7 +72,8 @@ test("rejects incomplete history, stale/future snapshots and non-DEMO identities
     ...input, snapshot: { ...snapshot, asOf: "2026-12-03T11:59:00.000Z" }
   }), /stale or future-dated/);
   await assert.rejects(() => repo.recordVerifiedSnapshot({
-    ...input, snapshot: { ...snapshot, asOf: "2026-12-03T12:00:02.000Z" }
+    ...input, baseline: { ...baseline, historyThrough: "2026-12-03T12:00:05.000Z" },
+    snapshot: { ...snapshot, asOf: "2026-12-03T12:00:02.000Z" }
   }), /stale or future-dated/);
   await assert.rejects(() => repo.recordVerifiedSnapshot({
     ...input, scope: { ...scope, accountMode: "REAL" }
