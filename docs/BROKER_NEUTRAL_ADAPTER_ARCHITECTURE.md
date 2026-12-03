@@ -31,6 +31,7 @@ Do not require every adapter to implement every method. The capability registry 
 
 Normalized requests must include:
 - Internal user, broker connection and account references; DEMO/REAL mode; instrument identity and provider symbol mapping.
+- Canonical order capabilities for market, limit, stop and stop-limit entries; adapters advertise only the order types their official provider interface and account permit.
 - Unique idempotency key, client order reference, command expiry and strategy/risk decision reference.
 - Side, order type, volume, price constraints, SL/TP and time-in-force where supported.
 - Quote timestamp, instrument-specification version and expected account state.
