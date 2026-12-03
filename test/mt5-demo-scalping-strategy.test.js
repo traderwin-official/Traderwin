@@ -34,7 +34,8 @@ function makeAdapter({ positions = [], feed = market } = {}) {
     async loadSnapshot(receivedScope) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      return { accountMode: "DEMO", accountRef: scope.accountRef, positions };
+      return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
+        accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000 };
     }
   };
 }
@@ -72,11 +73,13 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
       return signal;
     }
   });
-  assert.equal(result.status, "SIGNAL_READY_FOR_EXECUTOR");
+  assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
   assert.equal(result.signal.direction, "BUY");
   assert.equal(result.botOpenPositions, 1);
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.equal(result.intent.executionAuthorized, false);
+  assert.equal(result.riskBudgetAccountCurrency, 25);
+  assert.deepEqual(adapter.calls, ["market", "portfolio", "prepare"]);
 });
 
 test("15 existing bot positions block another signal", async () => {
@@ -91,6 +94,7 @@ test("15 existing bot positions block another signal", async () => {
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BOT_POSITION_LIMIT_REACHED");
   assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
 
 test("feed and strategy identity mismatches fail closed", async () => {
