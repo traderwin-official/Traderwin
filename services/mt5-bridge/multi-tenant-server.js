@@ -109,6 +109,7 @@ export function validBrokerDayHistory(history, snapshot) {
   const snapshotAt = Date.parse(history.snapshotAt);
   const offsetMs = history.brokerUtcOffsetSeconds * 1000;
   if (![dayStart, historyFrom, historyThrough, snapshotAt].every(Number.isFinite) ||
+      history.snapshotAt !== snapshot.timestamp || historyThrough !== snapshotAt ||
       historyFrom > dayStart || historyThrough < snapshotAt ||
       dayStart > snapshotAt || snapshotAt > Date.now() + 1000 ||
       Date.now() - snapshotAt > 10000) return false;
@@ -488,8 +489,7 @@ export function createMultiTenantMt5BridgeHandler({
         Number.isSafeInteger(Number(deal.magic)) &&
         Number.isSafeInteger(deal.timeMsc) && deal.timeMsc > 0 &&
         deal.timeMsc <= Date.now() + 1000);
-      const brokerDayHistoryValid = body.brokerDayHistory === undefined || validBrokerDayHistory(body.brokerDayHistory, body);
-      const symbolsValid = body.symbols.every(symbol =>
+        const symbolsValid = body.symbols.every(symbol =>
         validText(symbol.symbol) && positive(symbol.bid) && positive(symbol.ask) &&
         symbol.ask >= symbol.bid && Number.isSafeInteger(symbol.quoteTimeMsc) &&
         Number.isInteger(symbol.digits) && symbol.digits >= 0 && symbol.digits <= 8 &&
