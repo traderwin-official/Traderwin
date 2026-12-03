@@ -37,3 +37,12 @@ test("does not allow malformed optional methods or duplicate capabilities",()=>{
  assert.ok(validateBrokerExecutionAdapter({...base,closePosition:true}).errors.includes("OPTIONAL_METHOD_INVALID:closePosition"));
  assert.ok(validateBrokerExecutionAdapter({...base,capabilities:["GET_QUOTE","GET_QUOTE"]}).errors.includes("CAPABILITIES_INVALID"));
 });
+
+test("supports narrow brokers without forcing unrelated optional capabilities",()=>{
+ const quoteOnly={
+  providerId:"quote-provider",apiProduct:"Market Data API",integrationMethod:"OFFICIAL_WEBSOCKET",
+  version:"2.1.0",capabilities:["GET_QUOTE"],authorize:async()=>({ok:true}),
+  normalizeError:error=>({code:"PROVIDER_ERROR",message:String(error)}),getQuote:async()=>({})
+ };
+ assert.equal(validateBrokerExecutionAdapter(quoteOnly).valid,true);
+});
