@@ -15,6 +15,7 @@ create table if not exists public.mt5_demo_scalping_settings (
     on delete cascade
 );
 alter table public.mt5_demo_scalping_settings enable row level security;
-revoke all on public.mt5_demo_scalping_settings from public, anon, authenticated, service_role;
+revoke all on public.mt5_demo_scalping_settings from public, anon, authenticated;
+grant select, insert, update on public.mt5_demo_scalping_settings to service_role;
 comment on table public.mt5_demo_scalping_settings is
   'Owner-bound MT5 DEMO scalping preferences. Lot size is configuration only and never authorizes broker execution.';
