@@ -534,8 +534,7 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
          rates[i].close>rates[i].high ||
          (i>0 && (long)rates[i-1].time>=epoch))
       {
-         g_snapshot_inventory_complete=false;
-         Print("Young Tiger snapshot incomplete: invalid or non-contiguous completed candles. Symbol=",symbol,
+         Print("Young Tiger candle history invalid or out of order; broker snapshot remains publishable. Symbol=",symbol,
                " timeframe=",EnumToString(timeframe)," index=",i);
          return "";
       }
