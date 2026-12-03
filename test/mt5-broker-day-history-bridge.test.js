@@ -13,6 +13,7 @@ function fixture() {
       accountRef: "44444444-4444-4444-8444-444444444444",
       login: "12345678",
       server: "Broker-Demo",
+      timestamp: snapshotAt,
       balance: 10000
     },
     history: {
@@ -45,6 +46,11 @@ function fixture() {
 test("bridge accepts a complete owner-matched broker-day DEMO history envelope", () => {
   const { history, snapshot } = fixture();
   assert.equal(validBrokerDayHistory(history, snapshot), true);
+  assert.equal(validBrokerDayHistory({
+    ...history,
+    snapshotAt: new Date(Date.parse(snapshot.timestamp) - 1000).toISOString(),
+    historyThrough: new Date(Date.parse(snapshot.timestamp) - 1000).toISOString()
+  }, snapshot), false);
 });
 
 test("bridge rejects truncated, duplicated, stale and identity-mismatched broker-day history", () => {
