@@ -135,6 +135,57 @@ function validBrokerCandles(symbol) {
     validCandleSeries(symbol.h1Candles, 3600, 40) &&
     validCandleSeries(symbol.h4Candles, 14400, 30);
 }
+
+function validBrokerDayHistory(history, snapshot) {
+  if (!history || typeof history !== "object" || Array.isArray(history) ||
+      history.source !== "MT5_ACCOUNT_HISTORY" ||
+      history.accountRef !== snapshot.accountRef ||
+      history.accountMode !== "DEMO" ||
+      String(history.brokerLogin) !== String(snapshot.login) ||
+      history.brokerServer !== snapshot.server ||
+      typeof history.dayKey !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(history.dayKey) ||
+      !Number.isFinite(Date.parse(history.dayKey + "T00:00:00.000Z")) ||
+      new Date(history.dayKey + "T00:00:00.000Z").toISOString().slice(0,10) !== history.dayKey ||
+      !Number.isInteger(history.brokerUtcOffsetSeconds) ||
+      history.brokerUtcOffsetSeconds < -50400 || history.brokerUtcOffsetSeconds > 50400 ||
+      !Number.isFinite(history.currentBalance) || history.currentBalance <= 0 ||
+      Math.abs(history.currentBalance - snapshot.balance) > 0.011 ||
+      !Number.isInteger(history.declaredDealCount) ||
+      history.declaredDealCount < 0 || history.declaredDealCount > 2000 ||
+      !Array.isArray(history.deals) ||
+      history.declaredDealCount !== history.deals.length) return false;
+
+  const dayStart = Date.parse(history.dayStartAt);
+  const historyFrom = Date.parse(history.historyFrom);
+  const historyThrough = Date.parse(history.historyThrough);
+  const snapshotAt = Date.parse(history.snapshotAt);
+  const offsetMs = history.brokerUtcOffsetSeconds * 1000;
+  if (![dayStart, historyFrom, historyThrough, snapshotAt].every(Number.isFinite) ||
+      historyFrom > dayStart || historyThrough < snapshotAt ||
+      dayStart > snapshotAt || snapshotAt > Date.now() + 1000 ||
+      Date.now() - snapshotAt > 10000) return false;
+  const brokerMidnight = new Date(dayStart + offsetMs);
+  if (brokerMidnight.toISOString().slice(0,10) !== history.dayKey ||
+      brokerMidnight.getUTCHours() !== 0 ||
+      brokerMidnight.getUTCMinutes() !== 0 ||
+      brokerMidnight.getUTCSeconds() !== 0 ||
+      brokerMidnight.getUTCMilliseconds() !== 0) return false;
+
+  const tickets = new Set();
+  for (const deal of history.deals) {
+    if (!deal || typeof deal.ticket !== "string" ||
+        !/^\d{1,24}$/.test(deal.ticket) || tickets.has(deal.ticket) ||
+        !Number.isInteger(deal.dealType) || deal.dealType < 0 || deal.dealType > 17 ||
+        !Number.isSafeInteger(deal.timeMsc) ||
+        deal.timeMsc < dayStart || deal.timeMsc > historyThrough + 999 ||
+        !finite(deal.profit) || !finite(deal.commission) ||
+        !finite(deal.swap) || !finite(deal.fee)) return false;
+    tickets.add(deal.ticket);
+  }
+  return true;
+}
+
 function hasBrokerCandles(symbol) {
   return Object.hasOwn(symbol, "m1Candles") &&
     Object.hasOwn(symbol, "m5Candles") &&
@@ -354,6 +405,7 @@ async function handler(req, res) {
       finite(p.profitAccountCurrency) && validText(p.profitCurrency) &&
       Number.isSafeInteger(Number(p.magic))
     );
+    const brokerDayHistoryValid = body.brokerDayHistory === undefined || validBrokerDayHistory(body.brokerDayHistory, body);
     const symbolsValid = body.symbols.every(s =>
       validText(s.symbol) && positive(s.bid) && positive(s.ask) && s.ask >= s.bid &&
       Number.isSafeInteger(s.quoteTimeMsc) && Number.isInteger(s.digits) && s.digits >= 0 && s.digits <= 8 && positive(s.point) &&
@@ -366,7 +418,7 @@ async function handler(req, res) {
       Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4 &&
       validBrokerCandles(s)
     );
-    if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
+    if (!positionsValid || !symbolsValid || !brokerDayHistoryValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
     state.snapshot = body;
     state.updatedAt = Date.now();
     return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, positions: body.positions.length, symbols: body.symbols.length });
