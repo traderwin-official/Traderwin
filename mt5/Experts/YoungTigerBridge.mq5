@@ -10,6 +10,195 @@ input long   InpBotMagicNumber = 62026001;
 input int    InpHeartbeatSeconds = 2;
 input int    InpHttpTimeoutMs = 4000;
 
+// DEMO command control is opt-in and remains disabled by default until the
+// server-side queue is explicitly enabled after MetaEditor + terminal tests.
+input bool   InpEnableDemoCommandControl = false;
+input int    InpCommandPollSeconds = 2;
+input int    InpCommandLedgerMaxBytes = 2097152;
+
+bool g_bot_enabled = false;
+datetime g_last_command_poll = 0;
+string g_ledger_file = "";
+
+bool IsUuid(const string value)
+{
+   if(StringLen(value) != 36) return false;
+   for(int i=0; i<36; i++)
+   {
+      ushort ch=StringGetCharacter(value,i);
+      if(i==8 || i==13 || i==18 || i==23)
+      { if(ch!='-') return false; }
+      else if(!IsHexCharacter(ch)) return false;
+   }
+   return true;
+}
+
+bool IsIdempotencyKey(const string value)
+{
+   int n=StringLen(value);
+   if(n<1 || n>128) return false;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      bool ok=(c>='A' && c<='Z') || (c>='a' && c<='z') ||
+              (c>='0' && c<='9') || c=='.' || c=='_' || c=='~' || c=='-';
+      if(!ok) return false;
+   }
+   return true;
+}
+
+bool IsAsciiLine(const string value,const int maxLength)
+{
+   int n=StringLen(value);
+   if(n<1 || n>maxLength) return false;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(c<32 || c>126) return false;
+   }
+   return true;
+}
+
+bool AppendLedger(const string commandId,const string idem,const string outcome,const string state)
+{
+   int handle=FileOpen(g_ledger_file,FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
+   if(handle==INVALID_HANDLE) return false;
+   ulong size=FileSize(handle);
+   if(size>(ulong)InpCommandLedgerMaxBytes)
+   { FileClose(handle); return false; }
+   FileSeek(handle,0,SEEK_END);
+   string row=commandId+"|"+idem+"|"+commandId+"|"+outcome+"|"+state;
+   FileWriteString(handle,row+"\r\n");
+   FileFlush(handle);
+   FileClose(handle);
+   return true;
+}
+
+// Returns the latest durable result for this command. PENDING means a prior
+// process stopped between journaling intent and recording its final state.
+bool FindLedgerResult(const string commandId,string &idem,string &eventId,
+                      string &outcome,string &state)
+{
+   int handle=FileOpen(g_ledger_file,FILE_READ|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
+   if(handle==INVALID_HANDLE) return false;
+   while(!FileIsEnding(handle))
+   {
+      string row=FileReadString(handle);
+      if(row=="") continue;
+      string f[];
+      if(StringSplit(row,'|',f)!=5) continue;
+      if(f[0]==commandId)
+      { idem=f[1]; eventId=f[2]; outcome=f[3]; state=f[4]; }
+   }
+   FileClose(handle);
+   return (eventId!="" && outcome!="");
+}
+
+bool PostAck(const string commandId,const string eventId,
+             const string outcome,const string terminalStatus,const string botState)
+{
+   string body="YTMT5ACK1|"+eventId+"|"+outcome+"|"+terminalStatus+"|"+botState+"\n";
+   string url=InpBridgeBaseUrl+"/v1/terminal/commands/"+commandId+"/ack.txt";
+   string headers="Content-Type: text/plain; charset=us-ascii\r\n"
+                  "Accept: text/plain\r\n"
+                  "Authorization: Bearer "+InpBridgeToken+"\r\n"
+                  "X-MT5-Account-Ref: "+InpAccountRef+"\r\n";
+   char request_data[],response_data[];
+   string response_headers;
+   int copied=StringToCharArray(body,request_data,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) return false;
+   ArrayResize(request_data,copied-1);
+   ResetLastError();
+   int status=WebRequest("POST",url,headers,InpHttpTimeoutMs,
+                         request_data,response_data,response_headers);
+   if(status!=200) return false;
+   string response=CharArrayToString(response_data,0,WHOLE_ARRAY,CP_UTF8);
+   return (StringFind(response,"YTMT5ACKED1|"+eventId+"|")==0);
+}
+
+bool ProcessCommandLine(const string line)
+{
+   if(!IsAsciiLine(line,512)) return false;
+   string f[];
+   if(StringSplit(line,'|',f)!=7) return false;
+   if(f[0]!="YTMT5CMD1" || !IsUuid(f[1]) || !IsUuid(f[2]) ||
+      f[2]!=InpAccountRef || f[3]!="DEMO" ||
+      (f[4]!="START_BOT" && f[4]!="STOP_BOT") ||
+      !IsIdempotencyKey(f[5])) return false;
+   if(StringLen(f[6])<1 || StringLen(f[6])>11) return false;
+   for(int j=0;j<StringLen(f[6]);j++)
+   { ushort c=StringGetCharacter(f[6],j); if(c<'0'||c>'9') return false; }
+   long expiry=StringToInteger(f[6]);
+   long now=(long)TimeGMT();
+   if(expiry<=now || expiry-now>60) return false;
+
+   string idem="",eventId="",outcome="",state="";
+   if(FindLedgerResult(f[1],idem,eventId,outcome,state))
+   {
+      // A previously journaled command is never applied twice. If it was
+      // interrupted while PENDING, report UNKNOWN and require operator review.
+      if(idem!=f[5] || eventId!=f[1]) return false;
+      if(outcome=="APPLIED")
+         return PostAck(f[1],eventId,"APPLIED","CONFIRMED",state);
+      return PostAck(f[1],eventId,"UNKNOWN","UNCONFIRMED","UNKNOWN");
+   }
+
+   // Persist intent before changing the desired bot state.
+   if(!AppendLedger(f[1],f[5],"PENDING","UNKNOWN")) return false;
+   if(f[4]=="START_BOT") g_bot_enabled=true;
+   else g_bot_enabled=false;
+
+   string globalKey="YT.BOT."+InpAccountRef;
+   if(GlobalVariableSet(globalKey,g_bot_enabled ? 1.0 : 0.0)==0)
+   {
+      AppendLedger(f[1],f[5],"UNKNOWN","UNKNOWN");
+      return PostAck(f[1],f[1],"UNKNOWN","UNCONFIRMED","UNKNOWN");
+   }
+   GlobalVariablesFlush();
+   state=(g_bot_enabled ? "RUNNING" : "STOPPED");
+   if(!AppendLedger(f[1],f[5],"APPLIED",state))
+      return PostAck(f[1],f[1],"UNKNOWN","UNCONFIRMED","UNKNOWN");
+   return PostAck(f[1],f[1],"APPLIED","CONFIRMED",state);
+}
+
+void PollDemoCommands()
+{
+   if(!InpEnableDemoCommandControl || !g_ready || !g_mode_ready ||
+      CurrentAccountMode()!="DEMO" ||
+      TimeCurrent()-g_last_command_poll<InpCommandPollSeconds) return;
+   g_last_command_poll=TimeCurrent();
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED)) return;
+
+   string url=InpBridgeBaseUrl+"/v1/terminal/commands.txt";
+   string headers="Accept: text/plain\r\n"
+                  "Authorization: Bearer "+InpBridgeToken+"\r\n"
+                  "X-MT5-Account-Ref: "+InpAccountRef+"\r\n";
+   char request_data[],response_data[];
+   string response_headers;
+   ArrayResize(request_data,0);
+   ResetLastError();
+   int status=WebRequest("GET",url,headers,InpHttpTimeoutMs,
+                         request_data,response_data,response_headers);
+   if(status!=200) return;
+   string response=CharArrayToString(response_data,0,WHOLE_ARRAY,CP_UTF8);
+   if(StringLen(response)<1 || StringLen(response)>4096) return;
+   string lines[];
+   int count=StringSplit(response,'\n',lines);
+   if(count<1 || count>5) return;
+   for(int i=0;i<count;i++)
+   {
+      string line=lines[i];
+      if(line=="") continue;
+      if(StringFind(line,"YTMT5EMPTY1|"+InpAccountRef+"|DEMO")==0) continue;
+      if(StringFind(line,"YTMT5CMD1|")==0)
+      {
+         if(!ProcessCommandLine(line))
+            Print("Young Tiger MT5 rejected malformed, expired or unprocessable DEMO command.");
+      }
+   }
+}
+
+
 bool g_ready = false;
 bool g_mode_ready = false;
 string g_last_error = "";
@@ -371,7 +560,8 @@ void PublishSnapshot()
       JsonEscape(AccountInfoString(ACCOUNT_SERVER)),
       JsonEscape(AccountInfoString(ACCOUNT_COMPANY)),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
-      timestamp
+      timestamp,
+      (InpEnableDemoCommandControl ? "DEMO_CONTROL_V1" : "TELEMETRY_ONLY")
    );
 
    bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
@@ -407,7 +597,9 @@ int OnInit()
       !IsSafeSymbolsList(InpSymbolsCSV) ||
       InpBotMagicNumber <= 0 ||
       InpHeartbeatSeconds < 1 || InpHeartbeatSeconds > 10 ||
-      InpHttpTimeoutMs < 500 || InpHttpTimeoutMs > 10000)
+      InpHttpTimeoutMs < 500 || InpHttpTimeoutMs > 10000 ||
+      InpCommandPollSeconds < 1 || InpCommandPollSeconds > 10 ||
+      InpCommandLedgerMaxBytes < 65536 || InpCommandLedgerMaxBytes > 8388608)
    {
       Print("Young Tiger bridge configuration invalid. HTTPS, token, account ref, positive bot magic number and bounded intervals are required.");
       return INIT_PARAMETERS_INCORRECT;
@@ -421,10 +613,13 @@ int OnInit()
       return INIT_FAILED;
    }
 
+   g_ledger_file = "YoungTigerFX_" + InpAccountRef + ".ledger";
+   string globalKey="YT.BOT."+InpAccountRef;
+   g_bot_enabled = (GlobalVariableCheck(globalKey) && GlobalVariableGet(globalKey)>0.5);
    g_mode_ready = true;
    g_ready = true;
    EventSetTimer(InpHeartbeatSeconds);
-   Print("Young Tiger MT5 " + CurrentAccountMode() + " telemetry bridge initialized. No order functions are enabled.");
+   Print("Young Tiger MT5 " + CurrentAccountMode() + " bridge initialized. DEMO command control=", InpEnableDemoCommandControl, ". No order functions are enabled.");
    PublishSnapshot();
    return INIT_SUCCEEDED;
 }
@@ -432,6 +627,7 @@ int OnInit()
 void OnTimer()
 {
    PublishSnapshot();
+   PollDemoCommands();
 }
 
 void OnDeinit(const int reason)
