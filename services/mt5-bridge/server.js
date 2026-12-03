@@ -418,7 +418,7 @@ async function handler(req, res) {
       Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4 &&
       validBrokerCandles(s)
     );
-    if (!positionsValid || !symbolsValid || !brokerDayHistoryValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
+    if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
     state.snapshot = body;
     state.updatedAt = Date.now();
     return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, positions: body.positions.length, symbols: body.symbols.length });
