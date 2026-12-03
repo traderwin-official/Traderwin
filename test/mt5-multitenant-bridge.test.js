@@ -321,6 +321,46 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountGuardState.dayStartBalance, 10000);
   assert.equal(portfolio.accountGuardState.peakBotFloatingProfitUsd, 2);
 
+  // The account/position snapshot can remain fresh while the symbol quote is
+  // stale. Portfolio protection must still be readable; entry quotes must not.
+  const quoteGapAt = new Date().toISOString();
+  const quoteGapSnapshot = {
+    ...snapshot,
+    timestamp: quoteGapAt,
+    symbols: snapshot.symbols.map(item => ({
+      ...item,
+      quoteTimeMsc: Date.now() - 4000
+    })),
+    brokerDayHistory: {
+      ...snapshot.brokerDayHistory,
+      snapshotAt: quoteGapAt,
+      historyThrough: quoteGapAt
+    }
+  };
+  const quoteGapSnapshotResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(quoteGapSnapshot)
+  });
+  assert.equal(quoteGapSnapshotResponse.status, 202);
+  const quoteGapHealth = await fetch(baseUrl + "/v1/health", { headers }).then(r => r.json());
+  assert.equal(quoteGapHealth.connected, false);
+  assert.equal(quoteGapHealth.marketDataFresh, false);
+  const quoteGapPortfolioResponse = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers }
+  );
+  assert.equal(quoteGapPortfolioResponse.status, 200,
+    "fresh broker positions remain available for account protection during a quote gap");
+  const quoteGapPortfolio = await quoteGapPortfolioResponse.json();
+  assert.equal(quoteGapPortfolio.connected, true);
+  assert.equal(quoteGapPortfolio.emergency.marketDataConnected, false);
+  assert.equal(quoteGapPortfolio.accountGuardState.accountRef, accountRef);
+  const quoteGapMarketResponse = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote", { headers }
+  );
+  assert.equal(quoteGapMarketResponse.status, 503,
+    "stale symbol quotes remain unavailable for new entry analysis");
+
   const guardRpcCallsBeforeInvalidHistory = requests.filter(request =>
     request.path === "/rest/v1/rpc/mt5_update_demo_account_guard_state"
   ).length;
