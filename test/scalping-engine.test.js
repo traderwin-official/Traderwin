@@ -30,7 +30,7 @@ test("scalping engine rejects MT5 REAL, unpaired and malformed account identity 
   {accountMode:"REAL"},
   {accountRef:"not-a-uuid"},
   {login:"0"},
-  {server:"Bad\\r\\nHeader"},
+  {server:"Bad\r\nHeader"},
   {broker:"OTHER"}
  ]) {
   const result=analyseScalping({instrument:"XAUUSD",candles:candles(),tick:{...base,...patch},now});
