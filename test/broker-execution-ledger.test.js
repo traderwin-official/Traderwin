@@ -23,13 +23,11 @@ test("ledger reserves a unique execution before dispatch and stores SUBMITTED, n
  assert.equal(calls.update[0].state,"SUBMITTED");
 });
 test("duplicate idempotency key returns existing state and never calls provider twice",async()=>{
- const {db,calls}=fakeDb({insertError:{code:"23505"},existing:{id:"ledger-old",request_sha256:"",state:"UNKNOWN",provider_order_id:null,provider_deal_id:null,provider_status:null,error_code:"TIMEOUT"}});
+ const {db}=fakeDb({insertError:{code:"23505"},existing:{id:"ledger-old",state:"UNKNOWN",provider_order_id:null,provider_deal_id:null,provider_status:null,error_code:"TIMEOUT"}});
  let dispatched=0;
  const ledger=createBrokerExecutionLedger({db,now,invoke:async()=>{dispatched++;}});
- const expectedHash=calls.insert[0]?.request_sha256;
- const resultPromise=ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request});
- // The lookup mock returns the hash only after the insert hash is computed; use a deterministic matching mock.
- await assert.rejects(resultPromise,/BROKER_IDEMPOTENCY_KEY_CONFLICT/);
+ const result=await ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request});
+ assert.equal(result.duplicate,true);assert.equal(result.state,"UNKNOWN");
  assert.equal(dispatched,0);
 });
 test("provider timeout is recorded UNKNOWN and does not become an automatic retry",async()=>{
