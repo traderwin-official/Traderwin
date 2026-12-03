@@ -72,6 +72,46 @@ test("protection modification must match the current broker position SL and unch
   }));
 });
 
+test("protection acknowledgement rejects stale position identity and stops outside the entry-to-target corridor", () => {
+  const position = {
+    ticket: "8001", positionIdentifier: "8101", direction: "BUY",
+    entryPrice: 2350, volume: 0.02, magic: botMagicNumber,
+    stopLoss: 2360, takeProfit: 2370
+  };
+  const snapshot = { ...base, positions: [position] };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    positionTicket: "8001", positionIdentifier: "8101",
+    direction: "BUY", entryPrice: 2350,
+    confirmedStopLoss: 2360, confirmedTakeProfit: 2370
+  };
+  for (const patch of [
+    { positionIdentifier: "8199" },
+    { direction: "SELL" },
+    { entryPrice: 2351 },
+    { confirmedStopLoss: 2349 },
+    { confirmedStopLoss: 2370 },
+    { confirmedStopLoss: 2371 }
+  ]) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
+      snapshot, botMagicNumber, nowMs, evidence: { ...evidence, ...patch }
+    }));
+  }
+  const sellPosition = {
+    ...position, direction: "SELL", entryPrice: 2370,
+    stopLoss: 2360, takeProfit: 2350
+  };
+  assert.equal(verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
+    snapshot: { ...base, positions: [sellPosition] }, botMagicNumber, nowMs,
+    evidence: {
+      ...evidence, direction: "SELL", entryPrice: 2370,
+      confirmedStopLoss: 2360, confirmedTakeProfit: 2350
+    }
+  }), true);
+});
+
 test("position close must match exact exit deals and remaining broker position volume", () => {
   const snapshot = {
     ...base,
