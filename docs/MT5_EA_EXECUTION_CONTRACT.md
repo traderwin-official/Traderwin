@@ -5,6 +5,7 @@ Status: the current EA supports DEMO telemetry, authenticated Start/Stop command
 ## Non-negotiable execution boundary
 
 - The first executable account mode is DEMO only. Reject REAL before parsing or dispatching any command.
+- Capture the broker login and server at EA initialization. On every command, telemetry and position-protection cycle, verify the terminal is still connected to that exact DEMO login/server. If the user switches accounts or broker servers while the EA remains attached, halt command processing, telemetry and protection rather than acting on another account.
 - Bind every request and command to the authenticated terminal account reference, broker login, broker server, account mode and terminal binding.
 - The EA must independently verify terminal, MQL, account and expert trading permissions before a new entry.
 - No command may be interpreted as permission to bypass risk limits, stale-quote checks, the session guard, kill switch, symbol allowlist or the 15-position entry cap.
