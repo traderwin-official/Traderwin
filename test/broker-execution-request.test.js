@@ -37,3 +37,12 @@ test("read-only quote requests are still account-bound and time-limited",()=>{
  assert.equal(validateBrokerExecutionRequest({capability:"GET_QUOTE",context,request,now}).valid,true);
  assert.equal(validateBrokerExecutionRequest({capability:"GET_QUOTE",context:{...context,userId:"other"},request,now}).reason,"BROKER_REQUEST_ACCOUNT_MISMATCH");
 });
+
+test("supports only correctly shaped broker stop and stop-limit requests",()=>{
+ const stop={...base,capability:"PLACE_STOP_ORDER",orderType:"STOP",stopPrice:1.11,expectedPrice:undefined};
+ assert.equal(validateBrokerExecutionRequest({capability:"PLACE_STOP_ORDER",context,request:stop,now}).valid,true);
+ const stopLimit={...base,capability:"PLACE_STOP_LIMIT_ORDER",orderType:"STOP_LIMIT",stopPrice:1.11,limitPrice:1.115,expectedPrice:undefined};
+ assert.equal(validateBrokerExecutionRequest({capability:"PLACE_STOP_LIMIT_ORDER",context,request:stopLimit,now}).valid,true);
+ assert.equal(validateBrokerExecutionRequest({capability:"PLACE_STOP_ORDER",context,request:{...stop,stopPrice:undefined},now}).reason,"BROKER_STOP_PRICE_REQUIRED");
+ assert.equal(validateBrokerExecutionRequest({capability:"PLACE_STOP_LIMIT_ORDER",context,request:{...stopLimit,limitPrice:undefined},now}).reason,"BROKER_STOP_LIMIT_PRICES_REQUIRED");
+});
