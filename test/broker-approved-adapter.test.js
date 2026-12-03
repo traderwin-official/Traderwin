@@ -8,14 +8,14 @@ const approval={
  apiDocsUrl:"https://broker.example/api",reviewedAt:"2026-12-01T00:00:00.000Z",
  expiresAt:"2027-01-01T00:00:00.000Z",evidenceSha256:"a".repeat(64),reviewedBy:"reviewer",
  automatedTradingAllowed:true,thirdPartyAutomationAllowed:true,realExecutionAllowed:false,
- accountModes:["DEMO"],jurisdictions:["KE"],capabilities:["PLACE_MARKET_ORDER","GET_QUOTE","GET_ACCOUNT"],
+ accountModes:["DEMO"],jurisdictions:["KE"],capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],
  instruments:["EURUSD"],orderTypes:["MARKET"]
 };
 const context={userId:"user-1",accountRef:"account-1",accountMode:"DEMO",jurisdiction:"KE",instrument:"EURUSD",orderType:"MARKET"};
 const makeRequest=(capability,overrides={})=>({requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:new Date(Date.parse("2026-12-03T12:00:00.000Z")+10000).toISOString(),userId:"user-1",accountRef:"account-1",accountMode:"DEMO",capability,instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,expectedPrice:1.1,clientOrderRef:"yt-123",strategyDecisionId:"decision-123",stopLoss:1.09,takeProfit:1.12,...overrides});
 const makeAdapter=overrides=>({
  providerId:"sample-broker",apiProduct:"Official Trading API",integrationMethod:"OFFICIAL_API",
- version:"1.0.0",capabilities:["PLACE_MARKET_ORDER","GET_QUOTE","GET_ACCOUNT"],
+ version:"1.0.0",capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],
  authorize:async()=>({}),normalizeError:error=>error,
  placeOrder:async request=>({accepted:true,request}),getQuote:async()=>({bid:1.1}),getAccount:async()=>({currency:"USD"}),
  ...overrides
@@ -96,7 +96,7 @@ test("provider approval is checked against the exact instrument and order type s
  let called=0;
  const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;}}),approvalLoader:async()=>approval,now});
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{instrument:"GBPUSD"})),e=>e.code==="BROKER_INSTRUMENT_NOT_APPROVED");
- await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{orderType:"STOP"})),e=>e.code==="BROKER_ORDER_TYPE_NOT_APPROVED");
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_LIMIT_ORDER",{orderType:"LIMIT",limitPrice:1.1})),e=>e.code==="BROKER_ORDER_TYPE_NOT_APPROVED");
  assert.equal(called,0);
 });
 
