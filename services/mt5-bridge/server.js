@@ -401,7 +401,7 @@ async function handler(req, res) {
         Date.parse(body.timestamp) < Date.parse(state.heartbeat.timestamp) ||
         (state.snapshot && Date.parse(body.timestamp) < Date.parse(state.snapshot.timestamp)) ||
         body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
-        !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
+        !finite(body.balance) || body.balance < 0 || !finite(body.equity) || body.equity < 0 ||
         !finite(body.freeMargin) || body.freeMargin < 0 ||
         !Array.isArray(body.positions) || !Array.isArray(body.pendingOrders) || !Array.isArray(body.symbols) ||
         body.positions.length > 500 || body.symbols.length > 100 ||
