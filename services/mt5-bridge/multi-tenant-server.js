@@ -1,5 +1,6 @@
 import http from "node:http";
 import { createMt5CommandStore } from "./command-store.js";
+import { decodeMt5AckRecord, encodeMt5CommandRecord, encodeMt5EmptyQueueRecord } from "./ascii-command-protocol.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
@@ -15,6 +16,38 @@ function send(res, status, body) {
   });
   res.end(data);
 }
+function sendText(res, status, body) {
+  res.writeHead(status, {
+    "Content-Type": "text/plain; charset=us-ascii",
+    "Cache-Control": "no-store",
+    "Content-Length": Buffer.byteLength(body, "ascii")
+  });
+  res.end(body);
+}
+function readText(req, maxBytes = 256) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    let settled = false;
+    req.setEncoding("utf8");
+    req.on("data", chunk => {
+      if (settled) return;
+      body += chunk;
+      if (Buffer.byteLength(body, "utf8") > maxBytes) {
+        settled = true;
+        reject(new Error("BODY_TOO_LARGE"));
+      }
+    });
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      resolve(body);
+    });
+    req.on("error", error => {
+      if (!settled) { settled = true; reject(error); }
+    });
+  });
+}
+
 function validText(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
@@ -376,6 +409,58 @@ export function createMultiTenantMt5BridgeHandler({
         positions: body.positions.length,
         symbols: body.symbols.length
       });
+    }
+
+    if (req.method === "GET" && path === "/v1/terminal/commands.txt") {
+      if (!commandQueueEnabled || !terminalCommandProtocolEnabled || binding.accountMode !== "DEMO") {
+        return sendText(res, 404, "YTMT5ERROR1|COMMAND_QUEUE_DISABLED\n");
+      }
+      if (!heartbeatIsCurrent(accountState, binding) ||
+          accountState.heartbeat.terminalConnected !== true ||
+          accountState.heartbeat.brokerConnected !== true) {
+        return sendText(res, 503, "YTMT5ERROR1|HEARTBEAT_STALE_OR_DISCONNECTED\n");
+      }
+      try {
+        const commands = await store.claimCommands(binding.accountRef, 5);
+        if (!commands.length) return sendText(res, 200, encodeMt5EmptyQueueRecord(binding.accountRef));
+        const records = commands.map(command => encodeMt5CommandRecord(command)).join("");
+        return sendText(res, 200, records);
+      } catch {
+        return sendText(res, 503, "YTMT5ERROR1|COMMAND_QUEUE_UNAVAILABLE\n");
+      }
+    }
+
+    const textAckMatch = path.match(/^\\/v1\\/terminal\\/commands\\/([0-9a-f-]{36})\\/ack\\.txt$/i);
+    if (req.method === "POST" && textAckMatch) {
+      if (!commandQueueEnabled || !terminalCommandProtocolEnabled || binding.accountMode !== "DEMO") {
+        return sendText(res, 404, "YTMT5ERROR1|COMMAND_QUEUE_DISABLED\n");
+      }
+      if (!heartbeatIsCurrent(accountState, binding) ||
+          accountState.heartbeat.terminalConnected !== true ||
+          accountState.heartbeat.brokerConnected !== true) {
+        return sendText(res, 503, "YTMT5ERROR1|HEARTBEAT_STALE_OR_DISCONNECTED\n");
+      }
+      let body;
+      try { body = await readText(req, 256); }
+      catch (error) {
+        return sendText(res, error.message === "BODY_TOO_LARGE" ? 413 : 400,
+          error.message === "BODY_TOO_LARGE" ? "YTMT5ERROR1|BODY_TOO_LARGE\\n" : "YTMT5ERROR1|INVALID_BODY\\n");
+      }
+      try {
+        const ack = decodeMt5AckRecord(body);
+        const acknowledgement = await store.acknowledgeCommand({
+          accountRef: binding.accountRef,
+          commandId: textAckMatch[1],
+          eventId: ack.eventId,
+          outcome: ack.outcome,
+          evidence: ack.evidence,
+          brokerSnapshot: accountState.snapshot
+        });
+        return sendText(res, 200,
+          "YTMT5ACKED1|" + acknowledgement.eventId + "|" + acknowledgement.state + "\\n");
+      } catch {
+        return sendText(res, 400, "YTMT5ERROR1|ACKNOWLEDGEMENT_INVALID_OR_UNAVAILABLE\\n");
+      }
     }
 
     if (req.method === "GET" && path === "/v1/terminal/commands") {
