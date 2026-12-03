@@ -34,15 +34,24 @@ test("MT5 EA remains telemetry-only and has no broker order execution calls", ()
   assert.doesNotMatch(ea, /\bCTrade\b|\bOrderSend\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
 });
 
-test("MT5 telemetry EA cannot poll or acknowledge the DEMO command queue", () => {
-  assert.doesNotMatch(ea, /\/v1\/terminal\/commands/);
-  assert.doesNotMatch(ea, /commandQueue|claimCommands|acknowledgeCommand|START_BOT|STOP_BOT/);
+test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit trades", () => {
+  assert.match(ea, /InpEnableDemoCommandControl = false/);
+  assert.match(ea, /void PollDemoCommands\(\)/);
+  assert.match(ea, /\/v1\/terminal\/commands\.txt/);
+  assert.match(ea, /\/ack\.txt/);
+  assert.match(ea, /CurrentAccountMode\(\)!="DEMO"/);
+  assert.match(ea, /AppendLedger\(f\[1\],f\[5\],"PENDING","UNKNOWN"\)/);
+  assert.match(ea, /FindLedgerResult\(f\[1\]/);
+  assert.match(ea, /GlobalVariablesFlush\(\)/);
+  assert.match(ea, /DEMO_CONTROL_V1/);
+  assert.doesNotMatch(ea, /#include\s*<Trade\\Trade\.mqh>/);
+  assert.doesNotMatch(ea, /\bCTrade\b|\bOrderSend\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
   const timerStart = ea.indexOf("void OnTimer()");
   const deinitStart = ea.indexOf("void OnDeinit(", timerStart);
   assert.ok(timerStart >= 0 && deinitStart > timerStart);
   const timerBody = ea.slice(timerStart, deinitStart);
   assert.match(timerBody, /PublishSnapshot\(\);/);
-  assert.doesNotMatch(timerBody, /WebRequest|OrderSend|CTrade|PositionModify|PositionClose/);
+  assert.match(timerBody, /PollDemoCommands\(\);/);
 });
 
 test("MT5 telemetry EA timer cadence is bounded and initialization fails closed on invalid configuration", () => {
