@@ -38,6 +38,19 @@ License: MIT.
 
 The inspected parser is not suitable as-is for untrusted command transport. Its README demonstrates acceptance of non-standard unquoted object keys (for example, {a:123}), and its parse routine returns a character count rather than proving complete-document consumption. It is not approved without a strict wrapper/fork and adversarial parser tests.
 
+### 5. Senails/mql5-json
+
+Repository: https://github.com/Senails/mql5-json
+Package metadata declares ISC licensing, but the parser is not suitable as-is for the command boundary:
+
+- It does not implement exponent notation in numbers.
+- It does not implement all JSON string escapes (including Unicode escapes and backspace/form-feed).
+- It does not enforce full-document consumption after parsing.
+- Its object/array parser does not provide the strict duplicate-key and complete grammar guarantees required here.
+- The inspected parser silently omits unsupported object value tokens in some branches, so a malformed response could be misrepresented as a partial object.
+
+The package's declared permissive license is not enough to make the parser safe. It is rejected for direct use.
+
 ## Required acceptance criteria
 
 Before any EA command is parsed or dispatched, the chosen parser and wrapper must pass all of the following:
