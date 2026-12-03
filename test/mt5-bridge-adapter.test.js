@@ -34,7 +34,8 @@ const portfolio = {
   }],
   pendingOrders: [{
     ticket: 98765, source: "BOT", accountRef: "acct-7", accountMode: "DEMO",
-    symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650
+    symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650,
+    stopLoss: 2640, takeProfit: 2670
   }]
 };
 
