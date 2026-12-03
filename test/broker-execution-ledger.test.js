@@ -20,20 +20,35 @@ function makeApprovedAdapter(placeOrder) {
 }
 
 function fakeDb({insertError=null,existing=null,updateError=null}={}) {
- const calls={insert:[],update:[],lookup:[]};
+ const calls={insert:[],update:[],lookup:[]};let stored=null;
  const db={from(table){assert.equal(table,"broker_execution_requests");return {
   insert(value){
-   calls.insert.push(value);
-   return {select(){
-    return {single:async()=>insertError
-     ? {data:null,error:insertError}
-     : {data:{id:"ledger-1",...value},error:null}};
-   }};
+   calls.insert.push(value);stored={id:"ledger-1",...value};
+   return {select(){return {single:async()=>insertError
+    ? {data:null,error:insertError}
+    : {data:stored,error:null}};}};
   },
-  select(){return {eq(key,value){calls.lookup.push([key,value]);return this;},maybeSingle:async()=>({data:typeof existing==="function"?existing(calls):existing,error:null})};},
-  update(value){calls.update.push(value);return {eq:async(key,id)=>({error:updateError})};}
+  select(){
+   const filters=[];
+   const builder={eq(key,value){calls.lookup.push([key,value]);filters.push([key,value]);return builder;},
+    maybeSingle:async()=>{
+     const row=typeof existing==="function"?existing(calls):existing||stored;
+     if(!row)return {data:null,error:null};
+     return {data:row,error:null};
+    }};
+   return builder;
+  },
+  update(value){
+   calls.update.push(value);
+   const builder={eq(){return builder;},select(){return builder;},
+    maybeSingle:async()=>{
+     if(stored)stored={...stored,...value};
+     return {data:updateError?null:{id:"ledger-1",...value},error:updateError};
+    }};
+   return builder;
+  }
  };}};
- return {db,calls};
+ return {db,calls,getStored:()=>stored};
 }
 test("ledger reserves a unique execution before dispatch and stores SUBMITTED, not FILLED",async()=>{
  const {db,calls}=fakeDb();let dispatched=0;
@@ -106,4 +121,48 @@ test("provider references and status are sanitized before durable storage",async
  assert.equal(result.providerStatus,null);
  assert.equal(calls.update[0].provider_order_id,null);
  assert.equal(calls.update[0].provider_status,null);
+});
+
+test("broker-confirmed MT5 DEMO fill reconciles the immutable ledger request",async()=>{
+ const {db,calls,getStored}=fakeDb();
+ const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
+ assert.equal(getStored().request_payload.requestId,request.requestId);
+ const snapshot={
+  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T12:00:01.000Z",
+  positions:[],recentDeals:[{
+   ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
+   dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
+  }]
+ };
+ const result=await ledger.reconcile({
+  context,request,botMagicNumber:62026001,snapshot,
+  evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
+   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
+   filledVolume:0.1,averageFillPrice:1.1}
+ });
+ assert.equal(result.state,"RECONCILED");
+ assert.equal(result.providerStatus,"FILLED");
+ assert.equal(calls.update.at(-1).reconciliation_evidence_sha256.length,64);
+});
+
+test("broker fill reconciliation rejects wrong owner, symbol or broker deal evidence",async()=>{
+ const {db}=fakeDb();
+ const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
+ const snapshot={accountRef:context.accountRef,accountMode:"DEMO",
+  timestamp:"2026-12-03T12:00:01.000Z",positions:[],recentDeals:[{
+   ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
+   dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
+  }]};
+ await assert.rejects(ledger.reconcile({context:{...context,userId:"other-user"},request,
+  botMagicNumber:62026001,snapshot,evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,
+   symbol:"EURUSD",direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
+   filledVolume:0.1,averageFillPrice:1.1}}),/IDENTITY_MISMATCH/);
+ await assert.rejects(ledger.reconcile({context,request,botMagicNumber:62026001,snapshot,
+  evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"GBPUSD",
+   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
+   filledVolume:0.1,averageFillPrice:1.1}}),/evidence does not match/);
 });
