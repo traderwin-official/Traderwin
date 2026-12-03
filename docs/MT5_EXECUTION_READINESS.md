@@ -360,3 +360,5 @@ Both single-account and multi-tenant bridge health responses expose terminal con
 - A close APPLIED claim must match the exact broker exit deal tickets, position identifier, aggregate closed volume and the remaining position volume in the latest snapshot.
 - Missing, stale, future-dated, wrong-account, REAL-mode, duplicate, truncated or mismatched evidence fails closed. The multi-tenant bridge passes only its in-memory owner-scoped snapshot into this verification; the terminal cannot submit a replacement snapshot inside the acknowledgement.
 - This is an additional server-side reconciliation gate and test coverage, not an order executor. Order commands remain unclaimable, the EA remains telemetry-only, and MetaEditor compilation plus real broker DEMO terminal lifecycle tests are still required.
+
+- The broker-evidence verifier also requires the configured non-zero Young Tiger magic number on every fill/exit deal and on a currently open position being modified. A manual position or deal cannot be used to satisfy a bot command acknowledgement.
