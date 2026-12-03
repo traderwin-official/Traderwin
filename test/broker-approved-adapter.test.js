@@ -39,7 +39,7 @@ test("denied or missing broker approval blocks provider method before dispatch",
 test("DEMO-only broker approval cannot dispatch REAL operations",async()=>{
  let called=0;
  const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;}}),approvalLoader:async()=>approval,now});
- await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",{...context,accountMode:"REAL"},makeRequest("PLACE_MARKET_ORDER",{accountMode:"REAL"})),e=>e.code==="BROKER_ACCOUNT_MODE_NOT_APPROVED");
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",{...context,accountMode:"REAL"},makeRequest("PLACE_MARKET_ORDER",{accountMode:"REAL"})),e=>e.code==="PLATFORM_REAL_EXECUTION_LOCKED");
  assert.equal(called,0);
 });
 test("dispatcher refuses unsupported capabilities and incomplete scopes",async()=>{
@@ -50,7 +50,7 @@ test("dispatcher refuses unsupported capabilities and incomplete scopes",async()
 test("approval loader receives provider, API product and requested jurisdiction",async()=>{
  let query;
  const adapter=createApprovedBrokerAdapter({adapter:makeAdapter(),approvalLoader:async value=>(query=value,approval),now});
- await adapter.invoke("PLACE_MARKET_ORDER",context,{});
+ await adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER"));
  assert.deepEqual(query,{providerId:"sample-broker",apiProduct:"Official Trading API",jurisdiction:"KE"});
 });
 
@@ -60,7 +60,7 @@ test("account-level capability does not require a dummy instrument or order type
 });
 test("dispatcher rejects an approval record for a different provider or API product",async()=>{
  const adapter=createApprovedBrokerAdapter({adapter:makeAdapter(),approvalLoader:async()=>({...approval,providerId:"other-broker"}),now});
- await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,{}),e=>e.code==="BROKER_APPROVAL_IDENTITY_MISMATCH");
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER")),e=>e.code==="BROKER_APPROVAL_IDENTITY_MISMATCH");
 });
 
 test("Supabase approval loader queries the exact provider product and jurisdiction",async()=>{
@@ -91,10 +91,10 @@ test("REAL remains blocked by the platform gate even with broker REAL approval",
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),e=>e.code==="PLATFORM_REAL_EXECUTION_LOCKED");
  assert.equal(called,0);
 });
-test("REAL requires an explicit platform gate and still checks provider approval",async()=>{
+test("REAL requires explicit platform and user gates plus provider approval",async()=>{
  let called=0;
  const realApproval={...approval,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]};
- const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;return {accepted:true}}}),approvalLoader:async()=>realApproval,now,realExecutionGate:async()=>true});
+ const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;return {accepted:true}}}),approvalLoader:async()=>realApproval,now,realExecutionGate:async()=>true,userRealAuthorizationGate:async()=>true});
  const realContext={...context,accountMode:"REAL"};
  const realRequest=makeRequest("PLACE_MARKET_ORDER",{accountMode:"REAL"});
  assert.deepEqual(await adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),{accepted:true});
@@ -107,4 +107,12 @@ test("provider approval is checked against the exact instrument and order type s
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{instrument:"GBPUSD"})),e=>e.code==="BROKER_INSTRUMENT_NOT_APPROVED");
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{orderType:"STOP"})),e=>e.code==="BROKER_ORDER_TYPE_NOT_APPROVED");
  assert.equal(called,0);
+});
+
+test("REAL user authorization is independently required after the platform gate",async()=>{
+ const realApproval={...approval,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]};
+ const adapter=createApprovedBrokerAdapter({adapter:makeAdapter(),approvalLoader:async()=>realApproval,now,realExecutionGate:async()=>true});
+ const realContext={...context,accountMode:"REAL"};
+ const realRequest=makeRequest("PLACE_MARKET_ORDER",{accountMode:"REAL"});
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),e=>e.code==="USER_REAL_AUTHORIZATION_REQUIRED");
 });
