@@ -27,7 +27,7 @@ Unit tests cover bullish and bearish reclaim-then-break sequences, missing conti
 
 ## Execution boundary
 
-The current scalping worker still reports DEMO_PAPER_ONLY_NO_BROKER_ORDERS and uses the Deriv public quote/paper adapter. This entry-quality change does not connect the website scalper to an MT5 account and does not authorize actual MT5 orders. The MT5 EA remains telemetry-only until its command poll/apply/ack lifecycle is implemented, compiled in MetaEditor and verified end-to-end on a broker DEMO account. REAL execution remains locked.
+The current scalping worker still reports DEMO_PAPER_ONLY_NO_BROKER_ORDERS and uses the Deriv public quote/paper adapter. This entry-quality change does not connect the website scalper to an MT5 account and does not authorize actual MT5 orders. The MT5 EA now polls, parses, journals and acknowledges DEMO START_BOT/STOP_BOT desired-state commands, but those commands only toggle a persisted state latch. The EA still has no broker order submission, position reconciliation, or protective-stop manager. MetaEditor compilation covers this telemetry/control EA only; actual broker DEMO order-lifecycle testing remains outstanding. REAL execution remains locked.
 
 ## Historical replay alignment and limits
 
