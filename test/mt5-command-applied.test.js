@@ -34,7 +34,7 @@ test("command store accepts APPLIED only as a distinct broker-confirmable termin
   });
   const result = await store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", evidence
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER", evidence
   });
   assert.equal(result.state, "APPLIED");
   assert.equal(result.eventId, "terminal-applied-event-0001");
@@ -68,7 +68,7 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
   });
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", botState: "RUNNING", brokerConfirmed: true }
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "987654321", filledVolume: 0.02, averageFillPrice: 2350.25 }
   }), /failed account\/state validation/);
 });
 
