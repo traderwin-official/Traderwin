@@ -1,6 +1,6 @@
 # Young Tiger FX MT5 DEMO execution contract
 
-Status: the current EA supports DEMO telemetry, authenticated Start/Stop command polling with durable journaling, and a broker-side 70% favorable-movement SL protection manager for existing Young Tiger magic-number positions. START_BOT is explicitly rejected because no scalping strategy-to-order executor exists. STOP_BOT persists STOPPED but does not cancel pending orders or close positions. Actual market-order entry, pending-order management, full broker lifecycle/recovery and emergency liquidation are not implemented. The protection manager never opens or closes trades; it only tightens SL on verified bot-owned positions and re-reads broker state to confirm SL/TP. This document does not authorize orders, enable website controls, or unlock REAL.
+Status: the current EA supports DEMO telemetry, authenticated Start/Stop command polling with durable journaling, and a broker-side 70% favorable-movement SL protection manager for existing Young Tiger magic-number positions. START_BOT is explicitly rejected because no scalping strategy-to-order executor exists. STOP_BOT persists STOPPED and cancels only bot-magic pending orders; it does not close positions. Actual market-order entry, pending-order management, full broker lifecycle/recovery and emergency liquidation are not implemented. The protection manager never opens or closes trades; it only tightens SL on verified bot-owned positions and re-reads broker state to confirm SL/TP. This document does not authorize orders, enable website controls, or unlock REAL.
 
 ## Non-negotiable execution boundary
 
@@ -29,7 +29,7 @@ A duplicate command ID must return the stored result and must not create a secon
 ## Start and stop semantics
 
 - Current build: `START_BOT` is rejected with an unconfirmed/unknown bot state and the rejection is durably replayed. It must not report RUNNING until an actual strategy and broker execution engine are implemented and validated.
-- Current build: `STOP_BOT` persists STOPPED. There are no bot orders to cancel or manage yet because broker order execution is not implemented.
+- Current build: `STOP_BOT` persists STOPPED, disables the local desired-state latch, and requests cancellation of every pending order carrying the configured bot magic number. Each removal must receive a broker success response and the terminal must re-read the order inventory to confirm that no bot-owned pending order remains. If persistence or cancellation cannot be confirmed, the command is reported UNKNOWN. A durable PENDING STOP is safely replayable: it re-runs the idempotent disable/cancel checks. Existing positions are not closed and continue receiving SL protection.
 - Future executor contract: once the broker lifecycle exists, START must pass all DEMO safety gates before running; STOP must block new entries, cancel bot-owned pending orders, and continue managing existing bot-owned positions. A stop request must not silently abandon protective SL/TP management.
 - Emergency shutdown is distinct from ordinary stop: block entries first, cancel pending bot orders, then close only bot-owned positions if the explicit emergency policy requests liquidation. Record each broker-confirmed close independently. If disconnected, report shutdown as unconfirmed and never claim success.
 
