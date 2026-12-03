@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildMt5BrokerDayHistoryEvidence } from "../lib/mt5-broker-day-history-evidence.js";
+
+const identity = {
+  accountRef: "550e8400-e29b-41d4-a716-446655440001",
+  accountMode: "DEMO", brokerLogin: "123456", brokerServer: "Broker-Demo",
+  dayKey: "2026-12-03",
+  dayStartAt: "2026-12-03T00:00:00+02:00",
+  historyFrom: "2026-12-02T23:55:00+02:00",
+  historyThrough: "2026-12-03T12:00:00+02:00",
+  snapshotAt: "2026-12-03T11:59:59+02:00",
+  currentBalance: 10042.5
+};
+const deals = [
+  { ticket: "100", dealType: 0, timeMsc: Date.parse("2026-12-03T06:00:00Z"), profit: 50, commission: -2, swap: 0, fee: -0.5 },
+  { ticket: "101", dealType: 4, timeMsc: Date.parse("2026-12-03T07:00:00Z"), profit: -5, commission: 0, swap: 0, fee: 0 }
+];
+
+test("derives day-start balance from every validated balance-affecting deal", () => {
+  const result = buildMt5BrokerDayHistoryEvidence({
+    ...identity, deals, declaredDealCount: 2
+  });
+  assert.equal(result.historyComplete, true);
+  assert.equal(result.dayStartBalance, 10000);
+  assert.equal(result.dealCount, 2);
+  assert.match(result.evidenceSha256, /^[a-f0-9]{64}$/);
+});
+
+test("canonical digest is independent of incoming deal order", () => {
+  const a = buildMt5BrokerDayHistoryEvidence({ ...identity, deals, declaredDealCount: 2 });
+  const b = buildMt5BrokerDayHistoryEvidence({ ...identity, deals: [...deals].reverse(), declaredDealCount: 2 });
+  assert.equal(a.evidenceSha256, b.evidenceSha256);
+});
+
+test("rejects missing, truncated, duplicate and over-limit history", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({ ...identity, deals, declaredDealCount: 3 }), /incomplete/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({ ...identity, deals: [deals[0], deals[0]], declaredDealCount: 2 }), /duplicate/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({ ...identity, deals, declaredDealCount: 2, maxDeals: 1 }), /safety bound/);
+});
+
+test("rejects unknown deal types and deals outside the broker-day interval", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, deals: [{ ...deals[0], dealType: 99 }], declaredDealCount: 1
+  }), /unsupported deal/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, deals: [{ ...deals[0], timeMsc: Date.parse("2026-12-02T20:00:00Z") }], declaredDealCount: 1
+  }), /out-of-range/);
+});
+
+test("rejects REAL accounts, invalid interval and non-finite financial evidence", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, accountMode: "REAL", deals, declaredDealCount: 2
+  }), /DEMO account/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, historyThrough: "2026-12-03T10:00:00+02:00", deals, declaredDealCount: 2
+  }), /interval/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, deals: [{ ...deals[0], fee: Number.NaN }], declaredDealCount: 1
+  }), /unsupported deal/);
+});
