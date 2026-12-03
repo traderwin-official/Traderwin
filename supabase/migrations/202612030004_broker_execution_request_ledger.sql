@@ -30,7 +30,8 @@ alter table public.broker_execution_requests enable row level security;
 revoke all on public.broker_execution_requests from public,anon,authenticated;
 grant select,insert,update on public.broker_execution_requests to service_role;
 
-    and reconciled_at is not null and provider_status in ('FILLED','PARTIALLY_FILLED','CANCELLED','EXPIRED','CLOSED','REJECTED')
+    and reconciled_at is not null and provider_status is not null
+    and provider_status in ('FILLED','PARTIALLY_FILLED','CANCELLED','EXPIRED','CLOSED','REJECTED')
   ))
 );
 comment on table public.broker_execution_requests is
@@ -63,6 +64,7 @@ begin
  if new.state='RECONCILED' and (
    new.reconciliation_evidence_sha256 is null or
    new.reconciled_at is null or
+   new.provider_status is null or
    new.provider_status not in ('FILLED','PARTIALLY_FILLED','CANCELLED','EXPIRED','CLOSED','REJECTED')
  ) then
   raise exception 'Broker reconciliation requires verified provider evidence';
