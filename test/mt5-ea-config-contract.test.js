@@ -154,12 +154,12 @@ test("MT5 EA withholds account snapshots when position, pending-order or deal in
   assert.match(publish, /withheld account snapshot/);
 });
 
-test("MT5 EA publishes completed broker-native M1 and M5 candle history and withholds incomplete history", () => {
+test("MT5 EA publishes completed broker-native multi-timeframe candle history and withholds incomplete history", () => {
   assert.match(ea, /string BuildCandleSnapshots\(const string symbol,const ENUM_TIMEFRAMES timeframe,const int count\)/);
   assert.match(ea, /CopyRates\(symbol,timeframe,1,count,rates\)/);
-  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M1,60\)/);
-  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M5,40\)/);
-  assert.match(ea, /\\"m1Candles\\":%s,\\"m5Candles\\":%s/);
+  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M1,180\)/);
+  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M5,120\)/);\n  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_M15,60\)/);\n  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_H1,40\)/);\n  assert.match(ea, /BuildCandleSnapshots\(symbol,PERIOD_H4,30\)/);
+  assert.match(ea, /\\"m15Candles\\":%s,\\"h1Candles\\":%s,\\"h4Candles\\":%s/);
   assert.match(ea, /candle history is not ready/);
   assert.match(ea, /invalid or non-contiguous completed candles/);
   assert.match(ea, /if\(!g_snapshot_inventory_complete\) continue;/);
