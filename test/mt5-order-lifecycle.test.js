@@ -121,7 +121,7 @@ test("tracks partial fills monotonically and only marks FILLED at full requested
   assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_PARTIAL_FILL", {
     brokerOrderId: "broker-123", brokerDealId: "deal-older",
     filledVolume: 0.03, averageFillPrice: 2350.24
-  })), /invalid/);
+  })), /required/);
   assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
     brokerOrderId: "broker-123", brokerDealId: "deal-incomplete",
     filledVolume: 0.08, averageFillPrice: 2350.25
