@@ -1,6 +1,6 @@
 #property strict
 #property version   "1.07"
-#property description "Young Tiger FX MT5 DEMO telemetry and broker-day history bridge with bot-position protection. Never places market entries."
+#property description "Young Tiger FX MT5 DEMO telemetry bridge with broker-day history evidence and bot-position protection. Never places market entries."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
