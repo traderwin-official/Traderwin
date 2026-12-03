@@ -117,3 +117,5 @@ revoke all on public.broker_provider_approvals,public.broker_provider_approval_a
 grant select,insert,update,delete on public.broker_provider_approvals to service_role;
 grant select,insert on public.broker_provider_approval_audit to service_role;
 grant usage,select on sequence public.broker_provider_approval_audit_id_seq to service_role;
+revoke all on function public.audit_broker_provider_approval() from public,anon,authenticated;
+grant execute on function public.audit_broker_provider_approval() to service_role;
