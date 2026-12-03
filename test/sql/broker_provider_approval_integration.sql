@@ -29,6 +29,19 @@ begin
          reviewed_by=v_user, updated_by=v_user, updated_at=now()
    where id=v_approval;
 
+  if not public.broker_provider_capability_is_approved(
+    'sample-broker','Official Trading API','KE','DEMO',
+    'PLACE_MARKET_ORDER','EURUSD','MARKET'
+  ) then raise exception 'Expected approved DEMO broker capability'; end if;
+  if public.broker_provider_capability_is_approved(
+    'sample-broker','Official Trading API','KE','REAL',
+    'PLACE_MARKET_ORDER','EURUSD','MARKET'
+  ) then raise exception 'DEMO_ONLY approval must not authorize REAL'; end if;
+  if public.broker_provider_capability_is_approved(
+    'sample-broker','Official Trading API','KE','DEMO',
+    'MODIFY_POSITION','EURUSD','MARKET'
+  ) then raise exception 'Unlisted broker capability must be denied'; end if;
+
   select count(*) into v_count from public.broker_provider_approval_audit
    where approval_id=v_approval and operation='UPDATE'
      and old_record->>'approval_status'='REVIEW_REQUIRED'
@@ -47,6 +60,13 @@ begin
      or has_table_privilege('anon','public.broker_provider_approval_audit','SELECT')
      or has_table_privilege('authenticated','public.broker_provider_approval_audit','SELECT') then
     raise exception 'Browser roles must not read broker approvals or audit records';
+  end if;
+  if not has_function_privilege('anon','public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)','EXECUTE') is false
+     or has_function_privilege('authenticated','public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Browser roles must not execute broker permission checks';
+  end if;
+  if not has_function_privilege('service_role','public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Service role must execute broker permission checks';
   end if;
   if not has_table_privilege('service_role','public.broker_provider_approvals','UPDATE')
      or not has_table_privilege('service_role','public.broker_provider_approval_audit','SELECT') then
