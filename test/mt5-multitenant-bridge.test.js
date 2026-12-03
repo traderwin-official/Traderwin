@@ -180,6 +180,13 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     new Date(snapshotAt).getUTCMonth(),
     new Date(snapshotAt).getUTCDate()
   ));
+  const candles = (intervalSeconds, count) => {
+    const latestClosed = Math.floor(Date.now() / 1000 / intervalSeconds) * intervalSeconds - intervalSeconds;
+    return Array.from({ length: count }, (_, index) => ({
+      epoch: latestClosed - (count - 1 - index) * intervalSeconds,
+      open: 2000, high: 2001, low: 1999, close: 2000.5
+    }));
+  };
   const snapshot = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login: "12345678",
     server: "Broker-Demo", timestamp: snapshotAt,
@@ -219,7 +226,12 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       tradeTickSize: 0.01, tradeTickValue: 2,
     tradeTickValueLoss: 1, contractSize: 100,
       volumeMin: 0.01, volumeMax: 100, volumeStep: 0.01,
-      stopsLevelPoints: 0, freezeLevelPoints: 0, tradeMode: 4, tradeAllowed: true
+      stopsLevelPoints: 0, freezeLevelPoints: 0, tradeMode: 4, tradeAllowed: true,
+      m1Candles: candles(60, 180),
+      m5Candles: candles(300, 120),
+      m15Candles: candles(900, 60),
+      h1Candles: candles(3600, 40),
+      h4Candles: candles(14400, 30)
     }]
   };
   const snapshotResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
@@ -321,6 +333,19 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
   const tradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
   assert.equal(tradeableQuote.tradeAllowed, true);
+
+  const marketUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/market";
+  const marketResponse = await fetch(marketUrl, { headers });
+  assert.equal(marketResponse.status, 200);
+  const market = await marketResponse.json();
+  assert.equal(market.source, "MT5");
+  assert.equal(market.accountRef, accountRef);
+  assert.equal(market.instrument, "XAUUSD");
+  assert.equal(market.m1Candles.length, 180);
+  assert.equal(market.m5Candles.length, 120);
+  assert.equal(market.m15Candles.length, 60);
+  assert.equal(market.h1Candles.length, 40);
+  assert.equal(market.h4Candles.length, 30);
 
   const tradingDisabledHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST",
