@@ -76,3 +76,14 @@ test("rejects incomplete mutation identity before database or provider access",a
  await assert.rejects(ledger.execute({capability:"GET_QUOTE",context,request}),/complete broker mutation identity/);
  assert.equal(calls.insert.length,0);assert.equal(dispatched,0);
 });
+
+test("provider references and status are sanitized before durable storage",async()=>{
+ const {db,calls}=fakeDb();
+ const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"bad/order\nsecret",status:"FILLED\nBearer token"}));
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ const result=await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
+ assert.equal(result.providerOrderId,null);
+ assert.equal(result.providerStatus,null);
+ assert.equal(calls.update[0].provider_order_id,null);
+ assert.equal(calls.update[0].provider_status,null);
+});
