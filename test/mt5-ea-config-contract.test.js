@@ -39,6 +39,11 @@ test("MT5 EA has no order-entry or close calls; protection is limited to bot-own
   assert.match(ea, /confirmedMagic!=InpBotMagicNumber \|\| confirmedType!=type/);
   assert.match(ea, /MathAbs\(confirmedEntry-entry\)>tickSize\*0\.51/);
   assert.match(ea, /MathAbs\(confirmedVolume-originalVolume\)>1e-8/);
+  assert.match(ea, /int CurrentBrokerUtcOffsetSeconds\(\)/);
+  assert.match(ea, /MathRound\(\(double\)\(serverNow-utcNow\)\/60\.0\)\*60/);
+  assert.match(ea, /epoch=\(long\)rates\[i\]\.time-\(long\)brokerUtcOffsetSeconds/);
+  assert.match(ea, /quoteTimeUtcMsc=tick\.time_msc-\(long\)brokerUtcOffsetSeconds\*1000/);
+  assert.match(ea, /tick\.bid, tick\.ask, quoteTimeUtcMsc/);
   assert.match(ea, /serverNowMs=\(long\)TimeTradeServer\(\)\*1000\+999/);
   assert.match(ea, /quoteAgeMs=serverNowMs-tick\.time_msc/);
   assert.match(ea, /quoteAgeMs<0 \|\| quoteAgeMs>3000/);
