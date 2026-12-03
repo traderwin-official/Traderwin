@@ -232,7 +232,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.connected, true);
   assert.equal(portfolio.positions[0].source, "BOT");
-  assert.equal(portfolio.positions[1].source, "MANUAL");
+  assert.equal(portfolio.positions[1].source, "MANUAL");\n  assert.equal(portfolio.pendingOrders.length, 1);\n  assert.equal(portfolio.pendingOrders[0].ticket, "80001");\n  assert.equal(portfolio.recentDeals.length, 1);\n  assert.equal(portfolio.recentDeals[0].ticket, "90001");\n  assert.equal(portfolio.reconciliationAsOf, snapshot.timestamp);
 
   const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
   const tradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
@@ -442,4 +442,20 @@ test("MT5 EA remains explicitly telemetry-only until a separately tested executo
   assert.match(source, /Never places or modifies trades/);
   assert.doesNotMatch(source, /\bCTrade\b|\bOrderSend\s*\(|\bOrderSendAsync\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
   assert.doesNotMatch(source, /\bOnTick\s*\(/);
+});
+
+test("MT5 multi-tenant bridge rejects duplicate and malformed reconciliation snapshots", async t => {
+ const dbPort=await freePort();
+ const binding={account_ref:accountRef,user_id:"00000000-0000-4000-8000-000000000077",account_mode:"DEMO",broker_login:"12345678",broker_server:"Broker-Demo",broker_company:"Example Broker",connection_status:"PENDING",terminal_token_hash:tokenHash};
+ const fakeDb=createServer(async(req,res)=>{const url=new URL(req.url,"http://localhost");const body=await readBody(req);if(req.method==="GET"&&url.pathname==="/rest/v1/mt5_terminal_bindings")return send(res,200,[binding]);if(req.method==="PATCH"&&url.pathname==="/rest/v1/mt5_terminal_bindings"){binding.connection_status=body.connection_status;return send(res,200,[{...binding}]);}return send(res,200,[]);});
+ await new Promise(resolve=>fakeDb.listen(dbPort,"127.0.0.1",resolve));t.after(()=>new Promise(resolve=>fakeDb.close(resolve)));
+ const bridgePort=await freePort();const baseUrl="http://127.0.0.1:"+bridgePort;
+ const child=spawn(process.execPath,["services/mt5-bridge/server.js"],{cwd:process.cwd(),env:{...process.env,PORT:String(bridgePort),MT5_MULTI_TENANT_MODE:"true",SUPABASE_URL:"http://127.0.0.1:"+dbPort,SUPABASE_SERVICE_ROLE_KEY:serviceRoleKey},stdio:"ignore"});
+ t.after(()=>{if(child.exitCode===null)child.kill("SIGTERM");});await waitForBridge(baseUrl,child);
+ const headers={Authorization:"Bearer "+token,"X-MT5-Account-Ref":accountRef,"Content-Type":"application/json"};
+ const heartbeat={protocolVersion:1,accountRef,accountMode:"DEMO",login:"12345678",broker:"MT5",server:"Broker-Demo",company:"Example Broker",terminalConnected:true,brokerConnected:true,terminalTradeAllowed:true,mqlTradeAllowed:true,accountTradeAllowed:true,expertTradeAllowed:true,killSwitchActive:true,eaExecutionMode:"TELEMETRY_ONLY",timestamp:new Date().toISOString()};
+ assert.equal((await fetch(baseUrl+"/v1/terminal/heartbeat",{method:"POST",headers,body:JSON.stringify(heartbeat)})).status,202);
+ const base={protocolVersion:1,accountRef,accountMode:"DEMO",login:"12345678",server:"Broker-Demo",timestamp:new Date().toISOString(),balance:10000,equity:10000,freeMargin:9000,marginLevel:0,leverage:100,accountCurrency:"USD",positions:[],symbols:[{symbol:"XAUUSD",bid:2000,ask:2000.5,quoteTimeMsc:Date.now(),digits:2,point:0.01,tradeTickSize:0.01,tradeTickValue:2,tradeTickValueLoss:1,contractSize:100,volumeMin:0.01,volumeMax:100,volumeStep:0.01,stopsLevelPoints:0,freezeLevelPoints:0,tradeMode:4,tradeAllowed:true}]};
+ const invalid=[{...base,pendingOrders:[{ticket:"1",symbol:"XAUUSD",orderType:2,volumeInitial:0.1,volumeCurrent:0.1,priceOpen:2000,stopLoss:1990,takeProfit:2020,magic:1,setupTimeMsc:Date.now()},{ticket:"1",symbol:"XAUUSD",orderType:2,volumeInitial:0.1,volumeCurrent:0.1,priceOpen:2000,stopLoss:1990,takeProfit:2020,magic:1,setupTimeMsc:Date.now()}]},{...base,recentDeals:[{ticket:"1",orderTicket:"2",positionId:"3",symbol:"XAUUSD",dealType:0,entryType:0,volume:0.1,price:2000,profit:0,commission:0,swap:0,magic:1,timeMsc:Date.now()+60000}]}];
+ for(const body of invalid){const response=await fetch(baseUrl+"/v1/terminal/snapshot",{method:"POST",headers,body:JSON.stringify(body)});assert.equal(response.status,403);}
 });
