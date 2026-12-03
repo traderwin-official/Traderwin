@@ -62,6 +62,10 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.positions[0].id, "12345");
   assert.equal(snapshot.positions[0].profitUsd, 25.5);
   assert.equal(snapshot.positions[0].broker, "MT5");
+  assert.equal(snapshot.balance, 10000);
+  assert.equal(snapshot.equity, 10100);
+  assert.equal(snapshot.freeMargin, 9000);
+  assert.equal(snapshot.accountCurrency, "USD");
   assert.equal(snapshot.maxAgeMs, 3000);
 });
 
