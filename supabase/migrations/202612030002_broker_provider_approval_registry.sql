@@ -119,3 +119,55 @@ grant select,insert on public.broker_provider_approval_audit to service_role;
 grant usage,select on sequence public.broker_provider_approval_audit_id_seq to service_role;
 revoke all on function public.audit_broker_provider_approval() from public,anon,authenticated;
 grant execute on function public.audit_broker_provider_approval() to service_role;
+
+-- Database-side fail-closed check for trusted workers before a provider operation.
+-- This verifies broker permission only; user REAL authorization and platform release
+-- remain separate mandatory gates in the execution service.
+create or replace function public.broker_provider_capability_is_approved(
+  p_provider_id text,
+  p_api_product text,
+  p_jurisdiction text,
+  p_account_mode text,
+  p_capability text,
+  p_instrument text,
+  p_order_type text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path=public,pg_temp
+as $$
+  select case
+    when p_account_mode not in ('DEMO','REAL')
+      or p_provider_id is null or p_api_product is null or p_jurisdiction is null
+      or p_capability is null or p_instrument is null or p_order_type is null
+      then false
+    else exists (
+      select 1
+        from public.broker_provider_approvals a
+       where a.provider_id=p_provider_id
+         and a.api_product=p_api_product
+         and a.jurisdiction=p_jurisdiction
+         and a.approval_status in ('DEMO_ONLY','APPROVED')
+         and a.reviewed_at <= clock_timestamp()
+         and a.expires_at > clock_timestamp()
+         and a.evidence_sha256 ~ '^[0-9a-f]{64}$'
+         and a.reviewed_by is not null
+         and a.automated_trading_allowed is true
+         and a.third_party_automation_allowed is true
+         and p_account_mode = any(a.account_modes)
+         and (p_account_mode <> 'REAL' or
+              (a.approval_status='APPROVED' and a.real_execution_allowed is true))
+         and p_capability = any(a.capabilities)
+         and p_instrument = any(a.instruments)
+         and p_order_type = any(a.order_types)
+    )
+  end;
+$$;
+revoke all on function public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)
+  from public,anon,authenticated;
+grant execute on function public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)
+  to service_role;
+comment on function public.broker_provider_capability_is_approved(text,text,text,text,text,text,text) is
+  'Server-only broker permission check. DEMO_ONLY cannot authorize REAL. This does not replace separate user REAL authorization or platform release gates.';
