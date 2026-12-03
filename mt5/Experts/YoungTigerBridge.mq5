@@ -762,6 +762,102 @@ string BuildRecentDealSnapshots()
    return json;
 }
 
+
+string IsoUtcFromTime(const datetime value)
+{
+   MqlDateTime dt;
+   TimeToStruct(value,dt);
+   return StringFormat("%04d-%02d-%02dT%02d:%02d:%02dZ",
+                       dt.year,dt.mon,dt.day,dt.hour,dt.min,dt.sec);
+}
+
+// Collect every broker-account deal from the broker's current calendar-day
+// boundary. Any unreadable row, unsupported count, or failed HistorySelect
+// withholds the whole snapshot; the server independently validates the envelope.
+string BuildBrokerDayHistorySnapshot()
+{
+   datetime serverNow=TimeCurrent();
+   datetime utcNow=TimeGMT();
+   int utcOffset=(int)(serverNow-utcNow);
+   if(utcOffset < -50400 || utcOffset > 50400)
+   {
+      g_snapshot_inventory_complete=false;
+      return "{}";
+   }
+
+   MqlDateTime brokerDay;
+   TimeToStruct(serverNow,brokerDay);
+   brokerDay.hour=0;
+   brokerDay.min=0;
+   brokerDay.sec=0;
+   datetime dayStartServer=StructToTime(brokerDay);
+   if(dayStartServer<=0 || !HistorySelect(dayStartServer,serverNow))
+   {
+      g_snapshot_inventory_complete=false;
+      Print("Young Tiger snapshot incomplete: full broker-day history selection failed.");
+      return "{}";
+   }
+
+   int total=HistoryDealsTotal();
+   if(total<0 || total>2000)
+   {
+      g_snapshot_inventory_complete=false;
+      Print("Young Tiger snapshot incomplete: broker-day deal history exceeds the 2000-record safety bound.");
+      return "{}";
+   }
+
+   string deals="[";
+   for(int i=0;i<total;i++)
+   {
+      ulong ticket=HistoryDealGetTicket(i);
+      if(ticket==0)
+      {
+         g_snapshot_inventory_complete=false;
+         return "{}";
+      }
+      long dealType=HistoryDealGetInteger(ticket,DEAL_TYPE);
+      long timeMsc=HistoryDealGetInteger(ticket,DEAL_TIME_MSC);
+      double profit=HistoryDealGetDouble(ticket,DEAL_PROFIT);
+      double commission=HistoryDealGetDouble(ticket,DEAL_COMMISSION);
+      double swap=HistoryDealGetDouble(ticket,DEAL_SWAP);
+      double fee=HistoryDealGetDouble(ticket,DEAL_FEE);
+      if(dealType<0 || dealType>17 || timeMsc<=0 ||
+         !MathIsValidNumber(profit) || !MathIsValidNumber(commission) ||
+         !MathIsValidNumber(swap) || !MathIsValidNumber(fee))
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: broker-day deal has unsupported or unreadable financial fields. Ticket=",ticket);
+         return "{}";
+      }
+      if(i>0) deals+=",";
+      deals+=StringFormat(
+         "{\"ticket\":\"%I64u\",\"dealType\":%d,\"timeMsc\":%I64d,"
+         "\"profit\":%.8f,\"commission\":%.8f,\"swap\":%.8f,\"fee\":%.8f}",
+         ticket,(int)dealType,timeMsc-(long)utcOffset*1000,
+         profit,commission,swap,fee
+      );
+   }
+   deals+="]";
+
+   string dayKey=StringFormat("%04d-%02d-%02d",brokerDay.year,brokerDay.mon,brokerDay.day);
+   datetime dayStartUtc=dayStartServer-utcOffset;
+   string utcTimestamp=IsoUtcFromTime(utcNow);
+   return StringFormat(
+      "{\"source\":\"MT5_ACCOUNT_HISTORY\",\"accountRef\":\"%s\","
+      "\"accountMode\":\"DEMO\",\"brokerLogin\":\"%I64d\","
+      "\"brokerServer\":\"%s\",\"dayKey\":\"%s\","
+      "\"dayStartAt\":\"%s\",\"historyFrom\":\"%s\","
+      "\"historyThrough\":\"%s\",\"snapshotAt\":\"%s\","
+      "\"brokerUtcOffsetSeconds\":%d,\"currentBalance\":%.8f,"
+      "\"declaredDealCount\":%d,\"deals\":%s}",
+      JsonEscape(InpAccountRef),AccountInfoInteger(ACCOUNT_LOGIN),
+      JsonEscape(AccountInfoString(ACCOUNT_SERVER)),dayKey,
+      IsoUtcFromTime(dayStartUtc),IsoUtcFromTime(dayStartUtc),
+      utcTimestamp,utcTimestamp,utcOffset,AccountInfoDouble(ACCOUNT_BALANCE),
+      total,deals
+   );
+}
+
 // Independently protect every open position carrying the configured Young Tiger
 // magic number. This never opens/closes positions and never touches manual trades.
 double FloorPriceToTick(const double price,const double tickSize,const int digits)
@@ -940,6 +1036,7 @@ void PublishSnapshot()
    string symbols = BuildSymbolSnapshots();
    string pendingOrders = BuildPendingOrderSnapshots();
    string recentDeals = BuildRecentDealSnapshots();
+   string brokerDayHistory = BuildBrokerDayHistorySnapshot();
    if(!g_snapshot_inventory_complete)
    {
       Print("Young Tiger MT5 withheld account snapshot: broker inventory/history is incomplete; server must treat the prior snapshot as stale.");
@@ -952,7 +1049,7 @@ void PublishSnapshot()
       "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
       "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
       "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s,"
-      "\"pendingOrders\":%s,\"recentDeals\":%s}",
+      "\"pendingOrders\":%s,\"recentDeals\":%s,\"brokerDayHistory\":%s}",
       JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN),
       CurrentAccountMode(), JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
       AccountInfoDouble(ACCOUNT_BALANCE),
@@ -962,7 +1059,7 @@ void PublishSnapshot()
       AccountInfoDouble(ACCOUNT_MARGIN_LEVEL),
       (int)AccountInfoInteger(ACCOUNT_LEVERAGE),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
-      positions, symbols, pendingOrders, recentDeals
+      positions, symbols, pendingOrders, recentDeals, brokerDayHistory
    );
    bool snapshot_ok = SendJson("/v1/terminal/snapshot", snapshot);
    if(!heartbeat_ok || !snapshot_ok)
