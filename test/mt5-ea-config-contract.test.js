@@ -87,7 +87,7 @@ test("MT5 DEMO execution and protection stay bound to the original broker login 
 
 test("MT5 telemetry EA timer cadence is bounded and initialization fails closed on invalid configuration", () => {
   assert.match(ea, /InpHeartbeatSeconds < 1 \|\| InpHeartbeatSeconds > 10/);
-  assert.match(ea, /input bool\\s+InpEmergencyStopActive = true;/);
+  assert.match(ea, /input bool\s+InpEmergencyStopActive = true;/);
   assert.match(ea, /InpHttpTimeoutMs < 500 \|\| InpHttpTimeoutMs > 10000/);
   assert.match(ea, /return INIT_PARAMETERS_INCORRECT;/);
   assert.match(ea, /return INIT_FAILED;/);
