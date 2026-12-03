@@ -1,7 +1,7 @@
 do $$
 declare
   v_user uuid;
-  v_account uuid := gen_random_uuid();
+  v_account text := gen_random_uuid()::text;
   v_row public.mt5_demo_account_guard_state;
   v_day date := current_date;
   v_day_start timestamptz := date_trunc('day', now());
@@ -45,7 +45,7 @@ begin
 
   begin
     perform * from public.mt5_update_demo_account_guard_state(
-      v_user,gen_random_uuid(),v_day,'123456','Broker-Demo',
+      v_user,gen_random_uuid()::text,v_day,'123456','Broker-Demo',
       v_day_start,10000,'CURRENT_BALANCE',true,
       v_day_start - interval '5 minutes',now(),
       repeat('f',64),12,now(),repeat('1',64)
@@ -68,15 +68,15 @@ begin
     raise exception 'Guard state must only be accessed through the audited RPC';
   end if;
   if has_function_privilege('anon',
-    'public.mt5_update_demo_account_guard_state(uuid,uuid,date,text,text,timestamptz,numeric,text,boolean,timestamptz,timestamptz,text,numeric,timestamptz,text)',
+    'public.mt5_update_demo_account_guard_state(uuid,text,date,text,text,timestamptz,numeric,text,boolean,timestamptz,timestamptz,text,numeric,timestamptz,text)',
     'EXECUTE')
     or has_function_privilege('authenticated',
-    'public.mt5_update_demo_account_guard_state(uuid,uuid,date,text,text,timestamptz,numeric,text,boolean,timestamptz,timestamptz,text,numeric,timestamptz,text)',
+    'public.mt5_update_demo_account_guard_state(uuid,text,date,text,text,timestamptz,numeric,text,boolean,timestamptz,timestamptz,text,numeric,timestamptz,text)',
     'EXECUTE') then
     raise exception 'Browser roles must not execute guard state RPC';
   end if;
   if not has_function_privilege('service_role',
-    'public.mt5_update_demo_account_guard_state(uuid,uuid,date,text,text,timestamptz,numeric,text,boolean,timestamptz,timestamptz,text,numeric,timestamptz,text)',
+    'public.mt5_update_demo_account_guard_state(uuid,text,date,text,text,timestamptz,numeric,text,boolean,timestamptz,timestamptz,text,numeric,timestamptz,text)',
     'EXECUTE') then
     raise exception 'Service role must execute guard state RPC';
   end if;
