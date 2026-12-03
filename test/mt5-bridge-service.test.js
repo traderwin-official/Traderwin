@@ -147,6 +147,13 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   });
   assert.equal(rejectedWrongLoginSnapshot.status, 403);
 
+  const m1End = Math.floor(now / 60000) * 60 - 60;
+  const m5End = Math.floor(now / 300000) * 300 - 300;
+  const makeCandles = (end, interval, count) => Array.from({ length: count }, (_, i) => {
+    const price = 2300 + i * 0.01;
+    return { epoch: end - (count - 1 - i) * interval,
+      open: price, high: price + 0.05, low: price - 0.05, close: price + 0.02 };
+  });
   const snapshot = {
     protocolVersion: 1, accountRef, accountMode: "DEMO", login, server: "Broker-Demo",
     timestamp: new Date(now).toISOString(),
@@ -166,9 +173,24 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
       stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: 4,
       currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD",
-      bid: 2350, ask: 2350.2, quoteTimeMsc: now, tradeAllowed: true
+      bid: 2350, ask: 2350.2, quoteTimeMsc: now, tradeAllowed: true,
+      m1Candles: makeCandles(m1End, 60, 60),
+      m5Candles: makeCandles(m5End, 300, 40)
     }]
   };
+  const malformedCandles = {
+    ...snapshot,
+    symbols: snapshot.symbols.map(symbol => ({
+      ...symbol,
+      m1Candles: symbol.m1Candles.map((candle, index) =>
+        index === 25 ? { ...candle, epoch: candle.epoch + 60 } : candle)
+    }))
+  };
+  const rejectedMalformedCandles = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(malformedCandles)
+  });
+  assert.equal(rejectedMalformedCandles.status, 400);
+
   const acceptedSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
     method: "POST", headers: jsonHeaders, body: JSON.stringify(snapshot)
   });
