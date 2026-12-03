@@ -123,7 +123,7 @@ The acknowledgement body is one line:
 - `outcome` is one of `RECEIVED`, `APPLIED`, `REJECTED` or `UNKNOWN`.
 - `APPLIED` is valid only with `terminal-status=CONFIRMED` and the state required by the command: `RUNNING` for START, `STOPPED` for STOP.
 - Non-APPLIED outcomes must use `terminal-status=UNCONFIRMED`; bot-state is `UNKNOWN`. They must never be displayed as successful execution.
-- The command UUID is taken from the authenticated URL path, not from the acknowledgement body. The EA uses the globally unique command UUID as the stable event UUID, so every replay of that command sends the same event identity.
+- The command UUID is taken from the authenticated URL path, not from the acknowledgement body. The EA uses the globally unique command UUID as the stable event UUID, so every replay of that command sends the same event identity. The text endpoint rejects an acknowledgement whose event UUID differs from the command UUID in the URL; the legacy JSON endpoint remains separately compatible.
 - The bridge still resolves command type from its private durable ledger. Terminal-supplied fields cannot change command type, account, mode, or broker evidence.
 
 ### Implementation and enablement boundary
