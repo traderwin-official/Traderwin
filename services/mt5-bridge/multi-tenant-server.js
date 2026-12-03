@@ -489,7 +489,9 @@ export function createMultiTenantMt5BridgeHandler({
         Number.isSafeInteger(Number(deal.magic)) &&
         Number.isSafeInteger(deal.timeMsc) && deal.timeMsc > 0 &&
         deal.timeMsc <= Date.now() + 1000);
-        const symbolsValid = body.symbols.every(symbol =>
+      const brokerDayHistoryValid = body.brokerDayHistory === undefined ||
+        validBrokerDayHistory(body.brokerDayHistory, body);
+      const symbolsValid = body.symbols.every(symbol =>
         validText(symbol.symbol) && positive(symbol.bid) && positive(symbol.ask) &&
         symbol.ask >= symbol.bid && Number.isSafeInteger(symbol.quoteTimeMsc) &&
         Number.isInteger(symbol.digits) && symbol.digits >= 0 && symbol.digits <= 8 &&
