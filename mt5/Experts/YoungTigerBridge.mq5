@@ -1040,7 +1040,7 @@ void PublishSnapshot()
       "\"accountMode\":\"%s\",\"terminalConnected\":%s,"
       "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
       "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
-      "\"expertTradeAllowed\":%s,\"killSwitchSupported\":true,"
+      "\"expertTradeAllowed\":%s,\"botEnabled\":%s,\"killSwitchSupported\":true,"
       "\"broker\":\"MT5\",\"login\":\"%I64d\","
       "\"server\":\"%s\",\"company\":\"%s\","
       "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
@@ -1052,6 +1052,7 @@ void PublishSnapshot()
       mql_trade_allowed ? "true" : "false",
       account_trade_allowed ? "true" : "false",
       expert_trade_allowed ? "true" : "false",
+      g_bot_enabled ? "true" : "false",
       AccountInfoInteger(ACCOUNT_LOGIN),
       JsonEscape(AccountInfoString(ACCOUNT_SERVER)),
       JsonEscape(AccountInfoString(ACCOUNT_COMPANY)),
