@@ -64,6 +64,18 @@ test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit
   assert.match(timerBody, /ManageBotPositionProtection\(\);/);
 });
 
+test("MT5 DEMO execution and protection stay bound to the original broker login and server", () => {
+  assert.match(ea, /long g_bound_login = 0/);
+  assert.match(ea, /string g_bound_server = ""/);
+  assert.match(ea, /bool IsBoundDemoAccountCurrent\(\)/);
+  assert.match(ea, /AccountInfoInteger\(ACCOUNT_LOGIN\)==g_bound_login/);
+  assert.match(ea, /AccountInfoString\(ACCOUNT_SERVER\)==g_bound_server/);
+  assert.match(ea, /g_bound_login=\(long\)AccountInfoInteger\(ACCOUNT_LOGIN\)/);
+  assert.match(ea, /g_bound_server=AccountInfoString\(ACCOUNT_SERVER\)/);
+  assert.match(ea, /if\(!IsBoundDemoAccountCurrent\(\) \|\| !IsAsciiLine\(line,512\)\)/);
+  assert.match(ea, /Original DEMO account binding changed; telemetry and management halted/);
+});
+
 test("MT5 telemetry EA timer cadence is bounded and initialization fails closed on invalid configuration", () => {
   assert.match(ea, /InpHeartbeatSeconds < 1 \|\| InpHeartbeatSeconds > 10/);
   assert.match(ea, /InpHttpTimeoutMs < 500 \|\| InpHttpTimeoutMs > 10000/);
