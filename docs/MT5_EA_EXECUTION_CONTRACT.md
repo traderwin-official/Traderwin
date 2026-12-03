@@ -172,7 +172,7 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - The EA now includes a DEMO-only `CTrade` protection sidecar that scans the complete open-position inventory on both tick and timer events.
 - It considers only positions whose broker-reported magic number equals the configured Young Tiger magic number. Manual positions are excluded.
 - For each eligible position with a valid existing TP, it requires a non-future broker tick no older than three seconds, calculates the 70% favorable-price stop lock using Bid for BUY and Ask for SELL, rounds conservatively to the symbol tick size, and checks both stop and freeze distances.
-- The sidecar only tightens SL; it preserves entry, direction, volume and the original TP. It does not open orders or close positions.
+- The sidecar submits only `TRADE_ACTION_SLTP` requests; it cannot send market or pending entries. It only tightens SL and preserves entry, direction, volume and the original TP. It does not open orders or close positions.
 - A modification is treated as confirmed only after the trade-server return code is successful and the EA re-reads the same position to verify the new SL and unchanged TP.
 - Protection continues independently of the bot's desired RUNNING/STOPPED latch so existing bot-owned positions are not abandoned when Start is stopped. It remains gated by DEMO mode and terminal/account trading permissions.
 - This is a terminal-side protection implementation, not a complete trading engine. START_BOT is still rejected; no scalping signal dispatch, market-order entry, pending-order cancellation, full reconciliation/recovery, or emergency liquidation is implemented. The website controls remain disabled pending full validation and connected broker DEMO tests.
