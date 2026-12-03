@@ -709,8 +709,23 @@ string BuildPendingOrderSnapshots()
       double initialVolume = OrderGetDouble(ORDER_VOLUME_INITIAL);
       double currentVolume = OrderGetDouble(ORDER_VOLUME_CURRENT);
       double priceOpen = OrderGetDouble(ORDER_PRICE_OPEN);
-      if(symbol == "" || initialVolume <= 0 || currentVolume <= 0 || priceOpen <= 0)
+      double stopLoss = OrderGetDouble(ORDER_SL);
+      double takeProfit = OrderGetDouble(ORDER_TP);
+      long magic = OrderGetInteger(ORDER_MAGIC);
+      long setupTimeMsc = OrderGetInteger(ORDER_TIME_SETUP_MSC);
+      if(symbol == "" ||
+         !MathIsValidNumber(initialVolume) || initialVolume <= 0 ||
+         !MathIsValidNumber(currentVolume) || currentVolume <= 0 ||
+         currentVolume > initialVolume ||
+         !MathIsValidNumber(priceOpen) || priceOpen <= 0 ||
+         !MathIsValidNumber(stopLoss) || stopLoss < 0 ||
+         !MathIsValidNumber(takeProfit) || takeProfit < 0 ||
+         magic < 0 || setupTimeMsc <= 0)
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: pending-order row has unreadable broker fields. Ticket=",ticket);
          continue;
+      }
       if(!first) json += ",";
       first = false;
       json += StringFormat(
@@ -720,8 +735,7 @@ string BuildPendingOrderSnapshots()
          "\"magic\":%I64d,\"setupTimeMsc\":%I64d}",
          ticket, JsonEscape(symbol), (int)OrderGetInteger(ORDER_TYPE),
          initialVolume, currentVolume, priceOpen,
-         OrderGetDouble(ORDER_SL), OrderGetDouble(ORDER_TP),
-         OrderGetInteger(ORDER_MAGIC), OrderGetInteger(ORDER_TIME_SETUP_MSC)
+         stopLoss, takeProfit, magic, setupTimeMsc
       );
    }
    json += "]";
