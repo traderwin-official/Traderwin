@@ -22,7 +22,7 @@ test("command store accepts APPLIED only as a distinct broker-confirmable termin
   };
   const brokerSnapshot = {
     accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(), positions: [],
-    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.25 }]
+    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, magic: 62026001, volume: 0.02, price: 2350.25 }]
   };
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test",
@@ -76,7 +76,7 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
   });
   const brokerSnapshot = {
     accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(), positions: [],
-    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.25 }]
+    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, magic: 62026001, volume: 0.02, price: 2350.25 }]
   };
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
