@@ -145,3 +145,33 @@ test("manual positions and deals cannot satisfy bot execution evidence", () => {
     }
   }));
 });
+
+test("partial close cannot reconcile against a different or manual remaining position",()=> {
+  const evidence = {
+    terminalStatus:"CONFIRMED", brokerConfirmed:true, positionTicket:"8001", positionIdentifier:"8101",
+    brokerDealTickets:["601"], closedVolume:0.01, remainingVolume:0.01
+  };
+  const deal = {ticket:"601",orderTicket:"9101",positionId:"8101",entryType:1,magic:botMagicNumber,volume:0.01,price:2340};
+  for (const position of [
+    {ticket:"8001",positionIdentifier:"9999",volume:0.01,magic:botMagicNumber},
+    {ticket:"8001",positionIdentifier:"8101",volume:0.01,magic:botMagicNumber+1},
+    {ticket:"8001",positionIdentifier:"8101",volume:0,magic:botMagicNumber}
+  ]) {
+    assert.throws(()=>verifyMt5BrokerExecutionEvidence({
+      accountRef:base.accountRef,commandType:"CLOSE_POSITION",snapshot:{...base,positions:[position],recentDeals:[deal]},
+      botMagicNumber,nowMs,evidence
+    }),/identity or ownership/);
+  }
+});
+
+test("partial close rejects ambiguous duplicate remaining broker position tickets",()=> {
+  const position = {ticket:"8001",positionIdentifier:"8101",volume:0.01,magic:botMagicNumber};
+  const snapshot = {...base,positions:[position,{...position}],recentDeals:[
+    {ticket:"601",orderTicket:"9101",positionId:"8101",entryType:1,magic:botMagicNumber,volume:0.01,price:2340}
+  ]};
+  assert.throws(()=>verifyMt5BrokerExecutionEvidence({
+    accountRef:base.accountRef,commandType:"CLOSE_POSITION",snapshot,botMagicNumber,nowMs,
+    evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,positionTicket:"8001",positionIdentifier:"8101",
+      brokerDealTickets:["601"],closedVolume:0.01,remainingVolume:0.01}
+  }),/identity or ownership/);
+});
