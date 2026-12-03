@@ -22,6 +22,8 @@ string g_ledger_file = "";
 bool g_ready = false;
 bool g_mode_ready = false;
 bool g_snapshot_inventory_complete = true;
+string g_snapshot_timestamp = "";
+double g_snapshot_balance = 0.0;
 long g_bound_login = 0;
 string g_bound_server = "";
 string g_last_error = "";
@@ -779,6 +781,8 @@ string BuildBrokerDayHistorySnapshot()
    datetime serverNow=TimeCurrent();
    datetime utcNow=TimeGMT();
    int utcOffset=(int)(serverNow-utcNow);
+   g_snapshot_timestamp=IsoUtcFromTime(utcNow);
+   g_snapshot_balance=AccountInfoDouble(ACCOUNT_BALANCE);
    if(utcOffset < -50400 || utcOffset > 50400)
    {
       g_snapshot_inventory_complete=false;
@@ -853,7 +857,7 @@ string BuildBrokerDayHistorySnapshot()
       JsonEscape(InpAccountRef),AccountInfoInteger(ACCOUNT_LOGIN),
       JsonEscape(AccountInfoString(ACCOUNT_SERVER)),dayKey,
       IsoUtcFromTime(dayStartUtc),IsoUtcFromTime(dayStartUtc),
-      utcTimestamp,utcTimestamp,utcOffset,AccountInfoDouble(ACCOUNT_BALANCE),
+      utcTimestamp,utcTimestamp,utcOffset,g_snapshot_balance,
       total,deals
    );
 }
@@ -1051,8 +1055,8 @@ void PublishSnapshot()
       "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s,"
       "\"pendingOrders\":%s,\"recentDeals\":%s,\"brokerDayHistory\":%s}",
       JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN),
-      CurrentAccountMode(), JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
-      AccountInfoDouble(ACCOUNT_BALANCE),
+      CurrentAccountMode(), JsonEscape(AccountInfoString(ACCOUNT_SERVER)), g_snapshot_timestamp,
+      g_snapshot_balance,
       AccountInfoDouble(ACCOUNT_EQUITY),
       AccountInfoDouble(ACCOUNT_MARGIN),
       AccountInfoDouble(ACCOUNT_MARGIN_FREE),
