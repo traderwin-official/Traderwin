@@ -235,8 +235,10 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.positions[1].source, "MANUAL");
   assert.equal(portfolio.pendingOrders.length, 1);
   assert.equal(portfolio.pendingOrders[0].ticket, "80001");
+  assert.equal(portfolio.pendingOrders[0].source, "BOT");
   assert.equal(portfolio.recentDeals.length, 1);
   assert.equal(portfolio.recentDeals[0].ticket, "90001");
+  assert.equal(portfolio.recentDeals[0].source, "BOT");
   assert.equal(portfolio.reconciliationAsOf, snapshot.timestamp);
 
   const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
