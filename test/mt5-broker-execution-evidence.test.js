@@ -175,3 +175,13 @@ test("partial close rejects ambiguous duplicate remaining broker position ticket
       brokerDealTickets:["601"],closedVolume:0.01,remainingVolume:0.01}
   }),/identity or ownership/);
 });
+
+test("broker execution evidence rejects duplicate deal identifiers in a snapshot",()=> {
+  const deal = {ticket:"501",orderTicket:"9001",positionId:"8001",entryType:0,magic:botMagicNumber,volume:0.02,price:2350.2};
+  const snapshot = {...base,recentDeals:[deal,{...deal,price:2350.3}]};
+  assert.throws(()=>verifyMt5BrokerExecutionEvidence({
+    accountRef:base.accountRef,commandType:"PLACE_MARKET_ORDER",snapshot,botMagicNumber,nowMs,
+    evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,brokerOrderId:"9001",
+      brokerDealTickets:["501"],filledVolume:0.02,averageFillPrice:2350.2}
+  }),/fill deals/);
+});
