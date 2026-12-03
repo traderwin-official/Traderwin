@@ -391,7 +391,8 @@ void PublishSnapshot()
       AccountInfoDouble(ACCOUNT_MARGIN_LEVEL),
       (int)AccountInfoInteger(ACCOUNT_LEVERAGE),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
-      BuildPositionSnapshots(), BuildSymbolSnapshots(),\n      BuildPendingOrderSnapshots(), BuildRecentDealSnapshots()
+      BuildPositionSnapshots(), BuildSymbolSnapshots(),
+      BuildPendingOrderSnapshots(), BuildRecentDealSnapshots()
    );
    bool snapshot_ok = SendJson("/v1/terminal/snapshot", snapshot);
    if(!heartbeat_ok || !snapshot_ok)
