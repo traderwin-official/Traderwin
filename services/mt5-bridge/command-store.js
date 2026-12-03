@@ -10,9 +10,11 @@ export function createMt5CommandStore({
   serviceRoleKey,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
+  botMagicNumber = 62026001,
   timeoutMs = 4000
 } = {}) {
-  if (!validText(supabaseUrl) || !validText(serviceRoleKey) || typeof fetchImpl !== "function") {
+  if (!validText(supabaseUrl) || !validText(serviceRoleKey) || typeof fetchImpl !== "function" ||
+      !Number.isSafeInteger(botMagicNumber) || botMagicNumber <= 0) {
     throw new TypeError("MT5 command store requires a Supabase URL, service-role key and fetch implementation.");
   }
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
@@ -240,7 +242,7 @@ export function createMt5CommandStore({
       } else if (["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"].includes(commandType)) {
         try {
           valid = verifyMt5BrokerExecutionEvidence({
-            accountRef, commandType, evidence, snapshot: brokerSnapshot, nowMs: now()
+            accountRef, commandType, evidence, snapshot: brokerSnapshot, botMagicNumber, nowMs: now()
           }) === true;
         } catch {
           valid = false;
