@@ -704,4 +704,13 @@ test("MT5 multi-tenant bridge rejects duplicate and malformed reconciliation sna
  assert.equal(missingInventoryResponse.status,403,"snapshots without complete pending-order inventory must be rejected");
  const invalid=[{...base,pendingOrders:[{ticket:"1",symbol:"XAUUSD",orderType:2,volumeInitial:0.1,volumeCurrent:0.1,priceOpen:2000,stopLoss:1990,takeProfit:2020,magic:1,setupTimeMsc:Date.now()},{ticket:"1",symbol:"XAUUSD",orderType:2,volumeInitial:0.1,volumeCurrent:0.1,priceOpen:2000,stopLoss:1990,takeProfit:2020,magic:1,setupTimeMsc:Date.now()}]},{...base,recentDeals:[{ticket:"1",orderTicket:"2",positionId:"3",symbol:"XAUUSD",dealType:0,entryType:0,volume:0.1,price:2000,profit:0,commission:0,swap:0,magic:1,timeMsc:Date.now()+60000}]}];
  for(let i=0;i<invalid.length;i++){const response=await fetch(baseUrl+"/v1/terminal/snapshot",{method:"POST",headers,body:JSON.stringify(invalid[i])});assert.equal(response.status,i===0?403:400);}
+ const zeroBalanceSnapshot={
+  ...base,timestamp:new Date().toISOString(),balance:0,equity:0,freeMargin:0,
+  symbols:base.symbols.map(symbol=>({...symbol,quoteTimeMsc:Date.now()}))
+ };
+ const zeroBalanceResponse=await fetch(baseUrl+"/v1/terminal/snapshot",{
+  method:"POST",headers,body:JSON.stringify(zeroBalanceSnapshot)
+ });
+ assert.equal(zeroBalanceResponse.status,202,
+  "a zero-balance DEMO snapshot must remain available to account-protection logic");
 });
