@@ -16,7 +16,7 @@ const makeRequest=(capability,overrides={})=>({requestId:"request-0001",idempote
 const makeAdapter=overrides=>({
  providerId:"sample-broker",apiProduct:"Official Trading API",integrationMethod:"OFFICIAL_API",
  version:"1.0.0",capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],
- authorize:async()=>({}),discoverCapabilities:async()=>({capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],accountModes:["DEMO"],instruments:["EURUSD"],orderTypes:["MARKET"]}),normalizeError:error=>error,
+ authorize:async()=>({}),discoverCapabilities:async()=>({capabilities:["PLACE_MARKET_ORDER","PLACE_LIMIT_ORDER","GET_QUOTE","GET_ACCOUNT"],accountModes:["DEMO"],instruments:["EURUSD"],orderTypes:["MARKET","LIMIT"]}),normalizeError:error=>error,
  placeOrder:async request=>({accepted:true,request}),getQuote:async()=>({bid:1.1}),getAccount:async()=>({currency:"USD"}),
  ...overrides
 });
@@ -106,4 +106,14 @@ test("REAL user authorization is independently required after the platform gate"
  const realContext={...context,accountMode:"REAL"};
  const realRequest=makeRequest("PLACE_MARKET_ORDER",{accountMode:"REAL"});
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),e=>e.code==="USER_REAL_AUTHORIZATION_REQUIRED");
+});
+
+test("runtime broker discovery can narrow advertised capabilities per account",async()=>{
+ let called=0;
+ const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({
+  discoverCapabilities:async()=>({capabilities:["GET_QUOTE"],accountModes:["DEMO"],instruments:["EURUSD"]}),
+  placeOrder:async()=>{called++;}
+ }),approvalLoader:async()=>approval,now});
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER")),e=>e.code==="BROKER_RUNTIME_CAPABILITY_UNAVAILABLE");
+ assert.equal(called,0);
 });
