@@ -48,7 +48,8 @@ test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit
   assert.match(ea, /void PollDemoCommands\(\)/);
   assert.match(ea, /\/v1\/terminal\/commands\.txt/);
   assert.match(ea, /\/ack\.txt/);
-  assert.match(ea, /CurrentAccountMode\(\)!="DEMO"/);
+  assert.match(ea, /IsBoundDemoAccountCurrent\(\)/);
+  assert.match(ea, /if\(CurrentAccountMode\(\) != "DEMO"\)/);
   assert.match(ea, /AppendLedger\(f\[1\],f\[5\],"PENDING","UNKNOWN"\)/);
   assert.match(ea, /FindLedgerResult\(f\[1\]/);
   assert.match(ea, /GlobalVariablesFlush\(\)/);
