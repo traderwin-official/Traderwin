@@ -134,7 +134,7 @@ create or replace function public.broker_provider_capability_is_approved(
 )
 returns boolean
 language sql
-stable
+volatile
 security definer
 set search_path=public,pg_temp
 as $$
