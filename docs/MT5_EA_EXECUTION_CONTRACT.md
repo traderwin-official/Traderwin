@@ -254,4 +254,6 @@ Required envelope for the eventual protocol integration:
 - The broker day key and interval are persisted with the immutable baseline. A broker-server timezone/DST boundary change must not silently reuse another day's baseline.
 - The same authenticated snapshot updates the monotonic peak bot-owned floating profit. Older snapshots cannot roll the state back; stale/future snapshots are rejected.
 
+The current server-side evidence builder also permits a small pre-midnight history-selection lookback for boundary diagnostics, but it explicitly rejects any deal earlier than `dayStartAt` from the balance calculation. The declared deal count covers the exact payload; callers must still prove that the terminal selected the full broker-day interval and did not truncate it. A pre-midnight deal must never be subtracted from the new day's opening balance.
+
 Until the EA history collector, both bridge validators, canonical evidence digest, and strategy-cycle repository call are implemented and tested together, the guard-state repository remains intentionally unavailable to entry admission. This section defines the integration contract; it does not claim that the history collector or live guard orchestration is already implemented.
