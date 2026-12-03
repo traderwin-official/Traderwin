@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 test("broker execution ledger is unique, private and never equates submission with fill",async()=>{
- const sql=await readFile("supabase/migrations/202612030003_broker_execution_request_ledger.sql","utf8");
+ const sql=await readFile("supabase/migrations/202612030004_broker_execution_request_ledger.sql","utf8");
  assert.match(sql,/unique\(provider_id,api_product,account_ref,idempotency_key\)/i);
  assert.match(sql,/unique\(provider_id,api_product,account_ref,request_id\)/i);
  assert.match(sql,/state in \('DISPATCHING','SUBMITTED','REJECTED','UNKNOWN','RECONCILED'\)/i);
@@ -12,7 +12,7 @@ test("broker execution ledger is unique, private and never equates submission wi
 });
 test("PostgreSQL CI applies and tests the broker execution ledger migration",async()=>{
  const workflow=await readFile(".github/workflows/traderwin-checks.yml","utf8");
- const migration=workflow.indexOf("supabase/migrations/202612030003_broker_execution_request_ledger.sql");
+ const migration=workflow.indexOf("supabase/migrations/202612030004_broker_execution_request_ledger.sql");
  const integration=workflow.indexOf("test/sql/broker_execution_request_ledger_integration.sql");
  assert.ok(migration>=0);
  assert.ok(integration>migration);
