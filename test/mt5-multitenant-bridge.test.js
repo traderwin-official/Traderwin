@@ -285,7 +285,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.emergency.killSwitchSupported, true);
   assert.equal(portfolio.emergency.killSwitchActive, true, "terminal-reported emergency stop must be surfaced as active");
   assert.equal(portfolio.emergency.botEnabled, false, "terminal desired state is reported separately from emergency kill-switch state");
-  const releasedHeartbeat = { ...heartbeat, killSwitchActive: false, timestamp: new Date(Date.now() + 1).toISOString() };
+  const releasedHeartbeat = { ...heartbeat, killSwitchActive: false, timestamp: new Date().toISOString() };
   const releasedHeartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify(releasedHeartbeat)
