@@ -52,6 +52,25 @@ test("portfolio guard arms at $20 peak and protects 80 percent", () => {
   assert.ok(breached.reasons.includes("PORTFOLIO_PROTECTED_PROFIT_BREACHED"));
 });
 
+test("portfolio guard closes at the exact protected 80 percent floor", () => {
+  const r = evaluateMt5DemoAccountGuards({
+    ...base, botFloatingProfitUsd: 16, peakBotFloatingProfitUsd: 20
+  });
+  assert.equal(r.portfolio.protectedProfitUsd, 16);
+  assert.equal(r.portfolio.floorBreached, true);
+  assert.equal(r.haltBot, true);
+  assert.equal(r.closeBotPositionsRequired, true);
+});
+
+test("portfolio guard does not close while floating profit remains above its protected floor", () => {
+  const r = evaluateMt5DemoAccountGuards({
+    ...base, botFloatingProfitUsd: 16.01, peakBotFloatingProfitUsd: 20
+  });
+  assert.equal(r.portfolio.floorBreached, false);
+  assert.equal(r.haltBot, false);
+  assert.equal(r.allowNewEntries, true);
+});
+
 test("portfolio peak is monotonic on retracement", () => {
   const r = evaluateMt5DemoAccountGuards({
     ...base, botFloatingProfitUsd: 17, peakBotFloatingProfitUsd: 24
