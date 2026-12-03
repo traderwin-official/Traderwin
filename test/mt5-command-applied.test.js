@@ -93,7 +93,8 @@ test("database APPLIED policy permits only the implemented STOP_BOT control", as
     "supabase/migrations/202612020007_mt5_applied_command_evidence.sql",
     "utf8"
   );
-  const appliedBlock = sql.slice(sql.indexOf("if p_outcome = 'APPLIED' then"), sql.indexOf("v_state := case p_outcome"));
+  const appliedBlock = sql.slice(sql.indexOf("if p_outcome = 'APPLIED' then"), sql.indexOf("v_state := case p_outcome"))
+    .replace(/^\\s*--.*$/gm, "");
   assert.match(appliedBlock, /if v_command\.command_type = 'STOP_BOT' then/);
   assert.match(appliedBlock, /v_evidence->>'terminalStatus' = 'CONFIRMED'/);
   assert.match(appliedBlock, /v_evidence->>'botState' = 'STOPPED'/);
