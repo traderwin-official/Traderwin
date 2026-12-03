@@ -13,6 +13,7 @@ function assertAsciiLine(value, maxBytes) {
 }
 function fieldsOf(line, maxBytes) {
   assertAsciiLine(line, maxBytes);
+  if (!line.endsWith("\n")) fail("missing line terminator");
   return line.endsWith("\n") ? line.slice(0, -1).split("|") : line.split("|");
 }
 
@@ -23,6 +24,7 @@ export function encodeMt5CommandRecord(command, { nowMs = Date.now() } = {}) {
       !IDEM_RE.test(command.idempotencyKey || "") || !Number.isFinite(expiresAt) ||
       expiresAt <= nowMs || expiresAt - nowMs > 60_000) fail("command fields");
   const unixSeconds = Math.floor(expiresAt / 1000);
+  if (unixSeconds * 1000 <= nowMs) fail("expiry precision");
   const line = ["YTMT5CMD1", command.id, command.accountRef, "DEMO",
     command.commandType, command.idempotencyKey, String(unixSeconds)].join("|") + "\n";
   assertAsciiLine(line, 512);
