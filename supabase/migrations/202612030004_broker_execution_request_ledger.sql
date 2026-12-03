@@ -6,7 +6,7 @@ create table if not exists public.broker_execution_requests (
   user_id uuid not null references auth.users(id) on delete cascade,
   account_ref text not null check (length(trim(account_ref)) between 1 and 160),
   account_mode text not null check (account_mode in ('DEMO','REAL')),
-  capability text not null check (capability in ('PLACE_MARKET_ORDER','PLACE_LIMIT_ORDER','MODIFY_POSITION','CANCEL_ORDER','CLOSE_POSITION')),
+  capability text not null check (capability in ('PLACE_MARKET_ORDER','PLACE_LIMIT_ORDER','PLACE_STOP_ORDER','PLACE_STOP_LIMIT_ORDER','MODIFY_POSITION','CANCEL_ORDER','CLOSE_POSITION')),
   request_id text not null check (length(request_id) between 1 and 128),
   idempotency_key text not null check (length(idempotency_key) between 16 and 128),
   request_sha256 text not null check (request_sha256 ~ '^[0-9a-f]{64}$'),
