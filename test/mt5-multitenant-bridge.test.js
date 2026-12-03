@@ -270,6 +270,26 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(commandResult.commands[0].commandType, "STOP_BOT");
   assert.equal(commandResult.orderSubmissionEnabled, false);
 
+  const textCommandsResponse = await fetch(baseUrl + "/v1/terminal/commands.txt", { headers });
+  assert.equal(textCommandsResponse.status, 200);
+  const textCommandRecord = await textCommandsResponse.text();
+  assert.match(textCommandRecord, new RegExp("^YTMT5CMD1\\\\|" + commandId + "\\\\|" + accountRef + "\\\\|DEMO\\\\|STOP_BOT\\\\|multi-tenant-stop-bot-idem-01\\\\|[0-9]+\\\\n$"));
+
+  const textAckResponse = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "text/plain; charset=us-ascii" },
+    body: "YTMT5ACK1|77777777-7777-4777-8777-777777777777|RECEIVED|UNCONFIRMED|UNKNOWN\\n"
+  });
+  assert.equal(textAckResponse.status, 200);
+  assert.match(await textAckResponse.text(), /^YTMT5ACKED1\\|77777777-7777-4777-8777-777777777777\\|ACKNOWLEDGED\\n$/);
+
+  const invalidTextAck = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "text/plain; charset=us-ascii" },
+    body: "YTMT5ACK1|77777777-7777-4777-8777-777777777777|APPLIED|UNCONFIRMED|RUNNING\\n"
+  });
+  assert.equal(invalidTextAck.status, 400);
+
   const ackResponse = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack", {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
