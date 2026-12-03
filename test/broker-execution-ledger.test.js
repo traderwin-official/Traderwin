@@ -15,7 +15,7 @@ const approval={providerId:"sample-broker",apiProduct:"Official API",status:"DEM
 function makeApprovedAdapter(placeOrder) {
  return createApprovedBrokerAdapter({adapter:{providerId:"sample-broker",apiProduct:"Official API",
   integrationMethod:"OFFICIAL_API",version:"1.0.0",capabilities:["PLACE_MARKET_ORDER"],
-  authorize:async()=>({}),normalizeError:error=>error,placeOrder},
+  authorize:async()=>({}),discoverCapabilities:async()=>({capabilities:["PLACE_MARKET_ORDER"],accountModes:["DEMO"],instruments:["EURUSD"],orderTypes:["MARKET"]}),normalizeError:error=>error,placeOrder},
   approvalLoader:async()=>approval,now:()=>Date.parse("2026-12-03T12:00:00.000Z")});
 }
 
