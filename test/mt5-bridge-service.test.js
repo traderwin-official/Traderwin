@@ -376,6 +376,20 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     baseUrl + "/v1/accounts/someone-else/portfolio", { headers: auth }
   );
   assert.equal(otherAccount.status, 503);
+
+  const zeroBalanceSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    balance: 0,
+    equity: 0,
+    freeMargin: 0,
+    symbols: snapshot.symbols.map(item => ({ ...item, quoteTimeMsc: Date.now() }))
+  };
+  const zeroBalanceResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(zeroBalanceSnapshot)
+  });
+  assert.equal(zeroBalanceResponse.status, 202,
+    "a zero-balance DEMO snapshot must remain available to protection logic");
 });
 
 test("MT5 telemetry bridge never exposes an order-submission endpoint", async t => {
