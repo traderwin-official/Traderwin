@@ -18,6 +18,9 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:8px 0 12px}.muted{colo
 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.setup-link{display:inline-block;margin:8px 0 2px;padding:12px 16px;border:1px solid var(--gold);border-radius:11px;font-weight:800}
 button{border:0;border-radius:11px;padding:13px 22px;font-weight:800;font-size:15px;background:var(--gold);color:#1b1608}
 button.secondary{background:#253a52;color:#dce7f4;border:1px solid #3a536f}button:disabled{opacity:.45;cursor:not-allowed}
+.lot-size-control{display:grid;gap:8px;max-width:360px;margin:16px 0}
+.lot-size-control input{width:100%;box-sizing:border-box;border:1px solid #3a536f;border-radius:10px;padding:13px;background:#0f2032;color:#fff;font:inherit}
+.lot-size-control input:focus{outline:2px solid var(--gold);outline-offset:2px}
 ol{padding-left:22px}.notice{border-left:3px solid var(--gold);padding:10px 14px;background:#182b40;border-radius:0 10px 10px 0}
 footer{padding:25px 0;color:var(--muted);font-size:13px}
 </style>
@@ -43,7 +46,12 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
  </section>
  <section class="card" id="scalping">
   <h2>Automatic scalping</h2>
-  <p class="muted">Scalping is fully automatic. Once broker execution is verified, the bot manages its own entries, protective stop-loss, final take-profit and open positions. No manual trade-entry controls are provided here.</p>
+  <p class="muted">Scalping is fully automatic. Before starting, enter only the lot size to use for each trade. The bot handles entries, protective stop-loss, final take-profit and position management automatically.</p>
+  <div class="lot-size-control">
+   <label for="lotSize"><strong>Lot size per trade</strong></label>
+   <input id="lotSize" name="lotSize" type="number" inputmode="decimal" min="0.00000001" step="any" placeholder="Enter lot size" required aria-describedby="lotSizeHelp">
+   <p class="muted" id="lotSizeHelp">Your entered size is used as-is only when it matches your broker's volume step and stays within the 0.25% risk limit. The bot will reject an unsafe size rather than silently changing it.</p>
+  </div>
   <div class="status" id="botStatus"><span class="dot"></span><span>Bot stopped — broker execution bridge not yet available</span></div>
   <div class="actions">
    <button id="startBot" disabled title="Requires a verified broker DEMO connection and enabled order execution">Start Bot</button>
