@@ -51,7 +51,10 @@ test("enforces jurisdiction, instrument, order type and capability allowlists",(
 test("DEMO_ONLY approval can never authorize REAL execution",()=>{
   assert.equal(evaluateBrokerCapability({...request,accountMode:"REAL"}).reason,"BROKER_ACCOUNT_MODE_NOT_APPROVED");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,accountModes:["DEMO","REAL"]},accountMode:"REAL"}).reason,"BROKER_REAL_NOT_APPROVED");
-  assert.equal(evaluateBrokerCapability({...request,approval:{...base,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]},accountMode:"REAL"}).allowed,true);
+  const realApproval={...base,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]};
+  assert.equal(evaluateBrokerCapability({...request,approval:realApproval,accountMode:"REAL",realExecutionAuthorized:true}).reason,"PLATFORM_REAL_RELEASE_LOCKED");
+  assert.equal(evaluateBrokerCapability({...request,approval:realApproval,accountMode:"REAL",platformRealExecutionEnabled:true}).reason,"USER_REAL_AUTHORIZATION_REQUIRED");
+  assert.equal(evaluateBrokerCapability({...request,approval:realApproval,accountMode:"REAL",realExecutionAuthorized:true,platformRealExecutionEnabled:true}).allowed,true);
 });
 test("rejects malformed account mode and non-official integration methods",()=>{
   assert.equal(evaluateBrokerCapability({...request,accountMode:"PAPER"}).reason,"ACCOUNT_MODE_INVALID");
@@ -76,4 +79,9 @@ test("fails closed for missing review evidence and credential-bearing documentat
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,evidenceSha256:null}}).reason,"BROKER_APPROVAL_EXPIRED");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,termsUrl:"https://user:pass@broker.example/terms"}}).reason,"BROKER_EVIDENCE_URLS_REQUIRED");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,accountModes:[]}}).reason,"BROKER_ACCOUNT_MODE_NOT_APPROVED");
+});
+
+test("broker approval alone never unlocks REAL without separate user and platform release gates",()=>{
+  const realApproval={...base,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]};
+  assert.equal(evaluateBrokerCapability({...request,approval:realApproval,accountMode:"REAL"}).reason,"USER_REAL_AUTHORIZATION_REQUIRED");
 });
