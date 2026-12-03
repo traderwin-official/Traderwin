@@ -135,6 +135,8 @@ test("MT5 EA withholds account snapshots when position, pending-order or deal in
   assert.match(ea, /cannot inspect position inventory row/);
   assert.match(ea, /pending-order inventory exceeds the 500-record safety bound/);
   assert.match(ea, /cannot inspect pending-order inventory row/);
+  assert.match(ea, /recent broker deal history exceeds the 500-record safety bound/);
+  assert.match(ea, /for\(int i = 0; i < total; i\+\+\)/);
   assert.match(ea, /broker deal history could not be selected/);
   assert.match(ea, /g_snapshot_inventory_complete = true;[\\s\\S]*?BuildPositionSnapshots\\(\\);[\\s\\S]*?BuildPendingOrderSnapshots\\(\\);[\\s\\S]*?BuildRecentDealSnapshots\\(\\);[\\s\\S]*?if\\(!g_snapshot_inventory_complete\\)[\\s\\S]*?withheld account snapshot/);
   assert.match(ea, /SendJson\\("\\/v1\\/terminal\\/heartbeat", heartbeat\\)/);
