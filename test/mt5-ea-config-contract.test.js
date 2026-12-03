@@ -28,10 +28,13 @@ test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () =>
   assert.match(ea, /length > 32/);
 });
 
-test("MT5 EA remains telemetry-only and has no broker order execution calls", () => {
-  assert.match(ea, /TELEMETRY_ONLY/);
-  assert.doesNotMatch(ea, /#include\s*<Trade\\Trade\.mqh>/);
-  assert.doesNotMatch(ea, /\bCTrade\b|\bOrderSend\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
+test("MT5 EA has no order-entry or close calls; protection is limited to bot-owned positions", () => {
+  assert.match(ea, /#include\\s*<Trade\\\\Trade\.mqh>/);
+  assert.match(ea, /void ManageBotPositionProtection\(\)/);
+  assert.match(ea, /PositionGetInteger\(POSITION_MAGIC\)!=InpBotMagicNumber/);
+  assert.match(ea, /g_trade\.PositionModify\(ticket,proposed,originalTP\)/);
+  assert.match(ea, /MathAbs\(confirmedTP-originalTP\)>tickSize\*0\.51/);
+  assert.doesNotMatch(ea, /\bOrderSend\s*\(|\bPositionClose\s*\(/);
 });
 
 test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit trades", () => {
@@ -52,6 +55,7 @@ test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit
   const timerBody = ea.slice(timerStart, deinitStart);
   assert.match(timerBody, /PublishSnapshot\(\);/);
   assert.match(timerBody, /PollDemoCommands\(\);/);
+  assert.match(timerBody, /ManageBotPositionProtection\(\);/);
 });
 
 test("MT5 telemetry EA timer cadence is bounded and initialization fails closed on invalid configuration", () => {
