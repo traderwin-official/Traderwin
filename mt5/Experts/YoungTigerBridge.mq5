@@ -191,16 +191,24 @@ void PollDemoCommands()
    string lines[];
    int count=StringSplit(response,'\n',lines);
    if(count<1 || count>6) return;
+   string emptyRecord="YTMT5EMPTY1|"+InpAccountRef+"|DEMO";
    for(int i=0;i<count;i++)
    {
       string line=lines[i];
       if(line=="") continue;
-      if(StringFind(line,"YTMT5EMPTY1|"+InpAccountRef+"|DEMO")==0) continue;
+      // The empty-queue marker is a complete record, not a prefix. Any
+      // additional field or trailing data is a protocol violation.
+      if(line==emptyRecord) continue;
       if(StringFind(line,"YTMT5CMD1|")==0)
       {
          if(!ProcessCommandLine(line))
             Print("Young Tiger MT5 rejected malformed, expired or unprocessable DEMO command.");
+         continue;
       }
+      // Never silently accept an unknown response record. Error records from
+      // the bridge are intentionally non-executable and remain fail-closed.
+      Print("Young Tiger MT5 rejected an unknown DEMO command response record.");
+      return;
    }
 }
 
