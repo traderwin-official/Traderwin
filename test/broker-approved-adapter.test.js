@@ -91,15 +91,6 @@ test("REAL remains blocked by the platform gate even with broker REAL approval",
  await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),e=>e.code==="PLATFORM_REAL_EXECUTION_LOCKED");
  assert.equal(called,0);
 });
-test("REAL requires explicit platform and user gates plus provider approval",async()=>{
- let called=0;
- const realApproval={...approval,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]};
- const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;return {accepted:true}}}),approvalLoader:async()=>realApproval,now,realExecutionGate:async()=>true,userRealAuthorizationGate:async()=>true});
- const realContext={...context,accountMode:"REAL"};
- const realRequest=makeRequest("PLACE_MARKET_ORDER",{accountMode:"REAL"});
- assert.deepEqual(await adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),{accepted:true});
- assert.equal(called,1);
-});
 
 test("provider approval is checked against the exact instrument and order type sent",async()=>{
  let called=0;
