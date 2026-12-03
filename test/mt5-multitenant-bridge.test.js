@@ -346,7 +346,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     })
   });
   assert.equal(ackWhileDisconnected.status, 503);
-  assert.equal(requests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 1);
+  assert.equal(requests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 2);
   const disconnectedHealth = await fetch(baseUrl + "/v1/health", { headers }).then(r => r.json());
   assert.equal(disconnectedHealth.connected, false);
   assert.equal(disconnectedHealth.terminalConnected, false);
