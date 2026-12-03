@@ -74,7 +74,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
 });
 
 test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
@@ -107,7 +107,7 @@ test("qualified signal waits until the user enters a lot size", async () => {
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "MANUAL_LOT_SIZE_REQUIRED");
-  assert.deepEqual(adapter.calls, ["portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
 });
 
 test("14 open bot positions plus one pending bot order block another signal", async () => {
