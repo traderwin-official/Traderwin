@@ -317,6 +317,7 @@ function portfolioPayload(accountRef) {
       brokerConnected: hb.brokerConnected === true,
       killSwitchActive: null,
       killSwitchSupported: true,
+      botEnabled: hb.botEnabled,
       brokerHeartbeatAsOf: hb.timestamp,
       maxBrokerHeartbeatAgeMs: MAX_HEARTBEAT_AGE_MS
     }
@@ -363,6 +364,7 @@ async function handler(req, res) {
         typeof body.mqlTradeAllowed !== "boolean" ||
         typeof body.accountTradeAllowed !== "boolean" ||
         typeof body.expertTradeAllowed !== "boolean" ||
+        typeof body.botEnabled !== "boolean" ||
         body.killSwitchSupported !== true ||
         (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
          !(TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
