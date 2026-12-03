@@ -196,6 +196,22 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   });
   assert.equal(acceptedSnapshot.status, 202);
 
+  const marketResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD.a/market", {
+    headers: auth
+  });
+  assert.equal(marketResponse.status, 200);
+  const marketData = await marketResponse.json();
+  assert.equal(marketData.source, "MT5");
+  assert.equal(marketData.broker, "MT5");
+  assert.equal(marketData.accountMode, "DEMO");
+  assert.equal(marketData.accountRef, accountRef);
+  assert.equal(marketData.login, login);
+  assert.equal(marketData.server, "Broker-Demo");
+  assert.equal(marketData.instrument, "XAUUSD.a");
+  assert.equal(marketData.m1Candles.length, 60);
+  assert.equal(marketData.m5Candles.length, 40);
+  assert.ok(Date.parse(marketData.receivedAt) > 0);
+
   const outOfOrderSnapshot = await fetch(baseUrl + "/v1/terminal/snapshot", {
     method: "POST", headers: jsonHeaders,
     body: JSON.stringify({ ...snapshot, timestamp: new Date(now - 1).toISOString() })
@@ -394,4 +410,18 @@ test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution cal
   assert.doesNotMatch(source, /\bPositionClose\s*\(/);
   assert.doesNotMatch(source, /\bPositionModify\s*\(/);
   assert.doesNotMatch(source, /\bOrderModify\s*\(/);
+});
+
+test("both MT5 bridge server modes expose the same DEMO-only candle market contract", async () => {
+  const [single, multi] = await Promise.all([
+    readFile(new URL("../services/mt5-bridge/server.js", import.meta.url), "utf8"),
+    readFile(new URL("../services/mt5-bridge/multi-tenant-server.js", import.meta.url), "utf8")
+  ]);
+  for (const source of [single, multi]) {
+    assert.match(source, /\(specification\|quote\|market\)/);
+    assert.match(source, /parsed\.resource === "market"/);
+    assert.match(source, /MT5_DEMO_CANDLE_DATA_UNAVAILABLE/);
+    assert.match(source, /m1Candles: item\.m1Candles/);
+    assert.match(source, /m5Candles: item\.m5Candles/);
+  }
 });
