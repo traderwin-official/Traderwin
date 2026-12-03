@@ -44,12 +44,25 @@ begin
   raise exception 'Evidence-backed reconciliation did not persist';
  end if;
  begin
+  update public.broker_execution_requests set request_payload=jsonb_build_object('tampered',true) where id=v_id;
+  raise exception 'Immutable request payload unexpectedly changed';
+ exception when raise_exception then
+  if sqlerrm='Immutable request payload unexpectedly changed' then raise; end if;
+ end;
+ begin
+  update public.broker_execution_requests set reconciliation_evidence_sha256=repeat('d',64) where id=v_id;
+  raise exception 'Immutable reconciliation evidence unexpectedly changed';
+ exception when raise_exception then
+  if sqlerrm='Immutable reconciliation evidence unexpectedly changed' then raise; end if;
+ end;
+ begin
   insert into public.broker_execution_requests(
    provider_id,api_product,user_id,account_ref,account_mode,capability,
-   request_id,idempotency_key,request_sha256,state
+   request_id,idempotency_key,request_sha256,request_payload,state
   ) values (
    'sample-broker','Official Trading API',v_user,'demo-account-1','DEMO',
-   'PLACE_MARKET_ORDER','request-2','idempotency-key-0001',repeat('b',64),'DISPATCHING'
+   'PLACE_MARKET_ORDER','request-2','idempotency-key-0001',repeat('b',64),
+   jsonb_build_object('requestId','request-2'),'DISPATCHING'
   );
   raise exception 'Duplicate idempotency key unexpectedly inserted';
  exception when unique_violation then null;
