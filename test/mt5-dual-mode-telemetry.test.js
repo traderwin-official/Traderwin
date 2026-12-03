@@ -60,7 +60,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       terminalConnected: true, brokerConnected: true,
       terminalTradeAllowed: true, mqlTradeAllowed: true,
       accountTradeAllowed: true, expertTradeAllowed: true,
-      killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+      killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
       timestamp: new Date().toISOString()
     })
   });
@@ -74,7 +74,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       terminalConnected: true, brokerConnected: true,
       terminalTradeAllowed: true, mqlTradeAllowed: true,
       accountTradeAllowed: true, expertTradeAllowed: true,
-      killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+      killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
       timestamp: new Date().toISOString()
     })
   });
