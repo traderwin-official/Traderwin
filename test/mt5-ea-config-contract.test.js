@@ -129,3 +129,13 @@ test("MT5 EA journal enforces monotonic command outcome transitions", () => {
   assert.match(ea, /validTransition=\(outcome==f\[3\] && state==f\[4\]\)/);
   assert.match(ea, /if\(!validTransition\)/);
 });
+
+test("MT5 EA withholds account snapshots when position, pending-order or deal inventory is incomplete", () => {
+  assert.match(ea, /bool g_snapshot_inventory_complete = true/);
+  assert.match(ea, /cannot inspect position inventory row/);
+  assert.match(ea, /pending-order inventory exceeds the 500-record safety bound/);
+  assert.match(ea, /cannot inspect pending-order inventory row/);
+  assert.match(ea, /broker deal history could not be selected/);
+  assert.match(ea, /g_snapshot_inventory_complete = true;[\\s\\S]*?BuildPositionSnapshots\\(\\);[\\s\\S]*?BuildPendingOrderSnapshots\\(\\);[\\s\\S]*?BuildRecentDealSnapshots\\(\\);[\\s\\S]*?if\\(!g_snapshot_inventory_complete\\)[\\s\\S]*?withheld account snapshot/);
+  assert.match(ea, /SendJson\\("\\/v1\\/terminal\\/heartbeat", heartbeat\\)/);
+});
