@@ -283,6 +283,33 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountGuardState.dayStartBalance, 10000);
   assert.equal(portfolio.accountGuardState.peakBotFloatingProfitUsd, 2);
 
+  const guardRpcCallsBeforeInvalidHistory = requests.filter(request =>
+    request.path === "/rest/v1/rpc/mt5_update_demo_account_guard_state"
+  ).length;
+  const invalidHistorySnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    brokerDayHistory: {
+      ...snapshot.brokerDayHistory,
+      declaredDealCount: 1
+    }
+  };
+  const invalidHistoryResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(invalidHistorySnapshot)
+  });
+  assert.equal(invalidHistoryResponse.status, 202);
+  const monitoredPortfolio = await fetch(
+    baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers }
+  ).then(response => response.json());
+  assert.equal(monitoredPortfolio.connected, true);
+  assert.equal(monitoredPortfolio.accountGuardState, null);
+  assert.equal(
+    requests.filter(request => request.path === "/rest/v1/rpc/mt5_update_demo_account_guard_state").length,
+    guardRpcCallsBeforeInvalidHistory
+  );
+
   const quoteUrl = baseUrl + "/v1/accounts/" + accountRef + "/symbols/XAUUSD/quote";
   const tradeableQuote = await fetch(quoteUrl, { headers }).then(response => response.json());
   assert.equal(tradeableQuote.tradeAllowed, true);
