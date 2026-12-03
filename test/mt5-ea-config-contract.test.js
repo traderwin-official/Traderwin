@@ -158,7 +158,7 @@ test("MT5 EA withholds account snapshots when position, pending-order or deal in
   const completenessGateAt = publish.indexOf("if(!g_snapshot_inventory_complete)");
   const snapshotSendAt = publish.indexOf('SendJson("/v1/terminal/snapshot", snapshot)');
   assert.ok(publish.includes('SendJson("/v1/terminal/heartbeat", heartbeat)'));
-  assert.match(publish, /killSwitchActive.*InpEmergencyStopActive/);
+  assert.match(publish, /killSwitchActive[\\s\\S]*InpEmergencyStopActive/);
   assert.ok(positionsAt >= 0 && positionsAt < pendingAt && pendingAt < dealsAt);
   assert.ok(dealsAt < completenessGateAt && completenessGateAt < snapshotSendAt);
   assert.match(publish, /withheld account snapshot/);
