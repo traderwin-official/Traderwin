@@ -23,6 +23,25 @@ begin
   raise exception 'Execution state transition failed';
  end if;
  begin
+  update public.broker_execution_requests set state='DISPATCHING' where id=v_id;
+  raise exception 'Execution state downgrade unexpectedly succeeded';
+ exception when raise_exception then
+  if sqlerrm='Execution state downgrade unexpectedly succeeded' then raise; end if;
+ end;
+ begin
+  update public.broker_execution_requests set state='RECONCILED',provider_status='FILLED' where id=v_id;
+  raise exception 'Reconciliation without evidence unexpectedly succeeded';
+ exception when check_violation or raise_exception then
+  if sqlerrm='Reconciliation without evidence unexpectedly succeeded' then raise; end if;
+ end;
+ update public.broker_execution_requests set state='RECONCILED',provider_status='FILLED',
+  reconciliation_evidence_sha256=repeat('c',64),reconciled_at=now(),updated_at=now()
+  where id=v_id;
+ if not exists(select 1 from public.broker_execution_requests where id=v_id and state='RECONCILED'
+   and reconciliation_evidence_sha256=repeat('c',64) and reconciled_at is not null) then
+  raise exception 'Evidence-backed reconciliation did not persist';
+ end if;
+ begin
   insert into public.broker_execution_requests(
    provider_id,api_product,user_id,account_ref,account_mode,capability,
    request_id,idempotency_key,request_sha256,state
