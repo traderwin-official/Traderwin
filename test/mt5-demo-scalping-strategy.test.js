@@ -76,7 +76,7 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
     positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef }]
   });
   const result = await evaluateMt5DemoScalpingCycle({
-    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
     analyse: input => {
       assert.equal(input.config.requireLiquiditySweepContinuation, true);
       return signal;
@@ -97,7 +97,7 @@ test("15 existing bot positions block another signal", async () => {
   }));
   const adapter = makeAdapter({ positions });
   const result = await evaluateMt5DemoScalpingCycle({
-    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
     analyse: () => signal
   });
   assert.equal(result.status, "WAIT");
@@ -120,7 +120,7 @@ test("feed and strategy identity mismatches fail closed", async () => {
     accountMode: "REAL", accountRef: scope.accountRef, positions: []
   });
   await assert.rejects(() => evaluateMt5DemoScalpingCycle({
-    adapter: mismatchedPortfolio, scope, symbol: "XAUUSD.a",
+    adapter: mismatchedPortfolio, scope, symbol: "XAUUSD.a", accountGuardState: guardState,
     analyse: () => signal
   }), /owner-matched/);
 });
@@ -144,7 +144,8 @@ test("daily loss guard halts signal admission and requires protective close work
     now: () => 1_800_000_000_000,
     analyse: () => signal
   });
-  // Mock portfolio equity is 10,000; use a breached starting balance.
-  assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
-  assert.equal(result.executionAuthorized, false);
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.reason, "ACCOUNT_PROTECTION_TRIGGERED");
+  assert.equal(result.closeBotPositionsRequired, true);
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
