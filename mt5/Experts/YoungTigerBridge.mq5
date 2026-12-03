@@ -7,6 +7,8 @@ input string InpBridgeToken = "";
 input string InpAccountRef = "";
 input string InpSymbolsCSV = "XAUUSD";
 input long   InpBotMagicNumber = 62026001;
+// Safe by default. Disable only after deliberate DEMO-terminal verification.
+input bool   InpEmergencyStopActive = true;
 input int    InpHeartbeatSeconds = 2;
 input int    InpHttpTimeoutMs = 4000;
 
@@ -1071,7 +1073,7 @@ void PublishSnapshot()
       "\"accountMode\":\"%s\",\"terminalConnected\":%s,"
       "\"brokerConnected\":%s,\"terminalTradeAllowed\":%s,"
       "\"mqlTradeAllowed\":%s,\"accountTradeAllowed\":%s,"
-      "\"expertTradeAllowed\":%s,\"botEnabled\":%s,\"killSwitchSupported\":true,"
+      "\"expertTradeAllowed\":%s,\"botEnabled\":%s,\"killSwitchActive\":%s,\"killSwitchSupported\":true,"
       "\"broker\":\"MT5\",\"login\":\"%I64d\","
       "\"server\":\"%s\",\"company\":\"%s\","
       "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
@@ -1084,6 +1086,7 @@ void PublishSnapshot()
       account_trade_allowed ? "true" : "false",
       expert_trade_allowed ? "true" : "false",
       g_bot_enabled ? "true" : "false",
+      InpEmergencyStopActive ? "true" : "false",
       AccountInfoInteger(ACCOUNT_LOGIN),
       JsonEscape(AccountInfoString(ACCOUNT_SERVER)),
       JsonEscape(AccountInfoString(ACCOUNT_COMPANY)),
