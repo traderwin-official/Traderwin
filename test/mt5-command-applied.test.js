@@ -10,40 +10,26 @@ function response(data) {
   return { ok: true, status: 200, text: async () => JSON.stringify(data) };
 }
 
-test("command store accepts APPLIED only as a distinct broker-confirmable terminal outcome", async () => {
-  const evidence = {
-    terminalStatus: "CONFIRMED",
-    botState: "RUNNING",
-    brokerConfirmed: true,
-    brokerOrderId: "987654321",
-    brokerDealTickets: ["501"],
-    filledVolume: 0.02,
-    averageFillPrice: 2350.25
-  };
-  const brokerSnapshot = {
-    accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(), positions: [],
-    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, magic: 62026001, volume: 0.02, price: 2350.25 }]
-  };
+test("command store refuses order APPLIED until broker executor is enabled", async () => {
+  let rpcCalls = 0;
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test",
     serviceRoleKey: key,
     fetchImpl: async (url, options) => {
       if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER" }]);
-      const body = JSON.parse(options.body);
-      assert.equal(body.p_outcome, "APPLIED");
-      assert.deepEqual(body.p_evidence, evidence);
-      return response({
-        id: commandId, account_ref: accountRef, account_mode: "DEMO",
-        state: "APPLIED", terminal_event_id: "terminal-applied-event-0001"
-      });
+      rpcCalls++;
+      return response({});
     }
   });
-  const result = await store.acknowledgeCommand({
+  await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER", evidence, brokerSnapshot
-  });
-  assert.equal(result.state, "APPLIED");
-  assert.equal(result.eventId, "terminal-applied-event-0001");
+    outcome: "APPLIED", evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "987654321", brokerDealTickets: ["501"],
+      filledVolume: 0.02, averageFillPrice: 2350.25
+    }
+  }), /not enabled for this command type/);
+  assert.equal(rpcCalls, 0);
 });
 
 test("command store still distinguishes RECEIVED from APPLIED", async () => {
