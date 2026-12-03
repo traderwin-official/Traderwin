@@ -112,7 +112,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
     broker: "MT5", server: "Broker-Demo", company: "Exness Technologies Ltd", terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
-    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
     timestamp: new Date().toISOString()
   };
   const acceptedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
@@ -265,7 +265,8 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.positions[0].source, "BOT");
   assert.equal(portfolio.positions[0].valuationStatus, "VERIFIED");
-  assert.equal(portfolio.emergency.killSwitchActive, true);
+  assert.equal(portfolio.emergency.killSwitchSupported, true);
+  assert.equal(portfolio.emergency.killSwitchActive, null);
 
   const adapter = createMt5BridgeAdapter({
     baseUrl: "https://mt5-bridge.example.test", apiToken: token, now: () => Date.now(),
@@ -279,7 +280,8 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(normalized.positions[0].source, "BOT");
   assert.equal(normalized.positions[0].profitUsd, 4.5);
   assert.deepEqual(normalized.pendingOrders, []);
-  assert.equal(normalized.emergency.killSwitchActive, true);
+  assert.equal(normalized.emergency.killSwitchSupported, true);
+  assert.equal(normalized.emergency.killSwitchActive, null);
 
   const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST", headers: jsonHeaders,
