@@ -61,7 +61,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       terminalTradeAllowed: true, mqlTradeAllowed: true,
       accountTradeAllowed: true, expertTradeAllowed: true,
       botEnabled: false,
-      killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
+      killSwitchActive: true, killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
       timestamp: new Date().toISOString()
     })
   });
@@ -76,7 +76,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       terminalTradeAllowed: true, mqlTradeAllowed: true,
       accountTradeAllowed: true, expertTradeAllowed: true,
       botEnabled: false,
-      killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
+      killSwitchActive: true, killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
       timestamp: new Date().toISOString()
     })
   });
@@ -117,7 +117,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
   assert.equal(data.accountMode, "REAL");
   assert.equal(data.connected, true);
   assert.equal(data.emergency.killSwitchSupported, true);
-  assert.equal(data.emergency.killSwitchActive, null);
+  assert.equal(data.emergency.killSwitchActive, true);
 
   const order = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/orders", {
     method: "POST", headers: jsonHeaders, body: JSON.stringify({ symbol: "XAUUSD", volume: 0.01 })
