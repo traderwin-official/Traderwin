@@ -291,8 +291,8 @@ string JsonEscape(const string value)
    for(int i = 0; i < StringLen(value); i++)
    {
       ushort ch = StringGetCharacter(value, i);
-      if(ch == '\\') out += "\\\";
-      else if(ch == '"') out += "\\"";
+      if(ch == '\\') out += "\\\\";
+      else if(ch == '"') out += "\\\"";
       else if(ch == 8) out += "\\b";
       else if(ch == 9) out += "\\t";
       else if(ch == 10) out += "\\n";
