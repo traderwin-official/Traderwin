@@ -236,9 +236,10 @@ export function createMt5CommandStore({
       const commandType = commandRows[0].command_type;
       const confirmed = evidence.terminalStatus === "CONFIRMED";
       let valid = false;
-      if (commandType === "START_BOT") {
-        valid = confirmed && evidence.botState === "RUNNING";
-      } else if (commandType === "STOP_BOT") {
+      if (commandType === "STOP_BOT") {
+        // STOP is the only currently executable control: it persists the
+        // disabled desired state. START remains rejected until a real strategy
+        // and broker executor can prove that RUNNING means trading is active.
         valid = confirmed && evidence.botState === "STOPPED";
       }
       if (!valid) {
