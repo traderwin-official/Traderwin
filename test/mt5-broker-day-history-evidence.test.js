@@ -59,6 +59,20 @@ test("rejects impossible broker day keys and deals outside the selected history 
   }), /out-of-range/);
 });
 
+test("does not subtract pre-midnight lookback deals from the broker-day opening balance", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity,
+    deals: [{ ...deals[0], timeMsc: Date.parse("2026-12-02T21:59:59Z") }],
+    declaredDealCount: 1
+  }), /out-of-range/);
+});
+
+test("requires the day-start timestamp to belong to the declared broker day key", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, dayStartAt: "2026-12-02T23:00:00+02:00", deals, declaredDealCount: 2
+  }), /interval/);
+});
+
 test("rejects REAL accounts, invalid interval and non-finite financial evidence", () => {
   assert.throws(() => buildMt5BrokerDayHistoryEvidence({
     ...identity, accountMode: "REAL", deals, declaredDealCount: 2
