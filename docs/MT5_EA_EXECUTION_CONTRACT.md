@@ -44,6 +44,14 @@ Before any order:
 - Attach broker-side protective SL and final TP to the initial order whenever supported. If the broker cannot confirm the required protection, do not report the trade as successfully applied; apply the explicit fail-safe policy rather than leaving an unprotected position.
 - Record broker order/deal ticket, actual filled volume and average fill price. Partial fills and re-quotes must be reconciled against broker state before deciding whether a retry is safe.
 
+## Durable execution ledger and fill reconciliation
+
+- Every provider mutation reserves an immutable idempotency record before dispatch. The normalized request payload is retained with its SHA-256 so later broker evidence can be checked against the exact original intent.
+- A timeout or interrupted dispatch remains UNKNOWN/DISPATCHING and is never automatically resubmitted. A repeated idempotency key returns the existing state; a different payload using that key is rejected.
+- A provider ACCEPTED/SUBMITTED response is not a broker fill. It remains SUBMITTED until a fresh authenticated MT5 DEMO snapshot corroborates the exact order ticket, symbol, side, bot magic number, position identity, fill volume and weighted average price against the immutable request.
+- Only the evidence verifier may transition a market-order ledger row to RECONCILED/FILLED or RECONCILED/PARTIALLY_FILLED. The evidence hash, broker identifiers and reconciliation timestamp become immutable.
+- This ledger/reconciliation module is a server-side building block. It is not yet wired to the terminal command queue or the user-facing scalping controls, and it does not authorize market orders. START_BOT and order submission remain disabled until the complete terminal executor, recovery path and end-to-end DEMO test are reviewed together.
+
 ## Independent per-position protection
 
 The 70% favorable-price stop lock is a sidecar manager, not part of signal generation.
