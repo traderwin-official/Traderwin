@@ -4,7 +4,7 @@ create table if not exists public.broker_provider_approvals (
   id uuid primary key default gen_random_uuid(),
   provider_id text not null check (provider_id ~ '^[a-z0-9][a-z0-9._-]{1,79}$'),
   api_product text not null check (length(trim(api_product)) between 2 and 120),
-  integration_method text not null check (integration_method in ('OFFICIAL_API','OFFICIAL_SDK','MT5_EA','FIX')),
+  integration_method text not null check (integration_method in ('OFFICIAL_API','OFFICIAL_WEBSOCKET','OFFICIAL_SDK','MT5_EA','FIX')),
   approval_status text not null default 'REVIEW_REQUIRED'
     check (approval_status in ('DENIED','REVIEW_REQUIRED','DEMO_ONLY','APPROVED')),
   jurisdiction text not null check (jurisdiction ~ '^[A-Z]{2}(-[A-Z0-9]{1,8})?$'),
