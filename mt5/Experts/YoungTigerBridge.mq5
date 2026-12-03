@@ -1,6 +1,6 @@
 #property strict
-#property version   "1.06"
-#property description "Young Tiger FX MT5 DEMO telemetry bridge with bot-position protection. Never places market entries."
+#property version   "1.07"
+#property description "Young Tiger FX MT5 DEMO telemetry and broker-day history bridge with bot-position protection. Never places market entries."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
@@ -799,10 +799,10 @@ string BuildBrokerDayHistorySnapshot()
    }
 
    int total=HistoryDealsTotal();
-   if(total<0 || total>2000)
+   if(total<0 || total>750)
    {
       g_snapshot_inventory_complete=false;
-      Print("Young Tiger snapshot incomplete: broker-day deal history exceeds the 2000-record safety bound.");
+      Print("Young Tiger snapshot incomplete: broker-day deal history exceeds the 750-record safety bound.");
       return "{}";
    }
 
