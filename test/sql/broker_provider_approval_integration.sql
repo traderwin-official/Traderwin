@@ -61,7 +61,7 @@ begin
      or has_table_privilege('authenticated','public.broker_provider_approval_audit','SELECT') then
     raise exception 'Browser roles must not read broker approvals or audit records';
   end if;
-  if not has_function_privilege('anon','public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)','EXECUTE') is false
+  if has_function_privilege('anon','public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)','EXECUTE')
      or has_function_privilege('authenticated','public.broker_provider_capability_is_approved(text,text,text,text,text,text,text)','EXECUTE') then
     raise exception 'Browser roles must not execute broker permission checks';
   end if;
