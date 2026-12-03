@@ -579,8 +579,11 @@ string BuildSymbolSnapshots()
       string currency_base = SymbolInfoString(symbol, SYMBOL_CURRENCY_BASE);
       string currency_profit = SymbolInfoString(symbol, SYMBOL_CURRENCY_PROFIT);
       string currency_margin = SymbolInfoString(symbol, SYMBOL_CURRENCY_MARGIN);
-      string m1Candles=BuildCandleSnapshots(symbol,PERIOD_M1,60);
-      string m5Candles=BuildCandleSnapshots(symbol,PERIOD_M5,40);
+      string m1Candles=BuildCandleSnapshots(symbol,PERIOD_M1,180);
+      string m5Candles=BuildCandleSnapshots(symbol,PERIOD_M5,120);
+      string m15Candles=BuildCandleSnapshots(symbol,PERIOD_M15,60);
+      string h1Candles=BuildCandleSnapshots(symbol,PERIOD_H1,40);
+      string h4Candles=BuildCandleSnapshots(symbol,PERIOD_H4,30);
       if(!g_snapshot_inventory_complete) continue;
       if(!first) json += ",";
       first = false;
@@ -594,7 +597,8 @@ string BuildSymbolSnapshots()
          "\"currencyProfit\":\"%s\",\"currencyMargin\":\"%s\","
          "\"bid\":%.10f,\"ask\":%.10f,"
          "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s,"
-         "\"m1Candles\":%s,\"m5Candles\":%s}",
+         "\"m1Candles\":%s,\"m5Candles\":%s,"
+         "\"m15Candles\":%s,\"h1Candles\":%s,\"h4Candles\":%s}",
          JsonEscape(symbol), (int)digits,
          SymbolInfoDouble(symbol, SYMBOL_POINT),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE),
@@ -610,7 +614,7 @@ string BuildSymbolSnapshots()
          JsonEscape(currency_profit), JsonEscape(currency_margin),
          tick.bid, tick.ask, tick.time_msc,
          (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false"),
-         m1Candles,m5Candles
+         m1Candles,m5Candles,m15Candles,h1Candles,h4Candles
       );
    }
    json += "]";
