@@ -619,10 +619,12 @@ void ManageBotPositionProtection()
       string symbol=PositionGetString(POSITION_SYMBOL);
       ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
       if(type!=POSITION_TYPE_BUY && type!=POSITION_TYPE_SELL) continue;
+      long positionIdentifier=PositionGetInteger(POSITION_IDENTIFIER);
       double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double originalVolume=PositionGetDouble(POSITION_VOLUME);
       double currentSL=PositionGetDouble(POSITION_SL);
       double originalTP=PositionGetDouble(POSITION_TP);
-      if(entry<=0 || originalTP<=0) continue;
+      if(positionIdentifier<=0 || entry<=0 || originalVolume<=0 || originalTP<=0) continue;
 
       MqlTick tick;
       if(!SymbolInfoTick(symbol,tick) || tick.bid<=0 || tick.ask<tick.bid ||
@@ -688,12 +690,22 @@ void ManageBotPositionProtection()
 
       // Broker confirmation is mandatory. Never trust the local request result alone.
       if(!PositionSelectByTicket(ticket)) continue;
+      long confirmedIdentifier=PositionGetInteger(POSITION_IDENTIFIER);
+      long confirmedMagic=PositionGetInteger(POSITION_MAGIC);
+      ENUM_POSITION_TYPE confirmedType=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      double confirmedEntry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double confirmedVolume=PositionGetDouble(POSITION_VOLUME);
       double confirmedSL=PositionGetDouble(POSITION_SL);
       double confirmedTP=PositionGetDouble(POSITION_TP);
-      if(MathAbs(confirmedSL-proposed)>tickSize*0.51 ||
+      if(confirmedIdentifier!=positionIdentifier ||
+         confirmedMagic!=InpBotMagicNumber || confirmedType!=type ||
+         MathAbs(confirmedEntry-entry)>tickSize*0.51 ||
+         MathAbs(confirmedVolume-originalVolume)>1e-8 ||
+         MathAbs(confirmedSL-proposed)>tickSize*0.51 ||
          MathAbs(confirmedTP-originalTP)>tickSize*0.51)
       {
-         Print("Young Tiger protection re-read mismatch. Ticket=",ticket);
+         Print("Young Tiger protection re-read identity/SL/TP mismatch. Ticket=",ticket,
+               " position_id=",confirmedIdentifier);
          continue;
       }
       Print("Young Tiger DEMO protection confirmed. Ticket=",ticket,
