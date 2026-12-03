@@ -799,10 +799,10 @@ string BuildBrokerDayHistorySnapshot()
    }
 
    int total=HistoryDealsTotal();
-   if(total<0 || total>750)
+   if(total<0 || total>250)
    {
       g_snapshot_inventory_complete=false;
-      Print("Young Tiger snapshot incomplete: broker-day deal history exceeds the 750-record safety bound.");
+      Print("Young Tiger snapshot incomplete: broker-day deal history exceeds the 250-record safety bound.");
       return "{}";
    }
 
