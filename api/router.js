@@ -27,6 +27,7 @@ import h30 from "../handlers/subscriptions/status.js";
 import h36 from "../handlers/mt5/pairing.js";
 import h37 from "../handlers/mt5/control.js";
 import h38 from "../handlers/mt5/status.js";
+import h39 from "../handlers/mt5/scalping-settings.js";
 
 const retiredDemoPaper = (_req, res) => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -77,7 +78,8 @@ const ROUTES = {
   "/api/subscriptions/status": h30,
   "/api/mt5/pairing": h36,
   "/api/mt5/control": h37,
-  "/api/mt5/status": h38
+  "/api/mt5/status": h38,
+  "/api/mt5/scalping-settings": h39
 };
 
 export default async function handler(req, res) {
