@@ -278,6 +278,25 @@ test("account guard runs before signal, lot-size and terminal start gates", asyn
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
+test("zero broker balance, equity and free margin still reach the daily-loss guard", async () => {
+  const adapter = makeAdapter({
+    positions: [],
+    storedGuardState: { ...guardState, dayStartBalance: 10000 }
+  });
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)),
+    balance: 0, equity: 0, freeMargin: 0
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    analyse: () => { throw new Error("account guard must halt before signal analysis"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.ok(result.guardReasons.includes("DAILY_LOSS_LIMIT_REACHED"));
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
 test("zero equity and zero free margin do not bypass account protection", async () => {
   const adapter = makeAdapter({
     positions: [{
