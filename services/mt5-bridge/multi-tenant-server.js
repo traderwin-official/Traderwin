@@ -317,7 +317,8 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     emergency: {
       marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
-      killSwitchActive: true,
+      killSwitchActive: null,
+      killSwitchSupported: true,
       brokerHeartbeatAsOf: hb.timestamp,
       maxBrokerHeartbeatAgeMs: MAX_HEARTBEAT_AGE_MS
     }
@@ -421,7 +422,7 @@ export function createMultiTenantMt5BridgeHandler({
           typeof body.mqlTradeAllowed !== "boolean" ||
           typeof body.accountTradeAllowed !== "boolean" ||
           typeof body.expertTradeAllowed !== "boolean" ||
-          body.killSwitchActive !== true ||
+          body.killSwitchSupported !== true ||
           (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
            !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
         return send(res, 403, { error: "MT5_TERMINAL_HEARTBEAT_IDENTITY_INVALID" });
