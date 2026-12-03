@@ -27,9 +27,9 @@ test("rejects account substitution, capability substitution and malformed trade 
  assert.equal(validateBrokerExecutionRequest({capability:"PLACE_MARKET_ORDER",context,request:{...base,stopLoss:1.2},now}).reason,"BROKER_BRACKET_DIRECTION_INVALID");
 });
 test("requires exact position or order reference for mutations",()=>{
- assert.equal(validateBrokerExecutionRequest({capability:"MODIFY_POSITION",context,request:{...base,capability},now}).reason,"BROKER_POSITION_REFERENCE_REQUIRED");
- assert.equal(validateBrokerExecutionRequest({capability:"CANCEL_ORDER",context,request:{...base,capability},now}).reason,"BROKER_ORDER_REFERENCE_REQUIRED");
- assert.equal(validateBrokerExecutionRequest({capability:"CLOSE_POSITION",context,request:{...base,capability},now}).reason,"BROKER_POSITION_REFERENCE_REQUIRED");
+ assert.equal(validateBrokerExecutionRequest({capability:"MODIFY_POSITION",context,request:{...base,capability:"MODIFY_POSITION"},now}).reason,"BROKER_POSITION_REFERENCE_REQUIRED");
+ assert.equal(validateBrokerExecutionRequest({capability:"CANCEL_ORDER",context,request:{...base,capability:"CANCEL_ORDER"},now}).reason,"BROKER_ORDER_REFERENCE_REQUIRED");
+ assert.equal(validateBrokerExecutionRequest({capability:"CLOSE_POSITION",context,request:{...base,capability:"CLOSE_POSITION"},now}).reason,"BROKER_POSITION_REFERENCE_REQUIRED");
 });
 test("read-only quote requests are still account-bound and time-limited",()=>{
  const request={...base,capability:"GET_QUOTE"};
