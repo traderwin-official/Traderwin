@@ -74,13 +74,13 @@ test("protection modification must match the current broker position SL and unch
 test("position close must match exact exit deals and remaining broker position volume", () => {
   const snapshot = {
     ...base,
-    positions: [{ ticket: "8001", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
+    positions: [{ ticket: "8001", positionIdentifier: "8101", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
     recentDeals: [
-      { ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
+      { ticket: "601", orderTicket: "9101", positionId: "8101", entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
     ]
   };
   const evidence = {
-    terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001",
+    terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001", positionIdentifier: "8101",
     brokerDealTickets: ["601"], closedVolume: 0.01, remainingVolume: 0.01
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
