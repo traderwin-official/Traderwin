@@ -155,6 +155,7 @@ bool ProcessCommandLine(const string line)
    // than falsely reporting RUNNING. Keep the rejection durable and replayable.
    if(f[4]=="START_BOT")
    {
+      // Reject START: no strategy or broker order executor exists in this EA build.
       if(!AppendLedger(f[1],f[5],"REJECTED","UNKNOWN")) return false;
       return PostAck(f[1],f[1],"REJECTED","UNCONFIRMED","UNKNOWN");
    }
