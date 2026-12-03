@@ -365,3 +365,11 @@ Both single-account and multi-tenant bridge health responses expose terminal con
 
 
 - Protection APPLIED evidence is now bound to the exact broker position identifier as well as ticket and bot magic number. The verifier also compares the broker-reported direction and entry price, then independently proves the confirmed stop remains strictly between entry and the unchanged take-profit (BUY: entry < SL < TP; SELL: entry > SL > TP). A terminal echo, stale ticket reuse, wrong-direction stop or stop at/beyond TP cannot satisfy the acknowledgement.
+
+## Owner-bound DEMO scalping preferences (2026-12-03)
+- Added `mt5_demo_scalping_settings`, keyed to the exact owner/account/mode composite foreign key. The table stores the requested XAUUSD lot size only and structurally accepts DEMO mode only.
+- Added authenticated `GET/PUT /api/mt5/scalping-settings`. Both operations verify the signed-in user owns the exact paired DEMO binding; invalid account references, non-finite/out-of-range lot sizes and unowned accounts are rejected. Browser users have no direct table privileges; the server service role is the only table reader/writer.
+- The Trade DEMO page now loads the saved lot size for the selected paired account and persists changes automatically. A successful save explicitly does not enable execution.
+- Added focused API tests for ownership, invalid lot sizes, authentication and disabled execution semantics.
+- This closes the settings-persistence gap only. The preference is not yet consumed by a continuous account-scoped strategy runner. The current bridge reports `killSwitchActive: null` because there is no trustworthy runtime emergency-stop signal; the strategy correctly returns WAIT while that state is unknown. Do not replace null with a hardcoded false value.
+- The next safe integration step is a durable, owner-scoped runtime emergency-state/control contract plus a continuously supervised DEMO strategy runner. Only after those are in place can the broker execution ledger and terminal command protocol be joined to a market-order executor.
