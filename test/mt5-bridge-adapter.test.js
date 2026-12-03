@@ -96,7 +96,15 @@ test("rejects malformed or cross-account pending-order inventory", async () => {
     ...portfolio,
     pendingOrders: [{ ticket: 98765, source: "BOT", accountRef: "acct-7",
       accountMode: "DEMO", symbol: "XAUUSD", orderType: 2,
-      volumeCurrent: -0.02, priceOpen: 2650 }]
+      volumeCurrent: -0.02, priceOpen: 2650, stopLoss: 2640, takeProfit: 2670 }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{ ...portfolio.pendingOrders[0], orderType: 1 }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{ ...portfolio.pendingOrders[0], stopLoss: "unknown" }]
   }).loadSnapshot(scope));
 });
 
