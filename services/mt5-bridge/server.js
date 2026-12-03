@@ -315,7 +315,7 @@ function portfolioPayload(accountRef) {
     emergency: {
       marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
-      killSwitchActive: null,
+      killSwitchActive: hb.killSwitchActive,
       killSwitchSupported: true,
       botEnabled: hb.botEnabled,
       brokerHeartbeatAsOf: hb.timestamp,
@@ -365,6 +365,7 @@ async function handler(req, res) {
         typeof body.accountTradeAllowed !== "boolean" ||
         typeof body.expertTradeAllowed !== "boolean" ||
         typeof body.botEnabled !== "boolean" ||
+        typeof body.killSwitchActive !== "boolean" ||
         body.killSwitchSupported !== true ||
         (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
          !(TERMINAL_COMMAND_PROTOCOL_ENABLED && EXPECTED_MODE === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
