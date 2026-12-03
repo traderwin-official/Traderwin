@@ -252,9 +252,9 @@ begin
     null;
   end;
 
-  -- Broker execution evidence is command-specific. These future executor
-  -- command types are deliberately not claimable by the current bridge release;
-  -- direct DELIVERED fixtures exercise the database acknowledgement contract.
+  -- Future order/position command types are not claimable by the current
+  -- bridge release and cannot be marked APPLIED through this database RPC.
+  -- A terminal's own JSON acknowledgement is not independent broker evidence.
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
     idempotency_key, payload, expires_at, state
