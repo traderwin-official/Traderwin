@@ -7,6 +7,9 @@ test("broker execution ledger is unique, private and never equates submission wi
  assert.match(sql,/unique\(provider_id,api_product,account_ref,request_id\)/i);
  assert.match(sql,/state in \('DISPATCHING','SUBMITTED','REJECTED','UNKNOWN','RECONCILED'\)/i);
  assert.match(sql,/Durable broker order idempotency ledger/i);
+ assert.match(sql,/reconciliation_evidence_sha256/i);
+ assert.match(sql,/Broker execution state cannot be downgraded or resubmitted/i);
+ assert.match(sql,/Broker reconciliation requires verified provider evidence/i);
  assert.match(sql,/alter table public\.broker_execution_requests enable row level security/i);
  assert.match(sql,/revoke all on public\.broker_execution_requests from public,anon,authenticated/i);
 });
