@@ -183,7 +183,7 @@ test("broker kill switch blocks new scalping intents before broker preparation",
   const original = adapter.loadSnapshot;
   adapter.loadSnapshot = async receivedScope => ({
     ...(await original(receivedScope)),
-    emergency: { marketDataConnected: true, brokerConnected: true, killSwitchActive: true }
+    emergency: { marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: true }
   });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
@@ -197,7 +197,8 @@ test("broker kill switch blocks new scalping intents before broker preparation",
 test("broker or market-data disconnect blocks new scalping intents", async () => {
   for (const emergency of [
     { marketDataConnected: true, brokerConnected: false, botEnabled: true, killSwitchActive: false },
-    { marketDataConnected: false, brokerConnected: true, botEnabled: true, killSwitchActive: false }
+    { marketDataConnected: false, brokerConnected: true, botEnabled: true, killSwitchActive: false },
+    { marketDataConnected: true, brokerConnected: true, botEnabled: false, killSwitchActive: false }
   ]) {
     const adapter = makeAdapter();
     const original = adapter.loadSnapshot;
@@ -211,7 +212,8 @@ test("broker or market-data disconnect blocks new scalping intents", async () =>
     assert.equal(result.status, "WAIT");
     assert.ok([
       "BROKER_CONNECTION_UNAVAILABLE",
-      "MARKET_DATA_CONNECTION_UNAVAILABLE"
+      "MARKET_DATA_CONNECTION_UNAVAILABLE",
+      "BOT_NOT_STARTED"
     ].includes(result.reason));
     assert.deepEqual(adapter.calls, ["market", "portfolio"]);
   }
