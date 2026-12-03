@@ -264,6 +264,8 @@ function accountIsCurrent(accountState, binding) {
     snap.server === binding.brokerServer &&
     validTimestamp(snap.timestamp, MAX_QUOTE_AGE_MS) &&
     Array.isArray(snap.symbols) &&
+    Array.isArray(snap.positions) &&
+    Array.isArray(snap.pendingOrders) &&
     snap.symbols.some(item => symbolSnapshot(accountState, item.symbol) !== null));
 }
 function portfolioPayload(accountState, binding, botMagicNumber) {
@@ -302,7 +304,7 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     leverage: snap.leverage,
     accountCurrency: snap.accountCurrency,
     positions,
-    pendingOrders: (Array.isArray(snap.pendingOrders) ? snap.pendingOrders : []).map(order => ({
+    pendingOrders: snap.pendingOrders.map(order => ({
       ...order, source: Number(order.magic) === botMagicNumber ? "BOT" : "MANUAL",
       accountRef: binding.accountRef, accountMode: binding.accountMode
     })),
@@ -450,8 +452,8 @@ export function createMultiTenantMt5BridgeHandler({
           !validText(body.accountCurrency) || !positive(body.balance) ||
           !finite(body.equity) || body.equity < 0 ||
           !finite(body.freeMargin) || body.freeMargin < 0 ||
-          !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
-          (body.pendingOrders !== undefined && !Array.isArray(body.pendingOrders)) ||
+          !Array.isArray(body.positions) || !Array.isArray(body.pendingOrders) ||
+          !Array.isArray(body.symbols) ||
           (body.recentDeals !== undefined && !Array.isArray(body.recentDeals)) ||
           body.positions.length > 500 || body.symbols.length > 100 ||
           (body.pendingOrders?.length || 0) > 500 || (body.recentDeals?.length || 0) > 100 ||
