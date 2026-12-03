@@ -56,11 +56,12 @@ test("market fill rejects unrelated, duplicate, incomplete or mismatched broker 
 test("protection modification must match the current broker position SL and unchanged TP", () => {
   const snapshot = {
     ...base,
-    positions: [{ ticket: "8001", volume: 0.02, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }]
+    positions: [{ ticket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350, volume: 0.02, magic: botMagicNumber, stopLoss: 2360, takeProfit: 2370 }]
   };
   const evidence = {
     terminalStatus: "CONFIRMED", brokerConfirmed: true,
-    positionTicket: "8001", confirmedStopLoss: 2345, confirmedTakeProfit: 2370
+    positionTicket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350,
+    confirmedStopLoss: 2360, confirmedTakeProfit: 2370
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
     accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, botMagicNumber, nowMs, evidence
@@ -98,8 +99,8 @@ test("position close must match exact exit deals and remaining broker position v
 
 test("broker execution verification fails closed for stale, future, wrong-account and non-DEMO snapshots", () => {
   const evidence = {
-    terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001",
-    confirmedStopLoss: 2345, confirmedTakeProfit: 2370
+    terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350,
+    confirmedStopLoss: 2360, confirmedTakeProfit: 2370
   };
   const snapshots = [
     { ...base, timestamp: new Date(nowMs - 5001).toISOString() },
@@ -110,7 +111,7 @@ test("broker execution verification fails closed for stale, future, wrong-accoun
   for (const snapshot of snapshots) {
     assert.throws(() => verifyMt5BrokerExecutionEvidence({
       accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", botMagicNumber,
-      snapshot: { ...snapshot, positions: [{ ticket: "8001", magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }] },
+      snapshot: { ...snapshot, positions: [{ ticket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350, magic: botMagicNumber, stopLoss: 2360, takeProfit: 2370 }] },
       nowMs, evidence
     }));
   }
@@ -134,14 +135,15 @@ test("manual positions and deals cannot satisfy bot execution evidence", () => {
   }));
   const manualPositionSnapshot = {
     ...base,
-    positions: [{ ticket: "8001", magic: botMagicNumber + 1, stopLoss: 2345, takeProfit: 2370 }]
+    positions: [{ ticket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350, magic: botMagicNumber + 1, stopLoss: 2360, takeProfit: 2370 }]
   };
   assert.throws(() => verifyMt5BrokerExecutionEvidence({
     accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
     snapshot: manualPositionSnapshot, botMagicNumber, nowMs,
     evidence: {
       terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "8001", confirmedStopLoss: 2345, confirmedTakeProfit: 2370
+      positionTicket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350,
+      confirmedStopLoss: 2360, confirmedTakeProfit: 2370
     }
   }));
 });
