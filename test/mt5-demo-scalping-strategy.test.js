@@ -140,7 +140,7 @@ test("daily loss guard halts signal admission and requires protective close work
   const adapter = makeAdapter();
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a",
-    accountGuardState: { ...guardState, dayStartBalance: 10000 },
+    accountGuardState: { ...guardState, dayStartBalance: 13000 },
     now: () => 1_800_000_000_000,
     analyse: () => signal
   });
