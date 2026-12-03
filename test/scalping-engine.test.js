@@ -13,6 +13,30 @@ function candles({trend="up",count=60}={}){
 function tick(side="BUY",price=2008){
  return {source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote:price,bid:price-.05,ask:price+.05,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
 }
+test("scalping engine accepts a paired-account MT5 DEMO Bid/Ask tick without Deriv fields",()=>{
+ const t={source:"MT5",broker:"MT5",accountMode:"DEMO",
+  accountRef:"550e8400-e29b-41d4-a716-446655440000",login:"12345678",
+  server:"ExampleBroker-Demo",instrument:"XAUUSD",bid:2007.95,ask:2008.05,
+  quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:candles(),tick:t,now});
+ assert.notEqual(result.reason,"VERIFIED_TICK_REQUIRED");
+});
+test("scalping engine rejects MT5 REAL, unpaired and malformed account identity ticks",()=>{
+ const base={source:"MT5",broker:"MT5",accountMode:"DEMO",
+  accountRef:"550e8400-e29b-41d4-a716-446655440000",login:"12345678",
+  server:"ExampleBroker-Demo",instrument:"XAUUSD",bid:2007.95,ask:2008.05,
+  quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ for(const patch of [
+  {accountMode:"REAL"},
+  {accountRef:"not-a-uuid"},
+  {login:"0"},
+  {server:"Bad\\r\\nHeader"},
+  {broker:"OTHER"}
+ ]) {
+  const result=analyseScalping({instrument:"XAUUSD",candles:candles(),tick:{...base,...patch},now});
+  assert.equal(result.reason,"VERIFIED_TICK_REQUIRED");
+ }
+});
 test("scalping engine blocks stale ticks",()=>{
  const t=tick();t.receivedAt=new Date(now-5000).toISOString();
  assert.equal(analyseScalping({instrument:"XAUUSD",candles:candles(),tick:t,now}).reason,"TICK_STALE");
