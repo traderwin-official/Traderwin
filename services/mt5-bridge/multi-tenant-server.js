@@ -430,7 +430,7 @@ export function createMultiTenantMt5BridgeHandler({
       }
     }
 
-    const textAckMatch = path.match(/^\\/v1\\/terminal\\/commands\\/([0-9a-f-]{36})\\/ack\\.txt$/i);
+    const textAckMatch = path.match(/^\/v1\/terminal\/commands\/([0-9a-f-]{36})\/ack\.txt$/i);
     if (req.method === "POST" && textAckMatch) {
       if (!commandQueueEnabled || !terminalCommandProtocolEnabled || binding.accountMode !== "DEMO") {
         return sendText(res, 404, "YTMT5ERROR1|COMMAND_QUEUE_DISABLED\n");
