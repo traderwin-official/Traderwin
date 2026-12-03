@@ -9,6 +9,9 @@ declare
 begin
   perform set_config('request.jwt.claim.role','service_role',true);
   insert into auth.users default values returning id into v_user;
+  insert into public.mt5_terminal_bindings(
+    account_ref,user_id,account_mode,broker_login,broker_server,connection_status
+  ) values (v_account,v_user,'DEMO','123456','Broker-Demo','CONNECTED');
 
   select * into v_row from public.mt5_update_demo_account_guard_state(
     v_user,v_account,v_day,'123456','Broker-Demo',
