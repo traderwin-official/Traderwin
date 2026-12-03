@@ -272,6 +272,7 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test", serviceRoleKey: token,
     fetchImpl: async (url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
       request = { url: String(url), options };
       return response({
         id: commandId, account_ref: accountRef, account_mode: "DEMO",
@@ -295,7 +296,10 @@ test("MT5 APPLIED acknowledgement requires terminal confirmation and a recognize
   let calls = 0;
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test", serviceRoleKey: token,
-    fetchImpl: async () => { calls++; return response({}); }
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      calls++; return response({});
+    }
   });
   for (const evidence of [
     {},
@@ -418,6 +422,7 @@ test("MT5 APPLIED order acknowledgements require broker-confirmed order, protect
     const store = createMt5CommandStore({
       supabaseUrl: "https://db.example.test", serviceRoleKey: token,
       fetchImpl: async (url, options) => {
+        if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER" }]);
         request = { url: String(url), options };
         return response({
           id: commandId, account_ref: accountRef, account_mode: "DEMO",
@@ -438,7 +443,13 @@ test("MT5 order APPLIED acknowledgements reject missing broker confirmation and 
   let calls = 0;
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test", serviceRoleKey: token,
-    fetchImpl: async () => { calls++; return response({}); }
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") {
+        const commandType = "PLACE_MARKET_ORDER";
+        return response([{ command_type: commandType }]);
+      }
+      calls++; return response({});
+    }
   });
   const invalid = [
     ["PLACE_MARKET_ORDER", {
