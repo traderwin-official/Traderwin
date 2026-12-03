@@ -15,6 +15,7 @@ const portfolio = {
     brokerConnected: true,
     killSwitchSupported: true,
     killSwitchActive: false,
+    botEnabled: true,
     brokerHeartbeatAsOf: new Date(1_000_000).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000
   },
