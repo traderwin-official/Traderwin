@@ -17,6 +17,10 @@ const portfolio = {
     brokerHeartbeatAsOf: new Date(1_000_000).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000
   },
+  balance: 10000,
+  equity: 10100,
+  freeMargin: 9000,
+  accountCurrency: "USD",
   positions: [{
     ticket: 12345,
     source: "MANUAL",
@@ -456,4 +460,38 @@ test("MT5 scalping market reader rejects REAL mode, identity mismatch, stale quo
   await assert.rejects(() => make({ ...base, quoteAsOf: new Date(nowMs - 5000).toISOString() }).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /stale/);
   const broken = { ...base, m1Candles: base.m1Candles.map((row, i) => i === 20 ? { ...row, epoch: row.epoch + 60 } : row) };
   await assert.rejects(() => make(broken).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /incomplete, malformed or non-contiguous/);
+});
+
+test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO quote", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a", digits: 2, point: 0.01, tradeTickSize: 0.01,
+    tradeTickValue: 2, tradeTickValueLoss: 1, contractSize: 100,
+    volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+    stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL"
+  };
+  const quote = {
+    symbol: "XAUUSD.a", bid: 2350, ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(), tradeAllowed: true
+  };
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async url => ({
+      ok: true, status: 200,
+      json: async () => url.endsWith("/specification") ? symbolSpec : quote
+    })
+  });
+  const intent = await adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.507, takeProfit: 2352.003,
+    riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  });
+  assert.equal(intent.stopLoss, 2349.5);
+  assert.equal(intent.takeProfit, 2352.01);
+  assert.ok(intent.bufferedLossAccountCurrency <= 25);
+  assert.ok(intent.rewardRisk >= 1.5 && intent.rewardRisk <= 3);
+  assert.equal(intent.executionAuthorized, false);
+  assert.equal(intent.accountMode, "DEMO");
 });
