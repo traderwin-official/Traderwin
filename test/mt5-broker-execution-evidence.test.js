@@ -228,3 +228,56 @@ test("broker execution evidence rejects duplicate deal identifiers in a snapshot
       brokerDealTickets:["501"],filledVolume:0.02,averageFillPrice:2350.2}
   }),/fill deals/);
 });
+
+
+test("market fill evidence is bound to immutable symbol, side and requested volume", () => {
+  const snapshot = {
+    ...base,
+    recentDeals: [{
+      ticket: "503", orderTicket: "9002", positionId: "8002",
+      symbol: "XAUUSD.a", dealType: 0, entryType: 0,
+      magic: botMagicNumber, volume: 0.01, price: 2350.2
+    }]
+  };
+  const validEvidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    brokerOrderId: "9002", symbol: "XAUUSD.a", direction: "BUY",
+    brokerDealTickets: ["503"], filledVolume: 0.01, averageFillPrice: 2350.2
+  };
+  assert.equal(verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+    intent: marketIntent, snapshot, botMagicNumber, nowMs, evidence: validEvidence
+  }), true);
+
+  for (const patch of [
+    { symbol: "EURUSD" },
+    { direction: "SELL" },
+    { filledVolume: 0.03 }
+  ]) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+      intent: marketIntent, snapshot, botMagicNumber, nowMs,
+      evidence: { ...validEvidence, ...patch }
+    }));
+  }
+  for (const intent of [
+    { ...marketIntent, symbol: "" },
+    { ...marketIntent, direction: "SIDEWAYS" },
+    { ...marketIntent, requestedVolume: 0 },
+    { ...marketIntent, stopLoss: 2365, takeProfit: 2360 }
+  ]) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+      intent, snapshot, botMagicNumber, nowMs, evidence: validEvidence
+    }));
+  }
+  const wrongBrokerSide = {
+    ...snapshot,
+    recentDeals: snapshot.recentDeals.map(deal => ({ ...deal, dealType: 1 }))
+  };
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+    intent: marketIntent, snapshot: wrongBrokerSide, botMagicNumber, nowMs,
+    evidence: validEvidence
+  }), /symbol, side, ownership/);
+});
