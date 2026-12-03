@@ -49,7 +49,7 @@ test("portfolio peak is monotonic on retracement", () => {
     ...base, botFloatingProfitUsd: 17, peakBotFloatingProfitUsd: 24
   });
   assert.equal(r.portfolio.peakFloatingProfitUsd, 24);
-  assert.equal(r.portfolio.protectedProfitUsd, 19.2);
+  assert.ok(Math.abs(r.portfolio.protectedProfitUsd - 19.2) < 1e-10);
   assert.equal(r.portfolio.floorBreached, true);
 });
 
