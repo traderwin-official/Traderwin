@@ -516,7 +516,7 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
    {
       Print("Young Tiger candle history unavailable; broker snapshot remains publishable. Symbol=",symbol,
             " timeframe=",EnumToString(timeframe)," requested=",count," copied=",copied);
-      return "[]";
+      return "";
    }
    int interval=PeriodSeconds(timeframe);
    if(interval<=0)
@@ -537,7 +537,7 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
          g_snapshot_inventory_complete=false;
          Print("Young Tiger snapshot incomplete: invalid or non-contiguous completed candles. Symbol=",symbol,
                " timeframe=",EnumToString(timeframe)," index=",i);
-         return "[]";
+         return "";
       }
       if(i>0) json+=",";
       json+=StringFormat("{\"epoch\":%I64d,\"open\":%.10f,\"high\":%.10f,\"low\":%.10f,\"close\":%.10f}",
