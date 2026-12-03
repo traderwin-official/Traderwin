@@ -72,8 +72,11 @@ function validBrokerCandles(symbol) {
   const hasM5 = Object.hasOwn(symbol, "m5Candles");
   if (!hasM1 && !hasM5) return true; // legacy telemetry clients remain compatible
   return hasM1 && hasM5 &&
-    validCandleSeries(symbol.m1Candles, 60, 60) &&
-    validCandleSeries(symbol.m5Candles, 300, 40);
+    validCandleSeries(symbol.m1Candles, 60, 180) &&
+    validCandleSeries(symbol.m5Candles, 300, 120) &&
+    validCandleSeries(symbol.m15Candles, 900, 60) &&
+    validCandleSeries(symbol.h1Candles, 3600, 40) &&
+    validCandleSeries(symbol.h4Candles, 14400, 30);
 }
 function positive(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
