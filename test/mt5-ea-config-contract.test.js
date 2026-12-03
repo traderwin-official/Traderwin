@@ -87,3 +87,10 @@ test("MT5 EA journal writes exactly one newline byte per record", () => {
   assert.match(ea, /FileWriteString\(handle,candidate\+"\\n"\)/);
   assert.doesNotMatch(ea, /FileWriteString\(handle,candidate\+"\\\\n"\)/);
 });
+
+test("MT5 EA journal enforces monotonic command outcome transitions", () => {
+  assert.match(ea, /else if\(outcome=="PENDING"\)/);
+  assert.match(ea, /validTransition=\(f\[3\]=="APPLIED" \|\| f\[3\]=="UNKNOWN"\)/);
+  assert.match(ea, /validTransition=\(outcome==f\[3\] && state==f\[4\]\)/);
+  assert.match(ea, /if\(!validTransition\)/);
+});
