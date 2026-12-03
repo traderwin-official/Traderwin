@@ -100,3 +100,11 @@ test("REAL requires an explicit platform gate and still checks provider approval
  assert.deepEqual(await adapter.invoke("PLACE_MARKET_ORDER",realContext,realRequest),{accepted:true});
  assert.equal(called,1);
 });
+
+test("provider approval is checked against the exact instrument and order type sent",async()=>{
+ let called=0;
+ const adapter=createApprovedBrokerAdapter({adapter:makeAdapter({placeOrder:async()=>{called++;}}),approvalLoader:async()=>approval,now});
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{instrument:"GBPUSD"})),e=>e.code==="BROKER_INSTRUMENT_NOT_APPROVED");
+ await assert.rejects(adapter.invoke("PLACE_MARKET_ORDER",context,makeRequest("PLACE_MARKET_ORDER",{orderType:"STOP"})),e=>e.code==="BROKER_ORDER_TYPE_NOT_APPROVED");
+ assert.equal(called,0);
+});
