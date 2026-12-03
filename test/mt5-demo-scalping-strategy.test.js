@@ -42,6 +42,7 @@ function makeAdapter({ positions = [], feed = market } = {}) {
       calls.push("prepare");
       assert.equal(receivedScope.accountRef, scope.accountRef);
       assert.equal(order.riskBudgetAccountCurrency, 25);
+      assert.equal(order.requestedVolume, 0.01, "manual lot size must flow unchanged into broker intent preparation");
       return { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
         symbol: order.symbol, side: order.side, volume: 0.01, requestedPrice: 2300,
         stopLoss: 2298, takeProfit: 2304, rewardRisk: 2,
