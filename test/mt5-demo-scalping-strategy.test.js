@@ -150,3 +150,21 @@ test("daily loss guard halts signal admission and requires protective close work
   assert.equal(result.closeBotPositionsRequired, true);
   assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
+
+test("portfolio profit retention breach halts new scalping entries", async () => {
+  const adapter = makeAdapter({
+    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, profitUsd: 19 }]
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    accountGuardState: { ...guardState, peakBotFloatingProfitUsd: 25 },
+    now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.ok(result.guardReasons.includes("PORTFOLIO_PROTECTED_PROFIT_BREACHED"));
+  assert.equal(result.guards.portfolio.protectedProfitUsd, 20);
+  assert.equal(result.closeBotPositionsRequired, true);
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+});
