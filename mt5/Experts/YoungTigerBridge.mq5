@@ -1,6 +1,8 @@
 #property strict
-#property version   "1.05"
-#property description "Young Tiger FX MT5 DEMO telemetry bridge. Never places or modifies trades."
+#property version   "1.06"
+#property description "Young Tiger FX MT5 DEMO bridge with bot-position protection. No order entry."
+
+#include <Trade/Trade.mqh>
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
@@ -16,6 +18,7 @@ input bool   InpEnableDemoCommandControl = false;
 input int    InpCommandPollSeconds = 2;
 input int    InpCommandLedgerMaxBytes = 2097152;
 
+CTrade g_trade;
 bool g_bot_enabled = false;
 datetime g_last_command_poll = 0;
 string g_ledger_file = "";
@@ -585,6 +588,111 @@ string BuildRecentDealSnapshots()
    return json;
 }
 
+// Independently protect every open position carrying the configured Young Tiger
+// magic number. This never opens/closes positions and never touches manual trades.
+double FloorPriceToTick(const double price,const double tickSize,const int digits)
+{
+   if(tickSize<=0) return 0;
+   return NormalizeDouble(MathFloor(price/tickSize+1e-9)*tickSize,digits);
+}
+
+double CeilPriceToTick(const double price,const double tickSize,const int digits)
+{
+   if(tickSize<=0) return 0;
+   return NormalizeDouble(MathCeil(price/tickSize-1e-9)*tickSize,digits);
+}
+
+void ManageBotPositionProtection()
+{
+   if(!g_ready || !g_mode_ready || CurrentAccountMode()!="DEMO" ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) ||
+      !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT)) return;
+
+   g_trade.SetExpertMagicNumber((ulong)InpBotMagicNumber);
+   g_trade.SetAsyncMode(false);
+
+   // Iterate the full live position set. The 15-position limit applies to new
+   // entries only; every existing bot-owned position remains independently managed.
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) continue;
+      if(PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber) continue;
+
+      string symbol=PositionGetString(POSITION_SYMBOL);
+      ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      if(type!=POSITION_TYPE_BUY && type!=POSITION_TYPE_SELL) continue;
+      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double currentSL=PositionGetDouble(POSITION_SL);
+      double originalTP=PositionGetDouble(POSITION_TP);
+      if(entry<=0 || originalTP<=0) continue;
+
+      MqlTick tick;
+      if(!SymbolInfoTick(symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) continue;
+      double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
+      double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+      int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+      long stops=(long)SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
+      long freeze=(long)SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL);
+      if(point<=0 || tickSize<=0 || digits<0 || digits>8 || stops<0 || freeze<0) continue;
+
+      double mark=(type==POSITION_TYPE_BUY ? tick.bid : tick.ask);
+      double favorable=(type==POSITION_TYPE_BUY ? mark-entry : entry-mark);
+      if(favorable<=0) continue;
+
+      double rawSL=(type==POSITION_TYPE_BUY
+                    ? entry+favorable*0.70
+                    : entry-favorable*0.70);
+      double proposed=(type==POSITION_TYPE_BUY
+                       ? FloorPriceToTick(rawSL,tickSize,digits)
+                       : CeilPriceToTick(rawSL,tickSize,digits));
+      double minimumDistance=(double)MathMax(stops,freeze)*point;
+      double epsilon=point*1e-7;
+
+      // Hard invariant: SL remains strictly between entry and the original TP.
+      if(type==POSITION_TYPE_BUY)
+      {
+         if(!(proposed>entry && proposed<originalTP) ||
+            proposed>tick.bid-minimumDistance+epsilon) continue;
+         if(currentSL>0 && proposed<=currentSL+tickSize*1e-7) continue;
+      }
+      else
+      {
+         if(!(proposed<entry && proposed>originalTP) ||
+            proposed<tick.ask+minimumDistance-epsilon) continue;
+         if(currentSL>0 && proposed>=currentSL-tickSize*1e-7) continue;
+      }
+
+      ResetLastError();
+      bool submitted=g_trade.PositionModify(ticket,proposed,originalTP);
+      uint retcode=g_trade.ResultRetcode();
+      if(!submitted || (retcode!=TRADE_RETCODE_DONE &&
+                        retcode!=TRADE_RETCODE_NO_CHANGES))
+      {
+         Print("Young Tiger protection modify not confirmed. Ticket=",ticket,
+               " retcode=",retcode," description=",g_trade.ResultRetcodeDescription());
+         continue;
+      }
+
+      // Broker confirmation is mandatory. Never trust the local request result alone.
+      if(!PositionSelectByTicket(ticket)) continue;
+      double confirmedSL=PositionGetDouble(POSITION_SL);
+      double confirmedTP=PositionGetDouble(POSITION_TP);
+      if(MathAbs(confirmedSL-proposed)>tickSize*0.51 ||
+         MathAbs(confirmedTP-originalTP)>tickSize*0.51)
+      {
+         Print("Young Tiger protection re-read mismatch. Ticket=",ticket);
+         continue;
+      }
+      Print("Young Tiger DEMO protection confirmed. Ticket=",ticket,
+            " SL=",DoubleToString(confirmedSL,digits),
+            " TP unchanged=",DoubleToString(confirmedTP,digits));
+   }
+}
+
 void PublishSnapshot()
 {
    // Re-check on every timer cycle as well as OnInit. Account changes must
@@ -683,15 +791,21 @@ int OnInit()
    g_mode_ready = true;
    g_ready = true;
    EventSetTimer(InpHeartbeatSeconds);
-   Print("Young Tiger MT5 " + CurrentAccountMode() + " bridge initialized. DEMO command control=", InpEnableDemoCommandControl, ". No order functions are enabled.");
+   Print("Young Tiger MT5 " + CurrentAccountMode() + " bridge initialized. DEMO command control=", InpEnableDemoCommandControl, ". Order entry is disabled; bot-position protection is active.");
    PublishSnapshot();
    return INIT_SUCCEEDED;
 }
 
 void OnTimer()
 {
-   PublishSnapshot();
    PollDemoCommands();
+   ManageBotPositionProtection();
+   PublishSnapshot();
+}
+
+void OnTick()
+{
+   ManageBotPositionProtection();
 }
 
 void OnDeinit(const int reason)
