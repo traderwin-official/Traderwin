@@ -69,7 +69,7 @@ Approval states are DENIED, REVIEW_REQUIRED, DEMO_ONLY and APPROVED. Missing, st
 
 - Deriv: OAuth/account verification foundation exists; this is not evidence of a complete order adapter or permission for every account/product/region.
 - MetaTrader 5: the terminal bridge currently provides DEMO pairing/telemetry foundations only. The EA does not yet poll and execute the full command protocol, reconcile broker orders or apply stop modifications. No broker's MT5 server is automatically approved just because it exposes an MT5 terminal.
-- REST/WebSocket/FIX: future provider-specific adapters; each requires its own official documentation, authorization and certification.
+- REST/official WebSocket/FIX: future provider-specific adapters; each requires its own official documentation, authorization and certification.
 - Browser-only/manual brokers: unsupported unless the broker publishes and permits an official automation interface.
 
 ## Non-negotiable execution gates
@@ -79,3 +79,9 @@ Approval states are DENIED, REVIEW_REQUIRED, DEMO_ONLY and APPROVED. Missing, st
 - A broker connection never overrides instrument approval, risk limits, daily-loss controls, position caps, stale-price checks, emergency stop or user revocation.
 - Missing permission, capability, quote, instrument specification, margin data or broker confirmation fails closed.
 - Never advertise "all brokers supported" or "regulator approved". The accurate product statement is: "Designed for extensible integration with brokers that provide and permit a supported API or terminal connection; availability is verified broker by broker."
+
+## Implemented approval foundation
+
+The server-only approval registry is introduced by `supabase/migrations/202612030002_broker_provider_approval_registry.sql`. It stores one record per provider, API product and jurisdiction, including documented integration method, reviewed evidence hash, review/expiry dates, automation permissions, account modes and per-operation allowlists. Changes are recorded in an append-only audit table. Browser roles receive no table access.
+
+`lib/broker-adapter-registry.js` normalizes persisted rows and evaluates the exact capability requested by server code. A broker approval is not a user account authorization: REAL additionally requires a separate user authorization and a separate platform release gate. Both default to false. This registry is an approval foundation, not a completed broker adapter or a claim that any broker is currently executable.
