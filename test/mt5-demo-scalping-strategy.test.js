@@ -22,7 +22,7 @@ const signal = {
   reason: "TEST_CONFIRMED_SETUP", indicators: {}
 };
 
-function makeAdapter({ positions = [], feed = market } = {}) {
+function makeAdapter({ positions = [], feed = market, storedGuardState = guardState } = {}) {
   const calls = [];
   return {
     calls,
@@ -36,7 +36,8 @@ function makeAdapter({ positions = [], feed = market } = {}) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
       return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
-        accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000 };
+        accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
+        accountGuardState: storedGuardState };
     },
     async prepareScalpingMarketOrder(receivedScope, order) {
       calls.push("prepare");
@@ -144,9 +145,9 @@ test("feed and strategy identity mismatches fail closed", async () => {
 });
 
 test("missing durable account guard baseline blocks scalping entries", async () => {
-  const adapter = makeAdapter();
+  const adapter = makeAdapter({ storedGuardState: null });
   const result = await evaluateMt5DemoScalpingCycle({
-    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
     lotSize: 0.01,
     analyse: () => signal
   });
@@ -156,10 +157,9 @@ test("missing durable account guard baseline blocks scalping entries", async () 
 });
 
 test("daily loss guard halts signal admission and requires protective close workflow", async () => {
-  const adapter = makeAdapter();
+  const adapter = makeAdapter({ storedGuardState: { ...guardState, dayStartBalance: 13000 } });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a",
-    accountGuardState: { ...guardState, dayStartBalance: 13000 },
     now: () => 1_800_000_000_000,
     lotSize: 0.01,
     analyse: () => signal
@@ -173,11 +173,11 @@ test("daily loss guard halts signal admission and requires protective close work
 test("portfolio profit retention breach halts new scalping entries", async () => {
   const adapter = makeAdapter({
     positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO",
-      accountRef: scope.accountRef, profitUsd: 19 }]
+      accountRef: scope.accountRef, profitUsd: 19 }],
+    storedGuardState: { ...guardState, peakBotFloatingProfitUsd: 25 }
   });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a",
-    accountGuardState: { ...guardState, peakBotFloatingProfitUsd: 25 },
     now: () => 1_800_000_000_000,
     lotSize: 0.01,
     analyse: () => signal
