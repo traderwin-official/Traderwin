@@ -49,7 +49,8 @@ test("enforces jurisdiction, instrument, order type and capability allowlists",(
   assert.equal(evaluateBrokerCapability({...request,capability:"MODIFY_POSITION"}).reason,"BROKER_CAPABILITY_NOT_SUPPORTED");
 });
 test("DEMO_ONLY approval can never authorize REAL execution",()=>{
-  assert.equal(evaluateBrokerCapability({...request,accountMode:"REAL"}).reason,"BROKER_REAL_NOT_APPROVED");
+  assert.equal(evaluateBrokerCapability({...request,accountMode:"REAL"}).reason,"BROKER_ACCOUNT_MODE_NOT_APPROVED");
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,accountModes:["DEMO","REAL"]},accountMode:"REAL"}).reason,"BROKER_REAL_NOT_APPROVED");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]},accountMode:"REAL"}).allowed,true);
 });
 test("rejects malformed account mode and non-official integration methods",()=>{
