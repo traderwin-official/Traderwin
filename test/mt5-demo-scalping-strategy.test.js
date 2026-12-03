@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateMt5DemoScalpingCycle } from "../lib/mt5-demo-scalping-strategy.js";
+
+const scope = {
+  userId: "owner-1",
+  broker: "MT5",
+  accountMode: "DEMO",
+  accountRef: "550e8400-e29b-41d4-a716-446655440000"
+};
+const market = {
+  broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+  instrument: "XAUUSD.a",
+  tick: { source: "MT5", accountRef: scope.accountRef, instrument: "XAUUSD.a" },
+  candles: [], trendCandles: [], contextCandles: {}
+};
+const signal = {
+  direction: "BUY", instrument: "XAUUSD.a", brokerAccountRef: scope.accountRef,
+  marketDataSource: "MT5", entry: 2300, stopLoss: 2298, takeProfit: 2304,
+  riskReward: 2, confidence: 80, signalAsOf: "2026-12-03T10:00:00.000Z",
+  reason: "TEST_CONFIRMED_SETUP", indicators: {}
+};
+
+function makeAdapter({ positions = [], feed = market } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async loadScalpingMarketData(receivedScope, symbol) {
+      calls.push("market");
+      assert.equal(receivedScope.accountRef, scope.accountRef);
+      assert.equal(symbol, "XAUUSD.a");
+      return feed;
+    },
+    async loadSnapshot(receivedScope) {
+      calls.push("portfolio");
+      assert.equal(receivedScope.accountRef, scope.accountRef);
+      return { accountMode: "DEMO", accountRef: scope.accountRef, positions };
+    }
+  };
+}
+
+test("MT5 DEMO strategy cycle requires exact paired DEMO identity", async () => {
+  const adapter = makeAdapter();
+  await assert.rejects(() => evaluateMt5DemoScalpingCycle({
+    adapter, scope: { ...scope, accountMode: "REAL" }, symbol: "XAUUSD.a"
+  }), /paired MT5 DEMO/);
+  assert.deepEqual(adapter.calls, []);
+});
+
+test("WAIT decisions do not request portfolio or prepare any order", async () => {
+  const adapter = makeAdapter();
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: input => {
+      assert.equal(input.config.requireLiquiditySweepContinuation, true);
+      return { direction: "WAIT", reason: "NO_QUALIFIED_SETUP" };
+    }
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["market"]);
+});
+
+test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
+  const adapter = makeAdapter({
+    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef }]
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: input => {
+      assert.equal(input.config.requireLiquiditySweepContinuation, true);
+      return signal;
+    }
+  });
+  assert.equal(result.status, "SIGNAL_READY_FOR_EXECUTOR");
+  assert.equal(result.signal.direction, "BUY");
+  assert.equal(result.botOpenPositions, 1);
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+});
+
+test("15 existing bot positions block another signal", async () => {
+  const positions = Array.from({ length: 15 }, () => ({
+    source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef
+  }));
+  const adapter = makeAdapter({ positions });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BOT_POSITION_LIMIT_REACHED");
+  assert.equal(result.executionAuthorized, false);
+});
+
+test("feed and strategy identity mismatches fail closed", async () => {
+  const adapter = makeAdapter({
+    feed: { ...market, accountRef: "other-account" }
+  });
+  await assert.rejects(() => evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a"
+  }), /feed does not match/);
+  const mismatchedPortfolio = makeAdapter({
+    positions: []
+  });
+  mismatchedPortfolio.loadSnapshot = async () => ({
+    accountMode: "REAL", accountRef: scope.accountRef, positions: []
+  });
+  await assert.rejects(() => evaluateMt5DemoScalpingCycle({
+    adapter: mismatchedPortfolio, scope, symbol: "XAUUSD.a",
+    analyse: () => signal
+  }), /owner-matched/);
+});
