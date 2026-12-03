@@ -6,6 +6,7 @@ const identity = {
   accountRef: "550e8400-e29b-41d4-a716-446655440001",
   accountMode: "DEMO", brokerLogin: "123456", brokerServer: "Broker-Demo",
   dayKey: "2026-12-03",
+  brokerUtcOffsetSeconds: 7200,
   dayStartAt: "2026-12-03T00:00:00+02:00",
   historyFrom: "2026-12-02T23:55:00+02:00",
   historyThrough: "2026-12-03T12:00:00+02:00",
@@ -67,7 +68,12 @@ test("does not subtract pre-midnight lookback deals from the broker-day opening 
   }), /out-of-range/);
 });
 
-test("requires the day-start timestamp to belong to the declared broker day key", () => {
+test("accepts broker midnight when its UTC instant falls on the previous UTC date", () => {
+  const result = buildMt5BrokerDayHistoryEvidence({ ...identity, deals, declaredDealCount: 2 });
+  assert.equal(result.dayStartBalance, 10000);
+});
+
+test("requires the day-start timestamp to be broker midnight for the declared broker day key", () => {
   assert.throws(() => buildMt5BrokerDayHistoryEvidence({
     ...identity, dayStartAt: "2026-12-02T23:00:00+02:00", deals, declaredDealCount: 2
   }), /interval/);
