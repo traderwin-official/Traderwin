@@ -73,9 +73,9 @@ test("MT5 telemetry EA timer cadence is bounded and initialization fails closed 
 
 test("MT5 EA rejects START_BOT until a broker order executor exists and replays rejection", () => {
   const startGuard = ea.indexOf('if(f[4]=="START_BOT")');
-  const stopMutation = ea.indexOf('g_bot_enabled=false;', startGuard);
-  assert.ok(startGuard >= 0 && stopMutation > startGuard);
-  const guard = ea.slice(startGuard, stopMutation);
+  const startReject = ea.indexOf('AppendLedger(f[1],f[5],"REJECTED","UNKNOWN")', startGuard);
+  assert.ok(startGuard >= 0 && startReject > startGuard);
+  const guard = ea.slice(startGuard, startReject);
   assert.match(guard, /no strategy or broker order executor/i);
   assert.match(guard, /AppendLedger\(f\[1\],f\[5\],"REJECTED","UNKNOWN"\)/);
   assert.match(guard, /PostAck\(f\[1\],f\[1\],"REJECTED","UNCONFIRMED","UNKNOWN"\)/);
