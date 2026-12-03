@@ -72,3 +72,13 @@ test("MT5 EA rejects START_BOT until a broker order executor exists and replays 
   assert.match(ea, /if\(outcome=="REJECTED"\)/);
   assert.match(ea, /PostAck\(f\[1\],eventId,"REJECTED","UNCONFIRMED","UNKNOWN"\)/);
 });
+
+test("MT5 EA command journal fails closed on malformed or conflicting persisted records", () => {
+  assert.match(ea, /bool IsValidLedgerRecord\(const string &fields\[\],const int count\)/);
+  assert.match(ea, /if\(!IsValidLedgerRecord\(f,count\)\)/);
+  assert.match(ea, /idem="CORRUPT"; eventId=commandId; outcome="UNKNOWN"; state="UNKNOWN";/);
+  assert.match(ea, /if\(idem=="CORRUPT"\)/);
+  assert.match(ea, /PostAck\(f\[1\],f\[1\],"UNKNOWN","UNCONFIRMED","UNKNOWN"\)/);
+  assert.match(ea, /finalSize==size\+rowBytes/);
+  assert.match(ea, /size\+rowBytes>\(ulong\)InpCommandLedgerMaxBytes/);
+});
