@@ -659,8 +659,13 @@ string BuildRecentDealSnapshots()
    if(HistorySelect(fromTime, toTime))
    {
       int total = HistoryDealsTotal();
-      int start = MathMax(0, total - 100);
-      for(int i = start; i < total; i++)
+      if(total > 500)
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: recent broker deal history exceeds the 500-record safety bound.");
+         return json + "]";
+      }
+      for(int i = 0; i < total; i++)
       {
          ulong ticket = HistoryDealGetTicket(i);
          if(ticket == 0) continue;
