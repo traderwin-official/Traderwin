@@ -278,3 +278,25 @@ test("portfolio profit retention breach halts new scalping entries", async () =>
   assert.equal(result.closeBotPositionsRequired, true);
   assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
+
+
+test("unknown kill-switch runtime state blocks intent preparation", async () => {
+  const adapter = makeAdapter();
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)),
+    emergency: {
+      marketDataConnected: true,
+      brokerConnected: true,
+      killSwitchSupported: true,
+      killSwitchActive: null
+    }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BROKER_EMERGENCY_STATE_UNAVAILABLE");
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+});
