@@ -51,7 +51,7 @@ function parseAccountPath(path) {
       return null;
     }
   };
-  const symbolMatch = path.match(/^\/v1\/accounts\/([^/]+)\/symbols\/([^/]+)\/(specification|quote)$/);
+  const symbolMatch = path.match(/^\/v1\/accounts\/([^/]+)\/symbols\/([^/]+)\/(specification|quote|market)$/);
   if (symbolMatch) {
     const accountRef = decodeSegment(symbolMatch[1]);
     const symbol = decodeSegment(symbolMatch[2]);
@@ -433,6 +433,26 @@ async function handler(req, res) {
           state.heartbeat.mqlTradeAllowed === true &&
           state.heartbeat.accountTradeAllowed === true &&
           state.heartbeat.expertTradeAllowed === true
+      });
+    }
+    if (parsed.resource === "market") {
+      if (EXPECTED_MODE !== "DEMO" || !validBrokerCandles(item)) {
+        return send(res, 403, { error: "MT5_DEMO_CANDLE_DATA_UNAVAILABLE" });
+      }
+      return send(res, 200, {
+        source: "MT5",
+        broker: "MT5",
+        accountMode: "DEMO",
+        accountRef: ACCOUNT_REF,
+        login: EXPECTED_LOGIN,
+        server: EXPECTED_SERVER,
+        instrument: item.symbol,
+        bid: item.bid,
+        ask: item.ask,
+        quoteAsOf: item.asOf,
+        receivedAt: new Date().toISOString(),
+        m1Candles: item.m1Candles,
+        m5Candles: item.m5Candles
       });
     }
     return send(res, 200, {
