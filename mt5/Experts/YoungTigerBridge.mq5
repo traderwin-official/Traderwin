@@ -514,16 +514,14 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
    int copied=CopyRates(symbol,timeframe,1,count,rates);
    if(copied!=count)
    {
-      g_snapshot_inventory_complete=false;
-      Print("Young Tiger snapshot incomplete: candle history is not ready. Symbol=",symbol,
+      Print("Young Tiger candle history unavailable; broker snapshot remains publishable. Symbol=",symbol,
             " timeframe=",EnumToString(timeframe)," requested=",count," copied=",copied);
       return "[]";
    }
    int interval=PeriodSeconds(timeframe);
    if(interval<=0)
    {
-      g_snapshot_inventory_complete=false;
-      return "[]";
+      return "";
    }
    string json="[";
    for(int i=0;i<count;i++)
@@ -534,7 +532,7 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
          rates[i].low<=0 || rates[i].open<rates[i].low ||
          rates[i].open>rates[i].high || rates[i].close<rates[i].low ||
          rates[i].close>rates[i].high ||
-         (i>0 && (long)rates[i-1].time+interval!=epoch))
+         (i>0 && (long)rates[i-1].time>=epoch))
       {
          g_snapshot_inventory_complete=false;
          Print("Young Tiger snapshot incomplete: invalid or non-contiguous completed candles. Symbol=",symbol,
@@ -584,10 +582,9 @@ string BuildSymbolSnapshots()
       string m15Candles=BuildCandleSnapshots(symbol,PERIOD_M15,60);
       string h1Candles=BuildCandleSnapshots(symbol,PERIOD_H1,40);
       string h4Candles=BuildCandleSnapshots(symbol,PERIOD_H4,30);
-      if(!g_snapshot_inventory_complete) continue;
       if(!first) json += ",";
       first = false;
-      json += StringFormat(
+      string symbolJson=StringFormat(
          "{\"symbol\":\"%s\",\"digits\":%d,\"point\":%.10f,"
          "\"tradeTickSize\":%.10f,\"tradeTickValue\":%.10f,\"tradeTickValueLoss\":%.10f,"
          "\"contractSize\":%.10f,\"volumeMin\":%.8f,"
@@ -596,9 +593,7 @@ string BuildSymbolSnapshots()
          "\"tradeMode\":%d,\"currencyBase\":\"%s\","
          "\"currencyProfit\":\"%s\",\"currencyMargin\":\"%s\","
          "\"bid\":%.10f,\"ask\":%.10f,"
-         "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s,"
-         "\"m1Candles\":%s,\"m5Candles\":%s,"
-         "\"m15Candles\":%s,\"h1Candles\":%s,\"h4Candles\":%s}",
+         "\"quoteTimeMsc\":%I64d,\"tradeAllowed\":%s}",
          JsonEscape(symbol), (int)digits,
          SymbolInfoDouble(symbol, SYMBOL_POINT),
          SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE),
@@ -613,9 +608,17 @@ string BuildSymbolSnapshots()
          (int)trade_mode, JsonEscape(currency_base),
          JsonEscape(currency_profit), JsonEscape(currency_margin),
          tick.bid, tick.ask, tick.time_msc,
-         (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false"),
-         m1Candles,m5Candles,m15Candles,h1Candles,h4Candles
+         (trade_mode != SYMBOL_TRADE_MODE_DISABLED ? "true" : "false")
       );
+      if(m1Candles!="" && m5Candles!="" && m15Candles!="" && h1Candles!="" && h4Candles!="")
+      {
+         int last=StringLen(symbolJson)-1;
+         symbolJson=StringSubstr(symbolJson,0,last)+StringFormat(
+            ",\"m1Candles\":%s,\"m5Candles\":%s,\"m15Candles\":%s,"
+            "\"h1Candles\":%s,\"h4Candles\":%s}",
+            m1Candles,m5Candles,m15Candles,h1Candles,h4Candles);
+      }
+      json+=symbolJson;
    }
    json += "]";
    return json;
