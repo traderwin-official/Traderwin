@@ -36,6 +36,15 @@ function makeAdapter({ positions = [], feed = market } = {}) {
       assert.equal(receivedScope.accountRef, scope.accountRef);
       return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000 };
+    },
+    async prepareScalpingMarketOrder(receivedScope, order) {
+      calls.push("prepare");
+      assert.equal(receivedScope.accountRef, scope.accountRef);
+      assert.equal(order.riskBudgetAccountCurrency, 25);
+      return { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+        symbol: order.symbol, side: order.side, volume: 0.01, requestedPrice: 2300,
+        stopLoss: 2298, takeProfit: 2304, rewardRisk: 2,
+        bufferedLossAccountCurrency: 20, executionAuthorized: false };
     }
   };
 }
