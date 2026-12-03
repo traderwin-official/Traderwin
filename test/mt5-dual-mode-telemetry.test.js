@@ -88,7 +88,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       protocolVersion: 1, accountRef, accountMode: "REAL", login, server: "FxPro-MT5",
       timestamp: new Date(now).toISOString(), accountCurrency: "USD",
       balance: 5000, equity: 5000, margin: 0, freeMargin: 5000,
-      marginLevel: 0, leverage: 100, positions: [],
+      marginLevel: 0, leverage: 100, positions: [], pendingOrders: [],
       symbols: [{
         symbol: "XAUUSD", digits: 2, point: 0.01, tradeTickSize: 0.01,
         tradeTickValue: 2,
