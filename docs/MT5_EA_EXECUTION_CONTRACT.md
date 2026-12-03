@@ -58,7 +58,7 @@ The 70% favorable-price stop lock is a sidecar manager, not part of signal gener
 ## Recovery and reconciliation
 
 On initialization, reconnect and every command retry:
-- Re-read account identity, current open positions, pending orders and recent deal history.
+- Re-read account identity, current open positions, pending orders and recent deal history. The telemetry snapshot now carries bounded pending-order and recent-deal inventories for this reconciliation; they are observations only, never executable instructions.
 - Reconstruct bot-owned positions by account + magic + broker ticket; never infer ownership from symbol alone.
 - Compare desired bot state with observed broker state and repair only actions that are provably missing.
 - Treat uncertain submissions as UNKNOWN until reconciled. Never duplicate an order to resolve uncertainty.
