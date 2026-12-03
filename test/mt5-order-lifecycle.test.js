@@ -118,6 +118,21 @@ test("tracks partial fills monotonically and only marks FILLED at full requested
   assert.equal(getMt5OrderRecoveryAction(filled), "NO_ACTION");
 });
 
+test("requires unique broker deal IDs for every incremental fill", () => {
+  const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
+  const partial = applyMt5OrderLifecycleEvent(submitting, event("BROKER_PARTIAL_FILL", {
+    brokerOrderId: "broker-123", brokerDealId: "deal-unique",
+    filledVolume: 0.04, averageFillPrice: 2350.25
+  }));
+  assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_PARTIAL_FILL", {
+    brokerOrderId: "broker-123", brokerDealId: "deal-unique",
+    filledVolume: 0.06, averageFillPrice: 2350.26
+  })), /cannot contribute fill volume more than once/);
+  assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
+    brokerOrderId: "broker-123", filledVolume: 0.10, averageFillPrice: 2350.27
+  })), /deal ID are required/);
+});
+
 test("requires reconciliation before resolving a timed-out order as rejected or cancelled", () => {
   const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
   const unknown = applyMt5OrderLifecycleEvent(submitting, event("TRANSPORT_TIMEOUT"));
