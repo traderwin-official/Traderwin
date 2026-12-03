@@ -149,7 +149,7 @@ function validBrokerDayHistory(history, snapshot) {
       new Date(history.dayKey + "T00:00:00.000Z").toISOString().slice(0,10) !== history.dayKey ||
       !Number.isInteger(history.brokerUtcOffsetSeconds) ||
       history.brokerUtcOffsetSeconds < -50400 || history.brokerUtcOffsetSeconds > 50400 ||
-      !Number.isFinite(history.currentBalance) || history.currentBalance <= 0 ||
+      !Number.isFinite(history.currentBalance) || history.currentBalance < 0 ||
       Math.abs(history.currentBalance - snapshot.balance) > 0.011 ||
       !Number.isInteger(history.declaredDealCount) ||
       history.declaredDealCount < 0 || history.declaredDealCount > 250 ||
