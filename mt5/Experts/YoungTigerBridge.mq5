@@ -380,7 +380,8 @@ void PublishSnapshot()
       "\"accountMode\":\"%s\",\"server\":\"%s\",\"timestamp\":\"%s\","
       "\"balance\":%.2f,\"equity\":%.2f,\"margin\":%.2f,"
       "\"freeMargin\":%.2f,\"marginLevel\":%.2f,\"leverage\":%d,"
-      "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s}",
+      "\"accountCurrency\":\"%s\",\"positions\":%s,\"symbols\":%s,"
+      "\"pendingOrders\":%s,\"recentDeals\":%s}",
       JsonEscape(InpAccountRef), AccountInfoInteger(ACCOUNT_LOGIN),
       CurrentAccountMode(), JsonEscape(AccountInfoString(ACCOUNT_SERVER)), IsoUtcNow(),
       AccountInfoDouble(ACCOUNT_BALANCE),
