@@ -80,6 +80,14 @@ test("MT5 EA rejects START_BOT until a broker order executor exists and replays 
   assert.match(guard, /AppendLedger\(f\[1\],f\[5\],"REJECTED","UNKNOWN"\)/);
   assert.match(guard, /PostAck\(f\[1\],f\[1\],"REJECTED","UNCONFIRMED","UNKNOWN"\)/);
   assert.match(ea, /if\(outcome=="REJECTED"\)/);
+  assert.match(ea, /bool CancelBotPendingOrders\(\)/);
+  assert.match(ea, /bool IsBotPendingOrderType\(const ENUM_ORDER_TYPE type\)/);
+  assert.match(ea, /request\.action=TRADE_ACTION_REMOVE/);
+  assert.match(ea, /OrderGetInteger\(ORDER_MAGIC\)!=InpBotMagicNumber/);
+  assert.match(ea, /if\(outcome=="PENDING" && f\[4\]=="STOP_BOT"\)/);
+  assert.match(ea, /bool ApplyStopCommand\(const string commandId,const string idem\)/);
+  assert.match(ea, /return ApplyStopCommand\(f\[1\],f\[5\]\)/);
+  assert.match(ea, /Existing bot positions remain open and protected/);
   assert.match(ea, /PostAck\(f\[1\],eventId,"REJECTED","UNCONFIRMED","UNKNOWN"\)/);
 });
 
