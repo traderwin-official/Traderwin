@@ -76,7 +76,7 @@ On initialization, reconnect and every command retry:
 
 - Added a service-role-only daily guard-state table keyed by exact paired account and broker day. The baseline is immutable for that account/day; the bot floating-profit peak is updated atomically and can only increase.
 - The RPC refuses to initialize from a current balance. It requires complete MT5 account-history coverage spanning the broker-day opening boundary, a positive day-start balance, a hashed history-evidence record, and a fresh owner-matched DEMO snapshot with its own evidence digest.
-- The server repository validates exact DEMO identity, broker login/server, evidence digests, timestamps and returned row identity before exposing the state shape consumed by the account guard planner.
+- The server repository validates exact DEMO identity, broker login/server, evidence digests, timestamps and returned row identity before exposing the state shape consumed by the account guard planner. The terminal reports net open-position floating P/L as `POSITION_PROFIT + POSITION_SWAP`; both components must be finite before the snapshot is published, ensuring overnight swap is included in the portfolio peak/giveback guard.
 - Migration and disposable-PostgreSQL integration coverage verify baseline immutability, monotonic peak tracking, unverified-baseline rejection and browser-role denial.
 - **Not yet operational:** the current EA snapshot provides bounded recent deal history, not independently verified full broker account history from the broker-day boundary. No caller currently supplies this full-history proof to the repository and strategy cycle. Until that terminal history source and orchestration are implemented, guard-state initialization must fail closed and new entries remain disabled.
 
