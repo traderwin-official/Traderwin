@@ -39,11 +39,9 @@ begin
   end if;
 
   begin
-    insert into public.mt5_demo_scalping_settings(
-      account_ref,user_id,account_mode,symbol,lot_size
-    ) values (
-      'mt5-settings-demo-086','00000000-0000-4000-8000-000000000087','DEMO','XAUUSD',0.01
-    );
+    update public.mt5_demo_scalping_settings
+       set user_id = '00000000-0000-4000-8000-000000000087'
+     where account_ref = 'mt5-settings-demo-086';
     raise exception 'Cross-owner MT5 settings unexpectedly accepted';
   exception when foreign_key_violation then
     null;
