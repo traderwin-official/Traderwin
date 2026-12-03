@@ -108,3 +108,13 @@ Deriv's current WebSocket trading-operation documentation describes proposals, b
 A terminal-side MT5 adapter must check terminal permission, EA permission and broker-server account permission before any automated order operation. In MQL5 these include `TERMINAL_TRADE_ALLOWED`, `MQL_TRADE_ALLOWED`, `ACCOUNT_TRADE_EXPERT`, and `ACCOUNT_TRADE_ALLOWED`; server-side account restrictions must fail closed. The user/terminal must not be encouraged to bypass a broker's disabled permission.
 
 Official reference: [MQL5 Trade Permission](https://www.mql5.com/en/docs/runtime/tradepermission)
+
+## Implemented server-side enforcement primitives
+
+The development branch now includes:
+- `broker_provider_approvals`: service-role-only approval records scoped by provider, API product and jurisdiction, with RLS and an audit trigger.
+- `evaluateBrokerCapability`: fail-closed checks for permission evidence, expiry, automation permission, account mode, jurisdiction, instrument, order type and operation.
+- `createBrokerApprovalLoader`: exact-scope Supabase lookup for use with a server-side service-role client. Missing records return no approval; database errors fail the request.
+- `createApprovedBrokerAdapter`: a server-only dispatcher that checks the stored approval on every capability invocation and refuses missing, mismatched or unsupported approvals before calling the provider adapter.
+
+These are enforcement primitives, not a completed live broker integration. They are not yet wired to an actual provider execution endpoint, and no adapter is certified by merely implementing the contract. Each provider still requires a documented adapter, official permission review, DEMO execution and reconciliation tests, and separate release approval.
