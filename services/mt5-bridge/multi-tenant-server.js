@@ -448,6 +448,11 @@ export function createMultiTenantMt5BridgeHandler({
       }
       try {
         const ack = decodeMt5AckRecord(body);
+        // The text EA journal uses the command UUID as its stable event ID.
+        // Bind the acknowledgement identity to the authenticated URL command.
+        if (ack.eventId !== textAckMatch[1]) {
+          return sendText(res, 400, "YTMT5ERROR1|ACK_EVENT_ID_MISMATCH\\n");
+        }
         const acknowledgement = await store.acknowledgeCommand({
           accountRef: binding.accountRef,
           commandId: textAckMatch[1],
