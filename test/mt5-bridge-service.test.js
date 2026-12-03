@@ -182,6 +182,13 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       h4Candles: makeCandles(Math.floor(now / 14400000) * 14400 - 14400, 14400, 30)
     }]
   };
+  const missingPendingInventory = { ...snapshot };
+  delete missingPendingInventory.pendingOrders;
+  const missingPendingResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify(missingPendingInventory)
+  });
+  assert.equal(missingPendingResponse.status, 403);
+
   const malformedCandles = {
     ...snapshot,
     symbols: snapshot.symbols.map(symbol => ({
@@ -271,6 +278,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(normalized.positions[0].broker, "MT5");
   assert.equal(normalized.positions[0].source, "BOT");
   assert.equal(normalized.positions[0].profitUsd, 4.5);
+  assert.deepEqual(normalized.pendingOrders, []);
   assert.equal(normalized.emergency.killSwitchActive, true);
 
   const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
