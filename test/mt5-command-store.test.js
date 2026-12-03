@@ -486,3 +486,25 @@ test("MT5 order APPLIED acknowledgements reject missing broker confirmation and 
   }), /command-specific terminal and broker evidence/);
   assert.equal(calls, 0);
 });
+
+
+test("MT5 APPLIED command type is taken from the private ledger, not terminal-supplied claims", async () => {
+  let rpcCalls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      rpcCalls++;
+      return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER",
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "broker-order-123", filledVolume: 0.02, averageFillPrice: 2350.25
+    }
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls, 0);
+});
