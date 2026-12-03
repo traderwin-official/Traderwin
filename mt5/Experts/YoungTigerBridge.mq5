@@ -181,7 +181,13 @@ bool CancelBotPendingOrders()
    for(int i=OrdersTotal()-1;i>=0;i--)
    {
       ulong ticket=OrderGetTicket(i);
-      if(ticket==0 || !OrderSelect(ticket)) continue;
+      if(ticket==0 || !OrderSelect(ticket))
+      {
+         // An unreadable inventory row means cancellation cannot be proven.
+         allConfirmed=false;
+         Print("Young Tiger STOP could not inspect pending-order inventory row. Index=",i);
+         continue;
+      }
       if(OrderGetInteger(ORDER_MAGIC)!=InpBotMagicNumber) continue;
       ENUM_ORDER_TYPE type=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
       if(!IsBotPendingOrderType(type)) continue;
@@ -216,7 +222,13 @@ bool CancelBotPendingOrders()
    for(int j=OrdersTotal()-1;j>=0;j--)
    {
       ulong remainingTicket=OrderGetTicket(j);
-      if(remainingTicket==0 || !OrderSelect(remainingTicket)) continue;
+      if(remainingTicket==0 || !OrderSelect(remainingTicket))
+      {
+         // Fail closed: never report STOPPED while any order row is ambiguous.
+         allConfirmed=false;
+         Print("Young Tiger STOP final pending-order inventory is incomplete. Index=",j);
+         continue;
+      }
       if(OrderGetInteger(ORDER_MAGIC)!=InpBotMagicNumber) continue;
       ENUM_ORDER_TYPE remainingType=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
       if(IsBotPendingOrderType(remainingType)) allConfirmed=false;
