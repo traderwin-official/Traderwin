@@ -63,6 +63,13 @@ begin
     raise exception 'Broker execution state cannot be downgraded or resubmitted';
   elsif old.state='RECONCILED' and new.state<>'RECONCILED' then
     raise exception 'Reconciled broker execution state is final';
+  elsif old.state='RECONCILED' and
+    row(new.provider_order_id,new.provider_deal_id,new.provider_status,
+        new.reconciliation_evidence_sha256,new.reconciled_at)
+    is distinct from
+    row(old.provider_order_id,old.provider_deal_id,old.provider_status,
+        old.reconciliation_evidence_sha256,old.reconciled_at) then
+    raise exception 'Reconciled broker evidence is immutable';
   end if;
 
   if new.state='RECONCILED' and (
