@@ -519,12 +519,19 @@ string BuildSymbolSnapshots()
       StringTrimLeft(symbol);
       StringTrimRight(symbol);
       if(symbol == "" || !SymbolSelect(symbol, true))
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: configured symbol is unavailable: ", symbol);
          continue;
-
+      }
       MqlTick tick;
-      if(!SymbolInfoTick(symbol, tick) || tick.bid <= 0 || tick.ask < tick.bid)
+      if(!SymbolInfoTick(symbol, tick) || tick.bid <= 0 || tick.ask < tick.bid ||
+          tick.time_msc <= 0)
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: configured symbol has no valid broker tick: ", symbol);
          continue;
-
+      }
       long digits = SymbolInfoInteger(symbol, SYMBOL_DIGITS);
       long trade_mode = SymbolInfoInteger(symbol, SYMBOL_TRADE_MODE);
       string currency_base = SymbolInfoString(symbol, SYMBOL_CURRENCY_BASE);
