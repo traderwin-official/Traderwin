@@ -33,9 +33,8 @@ declare
   v_ticks integer := 0;
   v_signals integer := 0;
 begin
-  if coalesce(auth.role(),'') <> 'service_role' then
-    raise exception 'service role required' using errcode='42501';
-  end if;
+  -- EXECUTE is revoked from browser roles; SECURITY DEFINER lets the owner-run
+  -- pg_cron job and trusted service role perform the same bounded cleanup.
   delete from public.scalping_market_ticks where expires_at <= clock_timestamp();
   get diagnostics v_ticks = row_count;
   delete from public.scalping_signal_events where expires_at <= clock_timestamp();
