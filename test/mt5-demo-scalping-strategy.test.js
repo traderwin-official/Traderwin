@@ -74,7 +74,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
 
 test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
   const adapter = makeAdapter({
-    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef }]
+    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef, profitUsd: 0 }]
   });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
