@@ -778,9 +778,10 @@ string IsoUtcFromTime(const datetime value)
 // withholds the whole snapshot; the server independently validates the envelope.
 string BuildBrokerDayHistorySnapshot()
 {
-   datetime serverNow=TimeCurrent();
+   datetime serverNow=TimeTradeServer();
    datetime utcNow=TimeGMT();
-   int utcOffset=(int)(serverNow-utcNow);
+   // Broker offsets are minute-granular; round away sub-second quote/clock skew.
+   int utcOffset=(int)MathRound((double)(serverNow-utcNow)/60.0)*60;
    g_snapshot_timestamp=IsoUtcFromTime(utcNow);
    g_snapshot_balance=AccountInfoDouble(ACCOUNT_BALANCE);
    if(utcOffset < -50400 || utcOffset > 50400)
