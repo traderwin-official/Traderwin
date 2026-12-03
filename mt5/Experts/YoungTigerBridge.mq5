@@ -548,7 +548,7 @@ void PublishSnapshot()
       "\"broker\":\"MT5\",\"login\":\"%I64d\","
       "\"server\":\"%s\",\"company\":\"%s\","
       "\"accountCurrency\":\"%s\",\"timestamp\":\"%s\","
-      "\"eaExecutionMode\":\"TELEMETRY_ONLY\"}",
+      "\"eaExecutionMode\":\"%s\"}",
       JsonEscape(InpAccountRef), CurrentAccountMode(),
       terminal_connected ? "true" : "false",
       terminal_connected ? "true" : "false",
