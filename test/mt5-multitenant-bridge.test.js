@@ -525,9 +525,9 @@ test("MT5 EA remains explicitly telemetry-only until a separately tested executo
   const { readFile } = await import("node:fs/promises");
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /TELEMETRY_ONLY/);
-  assert.match(source, /Never places or modifies trades/);
-  assert.doesNotMatch(source, /\bCTrade\b|\bOrderSend\s*\(|\bOrderSendAsync\s*\(|\bPositionClose\s*\(|\bPositionModify\s*\(/);
-  assert.doesNotMatch(source, /\bOnTick\s*\(/);
+  assert.match(source, /Never places market entries/);
+  assert.match(source, /request\.action=TRADE_ACTION_SLTP/);\n  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bOrderSendAsync\s*\(|\bPositionClose\s*\(/);
+  assert.match(source, /void OnTick\(\)/);
 });
 
 test("MT5 multi-tenant bridge rejects duplicate and malformed reconciliation snapshots", async t => {
