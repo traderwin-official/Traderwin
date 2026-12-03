@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createMt5CommandStore } from "../services/mt5-bridge/command-store.js";
 
 const commandId = "22222222-2222-4222-8222-222222222222";
@@ -84,4 +85,17 @@ test("command store rejects malformed APPLIED event payloads before calling the 
     outcome: "APPLIED", evidence: {}
   }), /Invalid MT5 terminal acknowledgement/);
   assert.equal(calls, 0);
+});
+
+
+test("database APPLIED policy permits only the implemented STOP_BOT control", async () => {
+  const sql = await readFile(
+    "supabase/migrations/202612020007_mt5_applied_command_evidence.sql",
+    "utf8"
+  );
+  const appliedBlock = sql.slice(sql.indexOf("if p_outcome = 'APPLIED' then"), sql.indexOf("v_state := case p_outcome"));
+  assert.match(appliedBlock, /if v_command\.command_type = 'STOP_BOT' then/);
+  assert.match(appliedBlock, /v_evidence->>'terminalStatus' = 'CONFIRMED'/);
+  assert.match(appliedBlock, /v_evidence->>'botState' = 'STOPPED'/);
+  assert.doesNotMatch(appliedBlock, /START_BOT|PLACE_MARKET_ORDER|MODIFY_PROTECTION|CLOSE_POSITION/);
 });
