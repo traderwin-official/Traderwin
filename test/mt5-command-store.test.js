@@ -292,6 +292,24 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   });
 });
 
+test("MT5 START cannot be marked APPLIED while the strategy executor is absent", async () => {
+  let rpcCalls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      rpcCalls++;
+      return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-start-applied-0001",
+    outcome: "APPLIED",
+    evidence: { terminalStatus: "CONFIRMED", botState: "RUNNING" }
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls, 0);
+});
+
 test("MT5 APPLIED acknowledgement requires terminal confirmation and a recognized bot state before RPC", async () => {
   let calls = 0;
   const store = createMt5CommandStore({
