@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { verifyMt5BrokerExecutionEvidence } from "../lib/mt5-broker-execution-evidence.js";
+
+const nowMs = Date.parse("2026-12-03T08:00:00.000Z");
+const base = {
+  accountRef: "12345678-1234-4234-8234-123456789012",
+  accountMode: "DEMO",
+  timestamp: new Date(nowMs).toISOString(),
+  positions: [],
+  recentDeals: []
+};
+
+test("market fill is accepted only when exact broker deals match order, volume and VWAP", () => {
+  const snapshot = {
+    ...base,
+    recentDeals: [
+      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.01, price: 2350.1 },
+      { ticket: "502", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.01, price: 2350.3 }
+    ]
+  };
+  assert.equal(verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, nowMs,
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
+      brokerDealTickets: ["501", "502"], filledVolume: 0.02, averageFillPrice: 2350.2
+    }
+  }), true);
+});
+
+test("market fill rejects unrelated, duplicate, incomplete or mismatched broker deals", () => {
+  const snapshot = {
+    ...base,
+    recentDeals: [
+      { ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.2 }
+    ]
+  };
+  const valid = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "9001",
+    brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.2
+  };
+  for (const evidence of [
+    { ...valid, brokerDealTickets: ["502"] },
+    { ...valid, brokerDealTickets: ["501", "501"] },
+    { ...valid, filledVolume: 0.03 },
+    { ...valid, averageFillPrice: 2351 },
+    { ...valid, brokerConfirmed: false }
+  ]) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER", snapshot, nowMs, evidence
+    }));
+  }
+});
+
+test("protection modification must match the current broker position SL and unchanged TP", () => {
+  const snapshot = {
+    ...base,
+    positions: [{ ticket: "8001", volume: 0.02, stopLoss: 2345, takeProfit: 2370 }]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    positionTicket: "8001", confirmedStopLoss: 2345, confirmedTakeProfit: 2370
+  };
+  assert.equal(verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, nowMs, evidence
+  }), true);
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, nowMs,
+    evidence: { ...evidence, confirmedTakeProfit: 2371 }
+  }));
+});
+
+test("position close must match exact exit deals and remaining broker position volume", () => {
+  const snapshot = {
+    ...base,
+    positions: [{ ticket: "8001", volume: 0.01, stopLoss: 2345, takeProfit: 2370 }],
+    recentDeals: [
+      { ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, volume: 0.01, price: 2340 }
+    ]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001",
+    brokerDealTickets: ["601"], closedVolume: 0.01, remainingVolume: 0.01
+  };
+  assert.equal(verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, nowMs, evidence
+  }), true);
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, nowMs,
+    evidence: { ...evidence, remainingVolume: 0 }
+  }));
+});
+
+test("broker execution verification fails closed for stale, future, wrong-account and non-DEMO snapshots", () => {
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001",
+    confirmedStopLoss: 2345, confirmedTakeProfit: 2370
+  };
+  const snapshots = [
+    { ...base, timestamp: new Date(nowMs - 5001).toISOString() },
+    { ...base, timestamp: new Date(nowMs + 1).toISOString() },
+    { ...base, accountRef: "87654321-1234-4234-8234-123456789012" },
+    { ...base, accountMode: "REAL" }
+  ];
+  for (const snapshot of snapshots) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
+      snapshot: { ...snapshot, positions: [{ ticket: "8001", stopLoss: 2345, takeProfit: 2370 }] },
+      nowMs, evidence
+    }));
+  }
+});
