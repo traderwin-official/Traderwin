@@ -97,6 +97,10 @@ test("MT5 EA rejects START_BOT until a broker order executor exists and replays 
   assert.match(ea, /bool IsBotPendingOrderType\(const ENUM_ORDER_TYPE type\)/);
   assert.match(ea, /request\.action=TRADE_ACTION_REMOVE/);
   assert.match(ea, /OrderGetInteger\(ORDER_MAGIC\)!=InpBotMagicNumber/);
+  assert.match(ea, /pending-order inventory row\. Index=/);
+  assert.match(ea, /final pending-order inventory is incomplete\. Index=/);
+  assert.match(ea, /if\(ticket==0 \|\| !OrderSelect\(ticket\)\)[\s\S]*?allConfirmed=false/);
+  assert.match(ea, /if\(remainingTicket==0 \|\| !OrderSelect\(remainingTicket\)\)[\s\S]*?allConfirmed=false/);
   assert.match(ea, /if\(outcome=="PENDING" && f\[4\]=="STOP_BOT"\)/);
   assert.match(ea, /bool ApplyStopCommand\(const string commandId,const string idem\)/);
   assert.match(ea, /return ApplyStopCommand\(f\[1\],f\[5\]\)/);
