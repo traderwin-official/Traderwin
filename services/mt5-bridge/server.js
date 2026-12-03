@@ -162,6 +162,7 @@ function validBrokerDayHistory(history, snapshot) {
   const snapshotAt = Date.parse(history.snapshotAt);
   const offsetMs = history.brokerUtcOffsetSeconds * 1000;
   if (![dayStart, historyFrom, historyThrough, snapshotAt].every(Number.isFinite) ||
+      history.snapshotAt !== snapshot.timestamp || historyThrough !== snapshotAt ||
       historyFrom > dayStart || historyThrough < snapshotAt ||
       dayStart > snapshotAt || snapshotAt > Date.now() + 1000 ||
       Date.now() - snapshotAt > 10000) return false;
@@ -405,7 +406,6 @@ async function handler(req, res) {
       finite(p.profitAccountCurrency) && validText(p.profitCurrency) &&
       Number.isSafeInteger(Number(p.magic))
     );
-    const brokerDayHistoryValid = body.brokerDayHistory === undefined || validBrokerDayHistory(body.brokerDayHistory, body);
     const symbolsValid = body.symbols.every(s =>
       validText(s.symbol) && positive(s.bid) && positive(s.ask) && s.ask >= s.bid &&
       Number.isSafeInteger(s.quoteTimeMsc) && Number.isInteger(s.digits) && s.digits >= 0 && s.digits <= 8 && positive(s.point) &&
