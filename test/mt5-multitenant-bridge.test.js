@@ -306,7 +306,14 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       eventId: "multi-tenant-bad-applied-01", outcome: "APPLIED",
-      evidence: { ...appliedEvidence, averageFillPrice: 2099 }
+      evidence: { ...appliedEvidence, averageFillPrice: 2099 },
+      brokerSnapshot: {
+        accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(),
+        positions: [], recentDeals: [{
+          ticket: "90001", orderTicket: "80000", positionId: "70000",
+          entryType: 0, magic: 62026002, volume: 0.01, price: 2099
+        }]
+      }
     })
   });
   assert.equal(mismatchedApplied.status, 400);
