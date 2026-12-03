@@ -29,7 +29,7 @@ test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () =>
 });
 
 test("MT5 EA has no order-entry or close calls; protection is limited to bot-owned positions", () => {
-  assert.match(ea, /#include\\s*<Trade\\\\Trade\.mqh>/);
+  assert.match(ea, /#include\\s*<Trade\\/Trade\\.mqh>/);
   assert.match(ea, /void ManageBotPositionProtection\(\)/);
   assert.match(ea, /PositionGetInteger\(POSITION_MAGIC\)!=InpBotMagicNumber/);
   assert.match(ea, /g_trade\.PositionModify\(ticket,proposed,originalTP\)/);
