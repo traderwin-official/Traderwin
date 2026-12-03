@@ -1,8 +1,6 @@
 #property strict
 #property version   "1.06"
-#property description "Young Tiger FX MT5 DEMO bridge with bot-position protection. No order entry."
-
-#include <Trade/Trade.mqh>
+#property description "Young Tiger FX MT5 DEMO telemetry bridge with bot-position protection. No market entries."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
@@ -18,7 +16,6 @@ input bool   InpEnableDemoCommandControl = false;
 input int    InpCommandPollSeconds = 2;
 input int    InpCommandLedgerMaxBytes = 2097152;
 
-CTrade g_trade;
 bool g_bot_enabled = false;
 datetime g_last_command_poll = 0;
 string g_ledger_file = "";
@@ -611,9 +608,6 @@ void ManageBotPositionProtection()
       !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
       !AccountInfoInteger(ACCOUNT_TRADE_EXPERT)) return;
 
-   g_trade.SetExpertMagicNumber((ulong)InpBotMagicNumber);
-   g_trade.SetAsyncMode(false);
-
    // Iterate the full live position set. The 15-position limit applies to new
    // entries only; every existing bot-owned position remains independently managed.
    for(int i=PositionsTotal()-1;i>=0;i--)
@@ -669,14 +663,26 @@ void ManageBotPositionProtection()
          if(currentSL>0 && proposed>=currentSL-tickSize*1e-7) continue;
       }
 
+      // TRADE_ACTION_SLTP is the only trade-server action issued by this EA.
+      // It cannot create an entry or close a position.
+      MqlTradeRequest request;
+      MqlTradeResult result;
+      ZeroMemory(request);
+      ZeroMemory(result);
+      request.action=TRADE_ACTION_SLTP;
+      request.position=ticket;
+      request.symbol=symbol;
+      request.magic=(ulong)InpBotMagicNumber;
+      request.sl=proposed;
+      request.tp=originalTP;
       ResetLastError();
-      bool submitted=g_trade.PositionModify(ticket,proposed,originalTP);
-      uint retcode=g_trade.ResultRetcode();
+      bool submitted=OrderSend(request,result);
+      uint retcode=result.retcode;
       if(!submitted || (retcode!=TRADE_RETCODE_DONE &&
                         retcode!=TRADE_RETCODE_NO_CHANGES))
       {
          Print("Young Tiger protection modify not confirmed. Ticket=",ticket,
-               " retcode=",retcode," description=",g_trade.ResultRetcodeDescription());
+               " retcode=",retcode," terminal_error=",GetLastError());
          continue;
       }
 
