@@ -240,6 +240,8 @@ function accountIsCurrent() {
     Date.now() - Date.parse(state.snapshot.timestamp) >= 0 &&
     Date.now() - Date.parse(state.snapshot.timestamp) <= MAX_QUOTE_AGE_MS &&
     Array.isArray(state.snapshot.symbols) &&
+    Array.isArray(state.snapshot.positions) &&
+    Array.isArray(state.snapshot.pendingOrders) &&
     state.snapshot.symbols.some(item => symbolSnapshot(item.symbol) !== null);
 }
 function tradeModeName(value) {
@@ -298,6 +300,18 @@ function portfolioPayload(accountRef) {
     leverage: snap.leverage,
     accountCurrency,
     positions,
+    pendingOrders: snap.pendingOrders.map(order => ({
+      ticket: String(order.ticket),
+      source: Number(order.magic) === BOT_MAGIC && BOT_MAGIC !== 0 ? "BOT" : "MANUAL",
+      accountRef: ACCOUNT_REF,
+      accountMode: EXPECTED_MODE,
+      symbol: order.symbol,
+      orderType: order.orderType,
+      volumeCurrent: order.volumeCurrent,
+      priceOpen: order.priceOpen,
+      stopLoss: order.stopLoss,
+      takeProfit: order.takeProfit
+    })),
     emergency: {
       marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
@@ -385,7 +399,7 @@ async function handler(req, res) {
         body.server !== EXPECTED_SERVER || !validText(body.accountCurrency) ||
         !positive(body.balance) || !finite(body.equity) || body.equity < 0 ||
         !finite(body.freeMargin) || body.freeMargin < 0 ||
-        !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
+        !Array.isArray(body.positions) || !Array.isArray(body.pendingOrders) || !Array.isArray(body.symbols) ||
         body.positions.length > 500 || body.symbols.length > 100 ||
         !uniqueBy(body.positions, "ticket") || !uniqueBy(body.symbols, "symbol") ||
         state.heartbeat.accountRef !== ACCOUNT_REF ||
@@ -406,6 +420,19 @@ async function handler(req, res) {
       finite(p.profitAccountCurrency) && validText(p.profitCurrency) &&
       Number.isSafeInteger(Number(p.magic))
     );
+    const pendingOrdersValid = body.pendingOrders.length <= 500 &&
+      new Set(body.pendingOrders.map(order => String(order?.ticket ?? ""))).size === body.pendingOrders.length &&
+      body.pendingOrders.every(order =>
+        validText(String(order.ticket ?? "")) && validText(order.symbol) &&
+        Number.isInteger(order.orderType) && order.orderType >= 2 && order.orderType <= 7 &&
+        positive(order.volumeInitial) && positive(order.volumeCurrent) &&
+        order.volumeCurrent <= order.volumeInitial && positive(order.priceOpen) &&
+        finite(order.stopLoss) && order.stopLoss >= 0 &&
+        finite(order.takeProfit) && order.takeProfit >= 0 &&
+        Number.isSafeInteger(Number(order.magic)) &&
+        Number.isSafeInteger(order.setupTimeMsc) && order.setupTimeMsc > 0 &&
+        order.setupTimeMsc <= Date.now() + 1000
+      );
     const symbolsValid = body.symbols.every(s =>
       validText(s.symbol) && positive(s.bid) && positive(s.ask) && s.ask >= s.bid &&
       Number.isSafeInteger(s.quoteTimeMsc) && Number.isInteger(s.digits) && s.digits >= 0 && s.digits <= 8 && positive(s.point) &&
@@ -418,7 +445,7 @@ async function handler(req, res) {
       Number.isInteger(s.tradeMode) && s.tradeMode >= 0 && s.tradeMode <= 4 &&
       validBrokerCandles(s)
     );
-    if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
+    if (!positionsValid || !pendingOrdersValid || !symbolsValid) return send(res, 400, { error: "MT5_SNAPSHOT_FIELDS_INVALID" });
     state.snapshot = body;
     state.updatedAt = Date.now();
     return send(res, 202, { accepted: true, accountMode: EXPECTED_MODE, positions: body.positions.length, symbols: body.symbols.length });
