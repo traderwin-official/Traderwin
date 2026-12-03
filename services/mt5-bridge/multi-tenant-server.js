@@ -208,7 +208,7 @@ export function createMultiTenantMt5BridgeHandler({
   if (!Number.isSafeInteger(botMagicNumber) || botMagicNumber <= 0) {
     throw new TypeError("MT5 multi-tenant bridge requires a positive bot magic number.");
   }
-  const store = createMt5CommandStore({ supabaseUrl, serviceRoleKey, fetchImpl });
+  const store = createMt5CommandStore({ supabaseUrl, serviceRoleKey, fetchImpl, botMagicNumber });
   const accounts = new Map();
 
   async function authenticate(req, pathAccountRef = "") {
