@@ -423,7 +423,7 @@ test("loads strict broker-native MT5 DEMO scalping market data without submittin
   assert.equal(result.contextCandles.M15.length, 60);
   assert.equal(result.contextCandles.H1.length, 40);
   assert.equal(result.contextCandles.H4.length, 30);
-  assert.match(captured.url, /acct-7\/symbols\/XAUUSD\.a\/market$/);
+  assert.match(captured.url, /550e8400-e29b-41d4-a716-446655440000\/symbols\/XAUUSD\.a\/market$/);
   assert.equal(captured.options.method, "GET");
   assert.equal(captured.options.headers.Authorization, "Bearer server-side-test-token-long-enough");
 });
