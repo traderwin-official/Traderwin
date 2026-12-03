@@ -1,4 +1,7 @@
 import http from "node:http";
+import { createHash } from "node:crypto";
+import { buildMt5BrokerDayHistoryEvidence } from "../../lib/mt5-broker-day-history-evidence.js";
+import { createMt5DemoAccountGuardStateRepository } from "../../lib/mt5-demo-account-guard-state.js";
 import { createMt5CommandStore } from "./command-store.js";
 import { decodeMt5AckRecord, encodeMt5CommandRecord, encodeMt5EmptyQueueRecord } from "./ascii-command-protocol.js";
 
@@ -6,6 +9,7 @@ const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
 const MAX_QUOTE_AGE_MS = 3000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const sha256Json = value => createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
 
 function send(res, status, body) {
   const data = JSON.stringify(body);
@@ -305,6 +309,7 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
       ...deal, source: Number(deal.magic) === botMagicNumber ? "BOT" : "MANUAL",
       accountRef: binding.accountRef, accountMode: binding.accountMode
     })),
+    accountGuardState: accountState.guardState || null,
     reconciliationAsOf: snap.timestamp,
     emergency: {
       marketDataConnected: marketDataFresh,
@@ -328,6 +333,17 @@ export function createMultiTenantMt5BridgeHandler({
     throw new TypeError("MT5 multi-tenant bridge requires a positive bot magic number.");
   }
   const store = createMt5CommandStore({ supabaseUrl, serviceRoleKey, fetchImpl, botMagicNumber });
+  const guardStateRepository = createMt5DemoAccountGuardStateRepository({
+    db: {
+      rpc: async (name, args) => {
+        if (name !== "mt5_update_demo_account_guard_state") {
+          return { data: null, error: new Error("MT5_DEMO_GUARD_RPC_NOT_ALLOWED") };
+        }
+        try { return { data: await store.updateDemoAccountGuardState(args), error: null }; }
+        catch (error) { return { data: null, error }; }
+      }
+    }
+  });
   const accounts = new Map();
 
   async function authenticate(req, pathAccountRef = "") {
@@ -363,7 +379,7 @@ export function createMultiTenantMt5BridgeHandler({
     const binding = auth.binding;
     let accountState = accounts.get(binding.accountRef);
     if (!accountState) {
-      accountState = { heartbeat: null, snapshot: null, updatedAt: 0 };
+      accountState = { heartbeat: null, snapshot: null, updatedAt: 0, guardState: null };
       accounts.set(binding.accountRef, accountState);
     }
 
@@ -488,6 +504,78 @@ export function createMultiTenantMt5BridgeHandler({
         validBrokerCandles(symbol)
       );
       if (!positionsValid || !symbolsValid || !pendingOrdersValid || !recentDealsValid || !brokerDayHistoryValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
+
+      // A complete broker-day envelope is converted into server-derived evidence
+      // and persisted before it can be supplied to the scalping admission gate.
+      // Failure to persist does not hide the broker portfolio, but clears guard
+      // state so the strategy remains fail-closed and cannot admit a new entry.
+      accountState.guardState = null;
+      if (binding.accountMode === "DEMO" && body.brokerDayHistory) {
+        try {
+          const history = body.brokerDayHistory;
+          const baseline = buildMt5BrokerDayHistoryEvidence({
+            accountRef: binding.accountRef,
+            accountMode: binding.accountMode,
+            brokerLogin: binding.brokerLogin,
+            brokerServer: binding.brokerServer,
+            dayKey: history.dayKey,
+            dayStartAt: history.dayStartAt,
+            historyFrom: history.historyFrom,
+            historyThrough: history.historyThrough,
+            snapshotAt: history.snapshotAt,
+            brokerUtcOffsetSeconds: history.brokerUtcOffsetSeconds,
+            currentBalance: history.currentBalance,
+            deals: history.deals,
+            declaredDealCount: history.declaredDealCount,
+            maxDeals: 250
+          });
+          const botPositions = body.positions.filter(position =>
+            Number(position.magic) === botMagicNumber
+          );
+          if (body.accountCurrency !== "USD" ||
+              botPositions.some(position => position.profitCurrency !== "USD" ||
+                !finite(position.profitAccountCurrency))) {
+            throw new Error("MT5_DEMO_GUARD_REQUIRES_VERIFIED_USD_VALUATION");
+          }
+          const botFloatingProfitUsd = botPositions.reduce(
+            (total, position) => total + position.profitAccountCurrency, 0
+          );
+          if (!Number.isFinite(botFloatingProfitUsd)) {
+            throw new Error("MT5_DEMO_GUARD_FLOATING_PROFIT_INVALID");
+          }
+          const snapshotEvidenceSha256 = sha256Json({
+            protocol: "YT_MT5_DEMO_GUARD_SNAPSHOT_V1",
+            accountRef: binding.accountRef,
+            brokerLogin: binding.brokerLogin,
+            brokerServer: binding.brokerServer,
+            dayKey: history.dayKey,
+            snapshotAt: history.snapshotAt,
+            currentBalance: history.currentBalance,
+            equity: body.equity,
+            botPositions: botPositions.map(position => ({
+              ticket: position.ticket,
+              magic: Number(position.magic),
+              profitAccountCurrency: position.profitAccountCurrency,
+              profitCurrency: position.profitCurrency
+            })).sort((left, right) => left.ticket.localeCompare(right.ticket))
+          });
+          accountState.guardState = await guardStateRepository.recordVerifiedSnapshot({
+            userId: binding.userId,
+            scope: { broker: "MT5", accountMode: "DEMO", accountRef: binding.accountRef },
+            dayKey: history.dayKey,
+            brokerLogin: binding.brokerLogin,
+            brokerServer: binding.brokerServer,
+            baseline,
+            snapshot: {
+              asOf: history.snapshotAt,
+              botFloatingProfitUsd,
+              evidenceSha256: snapshotEvidenceSha256
+            }
+          });
+        } catch {
+          accountState.guardState = null;
+        }
+      }
       accountState.snapshot = body;
       accountState.updatedAt = Date.now();
       return send(res, 202, {
