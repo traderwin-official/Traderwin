@@ -121,7 +121,7 @@ The acknowledgement body is one line:
 
 - Exactly five fields; maximum 256 bytes; same strict ASCII, delimiter and control-character rules.
 - `outcome` is one of `RECEIVED`, `APPLIED`, `REJECTED` or `UNKNOWN`.
-- `APPLIED` is valid only with `terminal-status=CONFIRMED` and the state required by the command: `RUNNING` for START, `STOPPED` for STOP.
+- `APPLIED` is currently valid only for `STOP_BOT` with `terminal-status=CONFIRMED` and `bot-state=STOPPED`. `START_BOT` remains rejected until a real strategy and broker-order executor can prove that RUNNING means the bot is actively operating.
 - Non-APPLIED outcomes must use `terminal-status=UNCONFIRMED`; bot-state is `UNKNOWN`. They must never be displayed as successful execution.
 - The command UUID is taken from the authenticated URL path, not from the acknowledgement body. The EA uses the globally unique command UUID as the stable event UUID, so every replay of that command sends the same event identity. The text endpoint rejects an acknowledgement whose event UUID differs from the command UUID in the URL; the legacy JSON endpoint remains separately compatible.
 - The bridge still resolves command type from its private durable ledger. Terminal-supplied fields cannot change command type, account, mode, or broker evidence.
@@ -147,3 +147,11 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - The poller is disabled by default through `InpEnableDemoCommandControl=false`. It refuses to poll outside DEMO and reports `DEMO_CONTROL_V1` only when explicitly enabled. The server-side queue flags must also be enabled before the EA can receive commands.
 - Important scope boundary: this EA control implementation only persists the desired RUNNING/STOPPED state. It does not contain the scalping signal engine or broker order/protection execution adapter and does not place trades. The website must not present this as a trading bot that is already executing orders. Order submission remains disabled.
 - Added a Windows GitHub Actions workflow that installs MetaTrader 5 and invokes MetaEditor in command-line compile mode, then checks the compiler log and generated EX5 artifact. The workflow result is the required compile evidence; a connected broker DEMO terminal test is still a separate runtime verification and is not simulated by CI.
+
+
+## APPLIED acknowledgement hardening (2026-12-03)
+
+- The server command store now allows APPLIED only for STOP_BOT with confirmed STOPPED evidence. START_BOT cannot be marked APPLIED while this EA has no strategy/order executor; market-order, protection and close command acknowledgements are also rejected before the database acknowledgement RPC.
+- The EA's durable journal now accepts APPLIED only with STOPPED. A locally recorded RUNNING/APPLIED result is treated as journal corruption and fails closed.
+- Regression tests cover START_BOT false-success prevention, order/protection/close APPLIED rejection, and the valid STOP_BOT control path.
+- This is a safety restriction, not an execution milestone. The bridge remains control/telemetry only; no broker orders are placed or managed.
