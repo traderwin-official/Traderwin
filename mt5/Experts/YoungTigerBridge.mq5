@@ -21,6 +21,7 @@ datetime g_last_command_poll = 0;
 string g_ledger_file = "";
 bool g_ready = false;
 bool g_mode_ready = false;
+bool g_snapshot_inventory_complete = true;
 long g_bound_login = 0;
 string g_bound_server = "";
 string g_last_error = "";
@@ -571,7 +572,11 @@ string BuildPositionSnapshots()
    {
       ulong ticket = PositionGetTicket(i);
       if(ticket == 0 || !PositionSelectByTicket(ticket))
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: cannot inspect position inventory row ", i);
          continue;
+      }
 
       string symbol = PositionGetString(POSITION_SYMBOL);
       ENUM_POSITION_TYPE type = (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
@@ -606,11 +611,22 @@ string BuildPendingOrderSnapshots()
 {
    string json = "[";
    bool first = true;
-   int total = MathMin(OrdersTotal(), 500);
+   int total = OrdersTotal();
+   if(total > 500)
+   {
+      g_snapshot_inventory_complete = false;
+      Print("Young Tiger snapshot incomplete: pending-order inventory exceeds the 500-record safety bound.");
+      return json + "]";
+   }
    for(int i = 0; i < total; i++)
    {
       ulong ticket = OrderGetTicket(i);
-      if(ticket == 0 || !OrderSelect(ticket)) continue;
+      if(ticket == 0 || !OrderSelect(ticket))
+      {
+         g_snapshot_inventory_complete = false;
+         Print("Young Tiger snapshot incomplete: cannot inspect pending-order inventory row ", i);
+         continue;
+      }
       string symbol = OrderGetString(ORDER_SYMBOL);
       double initialVolume = OrderGetDouble(ORDER_VOLUME_INITIAL);
       double currentVolume = OrderGetDouble(ORDER_VOLUME_CURRENT);
@@ -671,6 +687,11 @@ string BuildRecentDealSnapshots()
             HistoryDealGetInteger(ticket, DEAL_TIME_MSC)
          );
       }
+   }
+   else
+   {
+      g_snapshot_inventory_complete = false;
+      Print("Young Tiger snapshot incomplete: broker deal history could not be selected.");
    }
    json += "]";
    return json;
@@ -849,6 +870,17 @@ void PublishSnapshot()
    );
 
    bool heartbeat_ok = SendJson("/v1/terminal/heartbeat", heartbeat);
+   g_snapshot_inventory_complete = true;
+   string positions = BuildPositionSnapshots();
+   string symbols = BuildSymbolSnapshots();
+   string pendingOrders = BuildPendingOrderSnapshots();
+   string recentDeals = BuildRecentDealSnapshots();
+   if(!g_snapshot_inventory_complete)
+   {
+      Print("Young Tiger MT5 withheld account snapshot: broker inventory/history is incomplete; server must treat the prior snapshot as stale.");
+      if(!heartbeat_ok) Print("Young Tiger MT5 heartbeat issue: ", g_last_error);
+      return;
+   }
    string snapshot = StringFormat(
       "{\"protocolVersion\":1,\"accountRef\":\"%s\",\"login\":\"%I64d\","
       "\"accountMode\":\"%s\",\"server\":\"%s\",\"timestamp\":\"%s\","
@@ -865,8 +897,7 @@ void PublishSnapshot()
       AccountInfoDouble(ACCOUNT_MARGIN_LEVEL),
       (int)AccountInfoInteger(ACCOUNT_LEVERAGE),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
-      BuildPositionSnapshots(), BuildSymbolSnapshots(),
-      BuildPendingOrderSnapshots(), BuildRecentDealSnapshots()
+      positions, symbols, pendingOrders, recentDeals
    );
    bool snapshot_ok = SendJson("/v1/terminal/snapshot", snapshot);
    if(!heartbeat_ok || !snapshot_ok)
