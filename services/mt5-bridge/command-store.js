@@ -208,7 +208,7 @@ export function createMt5CommandStore({
     });
   }
 
-  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, commandType, brokerSnapshot } = {}) {
+  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, brokerSnapshot } = {}) {
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
         !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
         !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
@@ -230,11 +230,8 @@ export function createMt5CommandStore({
           !["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"].includes(commandRows[0].command_type)) {
         throw new Error("MT5 command type could not be verified against the DEMO command ledger.");
       }
-      commandType = commandRows[0].command_type;
+      const commandType = commandRows[0].command_type;
       const confirmed = evidence.terminalStatus === "CONFIRMED";
-      const brokerConfirmed = evidence.brokerConfirmed === true;
-      const positive = value => typeof value === "number" && Number.isFinite(value) && value > 0;
-      const nonNegative = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
       let valid = false;
       if (commandType === "START_BOT") {
         valid = confirmed && evidence.botState === "RUNNING";
