@@ -1,6 +1,6 @@
 # Young Tiger FX MT5 DEMO execution contract
 
-Status: implementation contract only. The current EA remains telemetry-only. This document does not authorize orders, enable the website controls, or unlock REAL.
+Status: implementation contract only. The current EA supports DEMO telemetry plus authenticated polling, parsing, durable journaling and acknowledgement for START_BOT/STOP_BOT desired-state commands only. These commands toggle a persisted bot-state latch; they do not submit, modify or close broker orders. The order executor, broker position lifecycle and protection manager are not implemented. This document does not authorize orders, enable the website controls, or unlock REAL.
 
 ## Non-negotiable execution boundary
 
@@ -22,9 +22,9 @@ The durable server ledger distinguishes receipt from broker application:
 4. `APPLIED`: terminal has supplied command-specific evidence and broker confirmation.
 5. `REJECTED`, `UNKNOWN`, `EXPIRED`, `CANCELLED`: terminal or server has safely stopped the command.
 
-The EA must persist the command ID and idempotency key before attempting a broker side effect. On timeout or restart it must reconcile the broker's open positions and recent deal history before retrying. Never resubmit a market order merely because the HTTP response was lost.
+The EA already persists START_BOT/STOP_BOT command IDs and idempotency keys before changing its local desired-state latch. For future order commands, the EA must persist the command ID and idempotency key before any broker side effect. On timeout or restart it must reconcile the broker's open positions and recent deal history before retrying. Never resubmit a market order merely because the HTTP response was lost.
 
-A duplicate command ID must return the stored result and must not create a second order. An expired, revoked, wrong-account or REAL command must be rejected without a broker call. The server's claim RPC currently permits only `START_BOT` and `STOP_BOT`; order/protection command types are intentionally not claimable until the EA executor is compiled and tested.
+A duplicate command ID must return the stored result and must not create a second order. An expired, revoked, wrong-account or REAL command must be rejected without a broker call. The server's claim RPC currently permits only `START_BOT` and `STOP_BOT`; order/protection command types are intentionally not claimable because no EA order executor exists yet. MetaEditor compilation validates the current telemetry/control EA only; it is not evidence of order execution.
 
 ## Start and stop semantics
 
