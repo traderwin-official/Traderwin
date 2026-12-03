@@ -72,6 +72,14 @@ On initialization, reconnect and every command retry:
 - Treat uncertain submissions as UNKNOWN until reconciled. Never duplicate an order to resolve uncertainty.
 - If heartbeat/quote freshness expires, block entries and new SL modifications. Continue to rely on already-attached broker-side SL/TP; resume manager updates only after fresh verified telemetry returns.
 
+## User-entered scalping lot size
+
+The scalping start flow has one manual trading input: **lot size per trade**. The user enters it before requesting Start Bot; strategy, entry timing, direction, stop-loss, take-profit, concurrency and position management remain automatic. The user does not enter a symbol-specific order, direction, SL or TP for each trade.
+
+The server passes this exact requested volume into the MT5 intent builder. It must match the broker's minimum, maximum and volume step exactly; the platform must not silently round or replace the user's chosen size. The bridge calculates the buffered monetary loss using the broker's loss-side tick value and the live stop distance. If the chosen size exceeds the 0.25% account-balance risk budget, fails broker volume rules, or cannot be supported by verified margin, the entry is rejected and the bot must not start trading with a different size. A missing/invalid lot size blocks signal admission.
+
+This is a required Start Bot input, not an execution-enablement claim. The lot-size UI and read-only strategy intent are not yet connected to a complete terminal order executor. Start/Stop remain disabled until the broker execution lifecycle and connected DEMO tests pass.
+
 ## Required test evidence before enabling DEMO controls
 
 1. MetaEditor compile on the supported MT5 build with no errors; archive compiler output and EA version.
