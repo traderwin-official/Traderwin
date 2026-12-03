@@ -37,11 +37,16 @@ jobs:
           $ErrorActionPreference = "Stop"
           $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
           Invoke-WebRequest -Uri "https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe" -OutFile $installer
-          $process = Start-Process -FilePath $installer -ArgumentList @("/auto", "/path:$env:RUNNER_TEMP\MetaTrader5") -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw "MetaTrader 5 installer failed with exit code $($process.ExitCode)" }
-          $editor = Get-ChildItem -Path "$env:RUNNER_TEMP\MetaTrader5" -Filter "MetaEditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $editor) { $editor = Get-ChildItem -Path "$env:RUNNER_TEMP\MetaTrader5" -Filter "MetaEditor.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
-          if (-not $editor) { throw "MetaEditor executable was not installed." }
+          $installPath = Join-Path $env:RUNNER_TEMP "MetaTrader5"
+          $args = @("/auto", "/path:`"$installPath`"")
+          $process = Start-Process -FilePath $installer -ArgumentList $args -Wait -PassThru
+          $editor = $null
+          for ($attempt = 0; $attempt -lt 24 -and -not $editor; $attempt++) {
+            Start-Sleep -Seconds 5
+            $editor = Get-ChildItem -Path $installPath -Filter "MetaEditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $editor) { $editor = Get-ChildItem -Path $installPath -Filter "MetaEditor.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          }
+          if (-not $editor) { throw "MetaEditor executable was not installed. Installer exit code: $($process.ExitCode)" }
           "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Compile Young Tiger MT5 Expert Advisor
@@ -50,8 +55,10 @@ jobs:
           $ErrorActionPreference = "Stop"
           $source = Join-Path $env:GITHUB_WORKSPACE "mt5\Experts\YoungTigerBridge.mq5"
           $log = Join-Path $env:RUNNER_TEMP "YoungTigerBridge-compile.log"
-          $process = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList @("/compile:$source", "/log:$log") -Wait -PassThru
-          if (-not (Test-Path $log)) { throw "MetaEditor did not create a compiler log. Exit code: $($process.ExitCode)" }
+          $process = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList @("/compile:`"$source`"", "/log") -Wait -PassThru
+          $sourceLog = Join-Path (Split-Path $source) "YoungTigerBridge.log"
+          if (-not (Test-Path $sourceLog)) { throw "MetaEditor did not create a compiler log. Exit code: $($process.ExitCode)" }
+          Copy-Item $sourceLog $log -Force
           Get-Content $log
           $contents = Get-Content $log -Raw
           if ($contents -notmatch "0 errors") { throw "MetaEditor did not report a clean compile." }
