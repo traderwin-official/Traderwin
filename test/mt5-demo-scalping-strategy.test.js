@@ -278,6 +278,29 @@ test("account guard runs before signal, lot-size and terminal start gates", asyn
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
+test("zero equity and zero free margin do not bypass account protection", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      id: "bot-zero-404", brokerPositionId: "404", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+      direction: "SELL", volume: 0.01, profitUsd: -10
+    }],
+    storedGuardState: { ...guardState, dayStartBalance: 10000 }
+  });
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)), equity: 0, freeMargin: 0
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    analyse: () => { throw new Error("account guard must halt before signal analysis"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.ok(result.guardReasons.includes("DAILY_LOSS_LIMIT_REACHED"));
+  assert.equal(result.closePositionIntents[0].positionTicket, "404");
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
 test("daily loss guard halts signal admission and requires protective close workflow", async () => {
   const adapter = makeAdapter({
     positions: [
