@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createMt5CommandStore } from "../services/mt5-bridge/command-store.js";
 
 const commandId = "22222222-2222-4222-8222-222222222222";
-const accountRef = "mt5-demo-account-074";
+const accountRef = "12345678-1234-4234-8234-123456789012";
 const key = "service-role-test-token";
 
 function response(data) {
@@ -16,8 +16,13 @@ test("command store accepts APPLIED only as a distinct broker-confirmable termin
     botState: "RUNNING",
     brokerConfirmed: true,
     brokerOrderId: "987654321",
+    brokerDealTickets: ["501"],
     filledVolume: 0.02,
     averageFillPrice: 2350.25
+  };
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(), positions: [],
+    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.25 }]
   };
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test",
@@ -35,7 +40,7 @@ test("command store accepts APPLIED only as a distinct broker-confirmable termin
   });
   const result = await store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER", evidence
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER", evidence, brokerSnapshot
   });
   assert.equal(result.state, "APPLIED");
   assert.equal(result.eventId, "terminal-applied-event-0001");
@@ -69,9 +74,15 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
       state: "APPLIED", terminal_event_id: "terminal-applied-event-0001"
     })
   });
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date().toISOString(), positions: [],
+    recentDeals: [{ ticket: "501", orderTicket: "987654321", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.25 }]
+  };
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "987654321", filledVolume: 0.02, averageFillPrice: 2350.25 }
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER",
+    evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "987654321", brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.25 },
+    brokerSnapshot
   }), /failed account\/state validation/);
 });
 
