@@ -14,6 +14,7 @@ const base={
   getOrders:async()=>[],
   getQuote:async()=>({}),
   getInstrumentSpecification:async()=>({}),
+  placeOrder:async()=>({accepted:true}),
   normalizeError:error=>({code:"PROVIDER_ERROR",message:String(error)})
 };
 test("accepts an adapter that implements every advertised capability",()=>{
