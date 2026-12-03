@@ -10,7 +10,7 @@ test("broker provider approval registry is server-only, scoped and auditable",as
  assert.match(sql,/automated_trading_allowed = true/i);
  assert.match(sql,/third_party_automation_allowed = true/i);
  assert.match(sql,/evidence_sha256 ~ '\^\[0-9a-f\]\{64\}\$'/i);
- assert.match(sql,/approval_status <> 'DEMO_ONLY' or real_execution_allowed = false/i);
+ assert.match(sql,/approval_status <> 'DEMO_ONLY' or \(real_execution_allowed = false and account_modes = array\['DEMO'\]::text\[\]\)/i);
  assert.match(sql,/alter table public\.broker_provider_approvals enable row level security/i);
  assert.match(sql,/revoke all on public\.broker_provider_approvals,public\.broker_provider_approval_audit\s+from public,anon,authenticated/i);
  assert.match(sql,/create trigger broker_provider_approval_audit_trigger/i);
