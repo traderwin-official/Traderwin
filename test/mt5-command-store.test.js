@@ -411,14 +411,14 @@ test("MT5 APPLIED order acknowledgements require broker-confirmed order, protect
       filledVolume: 0.02, averageFillPrice: 2350.25
     }, {
       accountRef, accountMode: "DEMO", timestamp: asOf, positions: [],
-      recentDeals: [{ ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, volume: 0.02, price: 2350.25 }]
+      recentDeals: [{ ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, magic: 62026001, volume: 0.02, price: 2350.25 }]
     }],
     ["MODIFY_PROTECTION", {
       terminalStatus: "CONFIRMED", brokerConfirmed: true,
       positionTicket: "8001", confirmedStopLoss: 2340, confirmedTakeProfit: 2370
     }, {
       accountRef, accountMode: "DEMO", timestamp: asOf,
-      positions: [{ ticket: "8001", volume: 0.02, stopLoss: 2340, takeProfit: 2370 }], recentDeals: []
+      positions: [{ ticket: "8001", volume: 0.02, magic: 62026001, stopLoss: 2340, takeProfit: 2370 }], recentDeals: []
     }],
     ["CLOSE_POSITION", {
       terminalStatus: "CONFIRMED", brokerConfirmed: true,
@@ -426,7 +426,7 @@ test("MT5 APPLIED order acknowledgements require broker-confirmed order, protect
       closedVolume: 0.02, remainingVolume: 0
     }, {
       accountRef, accountMode: "DEMO", timestamp: asOf, positions: [],
-      recentDeals: [{ ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, volume: 0.02, price: 2340 }]
+      recentDeals: [{ ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, magic: 62026001, volume: 0.02, price: 2340 }]
     }]
   ];
   for (const [commandType, evidence, brokerSnapshot] of cases) {
