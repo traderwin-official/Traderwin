@@ -503,14 +503,14 @@ export function createMultiTenantMt5BridgeHandler({
         Number.isInteger(symbol.tradeMode) && symbol.tradeMode >= 0 && symbol.tradeMode <= 4 &&
         validBrokerCandles(symbol)
       );
-      if (!positionsValid || !symbolsValid || !pendingOrdersValid || !recentDealsValid || !brokerDayHistoryValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
+      if (!positionsValid || !symbolsValid || !pendingOrdersValid || !recentDealsValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
 
       // A complete broker-day envelope is converted into server-derived evidence
       // and persisted before it can be supplied to the scalping admission gate.
       // Failure to persist does not hide the broker portfolio, but clears guard
       // state so the strategy remains fail-closed and cannot admit a new entry.
       accountState.guardState = null;
-      if (binding.accountMode === "DEMO" && body.brokerDayHistory) {
+      if (binding.accountMode === "DEMO" && body.brokerDayHistory && brokerDayHistoryValid) {
         try {
           const history = body.brokerDayHistory;
           const baseline = buildMt5BrokerDayHistoryEvidence({
