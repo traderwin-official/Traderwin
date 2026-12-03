@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 test("MT5 DEMO account guard state is durable, monotonic and RPC-only", async () => {
   const sql = await readFile("supabase/migrations/202612030005_mt5_demo_account_guard_state.sql", "utf8");
   assert.ok(sql.includes("primary key (account_ref, day_key)"));
+  assert.ok(sql.includes("account_mode text not null default 'DEMO' check (account_mode = 'DEMO')"));
+  assert.ok(sql.includes("references public.mt5_terminal_bindings(account_ref, user_id, account_mode) on delete cascade"));
   assert.ok(sql.includes("baseline_source text not null check (baseline_source = 'MT5_ACCOUNT_HISTORY')"));
   assert.ok(sql.includes("baseline_history_complete boolean not null check (baseline_history_complete)"));
   assert.ok(sql.includes("baseline_history_from <= day_start_at"));
