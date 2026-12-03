@@ -90,3 +90,41 @@ The bridge now verifies order/position APPLIED evidence against the latest owner
 - The brokerDealTickets field is execution evidence, not an order instruction. It is required for both market-fill and close reconciliation.
 
 This server gate is covered by pure reconciliation tests and a multi-tenant HTTP integration test. It does not enable the claim RPC for order commands or replace MetaEditor compilation and terminal testing.
+
+
+## Terminal wire protocol decision (2026-12-03)
+
+The first EA command channel will use a bounded, fixed-field ASCII line protocol rather than importing an unverified third-party MQL5 JSON parser. This avoids a commercial redistribution dependency and removes arbitrary nested payload parsing from the initial Start/Stop control path. HTTPS and the existing per-terminal bearer-token authentication remain mandatory; this format is not an authentication mechanism.
+
+### Version 1 command record
+
+A command response contains exactly one record per line:
+
+`YTMT5CMD1|<command-uuid>|<account-uuid>|DEMO|<command-type>|<idempotency-key>|<expires-unix-seconds>\n`
+
+Rules:
+- The first token must be exactly `YTMT5CMD1`; there are exactly seven fields.
+- UUID fields must be canonical UUIDs. The account UUID must equal the EA's configured account reference.
+- Account mode must be exactly `DEMO`. Reject any other mode before dispatch.
+- Command type is an exact allowlist: `START_BOT` or `STOP_BOT`. Unknown types are rejected, never ignored or mapped to a default.
+- Idempotency key is 1–128 ASCII characters from `A-Z a-z 0-9 . _ ~ -`; delimiter, whitespace and control characters are forbidden.
+- Expiry is an unsigned base-10 Unix timestamp in seconds with no sign, decimal point or exponent. Reject expired commands and commands more than 60 seconds into the future.
+- A line is limited to 512 bytes. Reject CR, NUL, non-ASCII bytes, extra fields, missing fields, blank records and trailing non-whitespace data. Do not truncate malformed input.
+- An empty queue uses the exact response `YTMT5EMPTY1|<account-uuid>|DEMO\n`; it is not a command.
+
+### Version 1 acknowledgement record
+
+The acknowledgement body is one line:
+
+`YTMT5ACK1|<event-uuid>|<outcome>|<terminal-status>|<bot-state>\n`
+
+- Exactly five fields; maximum 256 bytes; same strict ASCII, delimiter and control-character rules.
+- `outcome` is one of `RECEIVED`, `APPLIED`, `REJECTED` or `UNKNOWN`.
+- `APPLIED` is valid only with `terminal-status=CONFIRMED` and the state required by the command: `RUNNING` for START, `STOPPED` for STOP.
+- Non-APPLIED outcomes must use `terminal-status=UNCONFIRMED`; bot-state is `UNKNOWN`. They must never be displayed as successful execution.
+- The command UUID is taken from the authenticated URL path, not from the acknowledgement body. The event UUID is generated and persisted by the EA before sending; replaying the same event must be idempotent.
+- The bridge still resolves command type from its private durable ledger. Terminal-supplied fields cannot change command type, account, mode, or broker evidence.
+
+### Implementation and enablement boundary
+
+This is a protocol specification, not a claim that the EA parser or text endpoints have been implemented. The implementation must add bounded byte readers, exact field-count and character validation, durable command/event replay storage, and route-level DEMO/account/heartbeat gates with integration tests. No order command is included in v1. JSON telemetry endpoints remain unchanged. The command queue stays disabled until the EA is implemented, compiled in MetaEditor, and verified against a broker DEMO terminal.
