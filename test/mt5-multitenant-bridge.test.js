@@ -275,9 +275,13 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.emergency.botEnabled, false, "terminal desired state is reported separately from emergency kill-switch state");
   assert.equal(portfolio.connected, true);
   assert.equal(portfolio.positions[0].source, "BOT");
+  assert.equal(portfolio.positions[0].status, "OPEN");
+  assert.equal(portfolio.positions[0].profitUsd, 2);
   assert.equal(portfolio.positions[1].source, "MANUAL");
+  assert.equal(portfolio.positions[1].status, "OPEN");
   assert.equal(portfolio.pendingOrders.length, 1);
   assert.equal(portfolio.pendingOrders[0].ticket, "80001");
+  assert.equal(portfolio.pendingOrders[0].status, "PENDING");
   assert.equal(portfolio.pendingOrders[0].source, "BOT");
   assert.equal(portfolio.recentDeals.length, 1);
   assert.equal(portfolio.recentDeals[0].ticket, "90001");
