@@ -320,7 +320,7 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     emergency: {
       marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
-      killSwitchActive: null,
+      killSwitchActive: hb.killSwitchActive,
       killSwitchSupported: true,
       botEnabled: hb.botEnabled,
       brokerHeartbeatAsOf: hb.timestamp,
@@ -427,6 +427,7 @@ export function createMultiTenantMt5BridgeHandler({
           typeof body.accountTradeAllowed !== "boolean" ||
           typeof body.expertTradeAllowed !== "boolean" ||
           typeof body.botEnabled !== "boolean" ||
+          typeof body.killSwitchActive !== "boolean" ||
           body.killSwitchSupported !== true ||
           (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
            !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
