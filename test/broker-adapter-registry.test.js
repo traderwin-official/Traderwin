@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {evaluateBrokerCapability} from "../lib/broker-adapter-registry.js";
+import {evaluateBrokerCapability,normalizeBrokerApprovalRecord} from "../lib/broker-adapter-registry.js";
 
 const NOW=Date.parse("2026-12-03T12:00:00.000Z");
 const base={
   providerId:"sample-broker",
+  apiProduct:"Official Trading API",
   status:"DEMO_ONLY",
   integrationMethod:"OFFICIAL_API",
   termsUrl:"https://broker.example/terms",
@@ -14,6 +15,9 @@ const base={
   automatedTradingAllowed:true,
   thirdPartyAutomationAllowed:true,
   realExecutionAllowed:false,
+  accountModes:["DEMO"],
+  evidenceSha256:"a".repeat(64),
+  reviewedBy:"reviewer-user-id",
   jurisdictions:["KE"],
   capabilities:["PLACE_MARKET_ORDER","CANCEL_ORDER"],
   instruments:["EURUSD"],
@@ -46,9 +50,29 @@ test("enforces jurisdiction, instrument, order type and capability allowlists",(
 });
 test("DEMO_ONLY approval can never authorize REAL execution",()=>{
   assert.equal(evaluateBrokerCapability({...request,accountMode:"REAL"}).reason,"BROKER_REAL_NOT_APPROVED");
-  assert.equal(evaluateBrokerCapability({...request,approval:{...base,status:"APPROVED",realExecutionAllowed:true},accountMode:"REAL"}).allowed,true);
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,status:"APPROVED",realExecutionAllowed:true,accountModes:["DEMO","REAL"]},accountMode:"REAL"}).allowed,true);
 });
 test("rejects malformed account mode and non-official integration methods",()=>{
   assert.equal(evaluateBrokerCapability({...request,accountMode:"PAPER"}).reason,"ACCOUNT_MODE_INVALID");
   assert.equal(evaluateBrokerCapability({...request,approval:{...base,integrationMethod:"BROWSER_SCRAPE"}}).reason,"BROKER_METHOD_NOT_APPROVED");
+});
+
+test("normalizes persisted SQL approval rows and enforces their account-mode scope",()=>{
+  const row={
+    provider_id:"sample-broker",api_product:"Official Trading API",approval_status:"DEMO_ONLY",
+    integration_method:"OFFICIAL_API",terms_url:"https://broker.example/terms",
+    api_docs_url:"https://broker.example/api",reviewed_at:"2026-12-01T00:00:00.000Z",
+    expires_at:"2027-01-01T00:00:00.000Z",evidence_sha256:"a".repeat(64),
+    reviewed_by:"reviewer-user-id",automated_trading_allowed:true,
+    third_party_automation_allowed:true,real_execution_allowed:false,account_modes:["DEMO"],
+    jurisdiction:"KE",capabilities:["PLACE_MARKET_ORDER"],instruments:["EURUSD"],order_types:["MARKET"]
+  };
+  assert.equal(normalizeBrokerApprovalRecord(row).providerId,"sample-broker");
+  assert.equal(evaluateBrokerCapability({...request,approval:row}).allowed,true);
+  assert.equal(evaluateBrokerCapability({...request,approval:row,accountMode:"REAL"}).reason,"BROKER_ACCOUNT_MODE_NOT_APPROVED");
+});
+test("fails closed for missing review evidence and credential-bearing documentation URLs",()=>{
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,evidenceSha256:null}}).reason,"BROKER_APPROVAL_EXPIRED");
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,termsUrl:"https://user:pass@broker.example/terms"}}).reason,"BROKER_EVIDENCE_URLS_REQUIRED");
+  assert.equal(evaluateBrokerCapability({...request,approval:{...base,accountModes:[]}}).reason,"BROKER_ACCOUNT_MODE_NOT_APPROVED");
 });
