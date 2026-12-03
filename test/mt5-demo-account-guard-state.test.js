@@ -89,3 +89,17 @@ test("rejects database state that does not match the submitted owner and evidenc
     brokerServer: "Broker-Demo", baseline, snapshot
   }), /RETURNED_IDENTITY_MISMATCH/);
 });
+
+test("does not call the database when a snapshot has no evidence digest", async () => {
+  let called = false;
+  const repo = createMt5DemoAccountGuardStateRepository({
+    db: { rpc: async () => { called = true; return { data: [row], error: null }; } },
+    now: () => now
+  });
+  await assert.rejects(() => repo.recordVerifiedSnapshot({
+    userId, scope, dayKey: "2026-12-03", brokerLogin: "123456",
+    brokerServer: "Broker-Demo", baseline,
+    snapshot: { ...snapshot, evidenceSha256: "" }
+  }), /timestamped, hashed MT5 DEMO/);
+  assert.equal(called, false);
+});
