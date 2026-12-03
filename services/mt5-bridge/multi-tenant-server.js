@@ -178,6 +178,9 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     leverage: snap.leverage,
     accountCurrency: snap.accountCurrency,
     positions,
+    pendingOrders: Array.isArray(snap.pendingOrders) ? snap.pendingOrders : [],
+    recentDeals: Array.isArray(snap.recentDeals) ? snap.recentDeals : [],
+    reconciliationAsOf: snap.timestamp,
     emergency: {
       marketDataConnected: marketDataFresh,
       brokerConnected: hb.brokerConnected === true,
@@ -306,8 +309,13 @@ export function createMultiTenantMt5BridgeHandler({
           !finite(body.equity) || body.equity < 0 ||
           !finite(body.freeMargin) || body.freeMargin < 0 ||
           !Array.isArray(body.positions) || !Array.isArray(body.symbols) ||
+          (body.pendingOrders !== undefined && !Array.isArray(body.pendingOrders)) ||
+          (body.recentDeals !== undefined && !Array.isArray(body.recentDeals)) ||
           body.positions.length > 500 || body.symbols.length > 100 ||
-          !uniqueBy(body.positions, "ticket") || !uniqueBy(body.symbols, "symbol")) {
+          (body.pendingOrders?.length || 0) > 500 || (body.recentDeals?.length || 0) > 100 ||
+          !uniqueBy(body.positions, "ticket") || !uniqueBy(body.symbols, "symbol") ||
+          (body.pendingOrders && !uniqueBy(body.pendingOrders, "ticket")) ||
+          (body.recentDeals && !uniqueBy(body.recentDeals, "ticket"))) {
         return send(res, 403, { error: "MT5_TERMINAL_SNAPSHOT_INVALID" });
       }
       const positionsValid = body.positions.every(position =>
@@ -319,6 +327,26 @@ export function createMultiTenantMt5BridgeHandler({
         finite(position.profitAccountCurrency) && validText(position.profitCurrency) &&
         Number.isSafeInteger(Number(position.magic))
       );
+      const pendingOrdersValid = (body.pendingOrders || []).every(order =>
+        validText(order.ticket) && validText(order.symbol) &&
+        Number.isInteger(order.orderType) && order.orderType >= 0 && order.orderType <= 7 &&
+        positive(order.volumeInitial) && positive(order.volumeCurrent) &&
+        order.volumeCurrent <= order.volumeInitial &&
+        positive(order.priceOpen) && finite(order.stopLoss) && order.stopLoss >= 0 &&
+        finite(order.takeProfit) && order.takeProfit >= 0 &&
+        Number.isSafeInteger(Number(order.magic)) &&
+        Number.isSafeInteger(order.setupTimeMsc) && order.setupTimeMsc > 0 &&
+        order.setupTimeMsc <= Date.now() + 1000);
+      const recentDealsValid = (body.recentDeals || []).every(deal =>
+        validText(deal.ticket) && validText(deal.orderTicket) &&
+        validText(deal.positionId) && validText(deal.symbol) &&
+        Number.isInteger(deal.dealType) && deal.dealType >= 0 && deal.dealType <= 16 &&
+        Number.isInteger(deal.entryType) && deal.entryType >= 0 && deal.entryType <= 3 &&
+        positive(deal.volume) && positive(deal.price) &&
+        finite(deal.profit) && finite(deal.commission) && finite(deal.swap) &&
+        Number.isSafeInteger(Number(deal.magic)) &&
+        Number.isSafeInteger(deal.timeMsc) && deal.timeMsc > 0 &&
+        deal.timeMsc <= Date.now() + 1000);
       const symbolsValid = body.symbols.every(symbol =>
         validText(symbol.symbol) && positive(symbol.bid) && positive(symbol.ask) &&
         symbol.ask >= symbol.bid && Number.isSafeInteger(symbol.quoteTimeMsc) &&
@@ -332,7 +360,7 @@ export function createMultiTenantMt5BridgeHandler({
         Number.isInteger(symbol.freezeLevelPoints) && symbol.freezeLevelPoints >= 0 &&
         Number.isInteger(symbol.tradeMode) && symbol.tradeMode >= 0 && symbol.tradeMode <= 4
       );
-      if (!positionsValid || !symbolsValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
+      if (!positionsValid || !symbolsValid || !pendingOrdersValid || !recentDealsValid) return send(res, 400, { error: "MT5_TERMINAL_SNAPSHOT_FIELDS_INVALID" });
       accountState.snapshot = body;
       accountState.updatedAt = Date.now();
       return send(res, 202, {
