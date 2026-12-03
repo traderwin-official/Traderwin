@@ -40,6 +40,21 @@ test("rejects missing, truncated, duplicate and over-limit history", () => {
   assert.throws(() => buildMt5BrokerDayHistoryEvidence({ ...identity, deals, declaredDealCount: 2, maxDeals: 1 }), /safety bound/);
 });
 
+test("accepts a zero current balance when complete broker history proves a positive day-start baseline", () => {
+  const result = buildMt5BrokerDayHistoryEvidence({
+    ...identity,
+    currentBalance: 0,
+    deals: [{
+      ticket: "102", dealType: 4,
+      timeMsc: Date.parse("2026-12-03T08:00:00Z"),
+      profit: -10000, commission: 0, swap: 0, fee: 0
+    }],
+    declaredDealCount: 1
+  });
+  assert.equal(result.dayStartBalance, 10000);
+  assert.equal(result.netBalanceChange, -10000);
+});
+
 test("rejects unknown deal types and deals outside the broker-day interval", () => {
   assert.throws(() => buildMt5BrokerDayHistoryEvidence({
     ...identity, deals: [{ ...deals[0], dealType: 99 }], declaredDealCount: 1
