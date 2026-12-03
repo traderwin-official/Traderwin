@@ -163,7 +163,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
     botEnabled: false,
-    killSwitchSupported: true, eaExecutionMode: "DEMO_CONTROL_V1",
+    killSwitchSupported: true, killSwitchActive: true, eaExecutionMode: "DEMO_CONTROL_V1",
     timestamp: new Date().toISOString()
   };
   const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
@@ -283,8 +283,17 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountRef, accountRef);
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.emergency.killSwitchSupported, true);
-  assert.equal(portfolio.emergency.killSwitchActive, null, "telemetry must not claim an unimplemented kill switch is inactive");
+  assert.equal(portfolio.emergency.killSwitchActive, true, "terminal-reported emergency stop must be surfaced as active");
   assert.equal(portfolio.emergency.botEnabled, false, "terminal desired state is reported separately from emergency kill-switch state");
+  const releasedHeartbeat = { ...heartbeat, killSwitchActive: false, timestamp: new Date(Date.now() + 1).toISOString() };
+  const releasedHeartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(releasedHeartbeat)
+  });
+  assert.equal(releasedHeartbeatResponse.status, 202);
+  const releasedPortfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
+  assert.equal((await releasedPortfolioResponse.json()).emergency.killSwitchActive, false,
+    "portfolio must expose the fresh terminal-reported inactive state, not infer it from botEnabled");
   assert.equal(portfolio.connected, true);
   assert.equal(portfolio.positions[0].source, "BOT");
   assert.equal(portfolio.positions[0].status, "OPEN");
@@ -598,7 +607,7 @@ test("multi-tenant REAL MT5 accounts remain telemetry-only and cannot poll the D
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
     botEnabled: false,
-    killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
+    killSwitchSupported: true, killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
     timestamp: new Date().toISOString()
   };
   const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
