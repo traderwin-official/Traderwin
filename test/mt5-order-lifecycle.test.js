@@ -66,6 +66,21 @@ test("uses the same non-executable lifecycle for REAL without unlocking REAL act
   assert.throws(() => makeRecord({ accountMode: "REAL" }), /validated/);
 });
 
+test("rejects corrupted persisted fill and broker-deal invariants", () => {
+  const record = makeRecord();
+  assert.throws(() => getMt5OrderRecoveryAction({
+    ...record, brokerDealIds: ["deal-1", "deal-1"]
+  }), /Invalid MT5 account-mode order lifecycle record/);
+  assert.throws(() => getMt5OrderRecoveryAction({
+    ...record, status: "FILLED", filledVolume: record.requestedVolume
+  }), /Invalid MT5 account-mode order lifecycle record/);
+  assert.throws(() => getMt5OrderRecoveryAction({
+    ...record, status: "PARTIALLY_FILLED", filledVolume: 0.04,
+    averageFillPrice: 2350.25, brokerOrderId: "broker-123",
+    brokerDealIds: []
+  }), /Invalid MT5 account-mode order lifecycle record/);
+});
+
 test("submission can start only once; timeout becomes UNKNOWN and requires reconciliation", () => {
   const prepared = makeRecord();
   const submitting = applyMt5OrderLifecycleEvent(prepared, event("SUBMISSION_STARTED"));
