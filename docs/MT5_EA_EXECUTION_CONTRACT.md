@@ -1,6 +1,23 @@
 # Young Tiger FX MT5 DEMO execution contract
 
-Status: the current EA supports DEMO telemetry, authenticated Start/Stop command polling with durable journaling, and a broker-side 70% favorable-movement SL protection manager for existing Young Tiger magic-number positions. START_BOT is explicitly rejected because no scalping strategy-to-order executor exists. STOP_BOT persists STOPPED and cancels only bot-magic pending orders; it does not close positions. Actual market-order entry, pending-order management, full broker lifecycle/recovery and emergency liquidation are not implemented. The protection manager never opens or closes trades; it only tightens SL on verified bot-owned positions and re-reads broker state to confirm SL/TP. This document does not authorize orders, enable website controls, or unlock REAL.
+## Consolidated implementation status
+
+**Implemented and covered by automated checks**
+- Authenticated, account-bound MT5 DEMO telemetry, including complete positions and pending-order inventories, broker-native completed candles, and bounded broker-day deal history.
+- Multi-tenant broker-day evidence validation and durable day-start balance / monotonic bot-floating-profit guard state. Missing, stale, incomplete or invalid evidence blocks strategy admission.
+- Read-only MT5 scalping decision cycle with strict liquidity-sweep continuation, multi-timeframe context, fresh quote checks, broker tick/stop/freeze validation, exact user lot-size validation, 0.25% per-trade risk budget, and a shared 15 bot-position-plus-pending-order cap.
+- Durable server execution-request ledger with immutable request payload/hash, idempotency protection, UNKNOWN-on-timeout behavior, and broker-evidence reconciliation.
+- Authenticated DEMO-only Start/Stop command polling and EA replay journal. STOP disables new entries and cancels bot-magic pending orders; existing positions continue receiving the independent 70% favorable-movement SL protection manager.
+- EA protection manager tightens SL only on verified bot-owned positions, preserves TP and manual positions, and confirms broker state after modification.
+
+**Still blocking actual automated MT5 DEMO trading**
+- The strategy cycle is not orchestrated as a continuously running owner/account-scoped runner.
+- The execution ledger is not connected to the terminal command queue; the queue and EA protocol intentionally accept only START_BOT / STOP_BOT.
+- START_BOT is deliberately rejected. No terminal market-order submission, full partial-fill/unknown recovery, or broker-confirmed close/cancel workflow for account-guard liquidation is enabled.
+- The multi-tenant broker-day guard path has automated coverage, but the legacy single-account bridge does not persist/serve the same guard state.
+- No end-to-end test has yet been completed against the user's paired MT5 DEMO terminal. Automated tests and MetaEditor compilation do not prove broker execution.
+
+The current EA therefore remains a telemetry/control/protection build, not an operating scalping bot. Website Start/Stop controls and order commands remain gated. This contract does not authorize orders, production deployment, or REAL execution.
 
 ## Non-negotiable execution boundary
 
