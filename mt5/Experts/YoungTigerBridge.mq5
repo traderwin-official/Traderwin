@@ -65,19 +65,36 @@ bool IsAsciiLine(const string value,const int maxLength)
    return true;
 }
 
+bool IsValidLedgerRecord(const string &fields[],const int count)
+{
+   if(count!=5 || !IsUuid(fields[0]) || !IsIdempotencyKey(fields[1]) ||
+      fields[2]!=fields[0]) return false;
+   if(fields[3]=="PENDING" || fields[3]=="UNKNOWN" || fields[3]=="REJECTED")
+      return fields[4]=="UNKNOWN";
+   if(fields[3]=="APPLIED")
+      return fields[4]=="RUNNING" || fields[4]=="STOPPED";
+   return false;
+}
+
 bool AppendLedger(const string commandId,const string idem,const string outcome,const string state)
 {
+   if(!IsUuid(commandId) || !IsIdempotencyKey(idem)) return false;
+   string fields[];
+   string candidate=commandId+"|"+idem+"|"+commandId+"|"+outcome+"|"+state;
+   if(StringSplit(candidate,'|',fields)!=5 || !IsValidLedgerRecord(fields,5)) return false;
    int handle=FileOpen(g_ledger_file,FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
    if(handle==INVALID_HANDLE) return false;
    ulong size=FileSize(handle);
-   if(size>(ulong)InpCommandLedgerMaxBytes)
+   uint rowBytes=(uint)StringLen(candidate)+1;
+   if(size>(ulong)InpCommandLedgerMaxBytes ||
+      size+rowBytes>(ulong)InpCommandLedgerMaxBytes)
    { FileClose(handle); return false; }
    FileSeek(handle,0,SEEK_END);
-   string row=commandId+"|"+idem+"|"+commandId+"|"+outcome+"|"+state;
-   FileWriteString(handle,row+"\n");
+   uint written=FileWriteString(handle,candidate+"\\n");
    FileFlush(handle);
+   ulong finalSize=FileSize(handle);
    FileClose(handle);
-   return true;
+   return written==rowBytes && finalSize==size+rowBytes;
 }
 
 // Returns the latest durable result for this command. PENDING means a prior
@@ -87,17 +104,33 @@ bool FindLedgerResult(const string commandId,string &idem,string &eventId,
 {
    int handle=FileOpen(g_ledger_file,FILE_READ|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
    if(handle==INVALID_HANDLE) return false;
+   bool found=false;
    while(!FileIsEnding(handle))
    {
       string row=FileReadString(handle);
       if(row=="") continue;
       string f[];
-      if(StringSplit(row,'|',f)!=5) continue;
+      int count=StringSplit(row,'|',f);
+      if(!IsValidLedgerRecord(f,count))
+      {
+         // Corruption is never treated as an absent command: block application.
+         idem="CORRUPT"; eventId=commandId; outcome="UNKNOWN"; state="UNKNOWN";
+         FileClose(handle);
+         return true;
+      }
       if(f[0]==commandId)
-      { idem=f[1]; eventId=f[2]; outcome=f[3]; state=f[4]; }
+      {
+         if(found && idem!=f[1])
+         {
+            idem="CORRUPT"; eventId=commandId; outcome="UNKNOWN"; state="UNKNOWN";
+            FileClose(handle);
+            return true;
+         }
+         found=true; idem=f[1]; eventId=f[2]; outcome=f[3]; state=f[4];
+      }
    }
    FileClose(handle);
-   return (eventId!="" && outcome!="");
+   return found;
 }
 
 bool PostAck(const string commandId,const string eventId,
@@ -141,6 +174,8 @@ bool ProcessCommandLine(const string line)
    string idem="",eventId="",outcome="",state="";
    if(FindLedgerResult(f[1],idem,eventId,outcome,state))
    {
+      if(idem=="CORRUPT")
+         return PostAck(f[1],f[1],"UNKNOWN","UNCONFIRMED","UNKNOWN");
       // A previously journaled command is never applied twice. If it was
       // interrupted while PENDING, report UNKNOWN and require operator review.
       if(idem!=f[5] || eventId!=f[1]) return false;
