@@ -281,7 +281,7 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   });
   const result = await store.acknowledgeCommand({
     accountRef, commandId, eventId: "event-applied-000001",
-    outcome: "APPLIED",
+    outcome: "APPLIED", commandType: "START_BOT",
     evidence: { botState: "RUNNING", terminalStatus: "CONFIRMED" }
   });
   assert.equal(result.state, "APPLIED");
@@ -305,7 +305,7 @@ test("MT5 APPLIED acknowledgement requires terminal confirmation and a recognize
   ]) {
     await assert.rejects(() => store.acknowledgeCommand({
       accountRef, commandId, eventId: "event-applied-000001",
-      outcome: "APPLIED", evidence
+      outcome: "APPLIED", commandType: "START_BOT", evidence
     }), /require confirmed terminal status/);
   }
   assert.equal(calls, 0);
@@ -395,4 +395,83 @@ test("MT5 command claim accepts only integer batch limits from one through ten",
   assert.equal(calls, 0);
   assert.deepEqual(await store.claimCommands(accountRef, 10), []);
   assert.equal(calls, 1);
+});
+
+
+test("MT5 APPLIED order acknowledgements require broker-confirmed order, protection and close evidence", async () => {
+  const cases = [
+    ["PLACE_MARKET_ORDER", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "broker-order-123", filledVolume: 0.02, averageFillPrice: 2350.25
+    }],
+    ["MODIFY_PROTECTION", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "position-123", confirmedStopLoss: 2340, confirmedTakeProfit: 2370
+    }],
+    ["CLOSE_POSITION", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "position-123", closedVolume: 0.02, remainingVolume: 0
+    }]
+  ];
+  for (const [commandType, evidence] of cases) {
+    let request;
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      fetchImpl: async (url, options) => {
+        request = { url: String(url), options };
+        return response({
+          id: commandId, account_ref: accountRef, account_mode: "DEMO",
+          state: "APPLIED", terminal_event_id: "event-applied-000001"
+        });
+      }
+    });
+    const result = await store.acknowledgeCommand({
+      accountRef, commandId, eventId: "event-applied-000001",
+      outcome: "APPLIED", commandType, evidence
+    });
+    assert.equal(result.state, "APPLIED");
+    assert.equal(JSON.parse(request.options.body).p_evidence.brokerConfirmed, true);
+  }
+});
+
+test("MT5 order APPLIED acknowledgements reject missing broker confirmation and invalid fill/protection/close evidence before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response({}); }
+  });
+  const invalid = [
+    ["PLACE_MARKET_ORDER", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: false,
+      brokerOrderId: "order-1", filledVolume: 0.01, averageFillPrice: 2350
+    }],
+    ["PLACE_MARKET_ORDER", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "order-1", filledVolume: 0, averageFillPrice: 2350
+    }],
+    ["MODIFY_PROTECTION", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "position-1", confirmedStopLoss: 0, confirmedTakeProfit: 2370
+    }],
+    ["CLOSE_POSITION", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "position-1", closedVolume: 0, remainingVolume: 0
+    }],
+    ["CLOSE_POSITION", {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "position-1", closedVolume: 0.01, remainingVolume: -1
+    }]
+  ];
+  for (const [commandType, evidence] of invalid) {
+    await assert.rejects(() => store.acknowledgeCommand({
+      accountRef, commandId, eventId: "event-applied-000001",
+      outcome: "APPLIED", commandType, evidence
+    }), /command-specific terminal and broker evidence/);
+  }
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER",
+    evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(calls, 0);
 });
