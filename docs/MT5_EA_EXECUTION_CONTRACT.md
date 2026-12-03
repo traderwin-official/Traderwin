@@ -1,6 +1,6 @@
 # Young Tiger FX MT5 DEMO execution contract
 
-Status: implementation contract only. The current EA supports DEMO telemetry plus authenticated polling, parsing, durable journaling and acknowledgement for STOP_BOT. START_BOT is explicitly rejected and durably recorded because this build has no strategy or broker order executor. STOP_BOT only persists the stopped desired state; it does not submit, modify or close broker orders. The order executor, broker position lifecycle and protection manager are not implemented. This document does not authorize orders, enable the website controls, or unlock REAL.
+Status: the current EA supports DEMO telemetry, authenticated Start/Stop command polling with durable journaling, and a broker-side 70% favorable-movement SL protection manager for existing Young Tiger magic-number positions. START_BOT is explicitly rejected because no scalping strategy-to-order executor exists. STOP_BOT persists STOPPED but does not cancel pending orders or close positions. Actual market-order entry, pending-order management, full broker lifecycle/recovery and emergency liquidation are not implemented. The protection manager never opens or closes trades; it only tightens SL on verified bot-owned positions and re-reads broker state to confirm SL/TP. This document does not authorize orders, enable website controls, or unlock REAL.
 
 ## Non-negotiable execution boundary
 
