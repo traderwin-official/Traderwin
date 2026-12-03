@@ -31,6 +31,10 @@ const portfolio = {
     symbol: "XAUUSD",
     direction: "BUY",
     volume: 0.1
+  }],
+  pendingOrders: [{
+    ticket: 98765, source: "BOT", accountRef: "acct-7", accountMode: "DEMO",
+    symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650
   }]
 };
 
@@ -62,11 +66,30 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.positions[0].id, "12345");
   assert.equal(snapshot.positions[0].profitUsd, 25.5);
   assert.equal(snapshot.positions[0].broker, "MT5");
+  assert.equal(snapshot.pendingOrders[0].brokerOrderId, "98765");
+  assert.equal(snapshot.pendingOrders[0].source, "BOT");
+  assert.equal(snapshot.pendingOrders[0].volume, 0.02);
   assert.equal(snapshot.balance, 10000);
   assert.equal(snapshot.equity, 10100);
   assert.equal(snapshot.freeMargin, 9000);
   assert.equal(snapshot.accountCurrency, "USD");
   assert.equal(snapshot.maxAgeMs, 3000);
+});
+
+test("rejects malformed or cross-account pending-order inventory", async () => {
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{
+      ticket: 98765, source: "BOT", accountRef: "another-account", accountMode: "DEMO",
+      symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650
+    }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{ ticket: 98765, source: "BOT", accountRef: "acct-7",
+      accountMode: "DEMO", symbol: "XAUUSD", orderType: 2,
+      volumeCurrent: -0.02, priceOpen: 2650 }]
+  }).loadSnapshot(scope));
 });
 
 test("blocks mismatched account identity and unverified conversion", async () => {
