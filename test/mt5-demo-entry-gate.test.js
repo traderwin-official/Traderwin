@@ -11,7 +11,7 @@ const base = {
   strategySignal: "BUY",
   quote: { bid: 100, ask: 100.02, asOf: new Date(nowMs).toISOString(), tradeAllowed: true },
   quoteMaxAgeMs: 1500, nowMs,
-  openBotPositions: 0, maxOpenPositions: 15,
+  openBotPositions: 0, pendingBotOrders: 0, maxOpenPositions: 15,
   proposedRiskUsd: 2, remainingDailyRiskUsd: 10,
   portfolioRiskUsd: 5, maxPortfolioRiskUsd: 20
 };
@@ -56,6 +56,30 @@ test("hard caps concurrent bot positions at 15, even if caller requests a higher
   assert.equal(allowed.authorized, true);
   assert.equal(allowed.maxOpenPositions, 15);
   assert.ok(blocked.reasons.includes("MAX_CONCURRENT_POSITIONS_REACHED"));
+});
+
+test("counts pending bot orders toward the hard 15-exposure cap", () => {
+  const allowed = evaluateMt5DemoEntryGate({
+    ...base, openBotPositions: 14, pendingBotOrders: 0
+  });
+  const blocked = evaluateMt5DemoEntryGate({
+    ...base, openBotPositions: 14, pendingBotOrders: 1
+  });
+  assert.equal(allowed.authorized, true);
+  assert.equal(allowed.totalBotExposure, 14);
+  assert.equal(blocked.authorized, false);
+  assert.equal(blocked.totalBotExposure, 15);
+  assert.ok(blocked.reasons.includes("MAX_CONCURRENT_POSITIONS_REACHED"));
+});
+
+test("fails closed when pending-order inventory is missing or invalid", () => {
+  const { pendingBotOrders, ...missing } = base;
+  const absent = evaluateMt5DemoEntryGate(missing);
+  const malformed = evaluateMt5DemoEntryGate({ ...base, pendingBotOrders: -1 });
+  assert.equal(absent.authorized, false);
+  assert.equal(malformed.authorized, false);
+  assert.ok(absent.reasons.includes("MAX_CONCURRENT_POSITIONS_REACHED"));
+  assert.ok(malformed.reasons.includes("MAX_CONCURRENT_POSITIONS_REACHED"));
 });
 
 test("blocks entries that exceed daily or portfolio risk budgets", () => {
