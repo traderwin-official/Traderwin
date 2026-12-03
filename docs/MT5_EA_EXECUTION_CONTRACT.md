@@ -122,7 +122,7 @@ The acknowledgement body is one line:
 - `outcome` is one of `RECEIVED`, `APPLIED`, `REJECTED` or `UNKNOWN`.
 - `APPLIED` is valid only with `terminal-status=CONFIRMED` and the state required by the command: `RUNNING` for START, `STOPPED` for STOP.
 - Non-APPLIED outcomes must use `terminal-status=UNCONFIRMED`; bot-state is `UNKNOWN`. They must never be displayed as successful execution.
-- The command UUID is taken from the authenticated URL path, not from the acknowledgement body. The event UUID is generated and persisted by the EA before sending; replaying the same event must be idempotent.
+- The command UUID is taken from the authenticated URL path, not from the acknowledgement body. The EA uses the globally unique command UUID as the stable event UUID, so every replay of that command sends the same event identity.
 - The bridge still resolves command type from its private durable ledger. Terminal-supplied fields cannot change command type, account, mode, or broker evidence.
 
 ### Implementation and enablement boundary
@@ -137,3 +137,12 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - Added unit and HTTP integration tests for valid command delivery, malformed records, cross-account and REAL-mode rejection, invalid APPLIED acknowledgements and replay-safe durable acknowledgements.
 - These are bridge-side components only. The MQL5 EA still does not poll these endpoints or persist command/event replay state, and it still has no strategy execution or broker order adapter. The bridge flags remain disabled by default; no trade can be opened by this change.
 - GitHub Actions are running for the current branch head. MetaEditor compilation and a connected broker DEMO terminal test remain required before Start/Stop controls can be enabled.
+
+
+## EA command executor implementation (2026-12-03)
+
+- The EA now has an opt-in DEMO-only command poller for the fixed-field ASCII protocol. It polls the authenticated text endpoint, bounds response size and batch count, validates exact fields, UUIDs, account binding, DEMO mode, command allowlist, idempotency key and expiry, and posts the corresponding acknowledgement.
+- A terminal-common-files journal records each command before changing the local desired state. Duplicate deliveries replay the same stable event ID and prior outcome; a command left in PENDING after interruption is reported UNKNOWN and is not applied again. The desired Start/Stop latch is persisted as an MT5 terminal global variable.
+- The poller is disabled by default through `InpEnableDemoCommandControl=false`. It refuses to poll outside DEMO and reports `DEMO_CONTROL_V1` only when explicitly enabled. The server-side queue flags must also be enabled before the EA can receive commands.
+- Important scope boundary: this EA control implementation only persists the desired RUNNING/STOPPED state. It does not contain the scalping signal engine or broker order/protection execution adapter and does not place trades. The website must not present this as a trading bot that is already executing orders. Order submission remains disabled.
+- Added a Windows GitHub Actions workflow that installs MetaTrader 5 and invokes MetaEditor in command-line compile mode, then checks the compiler log and generated EX5 artifact. The workflow result is the required compile evidence; a connected broker DEMO terminal test is still a separate runtime verification and is not simulated by CI.
