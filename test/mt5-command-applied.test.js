@@ -22,7 +22,8 @@ test("command store accepts APPLIED only as a distinct broker-confirmable termin
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test",
     serviceRoleKey: key,
-    fetchImpl: async (_url, options) => {
+    fetchImpl: async (url, options) => {
+      if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER" }]);
       const body = JSON.parse(options.body);
       assert.equal(body.p_outcome, "APPLIED");
       assert.deepEqual(body.p_evidence, evidence);
@@ -61,7 +62,9 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test",
     serviceRoleKey: key,
-    fetchImpl: async () => response({
+    fetchImpl: async (_url, options) => options.method === "GET"
+      ? response([{ command_type: "PLACE_MARKET_ORDER" }])
+      : response({
       id: commandId, account_ref: accountRef, account_mode: "REAL",
       state: "APPLIED", terminal_event_id: "terminal-applied-event-0001"
     })
