@@ -185,3 +185,15 @@ test("gold-reference veto fails closed before any paper-entry attempt", async ()
  assert.match(source,/getXausGoldReference\(\)/);
  assert.match(source,/compareGoldReference\(/);
 });
+
+test("Deriv API-derived market quotes and signals are refreshed with a 24-hour expiry and feed reads filter expired rows",async()=>{
+ const worker=await readFile(new URL("../services/scalping-worker/index.js",import.meta.url),"utf8");
+ const feed=await readFile(new URL("../handlers/bots/demo/scalping-feed.js",import.meta.url),"utf8");
+ const migration=await readFile(new URL("../supabase/migrations/202612030003_deriv_api_cache_retention.sql",import.meta.url),"utf8");
+ assert.equal((worker.match(/expires_at:new Date\(Date\.now\(\)\+24\*60\*60\*1000\)\.toISOString\(\)/g)||[]).length,2);
+ assert.equal((feed.match(/\.gt\("expires_at",new Date\(\)\.toISOString\(\)\)/g)||[]).length,2);
+ assert.match(migration,/coalesce\(received_at,quote_as_of,updated_at,now\(\)\) \+ interval '24 hours'/);
+ assert.match(migration,/coalesce\(created_at,signal_as_of,now\(\)\) \+ interval '24 hours'/);
+ assert.match(migration,/cron\.schedule\(/);
+ assert.match(migration,/prune_expired_deriv_api_cache/);
+});
