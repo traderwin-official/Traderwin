@@ -8,10 +8,12 @@ begin
  insert into auth.users default values returning id into v_user;
  insert into public.broker_execution_requests(
   provider_id,api_product,user_id,account_ref,account_mode,capability,
-  request_id,idempotency_key,request_sha256,state
+  request_id,idempotency_key,request_sha256,request_payload,state
  ) values (
   'sample-broker','Official Trading API',v_user,'demo-account-1','DEMO',
-  'PLACE_MARKET_ORDER','request-1','idempotency-key-0001',repeat('a',64),'DISPATCHING'
+  'PLACE_MARKET_ORDER','request-1','idempotency-key-0001',repeat('a',64),
+  jsonb_build_object('requestId','request-1','instrument','EURUSD','side','BUY','volume',0.1),
+  'DISPATCHING'
  ) returning id into v_id;
  select count(*) into v_count from public.broker_execution_requests
   where provider_id='sample-broker' and api_product='Official Trading API'
