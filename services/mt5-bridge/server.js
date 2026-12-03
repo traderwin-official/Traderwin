@@ -135,6 +135,14 @@ function validBrokerCandles(symbol) {
     validCandleSeries(symbol.h1Candles, 3600, 40) &&
     validCandleSeries(symbol.h4Candles, 14400, 30);
 }
+function hasBrokerCandles(symbol) {
+  return Object.hasOwn(symbol, "m1Candles") &&
+    Object.hasOwn(symbol, "m5Candles") &&
+    Object.hasOwn(symbol, "m15Candles") &&
+    Object.hasOwn(symbol, "h1Candles") &&
+    Object.hasOwn(symbol, "h4Candles");
+}
+
 function positive(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
@@ -439,7 +447,7 @@ async function handler(req, res) {
       });
     }
     if (parsed.resource === "market") {
-      if (EXPECTED_MODE !== "DEMO" || !validBrokerCandles(item)) {
+      if (EXPECTED_MODE !== "DEMO" || !hasBrokerCandles(item) || !validBrokerCandles(item)) {
         return send(res, 403, { error: "MT5_DEMO_CANDLE_DATA_UNAVAILABLE" });
       }
       return send(res, 200, {
