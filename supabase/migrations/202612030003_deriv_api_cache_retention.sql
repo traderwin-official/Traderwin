@@ -1,9 +1,22 @@
 -- Deriv API terms permit caching API-derived content for no more than 24 hours.
 -- Keep the worker's quote/signal cache inside that retention window and delete expired rows.
 alter table public.scalping_market_ticks
-  add column if not exists expires_at timestamptz not null default (now() + interval '24 hours');
+  add column if not exists expires_at timestamptz;
+update public.scalping_market_ticks
+   set expires_at=coalesce(received_at,quote_as_of,updated_at,now()) + interval '24 hours'
+ where expires_at is null;
+alter table public.scalping_market_ticks
+  alter column expires_at set default (now() + interval '24 hours'),
+  alter column expires_at set not null;
+
 alter table public.scalping_signal_events
-  add column if not exists expires_at timestamptz not null default (now() + interval '24 hours');
+  add column if not exists expires_at timestamptz;
+update public.scalping_signal_events
+   set expires_at=coalesce(created_at,signal_as_of,now()) + interval '24 hours'
+ where expires_at is null;
+alter table public.scalping_signal_events
+  alter column expires_at set default (now() + interval '24 hours'),
+  alter column expires_at set not null;
 
 create index if not exists scalping_market_ticks_expires_at_idx
   on public.scalping_market_ticks(expires_at);
