@@ -444,7 +444,7 @@ export function createMultiTenantMt5BridgeHandler({
       try { body = await readText(req, 256); }
       catch (error) {
         return sendText(res, error.message === "BODY_TOO_LARGE" ? 413 : 400,
-          error.message === "BODY_TOO_LARGE" ? "YTMT5ERROR1|BODY_TOO_LARGE\\n" : "YTMT5ERROR1|INVALID_BODY\\n");
+          error.message === "BODY_TOO_LARGE" ? "YTMT5ERROR1|BODY_TOO_LARGE\n" : "YTMT5ERROR1|INVALID_BODY\n");
       }
       try {
         const ack = decodeMt5AckRecord(body);
@@ -457,9 +457,9 @@ export function createMultiTenantMt5BridgeHandler({
           brokerSnapshot: accountState.snapshot
         });
         return sendText(res, 200,
-          "YTMT5ACKED1|" + acknowledgement.eventId + "|" + acknowledgement.state + "\\n");
+          "YTMT5ACKED1|" + acknowledgement.eventId + "|" + acknowledgement.state + "\n");
       } catch {
-        return sendText(res, 400, "YTMT5ERROR1|ACKNOWLEDGEMENT_INVALID_OR_UNAVAILABLE\\n");
+        return sendText(res, 400, "YTMT5ERROR1|ACKNOWLEDGEMENT_INVALID_OR_UNAVAILABLE\n");
       }
     }
 
