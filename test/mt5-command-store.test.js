@@ -422,7 +422,7 @@ test("MT5 APPLIED order acknowledgements require broker-confirmed order, protect
     }],
     ["CLOSE_POSITION", {
       terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "8001", brokerDealTickets: ["601"],
+      positionTicket: "8001", positionIdentifier: "8001", brokerDealTickets: ["601"],
       closedVolume: 0.02, remainingVolume: 0
     }, {
       accountRef, accountMode: "DEMO", timestamp: asOf, positions: [],
