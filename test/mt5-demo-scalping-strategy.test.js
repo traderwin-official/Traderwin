@@ -74,7 +74,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["market"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
@@ -95,7 +95,7 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
   assert.equal(result.executionAuthorized, false);
   assert.equal(result.intent.executionAuthorized, false);
   assert.equal(result.riskBudgetAccountCurrency, 25);
-  assert.deepEqual(adapter.calls, ["market", "portfolio", "prepare"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "prepare"]);
 });
 
 
@@ -107,7 +107,7 @@ test("qualified signal waits until the user enters a lot size", async () => {
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "MANUAL_LOT_SIZE_REQUIRED");
-  assert.deepEqual(adapter.calls, ["market"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("14 open bot positions plus one pending bot order block another signal", async () => {
@@ -129,7 +129,7 @@ test("14 open bot positions plus one pending bot order block another signal", as
   assert.equal(result.botOpenPositions, 14);
   assert.equal(result.botPendingOrders, 1);
   assert.equal(result.botExposureCount, 15);
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("missing pending-order inventory blocks scalping admission", async () => {
@@ -138,7 +138,7 @@ test("missing pending-order inventory blocks scalping admission", async () => {
     adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
     now: () => 1_800_000_000_000, analyse: () => signal
   }), /fresh, owner-matched MT5 DEMO portfolio/);
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("15 existing bot positions block another signal", async () => {
@@ -154,7 +154,7 @@ test("15 existing bot positions block another signal", async () => {
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BOT_POSITION_LIMIT_REACHED");
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("feed and strategy identity mismatches fail closed", async () => {
@@ -191,7 +191,7 @@ test("broker kill switch blocks new scalping intents before broker preparation",
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BROKER_KILL_SWITCH_ACTIVE");
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("broker or market-data disconnect blocks new scalping intents", async () => {
@@ -215,7 +215,7 @@ test("broker or market-data disconnect blocks new scalping intents", async () =>
       "MARKET_DATA_CONNECTION_UNAVAILABLE",
       "BOT_NOT_STARTED"
     ].includes(result.reason));
-    assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+    assert.deepEqual(adapter.calls, ["portfolio"]);
   }
 });
 
@@ -233,7 +233,7 @@ test("missing emergency state fails closed before any broker intent is prepared"
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BROKER_EMERGENCY_STATE_UNAVAILABLE");
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("missing durable account guard baseline blocks scalping entries", async () => {
@@ -245,7 +245,37 @@ test("missing durable account guard baseline blocks scalping entries", async () 
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "ACCOUNT_GUARD_STATE_UNAVAILABLE");
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+test("account guard runs before signal, lot-size and terminal start gates", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      id: "bot-guard-303", brokerPositionId: "303", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+      direction: "BUY", volume: 0.01, profitUsd: -25
+    }],
+    storedGuardState: { ...guardState, dayStartBalance: 10000 }
+  });
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)),
+    equity: 7900,
+    emergency: {
+      marketDataConnected: false, brokerConnected: true,
+      botEnabled: false, killSwitchActive: true
+    }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    // No lot size and no entry analysis are supplied: protection must still run.
+    analyse: () => { throw new Error("entry analysis must not run after account guard HALT"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.ok(result.guardReasons.includes("DAILY_LOSS_LIMIT_REACHED"));
+  assert.equal(result.closePositionIntents[0].positionTicket, "303");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("daily loss guard halts signal admission and requires protective close workflow", async () => {
@@ -275,7 +305,7 @@ test("daily loss guard halts signal admission and requires protective close work
     reason: "ACCOUNT_PROTECTION_TRIGGERED", executionAuthorized: false
   }]);
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("portfolio profit retention breach halts new scalping entries", async () => {
@@ -294,7 +324,7 @@ test("portfolio profit retention breach halts new scalping entries", async () =>
   assert.ok(result.guardReasons.includes("PORTFOLIO_PROTECTED_PROFIT_BREACHED"));
   assert.equal(result.guards.portfolio.protectedProfitUsd, 20);
   assert.equal(result.closeBotPositionsRequired, true);
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 
@@ -316,5 +346,5 @@ test("unknown kill-switch runtime state blocks intent preparation", async () => 
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BROKER_EMERGENCY_STATE_UNAVAILABLE");
-  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
