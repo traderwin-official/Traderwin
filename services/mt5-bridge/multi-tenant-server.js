@@ -746,7 +746,10 @@ export function createMultiTenantMt5BridgeHandler({
           quoteAsOf: item.asOf,
           receivedAt: new Date().toISOString(),
           m1Candles: item.m1Candles,
-          m5Candles: item.m5Candles
+          m5Candles: item.m5Candles,
+          m15Candles: item.m15Candles,
+          h1Candles: item.h1Candles,
+          h4Candles: item.h4Candles
         });
       }
       return send(res, 200, {
