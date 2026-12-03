@@ -192,27 +192,21 @@ begin
     null;
   end;
 
-  perform public.mt5_ack_execution_command(
-    'mt5-demo-account-074', v_command.id,
-    'event-applied-start-0001', 'APPLIED',
-    '{"terminalStatus":"CONFIRMED","botState":"RUNNING"}'::jsonb
-  );
-  select * into v_command
-    from public.mt5_execution_commands where id = v_command.id;
-  if v_command.state <> 'APPLIED' then
-    raise exception 'confirmed START_BOT was not recorded as APPLIED';
-  end if;
-
   begin
     perform public.mt5_ack_execution_command(
       'mt5-demo-account-074', v_command.id,
-      'event-applied-downgrade-01', 'RECEIVED',
-      '{"terminal":"late-receipt"}'::jsonb
+      'event-applied-start-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","botState":"RUNNING"}'::jsonb
     );
-    raise exception 'APPLIED command was allowed to move backwards';
-  exception when object_not_in_prerequisite_state then
+    raise exception 'START_BOT was marked APPLIED without a strategy executor';
+  exception when invalid_parameter_value then
     null;
   end;
+  select * into v_again
+    from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked START_BOT acknowledgement changed durable command state';
+  end if;
 
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
@@ -283,14 +277,19 @@ begin
     null;
   end;
 
-  perform public.mt5_ack_execution_command(
-    'mt5-demo-account-074', v_command.id,
-    'event-order-fill-000001', 'APPLIED',
-    '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"brokerOrderId":"10001","filledVolume":0.01,"averageFillPrice":2300.50}'::jsonb
-  );
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-order-fill-000001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"brokerOrderId":"10001","filledVolume":0.01,"averageFillPrice":2300.50}'::jsonb
+    );
+    raise exception 'PLACE_MARKET_ORDER accepted terminal-supplied evidence without server-side broker reconciliation';
+  exception when invalid_parameter_value then
+    null;
+  end;
   select * into v_again from public.mt5_execution_commands where id = v_command.id;
-  if v_again.state <> 'APPLIED' then
-    raise exception 'broker-confirmed market order fill was not recorded as APPLIED';
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked market-order acknowledgement changed durable command state';
   end if;
 
   insert into public.mt5_execution_commands(
@@ -315,14 +314,19 @@ begin
     null;
   end;
 
-  perform public.mt5_ack_execution_command(
-    'mt5-demo-account-074', v_command.id,
-    'event-protection-confirm-01', 'APPLIED',
-    '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","confirmedStopLoss":2290.25,"confirmedTakeProfit":2400}'::jsonb
-  );
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-protection-confirm-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","confirmedStopLoss":2290.25,"confirmedTakeProfit":2400}'::jsonb
+    );
+    raise exception 'MODIFY_PROTECTION accepted terminal-supplied evidence without server-side broker reconciliation';
+  exception when invalid_parameter_value then
+    null;
+  end;
   select * into v_again from public.mt5_execution_commands where id = v_command.id;
-  if v_again.state <> 'APPLIED' then
-    raise exception 'broker-confirmed protection modification was not recorded as APPLIED';
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked protection acknowledgement changed durable command state';
   end if;
 
   insert into public.mt5_execution_commands(
@@ -347,14 +351,19 @@ begin
     null;
   end;
 
-  perform public.mt5_ack_execution_command(
-    'mt5-demo-account-074', v_command.id,
-    'event-close-confirm-0001', 'APPLIED',
-    '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","closedVolume":0.01,"remainingVolume":0}'::jsonb
-  );
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-close-confirm-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","closedVolume":0.01,"remainingVolume":0}'::jsonb
+    );
+    raise exception 'CLOSE_POSITION accepted terminal-supplied evidence without server-side broker reconciliation';
+  exception when invalid_parameter_value then
+    null;
+  end;
   select * into v_again from public.mt5_execution_commands where id = v_command.id;
-  if v_again.state <> 'APPLIED' then
-    raise exception 'broker-confirmed position close was not recorded as APPLIED';
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked close acknowledgement changed durable command state';
   end if;
 
   -- Expired commands cannot be acknowledged even if they were delivered earlier.
