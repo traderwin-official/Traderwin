@@ -7,6 +7,7 @@ import { decodeMt5AckRecord, encodeMt5CommandRecord, encodeMt5EmptyQueueRecord }
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
+const MAX_ACCOUNT_SNAPSHOT_AGE_MS = 5000;
 const MAX_QUOTE_AGE_MS = 3000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sha256Json = value => createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
@@ -262,11 +263,10 @@ function accountIsCurrent(accountState, binding) {
     snap.accountMode === binding.accountMode &&
     String(snap.login) === binding.brokerLogin &&
     snap.server === binding.brokerServer &&
-    validTimestamp(snap.timestamp, MAX_QUOTE_AGE_MS) &&
+    validTimestamp(snap.timestamp, MAX_ACCOUNT_SNAPSHOT_AGE_MS) &&
     Array.isArray(snap.symbols) &&
     Array.isArray(snap.positions) &&
-    Array.isArray(snap.pendingOrders) &&
-    snap.symbols.some(item => symbolSnapshot(accountState, item.symbol) !== null));
+    Array.isArray(snap.pendingOrders));
 }
 function portfolioPayload(accountState, binding, botMagicNumber) {
   if (!accountIsCurrent(accountState, binding)) return null;
@@ -295,7 +295,10 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
   return {
     accountRef: binding.accountRef,
     accountMode: binding.accountMode,
-    connected: hb.terminalConnected === true && hb.brokerConnected === true && marketDataFresh,
+    // A fresh broker account snapshot remains readable for protection checks
+    // when the symbol quote stream is stale. Entry admission separately checks
+    // emergency.marketDataConnected and the market endpoint's quote freshness.
+    connected: hb.terminalConnected === true && hb.brokerConnected === true,
     quoteSource: "MT5_TERMINAL",
     asOf: snap.timestamp,
     maxQuoteAgeMs: MAX_QUOTE_AGE_MS,
@@ -398,7 +401,8 @@ export function createMultiTenantMt5BridgeHandler({
         accountMode: binding.accountMode,
         connected: accountIsCurrent(accountState, binding) &&
           accountState.heartbeat.terminalConnected === true &&
-          accountState.heartbeat.brokerConnected === true,
+          accountState.heartbeat.brokerConnected === true &&
+          marketDataIsCurrent(accountState),
         terminalConnected: accountState.heartbeat?.terminalConnected === true,
         brokerConnected: accountState.heartbeat?.brokerConnected === true,
         marketDataFresh: marketDataIsCurrent(accountState),
