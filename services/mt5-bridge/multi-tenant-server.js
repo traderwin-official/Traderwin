@@ -79,7 +79,7 @@ function validBrokerCandles(symbol) {
     validCandleSeries(symbol.h4Candles, 14400, 30);
 }
 
-function validBrokerDayHistory(history, snapshot) {
+export function validBrokerDayHistory(history, snapshot) {
   if (!history || typeof history !== "object" || Array.isArray(history) ||
       history.source !== "MT5_ACCOUNT_HISTORY" ||
       history.accountRef !== snapshot.accountRef ||
