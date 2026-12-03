@@ -82,10 +82,13 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
         delivery_attempts: 1
       }]);
     }
+    if (req.method === "GET" && url.pathname === "/rest/v1/mt5_execution_commands") {
+      return send(res, 200, [{ command_type: "PLACE_MARKET_ORDER" }]);
+    }
     if (req.method === "POST" && url.pathname === "/rest/v1/rpc/mt5_ack_execution_command") {
       return send(res, 200, {
         id: body.p_command_id, account_ref: body.p_account_ref,
-        account_mode: "DEMO", state: "ACKNOWLEDGED",
+        account_mode: "DEMO", state: body.p_outcome === "APPLIED" ? "APPLIED" : "ACKNOWLEDGED",
         terminal_event_id: body.p_event_id
       });
     }
@@ -279,6 +282,48 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(ackResponse.status, 200);
   assert.equal((await ackResponse.json()).acknowledgement.state, "ACKNOWLEDGED");
   assert.ok(requests.some(item => item.path === "/rest/v1/mt5_terminal_bindings" && item.method === "PATCH"));
+
+  assert.ok(requests.some(item => item.path === "/rest/v1/mt5_terminal_bindings" && item.method === "PATCH"));
+
+  const verifiedSnapshot = { ...snapshot, timestamp: new Date().toISOString() };
+  const verifiedSnapshotResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(verifiedSnapshot)
+  });
+  assert.equal(verifiedSnapshotResponse.status, 202);
+
+  const appliedCommandId = "66666666-6666-4666-8666-666666666666";
+  const appliedEvidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    brokerOrderId: "80000", brokerDealTickets: ["90001"],
+    filledVolume: 0.01, averageFillPrice: 2000
+  };
+  const rpcCountBeforeRejectedApplied = requests.filter(item =>
+    item.path === "/rest/v1/rpc/mt5_ack_execution_command").length;
+  const mismatchedApplied = await fetch(baseUrl + "/v1/terminal/commands/" + appliedCommandId + "/ack", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "multi-tenant-bad-applied-01", outcome: "APPLIED",
+      evidence: { ...appliedEvidence, averageFillPrice: 2099 }
+    })
+  });
+  assert.equal(mismatchedApplied.status, 400);
+  assert.equal(requests.filter(item =>
+    item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, rpcCountBeforeRejectedApplied);
+
+  const appliedResponse = await fetch(baseUrl + "/v1/terminal/commands/" + appliedCommandId + "/ack", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "multi-tenant-good-applied-01", outcome: "APPLIED",
+      evidence: appliedEvidence
+    })
+  });
+  assert.equal(appliedResponse.status, 200);
+  assert.equal((await appliedResponse.json()).acknowledgement.state, "APPLIED");
+  assert.ok(requests.some(item => item.path === "/rest/v1/mt5_execution_commands" && item.method === "GET"));
 
   const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST",
