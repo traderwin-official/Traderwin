@@ -104,10 +104,12 @@ test("tracks partial fills monotonically and only marks FILLED at full requested
   assert.equal(partial.status, "PARTIALLY_FILLED");
   assert.equal(partial.filledVolume, 0.04);
   assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_PARTIAL_FILL", {
-    brokerOrderId: "broker-123", filledVolume: 0.03, averageFillPrice: 2350.24
+    brokerOrderId: "broker-123", brokerDealId: "deal-older",
+    filledVolume: 0.03, averageFillPrice: 2350.24
   })), /invalid/);
   assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
-    brokerOrderId: "broker-123", filledVolume: 0.08, averageFillPrice: 2350.25
+    brokerOrderId: "broker-123", brokerDealId: "deal-incomplete",
+    filledVolume: 0.08, averageFillPrice: 2350.25
   })), /entire requested/);
   const filled = applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
     brokerOrderId: "broker-123", brokerDealId: "deal-2",
@@ -189,7 +191,8 @@ test("freezes broker deal identity collections returned by lifecycle transitions
 test("terminal states cannot be rewritten and duplicate acknowledgement is harmless", () => {
   const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
   const filled = applyMt5OrderLifecycleEvent(submitting, event("BROKER_FILLED", {
-    brokerOrderId: "broker-123", filledVolume: 0.10, averageFillPrice: 2350.25
+    brokerOrderId: "broker-123", brokerDealId: "deal-terminal",
+    filledVolume: 0.10, averageFillPrice: 2350.25
   }));
   assert.equal(applyMt5OrderLifecycleEvent(filled, event("DUPLICATE_ACK", {
     clientOrderId: filled.clientOrderId
