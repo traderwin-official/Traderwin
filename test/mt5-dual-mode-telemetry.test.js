@@ -114,7 +114,8 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
   const data = await portfolio.json();
   assert.equal(data.accountMode, "REAL");
   assert.equal(data.connected, true);
-  assert.equal(data.emergency.killSwitchActive, true);
+  assert.equal(data.emergency.killSwitchSupported, true);
+  assert.equal(data.emergency.killSwitchActive, null);
 
   const order = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/orders", {
     method: "POST", headers: jsonHeaders, body: JSON.stringify({ symbol: "XAUUSD", volume: 0.01 })
