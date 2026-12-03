@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createBrokerExecutionLedger} from "../lib/broker-execution-ledger.js";
 import {createApprovedBrokerAdapter} from "../lib/broker-approved-adapter.js";
 
-const context={userId:"user-1",accountRef:"demo-account-1",accountMode:"DEMO",jurisdiction:"KE",instrument:"EURUSD",orderType:"MARKET"};
+const context={userId:"user-1",accountRef:"11111111-1111-4111-8111-111111111111",accountMode:"DEMO",jurisdiction:"KE",instrument:"EURUSD",orderType:"MARKET"};
 const request={requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:"2026-12-03T12:00:10.000Z",userId:"user-1",accountRef:"demo-account-1",accountMode:"DEMO",capability:"PLACE_MARKET_ORDER",instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,expectedPrice:1.1,clientOrderRef:"yt-order-1",strategyDecisionId:"decision-1",stopLoss:1.09,takeProfit:1.12};
 const now=()=>new Date("2026-12-03T12:00:00.000Z");
 const approval={providerId:"sample-broker",apiProduct:"Official API",status:"DEMO_ONLY",integrationMethod:"OFFICIAL_API",
@@ -134,7 +134,7 @@ test("broker-confirmed MT5 DEMO fill reconciles the immutable ledger request",as
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
  assert.equal(getStored().request_payload.requestId,request.requestId);
  const snapshot={
-  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T12:00:01.000Z",
+  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T11:59:59.000Z",
   positions:[],recentDeals:[{
    ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
    dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
@@ -157,7 +157,7 @@ test("broker fill reconciliation rejects wrong owner, symbol or broker deal evid
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
  const snapshot={accountRef:context.accountRef,accountMode:"DEMO",
-  timestamp:"2026-12-03T12:00:01.000Z",positions:[],recentDeals:[{
+  timestamp:"2026-12-03T11:59:59.000Z",positions:[],recentDeals:[{
    ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
    dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
   }]};
