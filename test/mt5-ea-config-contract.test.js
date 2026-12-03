@@ -138,6 +138,16 @@ test("MT5 EA withholds account snapshots when position, pending-order or deal in
   assert.match(ea, /recent broker deal history exceeds the 500-record safety bound/);
   assert.match(ea, /for\(int i = 0; i < total; i\+\+\)/);
   assert.match(ea, /broker deal history could not be selected/);
-  assert.match(ea, /g_snapshot_inventory_complete = true;[\\s\\S]*?BuildPositionSnapshots\\(\\);[\\s\\S]*?BuildPendingOrderSnapshots\\(\\);[\\s\\S]*?BuildRecentDealSnapshots\\(\\);[\\s\\S]*?if\\(!g_snapshot_inventory_complete\\)[\\s\\S]*?withheld account snapshot/);
-  assert.ok(ea.includes('SendJson("/v1/terminal/heartbeat", heartbeat)'));
+  const publishStart = ea.indexOf("void PublishSnapshot()");
+  const publishEnd = ea.indexOf("int OnInit()", publishStart);
+  const publish = ea.slice(publishStart, publishEnd);
+  const positionsAt = publish.indexOf("BuildPositionSnapshots()");
+  const pendingAt = publish.indexOf("BuildPendingOrderSnapshots()");
+  const dealsAt = publish.indexOf("BuildRecentDealSnapshots()");
+  const completenessGateAt = publish.indexOf("if(!g_snapshot_inventory_complete)");
+  const snapshotSendAt = publish.indexOf('SendJson("/v1/terminal/snapshot", snapshot)');
+  assert.ok(publish.includes('SendJson("/v1/terminal/heartbeat", heartbeat)'));
+  assert.ok(positionsAt >= 0 && positionsAt < pendingAt && pendingAt < dealsAt);
+  assert.ok(dealsAt < completenessGateAt && completenessGateAt < snapshotSendAt);
+  assert.match(publish, /withheld account snapshot/);
 });
