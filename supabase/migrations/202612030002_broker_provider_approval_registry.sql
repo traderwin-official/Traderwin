@@ -33,15 +33,15 @@ create table if not exists public.broker_provider_approvals (
   check (
     approval_status not in ('DEMO_ONLY','APPROVED')
     or (
-      reviewed_at is not null and expires_at > reviewed_at
-      and evidence_sha256 ~ '^[0-9a-f]{64}$'
+      reviewed_at is not null and expires_at is not null and expires_at > reviewed_at
+      and evidence_sha256 is not null and evidence_sha256 ~ '^[0-9a-f]{64}$'
       and reviewed_by is not null
       and automated_trading_allowed = true
       and third_party_automation_allowed = true
       and 'DEMO' = any(account_modes)
     )
   ),
-  check (approval_status <> 'DEMO_ONLY' or real_execution_allowed = false),
+  check (approval_status <> 'DEMO_ONLY' or (real_execution_allowed = false and account_modes = array['DEMO']::text[])),
   check (real_execution_allowed = false or
     (approval_status = 'APPROVED' and 'REAL' = any(account_modes)))
 );
