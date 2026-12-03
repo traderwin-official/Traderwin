@@ -99,10 +99,10 @@ The repository now includes:
 - `mt5/Experts/YoungTigerBridge.mq5`: a MetaTrader 5 Expert Advisor that reports terminal/account heartbeat, account metrics, open positions and configured symbol specifications/quotes.
 - `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
 - `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
-- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
-- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that do not explicitly declare the EA as telemetry-only with the kill switch active.
+- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order-entry endpoint.
+- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that omit an explicit boolean emergency-stop state. `killSwitchActive` is reported from the EA's terminal-side input and is not inferred from `botEnabled`.
 
-The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It reports the connected account mode (DEMO or REAL) but that telemetry is not execution authorization. The legacy bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
+The terminal EA remains entry-execution-disabled: it does not submit market entries or close positions. It does use broker trade requests for narrowly scoped pending-order cancellation on STOP and ticket-verified protective SL tightening on existing bot-owned positions. Those management actions do not authorize new entries. The bridge exposes the latest explicit terminal-reported emergency-stop state; neither `killSwitchActive: false` nor a fresh heartbeat authorizes trading. The legacy bridge API still has no market-order submission route.
 
 ### Required bridge environment
 
@@ -209,7 +209,7 @@ The current bridge process holds one terminal/account snapshot in memory. It is 
 ### What this does not enable
 
 - No broker order submission, modification or close is exposed by the telemetry bridge.
-- The EA contains no OrderSend, CTrade, PositionClose or PositionModify calls.
+- The EA has no market-entry or position-close execution path. Its only trade-server requests in this phase are STOP-time removal of bot-magic pending orders and ticket-verified protective SL/TP updates for existing bot-owned positions; both require broker confirmation.
 - The bridge health response reports orderSubmissionEnabled=false for both account modes.
 - REAL scalping execution remains locked. A connected REAL account is not permission to trade it.
 - DEMO scalping broker execution is not yet enabled; the next milestone is the signed command queue and terminal-side order lifecycle, followed by MetaEditor compilation and broker DEMO end-to-end acceptance.
@@ -313,13 +313,13 @@ A fresh broker quote is marked tradeable only when the symbol itself allows trad
 
 The new `lib/mt5-profit-lock.js` helper calculates a direction-aware stop for each position using MT5's broker-reported BUY/SELL direction and the executable close-side quote. Once price moves into profit, the target SL locks 70% of the favorable entry-to-market price movement. It ratchets forward as profit grows and never loosens on a retracement. It rounds conservatively to tick size and defers changes that violate broker stop-distance rules. Unit coverage is in `test/mt5-profit-lock.test.js`.
 
-The broker-confirmed position SL is intended to be the visible moving protection in MT5's chart and Trade/Positions panel. The helper only calculates a requested stop; it does not modify a broker position. The EA still needs a compiled, DEMO-only `CTrade::PositionModify` integration, ticket-level bot/manual ownership checks, freeze-level handling, modification-result telemetry and broker-terminal acceptance tests. Until those pass, do not claim that the moving 70% lock is active; Start Bot remains disabled and REAL remains locked.
+The broker-confirmed position SL is intended to be the visible moving protection in MT5's chart and Trade/Positions panel. The helper calculates candidate stop updates, while the EA now applies a broker-side SLTP request only to verified bot-magic positions, checks quote age and stop/freeze distances, preserves TP, and re-reads the position to verify the broker-confirmed result. This protection path does not open or close positions. It still requires live paired-terminal DEMO acceptance testing before being treated as proven in the user's account; Start Bot remains disabled and REAL remains locked.
 
 ## Independent DEMO position-protection planner (non-executing)
 
 `lib/mt5-demo-position-protection.js` now evaluates every supplied open position independently and delegates the 70% stop calculation to `lib/mt5-profit-lock.js`. It requires an explicitly verified DEMO account and exact account reference, excludes positions whose magic number is not the configured Young Tiger bot magic, and fails closed for cross-account snapshots, invalid position data, missing specifications and stale/future quotes. It does not truncate the set of already-open positions: the 15-position cap is an entry limit, while all existing bot-owned positions must remain eligible for protection.
 
-The planner only returns per-ticket decisions. It does not call MT5, modify SL/TP, submit/close orders or touch strategy state. Its tests cover BUY/SELL calculations, manual-position exclusion, account/mode mismatch, stale/future quote rejection and portfolios larger than 15 positions. This is a tested planning layer, not proof of broker-side protection; the EA still needs a separately reviewed `CTrade::PositionModify` integration and broker-confirmed result reporting.
+The planner returns per-ticket decisions and is tested for BUY/SELL calculations, manual-position exclusion, account/mode mismatch, stale/future quote rejection and portfolios larger than 15 positions. The EA protection manager now performs the constrained broker SLTP update and verifies the resulting ticket/SL/TP snapshot. This is implementation and automated-test evidence, not proof of operation on the user's paired broker terminal; live DEMO acceptance remains outstanding.
 
 ## Durable command receipt versus broker application
 
