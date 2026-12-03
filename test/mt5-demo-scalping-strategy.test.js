@@ -94,7 +94,7 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
 
 test("15 existing bot positions block another signal", async () => {
   const positions = Array.from({ length: 15 }, () => ({
-    source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef
+    source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef, profitUsd: 0
   }));
   const adapter = makeAdapter({ positions });
   const result = await evaluateMt5DemoScalpingCycle({
