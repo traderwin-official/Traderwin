@@ -73,6 +73,15 @@ test("accepts broker midnight when its UTC instant falls on the previous UTC dat
   assert.equal(result.dayStartBalance, 10000);
 });
 
+test("rejects a missing or incorrect broker UTC offset", () => {
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, brokerUtcOffsetSeconds: undefined, deals, declaredDealCount: 2
+  }), /interval/);
+  assert.throws(() => buildMt5BrokerDayHistoryEvidence({
+    ...identity, brokerUtcOffsetSeconds: 0, deals, declaredDealCount: 2
+  }), /interval/);
+});
+
 test("requires the day-start timestamp to be broker midnight for the declared broker day key", () => {
   assert.throws(() => buildMt5BrokerDayHistoryEvidence({
     ...identity, dayStartAt: "2026-12-02T23:00:00+02:00", deals, declaredDealCount: 2
