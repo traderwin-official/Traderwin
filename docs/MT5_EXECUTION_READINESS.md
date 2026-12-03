@@ -373,3 +373,10 @@ Both single-account and multi-tenant bridge health responses expose terminal con
 - Added focused API tests for ownership, invalid lot sizes, authentication and disabled execution semantics.
 - This closes the settings-persistence gap only. The preference is not yet consumed by a continuous account-scoped strategy runner. The current bridge reports `killSwitchActive: null` because there is no trustworthy runtime emergency-stop signal; the strategy correctly returns WAIT while that state is unknown. Do not replace null with a hardcoded false value.
 - The next safe integration step is a durable, owner-scoped runtime emergency-state/control contract plus a continuously supervised DEMO strategy runner. Only after those are in place can the broker execution ledger and terminal command protocol be joined to a market-order executor.
+
+
+## Explicit terminal emergency-stop state (2026-12-03)
+- The MT5 EA now reports the actual `InpEmergencyStopActive` input in each authenticated heartbeat as `killSwitchActive`; the bridge requires a boolean and exposes that exact fresh value in the owner-scoped portfolio.
+- The input defaults to `true` (stopped). A deliberate DEMO-terminal configuration change is required to report `false`; this signal is separate from `botEnabled` and does not itself start the bot or authorize orders.
+- Missing/malformed state is rejected at heartbeat ingestion, and stale heartbeat state remains unavailable. This closes the previous null-only emergency-state contract without hardcoding an inactive state in the bridge.
+- The setting is terminal-side configuration, not a remote web toggle. Do not describe it as an independently remotely operated kill switch. The continuous runner, market-order executor, restart recovery and broker E2E remain outstanding.
