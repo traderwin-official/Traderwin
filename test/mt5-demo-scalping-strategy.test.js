@@ -38,6 +38,7 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
       return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
         ...(includePendingOrders ? { pendingOrders } : {}),
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
+        emergency: { marketDataConnected: true, brokerConnected: true, killSwitchActive: false },
         accountGuardState: storedGuardState };
     },
     async prepareScalpingMarketOrder(receivedScope, order) {
@@ -174,6 +175,63 @@ test("feed and strategy identity mismatches fail closed", async () => {
     lotSize: 0.01,
     analyse: () => signal
   }), /owner-matched/);
+});
+
+
+test("broker kill switch blocks new scalping intents before broker preparation", async () => {
+  const adapter = makeAdapter();
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)),
+    emergency: { marketDataConnected: true, brokerConnected: true, killSwitchActive: true }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BROKER_KILL_SWITCH_ACTIVE");
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+});
+
+test("broker or market-data disconnect blocks new scalping intents", async () => {
+  for (const emergency of [
+    { marketDataConnected: true, brokerConnected: false, killSwitchActive: false },
+    { marketDataConnected: false, brokerConnected: true, killSwitchActive: false }
+  ]) {
+    const adapter = makeAdapter();
+    const original = adapter.loadSnapshot;
+    adapter.loadSnapshot = async receivedScope => ({
+      ...(await original(receivedScope)), emergency
+    });
+    const result = await evaluateMt5DemoScalpingCycle({
+      adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+      now: () => 1_800_000_000_000, analyse: () => signal
+    });
+    assert.equal(result.status, "WAIT");
+    assert.ok([
+      "BROKER_CONNECTION_UNAVAILABLE",
+      "MARKET_DATA_CONNECTION_UNAVAILABLE"
+    ].includes(result.reason));
+    assert.deepEqual(adapter.calls, ["market", "portfolio"]);
+  }
+});
+
+test("missing emergency state fails closed before any broker intent is prepared", async () => {
+  const adapter = makeAdapter();
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => {
+    const snapshot = await original(receivedScope);
+    delete snapshot.emergency;
+    return snapshot;
+  };
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BROKER_EMERGENCY_STATE_UNAVAILABLE");
+  assert.deepEqual(adapter.calls, ["market", "portfolio"]);
 });
 
 test("missing durable account guard baseline blocks scalping entries", async () => {
