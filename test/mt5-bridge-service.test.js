@@ -166,6 +166,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
       takeProfit: 2355, profitAccountCurrency: 4.5,
       profitCurrency: "USD", magic: 62026001
     }],
+    pendingOrders: [],
     symbols: [{
       symbol: "XAUUSD.a", digits: 2, point: 0.01,
       tradeTickSize: 0.01, tradeTickValue: 2,
