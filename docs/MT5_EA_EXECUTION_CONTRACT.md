@@ -155,3 +155,13 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 - The EA's durable journal now accepts APPLIED only with STOPPED. A locally recorded RUNNING/APPLIED result is treated as journal corruption and fails closed.
 - Regression tests cover START_BOT false-success prevention, order/protection/close APPLIED rejection, and the valid STOP_BOT control path.
 - This is a safety restriction, not an execution milestone. The bridge remains control/telemetry only; no broker orders are placed or managed.
+
+
+## DEMO account-level loss and portfolio guard planner (2026-12-03)
+
+- Added a pure, fail-closed account guard planner for the requested 20% daily loss threshold measured from the persisted day-start balance against current account equity. Floating losses therefore count before they are realized.
+- At the daily threshold, the planner blocks new entries, requests the bot halt and flags bot-position liquidation as required.
+- Added the portfolio floating-profit guard: once the persisted peak reaches USD 20, it protects 80% of that peak; a retracement to or below the protected floor blocks entries and requests bot halt/liquidation. The peak is monotonic and must be persisted by the future executor.
+- The planner is DEMO-only, account-reference/day-key bound, and currently requires USD account currency because verified conversion is not implemented.
+- This module is calculation-only. It does not persist the daily baseline/peak, cancel orders, halt an EA, close positions or execute any broker action. Those actions remain unavailable until wired into the real MT5 executor and verified on a broker DEMO account.
+- Added unit tests for day-start drawdown, floating-loss inclusion, the 20% threshold, USD 20 / 80% portfolio floor, monotonic peak, identity/mode/currency failures and immutability.
