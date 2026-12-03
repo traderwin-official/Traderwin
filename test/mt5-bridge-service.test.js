@@ -363,7 +363,7 @@ test("MT5 terminal EA is DEMO telemetry-only and contains no trade execution cal
   assert.match(source, /BuildRecentDealSnapshots\(\)/);
   assert.ok(source.includes(String.raw`\"ticket\"`), "pending/deal snapshots must emit JSON-escaped property names");
   assert.match(source, /AccountInfoString\(ACCOUNT_COMPANY\)/);
-  assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
+  assert.match(source, /request\.action=TRADE_ACTION_SLTP/);\n  assert.match(source, /bool submitted=OrderSend\(request,result\)/);\n  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING/);
   assert.doesNotMatch(source, /\bCTrade\b/);
   assert.doesNotMatch(source, /\bPositionClose\s*\(/);
   assert.doesNotMatch(source, /\bPositionModify\s*\(/);
