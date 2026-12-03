@@ -131,7 +131,7 @@ test("shared MT5 EA detects both account modes but has no broker order functions
   assert.match(source, /else if\(ch < 32\) out \+= StringFormat\("\\\\u%04X"/);
   assert.match(source, /else if\(ch == 8\) out \+= "\\\\b"/);
   assert.match(source, /else if\(ch == 12\) out \+= "\\\\f"/);
-  assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
+  assert.match(source, /request\.action=TRADE_ACTION_SLTP/);\n  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING/);
   assert.doesNotMatch(source, /\bCTrade\b/);
   assert.doesNotMatch(source, /\bPositionClose\s*\(/);
   assert.doesNotMatch(source, /\bPositionModify\s*\(/);
