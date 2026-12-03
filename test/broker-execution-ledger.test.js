@@ -1,10 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createBrokerExecutionLedger} from "../lib/broker-execution-ledger.js";
+import {createApprovedBrokerAdapter} from "../lib/broker-approved-adapter.js";
 
-const context={userId:"user-1",accountRef:"demo-account-1",accountMode:"DEMO"};
-const request={requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:"2026-12-03T12:00:10.000Z",userId:"user-1",accountRef:"demo-account-1",accountMode:"DEMO",capability:"PLACE_MARKET_ORDER",instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,stopLoss:1.09,takeProfit:1.12};
+const context={userId:"user-1",accountRef:"demo-account-1",accountMode:"DEMO",jurisdiction:"KE",instrument:"EURUSD",orderType:"MARKET"};
+const request={requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:"2026-12-03T12:00:10.000Z",userId:"user-1",accountRef:"demo-account-1",accountMode:"DEMO",capability:"PLACE_MARKET_ORDER",instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,expectedPrice:1.1,clientOrderRef:"yt-order-1",strategyDecisionId:"decision-1",stopLoss:1.09,takeProfit:1.12};
 const now=()=>new Date("2026-12-03T12:00:00.000Z");
+const approval={providerId:"sample-broker",apiProduct:"Official API",status:"DEMO_ONLY",integrationMethod:"OFFICIAL_API",
+ termsUrl:"https://broker.example/terms",apiDocsUrl:"https://broker.example/docs",
+ reviewedAt:"2026-12-01T00:00:00.000Z",expiresAt:"2027-01-01T00:00:00.000Z",
+ evidenceSha256:"a".repeat(64),reviewedBy:"reviewer",automatedTradingAllowed:true,
+ thirdPartyAutomationAllowed:true,realExecutionAllowed:false,accountModes:["DEMO"],
+ jurisdictions:["KE"],capabilities:["PLACE_MARKET_ORDER"],instruments:["EURUSD"],orderTypes:["MARKET"]};
+function makeApprovedAdapter(placeOrder) {
+ return createApprovedBrokerAdapter({adapter:{providerId:"sample-broker",apiProduct:"Official API",
+  integrationMethod:"OFFICIAL_API",version:"1.0.0",capabilities:["PLACE_MARKET_ORDER"],
+  authorize:async()=>({}),normalizeError:error=>error,placeOrder},
+  approvalLoader:async()=>approval,now:()=>Date.parse("2026-12-03T12:00:00.000Z")});
+}
+
 function fakeDb({insertError=null,existing=null,updateError=null}={}) {
  const calls={insert:[],update:[],lookup:[]};
  const db={from(table){assert.equal(table,"broker_execution_requests");return {
@@ -23,7 +37,7 @@ function fakeDb({insertError=null,existing=null,updateError=null}={}) {
 }
 test("ledger reserves a unique execution before dispatch and stores SUBMITTED, not FILLED",async()=>{
  const {db,calls}=fakeDb();let dispatched=0;
- const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;return {accepted:true,orderId:"provider-order-1"};}};
+ const approvedAdapter=makeApprovedAdapter(async()=>{dispatched++;return {accepted:true,orderId:"provider-order-1"};});
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  const result=await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
  assert.deepEqual(result,{duplicate:false,state:"SUBMITTED",providerOrderId:"provider-order-1",providerDealId:null,providerStatus:null,errorCode:null});
@@ -36,7 +50,7 @@ test("duplicate idempotency key returns existing state and never calls provider 
   provider_order_id:null,provider_deal_id:null,provider_status:null,error_code:"TIMEOUT"
  })});
  let dispatched=0;
- const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;}};
+ const approvedAdapter=makeApprovedAdapter(async()=>{dispatched++;});
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  const result=await ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request});
  assert.equal(result.duplicate,true);assert.equal(result.state,"UNKNOWN");
@@ -44,13 +58,13 @@ test("duplicate idempotency key returns existing state and never calls provider 
 });
 test("reusing an idempotency key for a different payload is rejected",async()=>{
  const {db}=fakeDb({insertError:{code:"23505"},existing:{id:"ledger-old",request_sha256:"0".repeat(64),state:"SUBMITTED"}});
- const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{throw new Error("must not dispatch");}};
+ const approvedAdapter=makeApprovedAdapter(async()=>{throw new Error("must not dispatch");});
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await assert.rejects(ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request}),/BROKER_IDEMPOTENCY_KEY_CONFLICT/);
 });
 test("provider timeout is recorded UNKNOWN and does not become an automatic retry",async()=>{
  const {db,calls}=fakeDb();let dispatched=0;
- const approvedAdapter={providerId:"sample-broker",apiProduct:"Official API",invoke:async()=>{dispatched++;const e=new Error("timeout");e.code="TIMEOUT";throw e;}};
+ const approvedAdapter=makeApprovedAdapter(async()=>{dispatched++;const e=new Error("timeout");e.code="TIMEOUT";throw e;});
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await assert.rejects(ledger.execute({providerId:"sample-broker",apiProduct:"Official API",capability:"PLACE_MARKET_ORDER",context,request}),/timeout/);
  assert.equal(dispatched,1);assert.equal(calls.update[0].state,"UNKNOWN");assert.equal(calls.update[0].error_code,"TIMEOUT");
