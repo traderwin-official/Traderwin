@@ -268,6 +268,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.equal(portfolio.positions[0].valuationStatus, "VERIFIED");
   assert.equal(portfolio.emergency.killSwitchSupported, true);
   assert.equal(portfolio.emergency.killSwitchActive, null);
+  assert.equal(portfolio.emergency.botEnabled, false);
 
   const adapter = createMt5BridgeAdapter({
     baseUrl: "https://mt5-bridge.example.test", apiToken: token, now: () => Date.now(),
@@ -283,6 +284,7 @@ test("MT5 telemetry bridge authenticates a DEMO terminal and serves fresh broker
   assert.deepEqual(normalized.pendingOrders, []);
   assert.equal(normalized.emergency.killSwitchSupported, true);
   assert.equal(normalized.emergency.killSwitchActive, null);
+  assert.equal(normalized.emergency.botEnabled, false);
 
   const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST", headers: jsonHeaders,
