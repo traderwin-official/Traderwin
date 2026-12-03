@@ -402,53 +402,22 @@ test("MT5 command claim accepts only integer batch limits from one through ten",
 });
 
 
-test("MT5 APPLIED order acknowledgements require broker-confirmed order, protection and close evidence", async () => {
-  const asOf = new Date(nowMs).toISOString();
-  const cases = [
-    ["PLACE_MARKET_ORDER", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      brokerOrderId: "9001", brokerDealTickets: ["501"],
-      filledVolume: 0.02, averageFillPrice: 2350.25
-    }, {
-      accountRef, accountMode: "DEMO", timestamp: asOf, positions: [],
-      recentDeals: [{ ticket: "501", orderTicket: "9001", positionId: "8001", entryType: 0, magic: 62026001, volume: 0.02, price: 2350.25 }]
-    }],
-    ["MODIFY_PROTECTION", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350,
-      confirmedStopLoss: 2360, confirmedTakeProfit: 2370
-    }, {
-      accountRef, accountMode: "DEMO", timestamp: asOf,
-      positions: [{ ticket: "8001", positionIdentifier: "8101", direction: "BUY", entryPrice: 2350, volume: 0.02, magic: 62026001, stopLoss: 2360, takeProfit: 2370 }], recentDeals: []
-    }],
-    ["CLOSE_POSITION", {
-      terminalStatus: "CONFIRMED", brokerConfirmed: true,
-      positionTicket: "8001", positionIdentifier: "8001", brokerDealTickets: ["601"],
-      closedVolume: 0.02, remainingVolume: 0
-    }, {
-      accountRef, accountMode: "DEMO", timestamp: asOf, positions: [],
-      recentDeals: [{ ticket: "601", orderTicket: "9101", positionId: "8001", entryType: 1, magic: 62026001, volume: 0.02, price: 2340 }]
-    }]
-  ];
-  for (const [commandType, evidence, brokerSnapshot] of cases) {
-    let request;
+test("MT5 order and position APPLIED acknowledgements stay disabled until the EA executor is deployed", async () => {
+  for (const commandType of ["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"]) {
+    let rpcCalls = 0;
     const store = createMt5CommandStore({
-      supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
-      fetchImpl: async (url, options) => {
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      fetchImpl: async (_url, options) => {
         if (options.method === "GET") return response([{ command_type: commandType }]);
-        request = { url: String(url), options };
-        return response({
-          id: commandId, account_ref: accountRef, account_mode: "DEMO",
-          state: "APPLIED", terminal_event_id: "event-applied-000001"
-        });
+        rpcCalls++;
+        return response({});
       }
     });
-    const result = await store.acknowledgeCommand({
+    await assert.rejects(() => store.acknowledgeCommand({
       accountRef, commandId, eventId: "event-applied-000001",
-      outcome: "APPLIED", commandType, evidence, brokerSnapshot
-    });
-    assert.equal(result.state, "APPLIED");
-    assert.equal(JSON.parse(request.options.body).p_evidence.brokerConfirmed, true);
+      outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
+    }), /not enabled for this command type/);
+    assert.equal(rpcCalls, 0);
   }
 });
 
