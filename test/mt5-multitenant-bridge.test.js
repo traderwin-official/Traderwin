@@ -272,6 +272,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.emergency.killSwitchSupported, true);
   assert.equal(portfolio.emergency.killSwitchActive, null, "telemetry must not claim an unimplemented kill switch is inactive");
+  assert.equal(portfolio.emergency.botEnabled, false, "terminal desired state is reported separately from emergency kill-switch state");
   assert.equal(portfolio.connected, true);
   assert.equal(portfolio.positions[0].source, "BOT");
   assert.equal(portfolio.positions[1].source, "MANUAL");
