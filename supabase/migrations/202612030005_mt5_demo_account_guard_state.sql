@@ -31,8 +31,8 @@ comment on table public.mt5_demo_account_guard_state is
   'Service-role-only MT5 DEMO daily baseline and monotonic bot floating-profit peak. Never initialize from an unverified current balance.';
 
 alter table public.mt5_demo_account_guard_state enable row level security;
-revoke all on public.mt5_demo_account_guard_state from public, anon, authenticated;
-grant select, insert, update on public.mt5_demo_account_guard_state to service_role;
+revoke all on public.mt5_demo_account_guard_state from public, anon, authenticated, service_role;
+-- All writes flow through the SECURITY DEFINER RPC; the service role has no direct table access.
 
 create or replace function public.mt5_update_demo_account_guard_state(
   p_user_id uuid,
