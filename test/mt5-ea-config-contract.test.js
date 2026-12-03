@@ -165,5 +165,7 @@ test("MT5 EA publishes completed broker-native multi-timeframe candle history an
   assert.match(ea, /\\"m15Candles\\":%s,\\"h1Candles\\":%s,\\"h4Candles\\":%s/);
   assert.match(ea, /candle history is not ready/);
   assert.match(ea, /invalid or non-contiguous completed candles/);
+  assert.match(ea, /candle history unavailable; broker snapshot remains publishable/);
+  assert.match(ea, /m1Candles!="" && m5Candles!="" && m15Candles!="" && h1Candles!="" && h4Candles!="" /);
   assert.match(ea, /if\(!g_snapshot_inventory_complete\) continue;/);
 });
