@@ -62,12 +62,22 @@ begin
   if p_user_id is null or p_account_ref is null or p_day_key is null
      or p_broker_login is null or p_broker_login !~ '^[0-9]{3,24}$'
      or p_broker_server is null or length(trim(p_broker_server)) not between 2 and 128
+     or p_broker_server ~ '[[:cntrl:]]'
      or p_day_start_at is null or p_day_start_balance is null or p_day_start_balance <= 0
+     or p_day_start_balance::text in ('NaN','Infinity','-Infinity')
      or p_baseline_source is distinct from 'MT5_ACCOUNT_HISTORY'
      or p_baseline_history_complete is distinct from true
      or p_baseline_history_from is null or p_baseline_history_from > p_day_start_at
-     or p_baseline_history_through is null or p_baseline_history_through < p_snapshot_at
-     or p_baseline_evidence_sha256 is null or p_baseline_evidence_sha256 !~ '^[0-9a-f]{64}
+     or p_baseline_history_through is null or p_snapshot_at is null
+     or p_baseline_history_through < p_snapshot_at
+     or p_baseline_evidence_sha256 is null
+     or p_baseline_evidence_sha256 !~ '^[0-9a-f]{64}$'
+     or p_bot_floating_profit_usd is null
+     or p_bot_floating_profit_usd::text in ('NaN','Infinity','-Infinity')
+     or p_snapshot_at > now() + interval '1 second'
+     or p_snapshot_at < now() - interval '5 seconds'
+     or p_snapshot_evidence_sha256 is null
+     or p_snapshot_evidence_sha256 !~ '^[0-9a-f]{64}$' then
     raise exception 'MT5_DEMO_GUARD_EVIDENCE_INVALID';
   end if;
 
