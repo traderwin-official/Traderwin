@@ -21,6 +21,8 @@ datetime g_last_command_poll = 0;
 string g_ledger_file = "";
 bool g_ready = false;
 bool g_mode_ready = false;
+long g_bound_login = 0;
+string g_bound_server = "";
 string g_last_error = "";
 bool IsHexCharacter(const ushort ch);
 
@@ -242,7 +244,7 @@ bool ApplyStopCommand(const string commandId,const string idem)
 
 bool ProcessCommandLine(const string line)
 {
-   if(!IsAsciiLine(line,512)) return false;
+   if(!IsBoundDemoAccountCurrent() || !IsAsciiLine(line,512)) return false;
    string f[];
    if(StringSplit(line,'|',f)!=7) return false;
    if(f[0]!="YTMT5CMD1" || !IsUuid(f[1]) || !IsUuid(f[2]) ||
@@ -293,7 +295,7 @@ bool ProcessCommandLine(const string line)
 void PollDemoCommands()
 {
    if(!InpEnableDemoCommandControl || !g_ready || !g_mode_ready ||
-      CurrentAccountMode()!="DEMO" ||
+      !IsBoundDemoAccountCurrent() ||
       TimeCurrent()-g_last_command_poll<InpCommandPollSeconds) return;
    g_last_command_poll=TimeCurrent();
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)) return;
@@ -448,6 +450,14 @@ string CurrentAccountMode()
    if(mode == ACCOUNT_TRADE_MODE_DEMO) return "DEMO";
    if(mode == ACCOUNT_TRADE_MODE_REAL) return "REAL";
    return "UNKNOWN";
+}
+
+bool IsBoundDemoAccountCurrent()
+{
+   return g_mode_ready && CurrentAccountMode()=="DEMO" &&
+          g_bound_login>0 &&
+          AccountInfoInteger(ACCOUNT_LOGIN)==g_bound_login &&
+          AccountInfoString(ACCOUNT_SERVER)==g_bound_server;
 }
 
 bool SendJson(const string path, const string body)
@@ -670,7 +680,7 @@ double CeilPriceToTick(const double price,const double tickSize,const int digits
 
 void ManageBotPositionProtection()
 {
-   if(!g_ready || !g_mode_ready || CurrentAccountMode()!="DEMO" ||
+   if(!g_ready || !IsBoundDemoAccountCurrent() ||
       !TerminalInfoInteger(TERMINAL_CONNECTED) ||
       !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
       !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
@@ -787,10 +797,10 @@ void PublishSnapshot()
 {
    // Re-check on every timer cycle as well as OnInit. Account changes must
    // never carry an initialized telemetry session across into a REAL account.
-   if(!g_ready || !g_mode_ready || CurrentAccountMode() != "DEMO")
+   if(!g_ready || !IsBoundDemoAccountCurrent())
    {
       g_mode_ready = false;
-      g_last_error = "DEMO account required; telemetry halted";
+      g_last_error = "Original DEMO account binding changed; telemetry and management halted";
       return;
    }
 
@@ -872,6 +882,14 @@ int OnInit()
    if(CurrentAccountMode() != "DEMO")
    {
       Print("Young Tiger MT5 bridge refuses to initialize: DEMO account required; REAL execution is locked.");
+      return INIT_FAILED;
+   }
+
+   g_bound_login=(long)AccountInfoInteger(ACCOUNT_LOGIN);
+   g_bound_server=AccountInfoString(ACCOUNT_SERVER);
+   if(g_bound_login<=0 || StringLen(g_bound_server)<1 || StringLen(g_bound_server)>128)
+   {
+      Print("Young Tiger MT5 bridge refuses initialization: broker login/server identity is invalid.");
       return INIT_FAILED;
    }
 
