@@ -8,7 +8,14 @@ const now=()=>new Date("2026-12-03T12:00:00.000Z");
 function fakeDb({insertError=null,existing=null,updateError=null}={}) {
  const calls={insert:[],update:[],lookup:[]};
  const db={from(table){assert.equal(table,"broker_execution_requests");return {
-  insert(value){calls.insert.push(value);return {select(){return {single:async()=>insertError?{data:null,error:insertError}:{data:{id:"ledger-1",...value},error:null}}};},
+  insert(value){
+   calls.insert.push(value);
+   return {select(){
+    return {single:async()=>insertError
+     ? {data:null,error:insertError}
+     : {data:{id:"ledger-1",...value},error:null}};
+   }};
+  },
   select(){return {eq(key,value){calls.lookup.push([key,value]);return this;},maybeSingle:async()=>({data:typeof existing==="function"?existing(calls):existing,error:null})};},
   update(value){calls.update.push(value);return {eq:async(key,id)=>({error:updateError})};}
  };}};
