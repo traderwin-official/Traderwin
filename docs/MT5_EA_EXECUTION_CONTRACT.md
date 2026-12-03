@@ -170,7 +170,7 @@ This is a protocol specification, not a claim that the EA parser or text endpoin
 
 ## MT5 DEMO broker-side position protection (2026-12-03)
 
-- The EA now includes a DEMO-only `CTrade` protection sidecar that scans the complete open-position inventory on both tick and timer events.
+- The EA now includes a DEMO-only native MQL5 protection sidecar that scans the complete open-position inventory on both tick and timer events. It uses `MqlTradeRequest` / `MqlTradeResult` directly and submits only `TRADE_ACTION_SLTP`; it has no `CTrade` dependency.
 - It considers only positions whose broker-reported magic number equals the configured Young Tiger magic number. Manual positions are excluded.
 - For each eligible position with a valid existing TP, it requires a non-future broker tick no older than three seconds, calculates the 70% favorable-price stop lock using Bid for BUY and Ask for SELL, rounds conservatively to the symbol tick size, and checks both stop and freeze distances.
 - The sidecar submits only `TRADE_ACTION_SLTP` requests; it cannot send market or pending entries. It only tightens SL and preserves entry, direction, volume and the original TP. It does not open orders or close positions.
