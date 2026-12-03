@@ -94,7 +94,7 @@ test("database APPLIED policy permits only the implemented STOP_BOT control", as
     "utf8"
   );
   const appliedBlock = sql.slice(sql.indexOf("if p_outcome = 'APPLIED' then"), sql.indexOf("v_state := case p_outcome"))
-    .replace(/^\\s*--.*$/gm, "");
+    .replace(/^ *--.*$/gm, "");
   assert.match(appliedBlock, /if v_command\.command_type = 'STOP_BOT' then/);
   assert.match(appliedBlock, /v_evidence->>'terminalStatus' = 'CONFIRMED'/);
   assert.match(appliedBlock, /v_evidence->>'botState' = 'STOPPED'/);
