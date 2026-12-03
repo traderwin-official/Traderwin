@@ -786,7 +786,6 @@ string BuildBrokerDayHistorySnapshot()
    g_snapshot_balance=AccountInfoDouble(ACCOUNT_BALANCE);
    if(utcOffset < -50400 || utcOffset > 50400)
    {
-      g_snapshot_inventory_complete=false;
       return "{}";
    }
 
@@ -798,7 +797,6 @@ string BuildBrokerDayHistorySnapshot()
    datetime dayStartServer=StructToTime(brokerDay);
    if(dayStartServer<=0 || !HistorySelect(dayStartServer,serverNow))
    {
-      g_snapshot_inventory_complete=false;
       Print("Young Tiger snapshot incomplete: full broker-day history selection failed.");
       return "{}";
    }
@@ -806,7 +804,6 @@ string BuildBrokerDayHistorySnapshot()
    int total=HistoryDealsTotal();
    if(total<0 || total>250)
    {
-      g_snapshot_inventory_complete=false;
       Print("Young Tiger snapshot incomplete: broker-day deal history exceeds the 250-record safety bound.");
       return "{}";
    }
@@ -817,8 +814,7 @@ string BuildBrokerDayHistorySnapshot()
       ulong ticket=HistoryDealGetTicket(i);
       if(ticket==0)
       {
-         g_snapshot_inventory_complete=false;
-         return "{}";
+            return "{}";
       }
       long dealType=HistoryDealGetInteger(ticket,DEAL_TYPE);
       long timeMsc=HistoryDealGetInteger(ticket,DEAL_TIME_MSC);
@@ -830,8 +826,7 @@ string BuildBrokerDayHistorySnapshot()
          !MathIsValidNumber(profit) || !MathIsValidNumber(commission) ||
          !MathIsValidNumber(swap) || !MathIsValidNumber(fee))
       {
-         g_snapshot_inventory_complete=false;
-         Print("Young Tiger snapshot incomplete: broker-day deal has unsupported or unreadable financial fields. Ticket=",ticket);
+            Print("Young Tiger snapshot incomplete: broker-day deal has unsupported or unreadable financial fields. Ticket=",ticket);
          return "{}";
       }
       if(i>0) deals+=",";
@@ -1044,7 +1039,7 @@ void PublishSnapshot()
    string brokerDayHistory = BuildBrokerDayHistorySnapshot();
    if(!g_snapshot_inventory_complete)
    {
-      Print("Young Tiger MT5 withheld account snapshot: broker inventory/history is incomplete; server must treat the prior snapshot as stale.");
+      Print("Young Tiger MT5 withheld account snapshot: broker position/order inventory is incomplete; server must treat the prior snapshot as stale.");
       if(!heartbeat_ok) Print("Young Tiger MT5 heartbeat issue: ", g_last_error);
       return;
    }
