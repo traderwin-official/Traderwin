@@ -238,13 +238,13 @@ string BuildPositionSnapshots()
       if(!first) json += ",";
       first = false;
       json += StringFormat(
-         "{\"ticket\":\"%I64u\",\"symbol\":\"%s\","
+         "{\"ticket\":\"%I64u\",\"positionIdentifier\":\"%I64u\",\"symbol\":\"%s\","
          "\"direction\":\"%s\",\"volume\":%.8f,"
          "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
          "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
          "\"magic\":%I64d,\"sourceHint\":\"%s\","
          "\"accountRef\":\"%s\",\"accountMode\":\"%s\"}",
-         ticket, JsonEscape(symbol), direction,
+         ticket, PositionGetInteger(POSITION_IDENTIFIER), JsonEscape(symbol), direction,
          PositionGetDouble(POSITION_VOLUME),
          PositionGetDouble(POSITION_PRICE_OPEN),
          PositionGetDouble(POSITION_SL),
