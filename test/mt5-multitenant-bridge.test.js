@@ -166,6 +166,15 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     killSwitchSupported: true, killSwitchActive: true, eaExecutionMode: "DEMO_CONTROL_V1",
     timestamp: new Date().toISOString()
   };
+  const heartbeatWithoutEmergencyState = { ...heartbeat };
+  delete heartbeatWithoutEmergencyState.killSwitchActive;
+  const missingEmergencyStateResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(heartbeatWithoutEmergencyState)
+  });
+  assert.equal(missingEmergencyStateResponse.status, 403,
+    "heartbeat without an explicit emergency-stop state must be rejected");
+
   const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
