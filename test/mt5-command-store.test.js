@@ -306,7 +306,7 @@ test("MT5 APPLIED acknowledgement requires terminal confirmation and a recognize
     await assert.rejects(() => store.acknowledgeCommand({
       accountRef, commandId, eventId: "event-applied-000001",
       outcome: "APPLIED", commandType: "START_BOT", evidence
-    }), /require confirmed terminal status/);
+    }), /command-specific terminal and broker evidence/);
   }
   assert.equal(calls, 0);
 });
