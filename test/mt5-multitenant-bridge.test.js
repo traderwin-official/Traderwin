@@ -568,6 +568,7 @@ test("multi-tenant REAL MT5 accounts remain telemetry-only and cannot poll the D
     terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
+    botEnabled: false,
     killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
     timestamp: new Date().toISOString()
   };
