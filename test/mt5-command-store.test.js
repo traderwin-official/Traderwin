@@ -422,7 +422,7 @@ test("MT5 APPLIED order acknowledgements require broker-confirmed order, protect
     const store = createMt5CommandStore({
       supabaseUrl: "https://db.example.test", serviceRoleKey: token,
       fetchImpl: async (url, options) => {
-        if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER" }]);
+        if (options.method === "GET") return response([{ command_type: commandType }]);
         request = { url: String(url), options };
         return response({
           id: commandId, account_ref: accountRef, account_mode: "DEMO",
