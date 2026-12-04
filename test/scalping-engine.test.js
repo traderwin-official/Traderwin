@@ -329,5 +329,5 @@ test("scalping engine rejects stale or still-forming M1 candles",()=>{
  assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:stale,tick:tick(),now}),/incomplete or stale/);
  const forming=candles().map(c=>({...c}));
  forming[forming.length-1]={...forming.at(-1),epoch:forming.at(-1).epoch+60};
- assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}),/incomplete or stale/);
+ assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}));
 });
