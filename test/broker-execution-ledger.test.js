@@ -188,7 +188,7 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
   snapshot:firstSnapshot,evidence:firstEvidence});
  assert.equal(first.state,"PARTIALLY_RECONCILED");
  assert.equal(first.cumulativeFilledVolume,0.04);
- assert.equal(first.remainingVolume,0.06);
+ assert.ok(Math.abs(first.remainingVolume-0.06)<1e-10);
  assert.equal(getStored().state,"PARTIALLY_RECONCILED");
  assert.deepEqual(getStored().cumulative_deal_tickets,["201"]);
  const replay=await ledger.reconcile({context,request,botMagicNumber:62026001,
