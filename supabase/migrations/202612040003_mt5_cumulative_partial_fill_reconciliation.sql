@@ -1,8 +1,8 @@
 -- Durable cumulative MT5 DEMO partial-fill reconciliation.
-create or replace function public.text_array_has_unique_values(values text[])
-returns boolean language sql immutable set search_path=public,pg_temp as $
-  select cardinality(values) = count(distinct item) from unnest(values) as item;
-$;
+create or replace function public.text_array_has_unique_values(p_values text[])
+returns boolean language sql immutable set search_path=public,pg_temp as $function$
+  select cardinality(p_values) = count(distinct item) from unnest(p_values) as item;
+$function$;
 
 alter table public.broker_execution_requests
   drop constraint if exists broker_execution_requests_state_check;
