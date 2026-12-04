@@ -121,5 +121,5 @@ test("MT5 EA emits cancellation proof only after verified STOP completion",async
  assert.match(ea,/"STOPPED",true\)/);
  assert.match(ea,/bool pendingOrdersCancelled=CancelBotPendingOrders\(\)/);
  assert.match(ea,/!persisted \|\| !pendingOrdersCancelled/);
- assert.match(ea,/botState\+"\\|"\+cancellationFlag/);
+ assert.match(ea,/botState\+"\|"\+cancellationFlag/);
 });
