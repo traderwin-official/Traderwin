@@ -439,7 +439,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const mismatchedTextAck = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
     method: "POST",
     headers: { ...headers, "Content-Type": "text/plain; charset=us-ascii" },
-    body: "YTMT5ACK1|77777777-7777-4777-8777-777777777777|RECEIVED|UNCONFIRMED|UNKNOWN\n"
+    body: "YTMT5ACK1|77777777-7777-4777-8777-777777777777|RECEIVED|UNCONFIRMED|UNKNOWN|0\n"
   });
   assert.equal(mismatchedTextAck.status, 400);
 
@@ -456,7 +456,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const invalidTextAck = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
     method: "POST",
     headers: { ...headers, "Content-Type": "text/plain; charset=us-ascii" },
-    body: "YTMT5ACK1|77777777-7777-4777-8777-777777777777|APPLIED|UNCONFIRMED|RUNNING\n"
+    body: "YTMT5ACK1|77777777-7777-4777-8777-777777777777|APPLIED|UNCONFIRMED|STOPPED|0\n"
   });
   assert.equal(invalidTextAck.status, 400);
 
