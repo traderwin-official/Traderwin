@@ -194,3 +194,28 @@ test("partial market fill remains unreconciled until cumulative fill recovery is
  assert.equal(calls.update.length,1);
  assert.equal(calls.update[0].state,"SUBMITTED");
 });
+
+
+test("identical broker fill reconciliation replay is idempotent after final commit", async () => {
+ const {db}=fakeDb();
+ const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
+ const snapshot={
+  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T11:59:59.000Z",
+  positions:[],recentDeals:[{
+   ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
+   dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
+  }]
+ };
+ const evidence={terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
+  direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
+  filledVolume:0.1,averageFillPrice:1.1};
+ const first=await ledger.reconcile({context,request,botMagicNumber:62026001,snapshot,evidence});
+ const replay=await ledger.reconcile({context,request,botMagicNumber:62026001,snapshot,evidence});
+ assert.equal(first.state,"RECONCILED");
+ assert.equal(first.duplicate,false);
+ assert.equal(replay.state,"RECONCILED");
+ assert.equal(replay.duplicate,true);
+ assert.equal(replay.providerDealId,"200");
+});
