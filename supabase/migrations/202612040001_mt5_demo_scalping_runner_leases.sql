@@ -11,7 +11,7 @@ create table if not exists public.mt5_demo_scalping_runner_leases (
   updated_at timestamptz not null default now(),
   foreign key (account_ref,user_id,account_mode)
     references public.mt5_terminal_bindings(account_ref,user_id,account_mode) on delete cascade,
-  check (expires_at > acquired_at)
+  check (updated_at >= acquired_at)
 );
 comment on table public.mt5_demo_scalping_runner_leases is
   'Service-role-only account-scoped lease with fencing token. Prevents overlapping MT5 DEMO runner cycles; does not authorize broker execution.';
