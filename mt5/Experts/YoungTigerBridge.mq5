@@ -150,9 +150,11 @@ bool FindLedgerResult(const string commandId,string &idem,string &eventId,
 }
 
 bool PostAck(const string commandId,const string eventId,
-             const string outcome,const string terminalStatus,const string botState)
+             const string outcome,const string terminalStatus,const string botState,
+             const bool pendingOrdersCancelled=false)
 {
-   string body="YTMT5ACK1|"+eventId+"|"+outcome+"|"+terminalStatus+"|"+botState+"\n";
+   string cancellationFlag=pendingOrdersCancelled ? "1" : "0";
+   string body="YTMT5ACK1|"+eventId+"|"+outcome+"|"+terminalStatus+"|"+botState+"|"+cancellationFlag+"\n";
    string url=InpBridgeBaseUrl+"/v1/terminal/commands/"+commandId+"/ack.txt";
    string headers="Content-Type: text/plain; charset=us-ascii\r\n"
                   "Accept: text/plain\r\n"
@@ -256,7 +258,7 @@ bool ApplyStopCommand(const string commandId,const string idem)
 
    if(!AppendLedger(commandId,idem,"APPLIED","STOPPED"))
       return PostAck(commandId,commandId,"UNKNOWN","UNCONFIRMED","UNKNOWN");
-   return PostAck(commandId,commandId,"APPLIED","CONFIRMED","STOPPED");
+   return PostAck(commandId,commandId,"APPLIED","CONFIRMED","STOPPED",true);
 }
 
 bool ProcessCommandLine(const string line)
@@ -284,7 +286,7 @@ bool ProcessCommandLine(const string line)
       // interrupted while PENDING, report UNKNOWN and require operator review.
       if(idem!=f[5] || eventId!=f[1]) return false;
       if(outcome=="APPLIED")
-         return PostAck(f[1],eventId,"APPLIED","CONFIRMED",state);
+         return PostAck(f[1],eventId,"APPLIED","CONFIRMED",state,true);
       if(outcome=="REJECTED")
          return PostAck(f[1],eventId,"REJECTED","UNCONFIRMED","UNKNOWN");
       // A STOP interrupted after its durable PENDING record is safe to resume:
