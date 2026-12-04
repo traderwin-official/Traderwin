@@ -119,3 +119,12 @@ test("does not return the private fencing token after releasing the lease", asyn
   });
   assert.equal(Object.hasOwn(result, "leaseToken"), false);
 });
+
+
+test("fails closed when lease release is not confirmed", async () => {
+  await assert.rejects(() => runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({ release: async () => false }) },
+    evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false })
+  }), /LEASE_RELEASE_NOT_CONFIRMED/);
+});
