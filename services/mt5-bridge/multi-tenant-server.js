@@ -293,6 +293,7 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
     };
   });
   return {
+    userId: binding.userId,
     accountRef: binding.accountRef,
     accountMode: binding.accountMode,
     // A fresh broker account snapshot remains readable for protection checks
