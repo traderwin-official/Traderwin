@@ -107,3 +107,10 @@ test("latest database policy requires STOP pending-order cancellation evidence",
  assert.match(sql,/v_evidence->>'botState' = 'STOPPED'/i);
  assert.match(sql,/v_evidence->>'pendingOrdersCancelled' = 'true'/i);
 });
+
+test("CI applies the STOP cancellation-evidence migration after the runner lease migration",async()=>{
+ const workflow=await readFile(".github/workflows/traderwin-checks.yml","utf8");
+ const lease=workflow.indexOf("202612040001_mt5_demo_scalping_runner_leases.sql");
+ const stop=workflow.indexOf("202612040002_mt5_stop_requires_pending_cancellation_evidence.sql");
+ assert.ok(lease>=0 && stop>lease);
+});
