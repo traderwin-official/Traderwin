@@ -69,6 +69,7 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   await assert.rejects(() => makeAdapter().loadSnapshot(missingOwner), /authenticated owner identity/);
   const adapter = makeAdapter();
   const snapshot = await adapter.loadSnapshot(scope);
+  assert.equal(snapshot.userId, "user-1");
   assert.equal(snapshot.positions[0].id, "12345");
   assert.equal(snapshot.positions[0].profitUsd, 25.5);
   assert.equal(snapshot.positions[0].broker, "MT5");
@@ -80,6 +81,12 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.freeMargin, 9000);
   assert.equal(snapshot.accountCurrency, "USD");
   assert.equal(snapshot.maxAgeMs, 3000);
+});
+
+test("legacy telemetry snapshots remain owner-unverified and cannot drive strategy admission", async () => {
+  const { userId, ...legacyPayload } = portfolio;
+  const snapshot = await makeAdapter(legacyPayload).loadSnapshot(scope);
+  assert.equal(snapshot.userId, null);
 });
 
 test("fails closed when the bridge omits pending-order inventory", async () => {
