@@ -219,4 +219,10 @@ test("identical broker fill reconciliation replay is idempotent after final comm
  assert.equal(replay.state,"RECONCILED");
  assert.equal(replay.duplicate,true);
  assert.equal(replay.providerDealId,"200");
+ const alteredSnapshot={...replaySnapshot,recentDeals:[{...replaySnapshot.recentDeals[0],price:1.1001}]};
+ const alteredEvidence={...evidence,averageFillPrice:1.1001};
+ await assert.rejects(
+  ledger.reconcile({context,request,botMagicNumber:62026001,snapshot:alteredSnapshot,evidence:alteredEvidence}),
+  /BROKER_EXECUTION_RECONCILED_EVIDENCE_CONFLICT/
+ );
 });
