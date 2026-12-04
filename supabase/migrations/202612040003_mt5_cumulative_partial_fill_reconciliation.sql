@@ -45,11 +45,13 @@ begin
     end if;
     if row(new.provider_order_id,new.provider_deal_id,new.provider_status,
            new.reconciliation_evidence_sha256,new.reconciled_at,
-           new.cumulative_filled_volume,new.cumulative_fill_value,new.cumulative_deal_tickets)
+           new.cumulative_filled_volume,new.cumulative_fill_value,new.cumulative_deal_tickets,
+           new.partial_reconciliation_evidence_sha256,new.partial_reconciled_at)
        is distinct from
        row(old.provider_order_id,old.provider_deal_id,old.provider_status,
            old.reconciliation_evidence_sha256,old.reconciled_at,
-           old.cumulative_filled_volume,old.cumulative_fill_value,old.cumulative_deal_tickets) then
+           old.cumulative_filled_volume,old.cumulative_fill_value,old.cumulative_deal_tickets,
+           old.partial_reconciliation_evidence_sha256,old.partial_reconciled_at) then
       raise exception 'Reconciled broker evidence is immutable';
     end if;
   elsif old.state='PARTIALLY_RECONCILED' then
