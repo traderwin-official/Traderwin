@@ -65,6 +65,8 @@ test("requires HTTPS and a server-side bridge token", () => {
 });
 
 test("normalizes verified MT5 account positions and USD P&L", async () => {
+  const missingOwner = { ...scope, userId: "" };
+  await assert.rejects(() => makeAdapter().loadSnapshot(missingOwner), /authenticated owner identity/);
   const adapter = makeAdapter();
   const snapshot = await adapter.loadSnapshot(scope);
   assert.equal(snapshot.positions[0].id, "12345");
