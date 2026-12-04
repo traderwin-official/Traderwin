@@ -4,6 +4,7 @@ import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv, createMt5BridgeA
 
 const scope = { userId: "user-1", accountMode: "DEMO", broker: "MT5", accountRef: "acct-7" };
 const portfolio = {
+  userId: "user-1",
   accountRef: "acct-7",
   accountMode: "DEMO",
   connected: true,
@@ -112,8 +113,9 @@ test("rejects malformed or cross-account pending-order inventory", async () => {
   }).loadSnapshot(scope));
 });
 
-test("blocks mismatched account identity and unverified conversion", async () => {
+test("blocks mismatched account identity, owner identity and unverified conversion", async () => {
   await assert.rejects(() => makeAdapter({ ...portfolio, accountRef: "other" }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({ ...portfolio, userId: "another-user" }).loadSnapshot(scope));
   const unverified = {
     ...portfolio,
     positions: [{ ...portfolio.positions[0], valuationStatus: "UNAVAILABLE" }]
