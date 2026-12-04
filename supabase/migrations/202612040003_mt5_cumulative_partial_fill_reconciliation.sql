@@ -1,4 +1,9 @@
 -- Durable cumulative MT5 DEMO partial-fill reconciliation.
+create or replace function public.text_array_has_unique_values(values text[])
+returns boolean language sql immutable set search_path=public,pg_temp as $
+  select cardinality(values) = count(distinct item) from unnest(values) as item;
+$;
+
 alter table public.broker_execution_requests
   drop constraint if exists broker_execution_requests_state_check;
 
@@ -17,8 +22,7 @@ alter table public.broker_execution_requests
 
 alter table public.broker_execution_requests
   add constraint broker_execution_requests_cumulative_deals_unique
-  check (cardinality(cumulative_deal_tickets) =
-    (select count(distinct ticket) from unnest(cumulative_deal_tickets) as ticket));
+  check (public.text_array_has_unique_values(cumulative_deal_tickets));
 
 create or replace function public.guard_broker_execution_request_update()
 returns trigger
