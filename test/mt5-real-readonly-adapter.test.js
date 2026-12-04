@@ -4,6 +4,7 @@ import { createMt5BridgeAdapter } from "../lib/mt5-bridge-adapter.js";
 
 const now = Date.now();
 const payload = {
+  userId: "user-1",
   accountRef: "fxpro-real-account",
   accountMode: "REAL",
   connected: true,
