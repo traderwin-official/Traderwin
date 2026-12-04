@@ -199,7 +199,7 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
   snapshot:{...firstSnapshot,recentDeals:[{...firstDeal,ticket:"202"}]},
   evidence:{...firstEvidence,brokerDealTickets:["202"]}}),/BROKER_CUMULATIVE_FILL_EVIDENCE_REGRESSION/);
  const secondDeal={...firstDeal,ticket:"202",volume:0.06,price:1.1002};
- const cumulativeSnapshot={...firstSnapshot,timestamp:"2026-12-03T12:00:01.000Z",
+ const cumulativeSnapshot={...firstSnapshot,timestamp:"2026-12-03T12:00:00.000Z",
   recentDeals:[firstDeal,secondDeal]};
  const complete=await ledger.reconcile({context,request,botMagicNumber:62026001,
   snapshot:cumulativeSnapshot,evidence:{...firstEvidence,brokerDealTickets:["201","202"],
