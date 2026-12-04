@@ -240,7 +240,7 @@ export function createMt5CommandStore({
         // STOP is the only currently executable control: it persists the
         // disabled desired state. START remains rejected until a real strategy
         // and broker executor can prove that RUNNING means trading is active.
-        valid = confirmed && evidence.botState === "STOPPED";
+        valid = confirmed && evidence.botState === "STOPPED" && evidence.pendingOrdersCancelled === true;
       }
       if (!valid) {
         throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
