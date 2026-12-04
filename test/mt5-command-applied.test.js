@@ -114,3 +114,12 @@ test("CI applies the STOP cancellation-evidence migration after the runner lease
  const stop=workflow.indexOf("202612040002_mt5_stop_requires_pending_cancellation_evidence.sql");
  assert.ok(lease>=0 && stop>lease);
 });
+
+test("MT5 EA emits cancellation proof only after verified STOP completion",async()=>{
+ const ea=await readFile("mt5/Experts/YoungTigerBridge.mq5","utf8");
+ assert.match(ea,/const bool pendingOrdersCancelled=false/);
+ assert.match(ea,/"STOPPED",true\)/);
+ assert.match(ea,/bool pendingOrdersCancelled=CancelBotPendingOrders\(\)/);
+ assert.match(ea,/!persisted \|\| !pendingOrdersCancelled/);
+ assert.match(ea,/"STOPPED"\|\+"\|"\+cancellationFlag/);
+});
