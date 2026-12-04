@@ -99,7 +99,8 @@ begin
     or new.cumulative_fill_value <= 0
     or cardinality(new.cumulative_deal_tickets) = 0
     or new.provider_order_id is null
-    or new.provider_status <> 'PARTIALLY_FILLED'
+    or new.provider_deal_id is null
+    or new.provider_status is distinct from 'PARTIALLY_FILLED'
     or new.partial_reconciliation_evidence_sha256 is null
     or new.partial_reconciliation_evidence_sha256 !~ '^[0-9a-f]{64}$'
     or new.partial_reconciled_at is null
