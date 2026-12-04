@@ -60,6 +60,12 @@ begin
   exception when check_violation then null;
   end;
 
+  begin
+    update public.broker_execution_requests set cumulative_deal_tickets=array['201','202','not-a-ticket'] where id=v_id;
+    raise exception 'Malformed cumulative deal ticket unexpectedly succeeded';
+  exception when check_violation then null;
+  end;
+
   update public.broker_execution_requests set
     state='RECONCILED',provider_status='FILLED',
     reconciliation_evidence_sha256=repeat('c',64),reconciled_at=now()
