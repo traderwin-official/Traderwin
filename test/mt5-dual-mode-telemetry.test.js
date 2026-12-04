@@ -60,7 +60,8 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       terminalConnected: true, brokerConnected: true,
       terminalTradeAllowed: true, mqlTradeAllowed: true,
       accountTradeAllowed: true, expertTradeAllowed: true,
-      killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+      botEnabled: false,
+      killSwitchActive: true, killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
       timestamp: new Date().toISOString()
     })
   });
@@ -74,7 +75,8 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       terminalConnected: true, brokerConnected: true,
       terminalTradeAllowed: true, mqlTradeAllowed: true,
       accountTradeAllowed: true, expertTradeAllowed: true,
-      killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+      botEnabled: false,
+      killSwitchActive: true, killSwitchSupported: true, eaExecutionMode: "TELEMETRY_ONLY",
       timestamp: new Date().toISOString()
     })
   });
@@ -88,10 +90,11 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
       protocolVersion: 1, accountRef, accountMode: "REAL", login, server: "FxPro-MT5",
       timestamp: new Date(now).toISOString(), accountCurrency: "USD",
       balance: 5000, equity: 5000, margin: 0, freeMargin: 5000,
-      marginLevel: 0, leverage: 100, positions: [],
+      marginLevel: 0, leverage: 100, positions: [], pendingOrders: [],
       symbols: [{
         symbol: "XAUUSD", digits: 2, point: 0.01, tradeTickSize: 0.01,
-        tradeTickValue: 1, contractSize: 100, volumeMin: 0.01, volumeMax: 50,
+        tradeTickValue: 2,
+    tradeTickValueLoss: 1, contractSize: 100, volumeMin: 0.01, volumeMax: 50,
         volumeStep: 0.01, stopsLevelPoints: 20, freezeLevelPoints: 10,
         tradeMode: 4, currencyBase: "XAU", currencyProfit: "USD",
         currencyMargin: "USD", bid: 2650, ask: 2650.2,
@@ -113,6 +116,7 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
   const data = await portfolio.json();
   assert.equal(data.accountMode, "REAL");
   assert.equal(data.connected, true);
+  assert.equal(data.emergency.killSwitchSupported, true);
   assert.equal(data.emergency.killSwitchActive, true);
 
   const order = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/orders", {
@@ -127,7 +131,20 @@ test("shared MT5 EA detects both account modes but has no broker order functions
   assert.match(source, /ACCOUNT_TRADE_MODE_REAL/);
   assert.match(source, /CurrentAccountMode\(\)/);
   assert.match(source, /TELEMETRY_ONLY/);
-  assert.doesNotMatch(source, /\bOrderSend(?:Async)?\s*\(/);
+  assert.match(source, /string BuildBrokerDayHistorySnapshot\(\)/);
+  assert.match(source, /HistorySelect\(dayStartServer,serverNow\)/);
+  assert.match(source, /total>250/);
+  assert.match(source, /\\"brokerDayHistory\\":%s/);
+  assert.match(source, /declaredDealCount/);
+  assert.match(source, /else if\(ch < 32\) out \+= StringFormat\("\\\\u%04X"/);
+  assert.match(source, /else if\(ch == 8\) out \+= "\\\\b"/);
+  assert.match(source, /else if\(ch == 12\) out \+= "\\\\f"/);
+  assert.match(source, /request\.action=TRADE_ACTION_SLTP/);
+  assert.match(source, /PositionGetDouble\(POSITION_SWAP\)/);
+  assert.match(source, /g_snapshot_inventory_complete = false;[\s\S]*pending-order row has unreadable broker fields/);
+  assert.match(source, /currentVolume > initialVolume/);
+  assert.match(source, /double netFloatingProfit=floatingProfit\+floatingSwap/);
+  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING/);
   assert.doesNotMatch(source, /\bCTrade\b/);
   assert.doesNotMatch(source, /\bPositionClose\s*\(/);
   assert.doesNotMatch(source, /\bPositionModify\s*\(/);

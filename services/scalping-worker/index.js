@@ -171,7 +171,7 @@ async function manageOpenTrades(instrument,tick){
 
 async function saveSignal(wanted,result,candleEpoch,tick){
  const key=wanted.instrument+":"+candleEpoch+":"+result.direction;
- const signal={instrument:wanted.instrument,direction:result.direction,confidence:result.confidence,entry:result.entry,stop_loss:result.stopLoss,take_profit:result.takeProfit,risk_reward:result.riskReward,reason:result.reason,indicators:result.indicators,source:"DERIV",signal_as_of:result.signalAsOf,candle_epoch:candleEpoch,status:"CANDIDATE"};
+ const signal={instrument:wanted.instrument,direction:result.direction,confidence:result.confidence,entry:result.entry,stop_loss:result.stopLoss,take_profit:result.takeProfit,risk_reward:result.riskReward,reason:result.reason,indicators:result.indicators,source:"DERIV",signal_as_of:result.signalAsOf,candle_epoch:candleEpoch,status:"CANDIDATE",expires_at:new Date(Date.now()+24*60*60*1000).toISOString()};
  if(lastSignal.get(wanted.instrument)!==key){
   const {error}=await db.from("scalping_signal_events").upsert(signal,{onConflict:"instrument,candle_epoch,direction",ignoreDuplicates:true});
   if(error){logError(error);return;}
@@ -230,7 +230,7 @@ async function publishTick(wanted,tick){
  void managementPromise;
  if(Date.now()-(lastPersisted.get(wanted.instrument)||0)>=1000){
   lastPersisted.set(wanted.instrument,Date.now());
-  db.from("scalping_market_ticks").upsert({instrument:wanted.instrument,provider_symbol:providerSymbol,quote,bid:payload.bid,ask:payload.ask,quote_as_of:quoteAsOf,received_at:receivedAt,source:"DERIV",updated_at:receivedAt},{onConflict:"instrument"})
+  db.from("scalping_market_ticks").upsert({instrument:wanted.instrument,provider_symbol:providerSymbol,quote,bid:payload.bid,ask:payload.ask,quote_as_of:quoteAsOf,received_at:receivedAt,source:"DERIV",updated_at:receivedAt,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()},{onConflict:"instrument"})
    .then(({error})=>{if(error)logError(error);}).catch(logError);
  }
  const h=history.get(wanted.instrument);if(!h||h.m1.length<35)return;
@@ -246,7 +246,7 @@ async function publishTick(wanted,tick){
  const m5=mergeCompletedM5(h.m5,h.m1);
  if(m5.length<25||payload.bid===null||payload.ask===null)return;
  if(!leaseOwned||stopping)return;
- const result=analyseScalping({instrument:wanted.instrument,candles:h.m1.slice(-180),trendCandles:m5,contextCandles:{M15:h.m15,H1:h.h1,H4:h.h4},tick:payload,now:Date.now()});
+ const result=analyseScalping({instrument:wanted.instrument,candles:h.m1.slice(-180),trendCandles:m5,contextCandles:{M15:h.m15,H1:h.h1,H4:h.h4},tick:payload,now:Date.now(),config:{requireLiquiditySweepContinuation:true}});
  if(result.direction==="BUY"||result.direction==="SELL"){
   const mid=(payload.bid+payload.ask)/2;
   const spreadBps=Number.isFinite(mid)&&mid>0?((payload.ask-payload.bid)/mid)*10000:null;

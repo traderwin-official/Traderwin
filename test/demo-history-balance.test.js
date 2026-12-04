@@ -36,8 +36,8 @@ test("DEMO dashboard shows account history and refreshes it after a manual close
 
 test("DEMO history API is registered as an explicit Vercel route", async () => {
   const dispatcher = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
-  assert.match(dispatcher, /handlers\/bots\/demo\/history\.js/);
-  assert.match(dispatcher, /\/api\/bots\/demo\/history/);
+  assert.match(dispatcher, /const retiredDemoPaper/);
+  assert.ok(dispatcher.includes('"/api/bots/demo/history": retiredDemoPaper'));
 });
 
 

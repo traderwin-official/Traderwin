@@ -38,7 +38,7 @@ export default async function handler(req,res){
   const meta=metadataItems(callback),amount=Number(meta.Amount),receipt=String(meta.MpesaReceiptNumber||"").trim();
   const paidPhone=normalizeKenyanPhone(meta.PhoneNumber),expectedPhone=normalizeKenyanPhone(order.payment_phone||order.customer_phone);
   if(!receipt||!Number.isFinite(amount)||amount!==Number(order.amount_kes)||!paidPhone||paidPhone!==expectedPhone){
-   await db.from("bot_license_orders").update({status:"PAYMENT_REVIEW",admin_note:"Callback payment details did not match expected amount or phone; manual reconciliation required."}).eq("id",order.id);
+   await db.from("bot_license_orders").update({status:"PAYMENT_REVIEW",admin_note:"Callback payment details did not match expected amount or phone; manual reconciliation required."}).eq("id",order.id).in("status",["PENDING_PAYMENT","PAYMENT_PROCESSING","PAYMENT_REVIEW"]);
    return res.status(200).json({ResultCode:0,ResultDesc:"Payment requires reconciliation"});
   }
   // Confirm the checkout directly with Daraja; never issue from a browser claim or callback alone.

@@ -25,6 +25,12 @@ A broker can only be connected where it provides a documented and permitted inte
 
 Never collect a user's broker password, bypass broker controls, scrape private web sessions, reverse-engineer undocumented endpoints, or imply that a broker's general API access automatically permits third-party commercial bot operation.
 
+## Broker-neutral integration target
+
+Young Tiger FX is designed for extensible broker coverage, not a hardcoded shortlist. Each provider must use its own official, documented adapter and pass a provider-by-provider permission review. A broker is not automatically eligible because it offers MT5, an API login or public market data: the broker's current terms must permit the requested automated and, where applicable, third-party commercial use for the customer's account and jurisdiction. Unsupported or unclear permissions remain blocked. Browser scraping, private-session automation, undocumented endpoints and credential/rate-limit circumvention are prohibited.
+
+The normalized adapter contract and onboarding/approval workflow are specified in [BROKER_NEUTRAL_ADAPTER_ARCHITECTURE.md](BROKER_NEUTRAL_ADAPTER_ARCHITECTURE.md). The platform must expose only each provider's explicitly approved capabilities; unsupported order types or account modes are rejected before dispatch. A provider acknowledgement is not a fill: broker-side order/deal evidence and reconciliation are required.
+
 ## Required controls before any live execution
 1. Broker-by-broker permission and jurisdiction review; record API terms, permitted account types, instruments, order types, rate limits and approval evidence.
 2. User-owned broker authorization with least-privilege scopes; encrypted tokens at rest, rotation/revocation, access logs and no secrets in browser code.
