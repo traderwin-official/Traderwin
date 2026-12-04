@@ -33,6 +33,14 @@ begin
   end if;
 
   begin
+    update public.broker_execution_requests set partial_reconciliation_evidence_sha256=repeat('f',64)
+    where id=v_id;
+    raise exception 'Partial evidence rewrite without new fills unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm='Partial evidence rewrite without new fills unexpectedly succeeded' then raise; end if;
+  end;
+
+  begin
     update public.broker_execution_requests set
       cumulative_filled_volume=0.02,cumulative_fill_value=0.022
     where id=v_id;
@@ -70,6 +78,17 @@ begin
     state='RECONCILED',provider_status='FILLED',
     reconciliation_evidence_sha256=repeat('c',64),reconciled_at=now()
   where id=v_id;
+
+  begin
+    update public.broker_execution_requests set
+      state='RECONCILED',provider_status='FILLED',
+      reconciliation_evidence_sha256=repeat('d',64),reconciled_at=now(),
+      partial_reconciliation_evidence_sha256=repeat('f',64)
+    where id=v_id;
+    raise exception 'Finalization with rewritten partial evidence unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm='Finalization with rewritten partial evidence unexpectedly succeeded' then raise; end if;
+  end;
 
   if not exists(select 1 from public.broker_execution_requests where id=v_id
     and state='RECONCILED' and cumulative_filled_volume=0.1
