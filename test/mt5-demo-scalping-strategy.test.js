@@ -57,6 +57,9 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
 test("MT5 DEMO strategy cycle requires exact paired DEMO identity", async () => {
   const adapter = makeAdapter();
   await assert.rejects(() => evaluateMt5DemoScalpingCycle({
+    adapter, scope: { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef }, symbol: "XAUUSD.a"
+  }), /exact paired MT5 DEMO account/);
+  await assert.rejects(() => evaluateMt5DemoScalpingCycle({
     adapter, scope: { ...scope, accountMode: "REAL" }, symbol: "XAUUSD.a"
   }), /paired MT5 DEMO/);
   assert.deepEqual(adapter.calls, []);
