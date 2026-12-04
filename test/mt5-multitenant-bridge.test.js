@@ -289,6 +289,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const portfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
   assert.equal(portfolioResponse.status, 200);
   const portfolio = await portfolioResponse.json();
+  assert.equal(portfolio.userId, binding.user_id);
   assert.equal(portfolio.accountRef, accountRef);
   assert.equal(portfolio.accountMode, "DEMO");
   assert.equal(portfolio.emergency.killSwitchSupported, true);
