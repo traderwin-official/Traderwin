@@ -170,3 +170,27 @@ test("broker fill reconciliation rejects wrong owner, symbol or broker deal evid
    direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
    filledVolume:0.1,averageFillPrice:1.1}}),/evidence does not match/);
 });
+
+
+test("partial market fill remains unreconciled until cumulative fill recovery is supported", async () => {
+ const {db,calls,getStored}=fakeDb();
+ const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
+ const snapshot={
+  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T11:59:59.000Z",
+  positions:[],recentDeals:[{
+   ticket:"201",orderTicket:"100",positionId:"301",symbol:"EURUSD",
+   dealType:0,magic:62026001,entryType:0,volume:0.05,price:1.1
+  }]
+ };
+ await assert.rejects(ledger.reconcile({
+  context,request,botMagicNumber:62026001,snapshot,
+  evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
+   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["201"],
+   filledVolume:0.05,averageFillPrice:1.1}
+ }),/BROKER_PARTIAL_FILL_REQUIRES_CUMULATIVE_RECONCILIATION/);
+ assert.equal(getStored().state,"SUBMITTED");
+ assert.equal(calls.update.length,1);
+ assert.equal(calls.update[0].state,"SUBMITTED");
+});
