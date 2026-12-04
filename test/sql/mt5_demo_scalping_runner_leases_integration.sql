@@ -12,7 +12,7 @@ begin
   insert into public.mt5_terminal_bindings(
     account_ref,user_id,account_mode,broker_login,broker_server,connection_status,last_heartbeat_at
   ) values (
-    v_account,v_user,'DEMO','123456','Broker-Demo','CONNECTED',now()
+    v_account,v_user,'DEMO','123456','Broker-Demo','CONNECTED',clock_timestamp()
   );
 
   select * into v_result from public.mt5_acquire_demo_scalping_runner_lease(
@@ -31,7 +31,7 @@ begin
 
   -- Simulate worker death: expiry allows a new fencing token to take over.
   update public.mt5_demo_scalping_runner_leases
-     set expires_at=now()-interval '1 second'
+     set expires_at=clock_timestamp()-interval '1 second'
    where account_ref=v_account and lease_token=v_token_a;
   select * into v_result from public.mt5_acquire_demo_scalping_runner_lease(
     v_user,v_account,v_token_b,15
@@ -60,15 +60,16 @@ begin
   end if;
 
   update public.mt5_terminal_bindings
-     set last_heartbeat_at=now()-interval '10 seconds'
+     set last_heartbeat_at=clock_timestamp()-interval '10 seconds'
    where account_ref=v_account;
   begin
     perform * from public.mt5_acquire_demo_scalping_runner_lease(
       v_user,v_account,gen_random_uuid(),15
     );
     raise exception 'Stale terminal heartbeat unexpectedly acquired runner lease';
-  exception when raise_exception then
-    if sqlerrm='Stale terminal heartbeat unexpectedly acquired runner lease' then raise; end if;
+  exception
+    when sqlstate '55000' then
+      null;
   end;
 
   if not (select relrowsecurity from pg_class
