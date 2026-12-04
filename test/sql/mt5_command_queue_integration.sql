@@ -242,6 +242,16 @@ begin
   exception when invalid_parameter_value then
     null;
   end;
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-stop-no-cancel-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","botState":"STOPPED"}'::jsonb
+    );
+    raise exception 'STOP_BOT accepted missing pending-order cancellation evidence';
+  exception when invalid_parameter_value then
+    null;
+  end;
 
   perform public.mt5_ack_execution_command(
     'mt5-demo-account-074', v_command.id,
