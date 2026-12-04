@@ -35,7 +35,7 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
     async loadSnapshot(receivedScope) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      return { accountMode: "DEMO", accountRef: scope.accountRef, positions,
+      return { userId: scope.userId, accountMode: "DEMO", accountRef: scope.accountRef, positions,
         ...(includePendingOrders ? { pendingOrders } : {}),
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
         emergency: { marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: false },
@@ -154,6 +154,19 @@ test("15 existing bot positions block another signal", async () => {
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BOT_POSITION_LIMIT_REACHED");
   assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+test("cross-owner portfolio snapshots fail closed before market analysis", async () => {
+  const adapter = makeAdapter();
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)), userId: "another-owner"
+  });
+  await assert.rejects(() => evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", lotSize: 0.01,
+    now: () => 1_800_000_000_000, analyse: () => signal
+  }), /owner-matched MT5 DEMO portfolio/);
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
