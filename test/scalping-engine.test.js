@@ -6,7 +6,7 @@ function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
  for(let i=0;i<count;i++){
   const open=price;price+=trend==="up"?0.12:trend==="down"?-0.12:0.01;
-  rows.push({epoch:Math.floor(now/60000-count*60+i*60),open,high:Math.max(open,price)+0.03,low:Math.min(open,price)-0.03,close:price});
+  rows.push({epoch:Math.floor(now/60000)*60-count*60+i*60,open,high:Math.max(open,price)+0.03,low:Math.min(open,price)-0.03,close:price});
  }
  return rows;
 }
@@ -66,7 +66,7 @@ test("scalping engine confirms a BUY only on M1 breakout with aligned M5 trend",
  const last=rows.at(-1);
  const quote=last.high+0.02;
  const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.002,ask:quote+0.002,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
- const trendBase=Math.floor((now/1000)/300)*300;
+ const trendBase=Math.floor((now/1000)/300)*300-300;
  const trend=Array.from({length:30},(_,i)=>{const close=1900+i*0.5;return {epoch:trendBase-(29-i)*300,open:close-0.2,high:close+0.5,low:close-0.5,close};});
  const contextRows=(interval,direction)=>Array.from({length:30},(_,i)=>{
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
@@ -322,4 +322,12 @@ test("strict engine emits BUY only after a real completed bullish sweep reclaim 
  assert.equal(result.direction,"BUY");
  assert.equal(result.indicators.marketStructure.liquiditySweep,"BUY");
  assert.equal(result.indicators.marketStructure.sweepReclaimed,true);
+});
+
+test("scalping engine rejects stale or still-forming M1 candles",()=>{
+ const stale=candles().map(c=>({...c,epoch:c.epoch-300}));
+ assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:stale,tick:tick(),now}),/incomplete or stale/);
+ const forming=candles().map(c=>({...c}));
+ forming[forming.length-1]={...forming.at(-1),epoch:Math.floor(now/60000)*60};
+ assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}),/incomplete or stale/);
 });
