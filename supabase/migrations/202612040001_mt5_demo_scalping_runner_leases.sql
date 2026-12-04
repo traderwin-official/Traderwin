@@ -39,7 +39,7 @@ begin
   if p_user_id is null or p_lease_token is null
      or p_account_ref is null
      or p_account_ref !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-     or p_lease_seconds not between 5 and 30 then
+     or p_lease_seconds is null or p_lease_seconds not between 5 and 30 then
     raise exception 'MT5_DEMO_RUNNER_LEASE_ARGUMENTS_INVALID' using errcode='22023';
   end if;
   if not exists (
