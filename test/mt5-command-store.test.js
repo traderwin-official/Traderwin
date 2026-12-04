@@ -283,12 +283,12 @@ test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed st
   const result = await store.acknowledgeCommand({
     accountRef, commandId, eventId: "event-applied-000001",
     outcome: "APPLIED", commandType: "STOP_BOT",
-    evidence: { botState: "STOPPED", terminalStatus: "CONFIRMED" }
+    evidence: { botState: "STOPPED", terminalStatus: "CONFIRMED", pendingOrdersCancelled: true }
   });
   assert.equal(result.state, "APPLIED");
   assert.equal(JSON.parse(request.options.body).p_outcome, "APPLIED");
   assert.deepEqual(JSON.parse(request.options.body).p_evidence, {
-    botState: "STOPPED", terminalStatus: "CONFIRMED"
+    botState: "STOPPED", terminalStatus: "CONFIRMED", pendingOrdersCancelled: true
   });
 });
 
@@ -459,4 +459,16 @@ test("MT5 APPLIED command type is taken from the private ledger, not terminal-su
     }
   }), /command-specific terminal and broker evidence/);
   assert.equal(rpcCalls, 0);
+});
+
+test("MT5 STOP cannot be APPLIED without explicit pending-order cancellation proof", async () => {
+  let rpcCalls=0;
+  const store=createMt5CommandStore({supabaseUrl:"https://db.example.test",serviceRoleKey:token,
+    fetchImpl:async(_url,options)=>{if(options.method==="GET")return response([{command_type:"STOP_BOT"}]);rpcCalls++;return response({});}});
+  for(const evidence of [
+    {terminalStatus:"CONFIRMED",botState:"STOPPED"},
+    {terminalStatus:"CONFIRMED",botState:"STOPPED",pendingOrdersCancelled:false},
+    {terminalStatus:"CONFIRMED",botState:"STOPPED",pendingOrdersCancelled:"true"}
+  ]) await assert.rejects(()=>store.acknowledgeCommand({accountRef,commandId,eventId:"event-stop-proof-0001",outcome:"APPLIED",evidence}),/command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls,0);
 });
