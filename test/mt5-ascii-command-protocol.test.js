@@ -66,7 +66,7 @@ test("MT5 acknowledgements enforce confirmed bot state only for APPLIED", () => 
   for (const line of [
     `YTMT5ACK1|${eventId}|APPLIED|UNCONFIRMED|STOPPED|1`,
     `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|UNKNOWN|1`,
-    `YTMT5ACK1|${eventId}|REJECTED|UNCONFIRMED|UNKNOWN|0`,
+    `YTMT5ACK1|${eventId}|REJECTED|CONFIRMED|STOPPED|0`,
     `YTMT5ACK1|${eventId}|RECEIVED|UNCONFIRMED|RUNNING|0`,
     `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|1|extra`,
     `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|1\r`
