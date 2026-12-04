@@ -100,3 +100,10 @@ test("database APPLIED policy permits only the implemented STOP_BOT control", as
   assert.match(appliedBlock, /v_evidence->>'botState' = 'STOPPED'/);
   assert.doesNotMatch(appliedBlock, /START_BOT|PLACE_MARKET_ORDER|MODIFY_PROTECTION|CLOSE_POSITION/);
 });
+
+test("latest database policy requires STOP pending-order cancellation evidence",async()=>{
+ const sql=await readFile("supabase/migrations/202612040002_mt5_stop_requires_pending_cancellation_evidence.sql","utf8");
+ assert.match(sql,/v_evidence->>'terminalStatus' = 'CONFIRMED'/i);
+ assert.match(sql,/v_evidence->>'botState' = 'STOPPED'/i);
+ assert.match(sql,/v_evidence->>'pendingOrdersCancelled' = 'true'/i);
+});
