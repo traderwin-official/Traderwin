@@ -256,7 +256,7 @@ begin
   perform public.mt5_ack_execution_command(
     'mt5-demo-account-074', v_command.id,
     'event-applied-stop-0001', 'APPLIED',
-    '{"terminalStatus":"CONFIRMED","botState":"STOPPED"}'::jsonb
+    '{"terminalStatus":"CONFIRMED","botState":"STOPPED","pendingOrdersCancelled":true}'::jsonb
   );
 
   begin
