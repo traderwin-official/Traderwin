@@ -55,25 +55,33 @@ test("MT5 empty queue record is explicit and account-bound", () => {
 });
 
 test("MT5 acknowledgements enforce confirmed bot state only for APPLIED", () => {
-  assert.deepEqual(decodeMt5AckRecord(`YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|RUNNING\n`), {
+  assert.deepEqual(decodeMt5AckRecord(`YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|1\n`), {
     eventId, outcome: "APPLIED",
-    evidence: { terminalStatus: "CONFIRMED", botState: "RUNNING" }
+    evidence: { terminalStatus: "CONFIRMED", botState: "STOPPED", pendingOrdersCancelled: true }
   });
-  assert.deepEqual(decodeMt5AckRecord(`YTMT5ACK1|${eventId}|RECEIVED|UNCONFIRMED|UNKNOWN\n`), {
+  assert.deepEqual(decodeMt5AckRecord(`YTMT5ACK1|${eventId}|RECEIVED|UNCONFIRMED|UNKNOWN|0\n`), {
     eventId, outcome: "RECEIVED",
-    evidence: { terminalStatus: "UNCONFIRMED", botState: "UNKNOWN" }
+    evidence: { terminalStatus: "UNCONFIRMED", botState: "UNKNOWN", pendingOrdersCancelled: false }
   });
   for (const line of [
-    `YTMT5ACK1|${eventId}|APPLIED|UNCONFIRMED|RUNNING`,
-    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|UNKNOWN`,
-    `YTMT5ACK1|${eventId}|REJECTED|CONFIRMED|STOPPED`,
-    `YTMT5ACK1|${eventId}|RECEIVED|UNCONFIRMED|RUNNING`,
-    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|RUNNING|extra`,
-    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|RUNNING\r`
+    `YTMT5ACK1|${eventId}|APPLIED|UNCONFIRMED|STOPPED|1`,
+    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|UNKNOWN|1`,
+    `YTMT5ACK1|${eventId}|REJECTED|UNCONFIRMED|UNKNOWN|0`,
+    `YTMT5ACK1|${eventId}|RECEIVED|UNCONFIRMED|RUNNING|0`,
+    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|1|extra`,
+    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|1\r`
   ]) assert.throws(() => decodeMt5AckRecord(line));
 });
 
 test("MT5 text protocol rejects oversized and non-ASCII records", () => {
   assert.throws(() => decodeMt5CommandRecord("x".repeat(513), { expectedAccountRef: accountRef, nowMs }));
   assert.throws(() => decodeMt5AckRecord(`YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|RUNNINGé`));
+});
+
+test("MT5 STOP acknowledgement cannot claim APPLIED without an explicit empty pending-order confirmation",()=>{
+  for(const line of [
+    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|0\n`,
+    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|RUNNING|1\n`,
+    `YTMT5ACK1|${eventId}|APPLIED|CONFIRMED|STOPPED|true\n`
+  ]) assert.throws(()=>decodeMt5AckRecord(line));
 });
