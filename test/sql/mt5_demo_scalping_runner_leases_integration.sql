@@ -31,7 +31,8 @@ begin
 
   -- Simulate worker death: expiry allows a new fencing token to take over.
   update public.mt5_demo_scalping_runner_leases
-     set expires_at=now()-interval '1 second'
+     set acquired_at=now()-interval '2 seconds',
+         expires_at=now()-interval '1 second'
    where account_ref=v_account and lease_token=v_token_a;
   select * into v_result from public.mt5_acquire_demo_scalping_runner_lease(
     v_user,v_account,v_token_b,15
