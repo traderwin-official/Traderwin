@@ -55,17 +55,17 @@ export function encodeMt5EmptyQueueRecord(accountRef) {
 
 export function decodeMt5AckRecord(line) {
   const fields = fieldsOf(line, 256);
-  if (fields.length !== 5 || fields[0] !== "YTMT5ACK1" ||
+  if (fields.length !== 6 || fields[0] !== "YTMT5ACK1" ||
       !UUID_RE.test(fields[1] || "") || !ACK_OUTCOMES.has(fields[2]) ||
       !["CONFIRMED", "UNCONFIRMED"].includes(fields[3]) ||
-      !BOT_STATES.has(fields[4])) fail("ack grammar");
+      !BOT_STATES.has(fields[4]) || !["0", "1"].includes(fields[5])) fail("ack grammar");
   if (fields[2] === "APPLIED") {
-    if (fields[3] !== "CONFIRMED" || !["RUNNING", "STOPPED"].includes(fields[4])) fail("applied evidence");
-  } else if (fields[3] !== "UNCONFIRMED" || fields[4] !== "UNKNOWN") {
+    if (fields[3] !== "CONFIRMED" || fields[4] !== "STOPPED" || fields[5] !== "1") fail("applied evidence");
+  } else if (fields[3] !== "UNCONFIRMED" || fields[4] !== "UNKNOWN" || fields[5] !== "0") {
     fail("non-applied evidence");
   }
   return Object.freeze({
     eventId: fields[1], outcome: fields[2],
-    evidence: { terminalStatus: fields[3], botState: fields[4] }
+    evidence: { terminalStatus: fields[3], botState: fields[4], pendingOrdersCancelled: fields[5] === "1" }
   });
 }
