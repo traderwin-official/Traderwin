@@ -83,3 +83,39 @@ test("releases lease if the strategy evaluator throws", async () => {
   }), /snapshot unavailable/);
   assert.equal(released, true);
 });
+
+test("fails closed when lease release fails after a successful decision", async () => {
+  await assert.rejects(() => runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({
+      release: async () => { throw new Error("lease release unavailable"); }
+    }) },
+    evaluate: async () => ({ status: "WAIT", executionAuthorized: false })
+  }), /lease release unavailable/);
+});
+
+test("preserves both evaluator and lease-release failures", async () => {
+  await assert.rejects(() => runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({
+      release: async () => { throw new Error("release failure"); }
+    }) },
+    evaluate: async () => { throw new Error("evaluation failure"); }
+  }), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.match(error.message, /cycle and lease release both failed/);
+    assert.equal(error.errors.length, 2);
+    assert.match(error.errors[0].message, /evaluation failure/);
+    assert.match(error.errors[1].message, /release failure/);
+    return true;
+  });
+});
+
+test("does not return the private fencing token after releasing the lease", async () => {
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease() },
+    evaluate: async () => ({ status: "WAIT", executionAuthorized: false })
+  });
+  assert.equal(Object.hasOwn(result, "leaseToken"), false);
+});
