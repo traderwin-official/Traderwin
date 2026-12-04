@@ -245,7 +245,7 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
  }
  const last=rows.at(-1),quote=last.high+0.02;
  const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.002,ask:quote+0.002,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
- const trendBase=Math.floor((now/1000)/300)*300;
+ const trendBase=Math.floor((now/1000)/300)*300-300;
  const trend=Array.from({length:30},(_,i)=>{const close=1900+i*0.5;return {epoch:trendBase-(29-i)*300,open:close-0.2,high:close+0.5,low:close-0.5,close};});
  const contextRows=(interval,direction)=>Array.from({length:30},(_,i)=>{
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
@@ -328,6 +328,6 @@ test("scalping engine rejects stale or still-forming M1 candles",()=>{
  const stale=candles().map(c=>({...c,epoch:c.epoch-300}));
  assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:stale,tick:tick(),now}),/incomplete or stale/);
  const forming=candles().map(c=>({...c}));
- forming[forming.length-1]={...forming.at(-1),epoch:Math.floor(now/60000)*60};
+ forming[forming.length-1]={...forming.at(-1),epoch:forming.at(-1).epoch+60};
  assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}),/incomplete or stale/);
 });
