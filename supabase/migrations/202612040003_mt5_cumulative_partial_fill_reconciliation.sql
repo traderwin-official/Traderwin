@@ -2,7 +2,8 @@
 create or replace function public.text_array_has_unique_values(p_values text[])
 returns boolean language sql immutable set search_path=public,pg_temp as $function$
   select cardinality(p_values) = count(distinct item)
-    and coalesce(bool_and(item ~ '^[0-9]{1,20}
+    and coalesce(bool_and(item ~ '^[0-9]{1,20}$'),true)
+  from unnest(p_values) as item;
 $function$;
 
 alter table public.broker_execution_requests
