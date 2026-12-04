@@ -446,7 +446,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const textAckResponse = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
     method: "POST",
     headers: { ...headers, "Content-Type": "text/plain; charset=us-ascii" },
-    body: "YTMT5ACK1|" + commandId + "|RECEIVED|UNCONFIRMED|UNKNOWN\n"
+    body: "YTMT5ACK1|" + commandId + "|RECEIVED|UNCONFIRMED|UNKNOWN|0\n"
   });
   assert.equal(textAckResponse.status, 200);
   assert.deepEqual((await textAckResponse.text()).trimEnd().split("|"), [
