@@ -281,3 +281,17 @@ test("market fill evidence is bound to immutable symbol, side and requested volu
     evidence: validEvidence
   }), /symbol, side, ownership/);
 });
+
+test("market entry evidence rejects MT5 reversal deals masquerading as new fills",()=>{
+ const snapshot={...base,recentDeals:[{
+  ticket:"503",orderTicket:"9001",positionId:"8001",entryType:2,dealType:0,
+  symbol:"XAUUSD.a",magic:botMagicNumber,volume:0.02,price:2350.2
+ }]};
+ assert.throws(()=>verifyMt5BrokerExecutionEvidence({
+  accountRef:base.accountRef,commandType:"PLACE_MARKET_ORDER",intent:marketIntent,
+  snapshot,botMagicNumber,nowMs,
+  evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,brokerOrderId:"9001",
+   symbol:"XAUUSD.a",direction:"BUY",brokerDealTickets:["503"],
+   filledVolume:0.02,averageFillPrice:2350.2}
+ }),/fill deals/);
+});
