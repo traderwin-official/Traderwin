@@ -79,6 +79,20 @@ begin
     raise exception 'Cumulative broker fill evidence cannot move backwards';
   end if;
 
+  if old.state='PARTIALLY_RECONCILED' and (
+    (new.state='RECONCILED' and
+      row(new.partial_reconciliation_evidence_sha256,new.partial_reconciled_at)
+      is distinct from row(old.partial_reconciliation_evidence_sha256,old.partial_reconciled_at))
+    or
+    (new.state='PARTIALLY_RECONCILED'
+      and row(new.cumulative_filled_volume,new.cumulative_fill_value,new.cumulative_deal_tickets)
+          is not distinct from row(old.cumulative_filled_volume,old.cumulative_fill_value,old.cumulative_deal_tickets)
+      and row(new.partial_reconciliation_evidence_sha256,new.partial_reconciled_at)
+          is distinct from row(old.partial_reconciliation_evidence_sha256,old.partial_reconciled_at))
+  ) then
+    raise exception 'Partial reconciliation evidence cannot change without new cumulative fills';
+  end if;
+
   if new.state='PARTIALLY_RECONCILED' and (
     new.cumulative_filled_volume <= 0
     or new.cumulative_fill_value <= 0
