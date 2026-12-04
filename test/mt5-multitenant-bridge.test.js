@@ -485,7 +485,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
 
   const appliedCommandId = "66666666-6666-4666-8666-666666666666";
   const appliedEvidence = {
-    terminalStatus: "CONFIRMED", botState: "STOPPED"
+    terminalStatus: "CONFIRMED", botState: "STOPPED", pendingOrdersCancelled: true
   };
   const rpcCountBeforeRejectedApplied = requests.filter(item =>
     item.path === "/rest/v1/rpc/mt5_ack_execution_command").length;
