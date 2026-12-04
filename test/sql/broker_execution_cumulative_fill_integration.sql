@@ -55,7 +55,7 @@ begin
   where id=v_id;
 
   begin
-    update public.broker_execution_requests set cumulative_deal_tickets=array['201','201'] where id=v_id;
+    update public.broker_execution_requests set cumulative_deal_tickets=array['201','202','202'] where id=v_id;
     raise exception 'Duplicate cumulative deal tickets unexpectedly succeeded';
   exception when check_violation then null;
   end;
