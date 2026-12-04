@@ -226,3 +226,17 @@ test("identical broker fill reconciliation replay is idempotent after final comm
   /BROKER_EXECUTION_RECONCILED_EVIDENCE_CONFLICT/
  );
 });
+
+test("broker execution ledger refuses REAL account dispatch before any durable reservation",async()=>{
+ const {db,calls}=fakeDb();let dispatched=0;
+ const approvedAdapter=makeApprovedAdapter(async()=>{dispatched++;});
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ const realContext={...context,accountMode:"REAL"};
+ const realRequest={...request,accountMode:"REAL"};
+ await assert.rejects(
+  ledger.execute({capability:"PLACE_MARKET_ORDER",context:realContext,request:realRequest}),
+  /complete broker mutation identity/
+ );
+ assert.equal(calls.insert.length,0);
+ assert.equal(dispatched,0);
+});
