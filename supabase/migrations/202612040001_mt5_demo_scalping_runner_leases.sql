@@ -4,12 +4,13 @@ create table if not exists public.mt5_demo_scalping_runner_leases (
   account_ref text primary key
     check (account_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   user_id uuid not null references auth.users(id) on delete cascade,
+  account_mode text not null default 'DEMO' check (account_mode = 'DEMO'),
   lease_token uuid not null,
   acquired_at timestamptz not null,
   expires_at timestamptz not null,
   updated_at timestamptz not null default now(),
-  foreign key (account_ref,user_id)
-    references public.mt5_terminal_bindings(account_ref,user_id) on delete cascade,
+  foreign key (account_ref,user_id,account_mode)
+    references public.mt5_terminal_bindings(account_ref,user_id,account_mode) on delete cascade,
   check (expires_at > acquired_at)
 );
 comment on table public.mt5_demo_scalping_runner_leases is
