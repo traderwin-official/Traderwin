@@ -172,27 +172,43 @@ test("broker fill reconciliation rejects wrong owner, symbol or broker deal evid
 });
 
 
-test("partial market fill remains unreconciled until cumulative fill recovery is supported", async () => {
+test("cumulative MT5 partial fills advance monotonically and reconcile only at full requested volume", async () => {
  const {db,calls,getStored}=fakeDb();
  const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
- const snapshot={
-  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T11:59:59.000Z",
-  positions:[],recentDeals:[{
-   ticket:"201",orderTicket:"100",positionId:"301",symbol:"EURUSD",
-   dealType:0,magic:62026001,entryType:0,volume:0.05,price:1.1
-  }]
- };
- await assert.rejects(ledger.reconcile({
-  context,request,botMagicNumber:62026001,snapshot,
-  evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
-   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["201"],
-   filledVolume:0.05,averageFillPrice:1.1}
- }),/BROKER_PARTIAL_FILL_REQUIRES_CUMULATIVE_RECONCILIATION/);
- assert.equal(getStored().state,"SUBMITTED");
- assert.equal(calls.update.length,1);
- assert.equal(calls.update[0].state,"SUBMITTED");
+ const firstDeal={ticket:"201",orderTicket:"100",positionId:"301",symbol:"EURUSD",
+  dealType:0,magic:62026001,entryType:0,volume:0.04,price:1.1};
+ const firstSnapshot={accountRef:context.accountRef,accountMode:"DEMO",
+  timestamp:"2026-12-03T11:59:59.000Z",positions:[],recentDeals:[firstDeal]};
+ const firstEvidence={terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
+  direction:"BUY",brokerOrderId:"100",brokerDealTickets:["201"],
+  filledVolume:0.04,averageFillPrice:1.1};
+ const first=await ledger.reconcile({context,request,botMagicNumber:62026001,
+  snapshot:firstSnapshot,evidence:firstEvidence});
+ assert.equal(first.state,"PARTIALLY_RECONCILED");
+ assert.equal(first.cumulativeFilledVolume,0.04);
+ assert.equal(first.remainingVolume,0.06);
+ assert.equal(getStored().state,"PARTIALLY_RECONCILED");
+ assert.deepEqual(getStored().cumulative_deal_tickets,["201"]);
+ const replay=await ledger.reconcile({context,request,botMagicNumber:62026001,
+  snapshot:{...firstSnapshot,timestamp:"2026-12-03T12:00:00.000Z"},evidence:firstEvidence});
+ assert.equal(replay.duplicate,true);
+ assert.equal(calls.update.length,2);
+ await assert.rejects(ledger.reconcile({context,request,botMagicNumber:62026001,
+  snapshot:{...firstSnapshot,recentDeals:[{...firstDeal,ticket:"202"}]},
+  evidence:{...firstEvidence,brokerDealTickets:["202"]}}),/BROKER_CUMULATIVE_FILL_EVIDENCE_REGRESSION/);
+ const secondDeal={...firstDeal,ticket:"202",volume:0.06,price:1.1002};
+ const cumulativeSnapshot={...firstSnapshot,timestamp:"2026-12-03T12:00:01.000Z",
+  recentDeals:[firstDeal,secondDeal]};
+ const complete=await ledger.reconcile({context,request,botMagicNumber:62026001,
+  snapshot:cumulativeSnapshot,evidence:{...firstEvidence,brokerDealTickets:["201","202"],
+   filledVolume:0.1,averageFillPrice:1.10012}});
+ assert.equal(complete.state,"RECONCILED");
+ assert.equal(complete.providerStatus,"FILLED");
+ assert.deepEqual(getStored().cumulative_deal_tickets,["201","202"]);
+ assert.equal(Number(getStored().cumulative_filled_volume),0.1);
+ assert.equal(calls.update.at(-1).state,"RECONCILED");
 });
 
 
