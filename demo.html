@@ -104,7 +104,8 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
      botMessage.textContent="Pair your MT5 DEMO terminal first. Start Bot and Stop Bot remain disabled until the terminal execution lifecycle is tested.";
      return;
     }
-    activeAccountRef=active.accountRef;\n    const connected=active.connected===true&&result.connected===true;
+    activeAccountRef=active.accountRef;
+    const connected=active.connected===true&&result.connected===true;
     connection.classList.toggle("connected",connected);
     connection.textContent=connected
      ?"MT5 DEMO terminal connected · heartbeat verified"
