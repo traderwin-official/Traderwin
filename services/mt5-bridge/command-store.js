@@ -3,6 +3,7 @@ const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
+const ACCOUNT_REF_RE = /^[A-Za-z0-9_-]{8,160}$/;
 const validText = value => typeof value === "string" && value.trim().length > 0;
 
 export function createMt5CommandStore({
@@ -162,7 +163,7 @@ export function createMt5CommandStore({
   }
 
   async function claimCommands(accountRef, limit = 5) {
-    if (!UUID_RE.test(accountRef || "")) throw new TypeError("Invalid MT5 DEMO account reference.");
+    if (!ACCOUNT_REF_RE.test(accountRef || "")) throw new TypeError("Invalid MT5 DEMO account reference.");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
       throw new TypeError("MT5 command claim limit must be an integer between 1 and 10.");
     }
