@@ -142,3 +142,5 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 
 - Corrected a durable-ledger retry defect discovered during integration: request UUID and expiry metadata are now excluded from the economic-intent hash. A retry may use a fresh short-lived envelope while the stable idempotency key and order parameters remain identical; altered symbol/side/volume/SL/TP still conflicts. Reconciliation now compares the same stable intent identity, so a restart/retry can reconcile the original stored request without a false mismatch.
 - Added regression tests for fresh-envelope idempotent retries and reconciliation using a retry envelope.
+
+- The execution coordinator now converts ambiguous provider-dispatch failures into an explicit UNKNOWN ledger result with the stable idempotency key, allowing a later reconciliation cycle to inspect the original dispatch without creating a new order. It never reports the order as filled or authorized.
