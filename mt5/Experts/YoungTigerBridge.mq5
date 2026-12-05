@@ -366,6 +366,8 @@ bool IsHexCharacter(const ushort ch)
 
 bool IsValidAccountRef(const string value)
 {
+   // Match the server's strict RFC 4122 UUID contract, including version and
+   // variant bits. Shape-only validation could admit values the API rejects.
    if(StringLen(value) != 36) return false;
    for(int i = 0; i < 36; i++)
    {
@@ -375,6 +377,9 @@ bool IsValidAccountRef(const string value)
          if(ch != '-') return false;
       }
       else if(!IsHexCharacter(ch)) return false;
+      if(i == 14 && !(ch >= '1' && ch <= '8')) return false;
+      if(i == 19 && !(ch == '8' || ch == '9' || ch == 'a' || ch == 'b' ||
+                      ch == 'A' || ch == 'B')) return false;
    }
    return true;
 }
