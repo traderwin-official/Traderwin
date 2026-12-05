@@ -183,7 +183,7 @@ test("lease loss after a terminal dispatch preserves the unknown result for reco
   const result = await runMt5DemoScalpingRunnerCycle({
     scope,
     leaseRepository: { acquire: async () => lease({
-      renew: async () => { renewals++; return renewals < 4; },
+      renew: async () => { renewals++; return renewals < 3; },
       release: async () => { released = true; return true; }
     }) },
     evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false }),
