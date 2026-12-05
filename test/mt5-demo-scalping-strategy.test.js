@@ -108,7 +108,6 @@ test("qualified signal is automatically risk-sized without a user-entered lot si
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState,
     now: () => 1_800_000_000_000, analyse: () => signal
   });
-  assert.equal(result.status, "WAIT");
   assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
   assert.equal(result.intent.volume, 0.01);
   assert.equal(result.executionAuthorized, false);
