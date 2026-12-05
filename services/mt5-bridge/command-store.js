@@ -3,7 +3,7 @@ const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
-const ACCOUNT_REF_RE = /^[A-Za-z0-9_-]{8,160}$/;
+const ACCOUNT_REF_RE = UUID_RE;
 const validText = value => typeof value === "string" && value.trim().length > 0;
 
 export function createMt5CommandStore({
