@@ -144,3 +144,6 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 - Added regression tests for fresh-envelope idempotent retries and reconciliation using a retry envelope.
 
 - The execution coordinator now converts ambiguous provider-dispatch failures into an explicit UNKNOWN ledger result with the stable idempotency key, allowing a later reconciliation cycle to inspect the original dispatch without creating a new order. It never reports the order as filled or authorized.
+
+- Tightened lease fencing in the execution coordinator: it now renews the owner/account lease immediately before every market-entry or individual account-protection close mutation. If renewal fails, it skips that mutation and stops issuing subsequent closes. Regression tests cover lease loss before entry and midway through an account-wide close sequence.
+- Latest PR validation for commit `d5a91fd720ff10b40f4e216bc76fcbcc79baf915`: Node unit tests, full `npm test`, serverless syntax, inline script checks, Start/Stop UI checks, worker image build, and disposable PostgreSQL migration checks all completed successfully. This is application/SQL CI only; it does not compile the MQL5 EA or prove broker execution.
