@@ -20,7 +20,7 @@ function makeApprovedAdapter(placeOrder) {
 }
 
 function fakeDb({insertError=null,existing=null,updateError=null}={}) {
- const calls={insert:[],update:[],lookup:[]};let stored=null;
+ const calls={insert:[],update:[],updateFilters:[],lookup:[]};let stored=null;
  const db={from(table){assert.equal(table,"broker_execution_requests");return {
   insert(value){
    calls.insert.push(value);stored={id:"ledger-1",...value};
@@ -40,7 +40,9 @@ function fakeDb({insertError=null,existing=null,updateError=null}={}) {
   },
   update(value){
    calls.update.push(value);
-   const builder={eq(){return builder;},select(){return builder;},
+   const filters=[];
+   calls.updateFilters.push(filters);
+   const builder={eq(key,filterValue){filters.push([key,filterValue]);return builder;},select(){return builder;},
     maybeSingle:async()=>{
      if(stored)stored={...stored,...value};
      return {data:updateError?null:{id:"ledger-1",...value},error:updateError};
@@ -191,6 +193,8 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
  assert.ok(Math.abs(first.remainingVolume-0.06)<1e-10);
  assert.equal(getStored().state,"PARTIALLY_RECONCILED");
  assert.deepEqual(getStored().cumulative_deal_tickets,["201"]);
+ assert.ok(calls.updateFilters[1].some(([key,value])=>key==="cumulative_filled_volume"&&value===0));
+ assert.ok(calls.updateFilters[1].some(([key,value])=>key==="cumulative_fill_value"&&value===0));
  const replay=await ledger.reconcile({context,request,botMagicNumber:62026001,
   snapshot:{...firstSnapshot,timestamp:"2026-12-03T12:00:00.000Z"},evidence:firstEvidence});
  assert.equal(replay.duplicate,true);
@@ -209,6 +213,8 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
  assert.deepEqual(getStored().cumulative_deal_tickets,["201","202"]);
  assert.equal(Number(getStored().cumulative_filled_volume),0.1);
  assert.equal(calls.update.at(-1).state,"RECONCILED");
+ assert.ok(calls.updateFilters.at(-1).some(([key,value])=>key==="cumulative_filled_volume"&&value===0.04));
+ assert.ok(calls.updateFilters.at(-1).some(([key,value])=>key==="cumulative_fill_value"&&value===0.044));
 });
 
 
