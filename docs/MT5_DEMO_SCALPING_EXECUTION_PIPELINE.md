@@ -124,3 +124,6 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 - Added `test/mt5-demo-command-protocol.test.js`: positive market-command case plus negative schema/scope/expiry/volume cases and acknowledgement checks.
 - These validators are not yet wired into the bridge or MQL5 EA. They do not enable execution. The existing bridge remains control-only and the SQL claim path must remain restricted until the server and EA implement the same versioned protocol and pass integration tests.
 - CI and MetaEditor compilation for these latest commits have not yet been verified. Do not interpret the protocol validator tests as broker-execution readiness.
+
+- Hardened the existing control-only MT5 queue consumer: it now requires UUID-shaped account references, validates idempotency keys and optional client-order IDs, and accepts only a minimal control payload with a bounded printable reason. It continues to allow only START_BOT/STOP_BOT rows; execution commands remain unclaimable.
+- Added regression tests for malformed account scope, short idempotency keys, header-injection text and unexpected payload fields. These changes have been committed, but the repository's CI run has not yet been observed for this head; no test pass is claimed.
