@@ -11,7 +11,7 @@ test("MT5 DEMO scalping UI exposes only Start Bot and Stop Bot controls", async 
   assert.match(panel, /id="startBot"/);
   assert.match(panel, /id="stopBot"/);
   assert.doesNotMatch(panel, /<input\b/i);
-  assert.doesNotMatch(panel, /<select\\b|<textarea\\b|manual trade|strategy selector|lot size/i);
+  assert.doesNotMatch(panel, /<select\b|<textarea\b|manual trade|strategy selector|lot size/i);
   assert.match(panel, /broker-aware lot sizing/i);
   assert.match(panel, /protective stop-loss/i);
   assert.match(panel, /final take-profit/i);
