@@ -578,3 +578,26 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
     requestedVolume: 0.015, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
   }), /exact volume step/);
 });
+
+
+test("rejects non-numeric or out-of-range MT5 broker tickets in portfolio inventory", async () => {
+  for (const ticket of ["abc123", "0", "123456789012345678901"]) {
+    await assert.rejects(() => makeAdapter({
+      ...portfolio,
+      positions: [{ ...portfolio.positions[0], ticket }]
+    }).loadSnapshot(scope));
+    await assert.rejects(() => makeAdapter({
+      ...portfolio,
+      pendingOrders: [{ ...portfolio.pendingOrders[0], ticket }]
+    }).loadSnapshot(scope));
+  }
+});
+
+test("DEMO close adapter refuses a non-numeric broker position ticket", async () => {
+  const adapter = makeAdapter({ closed: true, status: "DONE" }, () => {}, { allowDemoClose: true });
+  await assert.rejects(() => adapter.closePosition({
+    broker: "MT5", brokerPositionId: "db-row-12345", accountRef: "acct-7",
+    accountMode: "DEMO", source: "BOT"
+  }, { idempotencyKey: "close:invalid:ticket", reason: "ACCOUNT_PROTECTION_TRIGGERED" }),
+  /validated MT5 DEMO position/);
+});
