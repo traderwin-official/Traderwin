@@ -143,6 +143,44 @@ test("coordinator dispatches account-guard closes as independent ledger requests
   assert.equal(result.executionAuthorized, false);
 });
 
+
+test("account-protection close loop stops issuing mutations as soon as the lease is lost", async () => {
+  let renewals = 0;
+  const dispatched = [];
+  const fencedLease = {
+    ...lease,
+    renew: async () => {
+      renewals++;
+      return renewals !== 4;
+    },
+    release: async () => true
+  };
+  const decision = {
+    status: "HALT_REQUIRED", reason: "ACCOUNT_PROTECTION_TRIGGERED",
+    closePositionIntents: [
+      { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+        positionTicket: "12345", symbol: "XAUUSD.a", side: "BUY", volume: 0.01 },
+      { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+        positionTicket: "12346", symbol: "EURUSD", side: "SELL", volume: 0.02 }
+    ]
+  };
+  const result = await runMt5DemoScalpingExecutionCycle({
+    scope, jurisdiction: "KE", symbol: "XAUUSD.a",
+    leaseRepository: { acquire: async () => fencedLease },
+    executionLedger: { execute: async args => {
+      dispatched.push(args.request.providerPositionId);
+      return { state: "SUBMITTED" };
+    } },
+    evaluate: async () => decision,
+    now: () => Date.parse("2026-12-05T10:00:01.000Z")
+  });
+  assert.deepEqual(dispatched, ["12345"]);
+  assert.equal(result.execution.closes.length, 2);
+  assert.equal(result.execution.closes[1].state, "ABORTED");
+  assert.equal(result.execution.closes[1].errorCode, "ACCOUNT_RUNNER_LEASE_LOST_BEFORE_CLOSE");
+  assert.equal(result.execution.allReconciled, false);
+});
+
 test("coordinator rejects REAL scope and malformed strategy intents before ledger dispatch", async () => {
   let calls = 0;
   const deps = {
