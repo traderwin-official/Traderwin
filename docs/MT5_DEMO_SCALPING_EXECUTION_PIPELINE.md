@@ -117,3 +117,10 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 - Deploy previews only for engineering validation. Do not merge to production or enable REAL without the user's explicit approval.
 - Keep the existing Vercel + Supabase hosting model. Railway is optional and only justified by measured latency/reliability needs.
 - This unit is part of Young Tiger FX, not a separate prop-firm product. Prop-firm compatibility remains future broker-agnostic readiness, not a current execution target.
+
+## Implementation log — 2026-12-05
+
+- Added `lib/mt5-demo-command-protocol.js`: strict version-1 command-envelope and acknowledgement validators. It rejects unknown fields, non-DEMO scope, wrong account, unsupported operations, malformed IDs, expired/excessively long commands, unsafe volumes and invalid command-specific payloads.
+- Added `test/mt5-demo-command-protocol.test.js`: positive market-command case plus negative schema/scope/expiry/volume cases and acknowledgement checks.
+- These validators are not yet wired into the bridge or MQL5 EA. They do not enable execution. The existing bridge remains control-only and the SQL claim path must remain restricted until the server and EA implement the same versioned protocol and pass integration tests.
+- CI and MetaEditor compilation for these latest commits have not yet been verified. Do not interpret the protocol validator tests as broker-execution readiness.
