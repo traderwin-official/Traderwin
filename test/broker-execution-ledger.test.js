@@ -214,7 +214,7 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
  assert.equal(Number(getStored().cumulative_filled_volume),0.1);
  assert.equal(calls.update.at(-1).state,"RECONCILED");
  assert.ok(calls.updateFilters.at(-1).some(([key,value])=>key==="cumulative_filled_volume"&&value===0.04));
- assert.ok(calls.updateFilters.at(-1).some(([key,value])=>key==="cumulative_fill_value"&&value===0.044));
+ assert.ok(calls.updateFilters.at(-1).some(([key,value])=>key==="cumulative_fill_value"&&Math.abs(value-0.044)<1e-10));
 });
 
 
