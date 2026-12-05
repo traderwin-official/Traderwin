@@ -45,7 +45,7 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
       calls.push("prepare");
       assert.equal(receivedScope.accountRef, scope.accountRef);
       assert.equal(order.riskBudgetAccountCurrency, 25);
-      assert.equal(order.requestedVolume, 0.01, "manual lot size must flow unchanged into broker intent preparation");
+      assert.equal(order.requestedVolume, undefined, "automated scalping must use broker-derived risk sizing, not a manual lot input");
       return { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
         symbol: order.symbol, side: order.side, volume: 0.01, requestedPrice: 2300,
         stopLoss: 2298, takeProfit: 2304, rewardRisk: 2,
@@ -102,15 +102,17 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
 });
 
 
-test("qualified signal waits until the user enters a lot size", async () => {
+test("qualified signal is automatically risk-sized without a user-entered lot size", async () => {
   const adapter = makeAdapter();
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState,
     now: () => 1_800_000_000_000, analyse: () => signal
   });
   assert.equal(result.status, "WAIT");
-  assert.equal(result.reason, "MANUAL_LOT_SIZE_REQUIRED");
-  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
+  assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
+  assert.equal(result.intent.volume, 0.01);
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "prepare"]);
 });
 
 test("14 open bot positions plus one pending bot order block another signal", async () => {
