@@ -437,3 +437,31 @@ test("unknown kill-switch runtime state blocks intent preparation", async () => 
   assert.equal(result.reason, "BROKER_EMERGENCY_STATE_UNAVAILABLE");
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
+
+
+test("account guard blocks all closes when a pending bot order has no broker ticket", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      id: "bot-102", brokerPositionId: "102", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+      direction: "BUY", volume: 0.01, profitUsd: -100
+    }],
+    pendingOrders: [{
+      id: "database-row-503", source: "BOT", status: "PENDING",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a"
+    }],
+    storedGuardState: { ...guardState, dayStartBalance: 13000 }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    now: () => 1_800_000_000_000,
+    analyse: () => { throw new Error("guard must halt before analysis"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.pendingOrderCancellationBlocked, true);
+  assert.equal(result.unresolvedPendingOrderIdentityCount, 1);
+  assert.deepEqual(result.cancelPendingOrderIntents, []);
+  assert.equal(result.closePositionIntents[0].positionTicket, "102");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
