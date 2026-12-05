@@ -2,7 +2,7 @@ name: Traderwin checks
 # The SQL contract step intentionally validates every overload of worker RPCs.
 on:
   pull_request:
-    branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**"]
+    branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**", "feature/**"]
   push:
     branches: [main, upgrade/full-platform-build, integration/young-tiger-platform, "feature/**"]
 permissions:
