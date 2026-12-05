@@ -113,7 +113,7 @@ test("latest MT5 acknowledgement repair allows APPLIED only for fully confirmed 
   assert.match(sql, /'ACKNOWLEDGED','APPLIED','REJECTED'/i);
   assert.match(sql, /event_type in \('RECEIVED','APPLIED','REJECTED','UNKNOWN'\)/i);
   assert.match(sql, /p_outcome not in \('RECEIVED','APPLIED','REJECTED','UNKNOWN'\)/i);
-  assert.match(sql, /v_command\.command_type <> 'STOP_BOT'/i);
+  assert.match(sql, /if v_command\.command_type = 'STOP_BOT' then/i);
   assert.match(sql, /terminalStatus' = 'CONFIRMED'/i);
   assert.match(sql, /botState' = 'STOPPED'/i);
   assert.match(sql, /pendingOrdersCancelled' is not distinct from 'true'::jsonb/i);
