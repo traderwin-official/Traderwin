@@ -465,3 +465,30 @@ test("account guard blocks all closes when a pending bot order has no broker tic
   assert.equal(result.executionAuthorized, false);
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
+
+
+test("account guard never substitutes a database position ID for a missing MT5 broker ticket", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      id: "123456789", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef,
+      symbol: "XAUUSD.a", direction: "BUY", volume: 0.01, profitUsd: -25
+    }]
+  });
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)),
+    equity: 7900
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.unresolvedBotPositionIdentityCount, 1);
+  assert.equal(result.positionClosureBlocked, true);
+  assert.deepEqual(result.closePositionIntents, []);
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
