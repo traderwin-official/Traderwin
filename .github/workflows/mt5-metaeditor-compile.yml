@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - "feature/broker-demo-page-cutover-20261202"
+      - "feature/mt5-demo-scalping-execution-pipeline-20261205"
     paths:
       - "mt5/**"
       - ".github/workflows/mt5-metaeditor-compile.yml"
