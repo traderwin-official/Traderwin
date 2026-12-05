@@ -508,6 +508,6 @@ test("MT5 control queue rejects non-UUID account references before calling Supab
     supabaseUrl: "https://db.example.test", serviceRoleKey: token,
     fetchImpl: async () => { calls++; return response([]); }
   });
-  await assert.rejects(() => store.claimCommands("arbitrary-account-string"), /Invalid MT5 DEMO account reference/);
+  await assert.rejects(() => store.claimCommands("bad/account"), /Invalid MT5 DEMO account reference/);
   assert.equal(calls, 0);
 });
