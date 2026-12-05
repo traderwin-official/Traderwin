@@ -601,3 +601,15 @@ test("DEMO close adapter refuses a non-numeric broker position ticket", async ()
   }, { idempotencyKey: "close:invalid:ticket", reason: "ACCOUNT_PROTECTION_TRIGGERED" }),
   /validated MT5 DEMO position/);
 });
+
+
+test("rejects duplicate broker position or pending-order tickets in a snapshot", async () => {
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    positions: [portfolio.positions[0], { ...portfolio.positions[0] }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [portfolio.pendingOrders[0], { ...portfolio.pendingOrders[0] }]
+  }).loadSnapshot(scope));
+});
