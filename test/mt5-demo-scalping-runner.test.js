@@ -161,6 +161,24 @@ test("trusted executor runs only for actionable DEMO decisions while the account
   assert.equal(Object.hasOwn(result, "leaseToken"), false);
 });
 
+
+test("renews the fencing lease during a long-running broker dispatch", async () => {
+  let renewals = 0;
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({
+      expiresAt: new Date(Date.now() + 3000).toISOString(),
+      renew: async () => { renewals++; return true; }
+    }) },
+    evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false }),
+    executeDecision: async () => new Promise(resolve => setTimeout(() => resolve({
+      ledgerState: "SUBMITTED", reconciled: false
+    }), 1200))
+  });
+  assert.equal(result.status, "EVALUATED");
+  assert.ok(renewals >= 4, "lease must renew before dispatch, during dispatch, and after dispatch");
+});
+
 test("executor is never called when the lease is lost before dispatch", async () => {
   let renewals = 0;
   let executed = false;
