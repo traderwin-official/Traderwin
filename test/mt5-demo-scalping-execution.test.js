@@ -257,3 +257,30 @@ test("coordinator blocks position closes when pending-order broker identity is u
   assert.equal(result.execution.allReconciled, false);
   assert.equal(result.executionAuthorized, false);
 });
+
+
+test("coordinator blocks every account close when any bot position lacks a broker ticket", async () => {
+  let mutations = 0;
+  const decision = {
+    status: "HALT_REQUIRED", reason: "ACCOUNT_PROTECTION_TRIGGERED",
+    positionClosureBlocked: true,
+    unresolvedBotPositionIdentityCount: 1,
+    closePositionIntents: [{
+      broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+      positionTicket: "12345", symbol: "XAUUSD.a", side: "BUY", volume: 0.01
+    }]
+  };
+  const result = await runMt5DemoScalpingExecutionCycle({
+    scope, jurisdiction: "KE", symbol: "XAUUSD.a",
+    leaseRepository: { acquire: async () => lease },
+    executionLedger: { execute: async () => { mutations++; return { state: "SUBMITTED" }; } },
+    evaluate: async () => decision,
+    now: () => Date.parse("2026-12-05T10:00:01.000Z")
+  });
+  assert.equal(mutations, 0);
+  assert.equal(result.execution.state, "BLOCKED_UNRESOLVED_BROKER_IDENTITY");
+  assert.equal(result.execution.unresolvedBotPositionIdentityCount, 1);
+  assert.deepEqual(result.execution.closes, []);
+  assert.equal(result.execution.allReconciled, false);
+  assert.equal(result.executionAuthorized, false);
+});
