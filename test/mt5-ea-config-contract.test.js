@@ -8,8 +8,8 @@ test("MT5 telemetry EA validates account references as UUID-shaped values", () =
   assert.match(ea, /bool IsValidAccountRef\(const string value\)/);
   assert.match(ea, /!IsValidAccountRef\(InpAccountRef\)/);
   assert.match(ea, /if\(i == 8 \|\| i == 13 \|\| i == 18 \|\| i == 23\)/);
-  assert.match(ea, /if\(i == 14 && !\(\(ch >= '1' && ch <= '8'\)\)\) return false;/);
-  assert.match(ea, /if\(i == 19 && !\(ch == '8' \|\| ch == '9' \|\| ch == 'a' \|\| ch == 'b'/);
+  assert.ok(ea.includes("if(i == 14 && !(ch >= '1' && ch <= '8')) return false;"));
+  assert.ok(ea.includes("if(i == 19 && !(ch == '8' || ch == '9' || ch == 'a' || ch == 'b'"));
 });
 
 test("MT5 telemetry EA rejects unsafe HTTP header values before WebRequest", () => {
