@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
 const validText = value => typeof value === "string" && value.trim().length > 0;
 
 export function createMt5CommandStore({
@@ -161,7 +162,7 @@ export function createMt5CommandStore({
   }
 
   async function claimCommands(accountRef, limit = 5) {
-    if (!validText(accountRef)) throw new TypeError("Invalid MT5 account reference.");
+    if (!UUID_RE.test(accountRef || "")) throw new TypeError("Invalid MT5 DEMO account reference.");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
       throw new TypeError("MT5 command claim limit must be an integer between 1 and 10.");
     }
@@ -178,15 +179,18 @@ export function createMt5CommandStore({
     return rows.map(row => {
       const expiresAt = Date.parse(row.expires_at);
       const validId = UUID_RE.test(row.id || "");
-      const validIdempotencyKey = validText(row.idempotency_key) &&
-        row.idempotency_key.length <= 128;
+      const validIdempotencyKey = IDEMPOTENCY_RE.test(row.idempotency_key || "");
+      const validClientOrderId = row.client_order_id == null || UUID_RE.test(row.client_order_id);
+      const validControlPayload = row.payload && typeof row.payload === "object" &&
+        !Array.isArray(row.payload) && Object.keys(row.payload).every(key => key === "reason") &&
+        (row.payload.reason === undefined || (typeof row.payload.reason === "string" &&
+          row.payload.reason.length <= 80 && /^[A-Za-z0-9 _.:/-]*$/.test(row.payload.reason)));
       const validDeliveryAttempts = Number.isSafeInteger(row.delivery_attempts) &&
         row.delivery_attempts >= 1;
       if (row.account_ref !== accountRef || row.account_mode !== "DEMO" ||
           row.state !== "DELIVERED" || !VALID_COMMAND_TYPES.has(row.command_type) ||
-          !validId || !validIdempotencyKey || !validDeliveryAttempts ||
-          !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload) ||
-          Buffer.byteLength(JSON.stringify(row.payload)) > 8192 ||
+          !validId || !validIdempotencyKey || !validClientOrderId || !validDeliveryAttempts ||
+          !validControlPayload || Buffer.byteLength(JSON.stringify(row.payload)) > 8192 ||
           !Number.isFinite(expiresAt) || expiresAt <= nowMs ||
           expiresAt - nowMs > 60_000 ||
           seenIds.has(row.id) || seenIdempotencyKeys.has(row.idempotency_key)) {
