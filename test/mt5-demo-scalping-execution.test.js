@@ -71,6 +71,26 @@ test("same signal creates the same idempotency key across runner retries", async
   assert.equal(keys[0], keys[1]);
 });
 
+
+test("ambiguous provider dispatch is retained as UNKNOWN with the stable reconciliation key", async () => {
+  const result = await runMt5DemoScalpingExecutionCycle({
+    scope, jurisdiction: "KE", symbol: "XAUUSD.a",
+    leaseRepository: { acquire: async () => lease },
+    executionLedger: { execute: async () => {
+      const error = new Error("provider timed out after dispatch");
+      error.code = "TIMEOUT";
+      throw error;
+    } },
+    evaluate: async () => entryDecision,
+    now: () => Date.parse("2026-12-05T10:00:01.000Z")
+  });
+  assert.equal(result.execution.ledger.state, "UNKNOWN");
+  assert.equal(result.execution.ledger.errorCode, "TIMEOUT");
+  assert.match(result.execution.ledger.idempotencyKey, /^mt5-scalp-[a-f0-9]{40}$/);
+  assert.equal(result.execution.reconciled, false);
+  assert.equal(result.executionAuthorized, false);
+});
+
 test("coordinator dispatches account-guard closes as independent ledger requests", async () => {
   const calls = [];
   const decision = {
