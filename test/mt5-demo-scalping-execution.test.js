@@ -144,6 +144,34 @@ test("coordinator dispatches account-guard closes as independent ledger requests
 });
 
 
+test("coordinator blocks position closes while bot pending orders lack confirmed cancellation", async () => {
+  let mutations = 0;
+  const decision = {
+    status: "HALT_REQUIRED", reason: "ACCOUNT_PROTECTION_TRIGGERED",
+    cancelPendingOrderIntents: [{
+      broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+      orderTicket: "501", symbol: "XAUUSD.a"
+    }],
+    closePositionIntents: [{
+      broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+      positionTicket: "12345", symbol: "XAUUSD.a", side: "BUY", volume: 0.01
+    }]
+  };
+  const result = await runMt5DemoScalpingExecutionCycle({
+    scope, jurisdiction: "KE", symbol: "XAUUSD.a",
+    leaseRepository: { acquire: async () => lease },
+    executionLedger: { execute: async () => { mutations++; return { state: "SUBMITTED" }; } },
+    evaluate: async () => decision,
+    now: () => Date.parse("2026-12-05T10:00:01.000Z")
+  });
+  assert.equal(mutations, 0);
+  assert.equal(result.execution.state, "BLOCKED_PENDING_ORDER_CANCELLATION");
+  assert.equal(result.execution.cancelPendingOrderIntents[0].orderTicket, "501");
+  assert.deepEqual(result.execution.closes, []);
+  assert.equal(result.execution.allReconciled, false);
+  assert.equal(result.executionAuthorized, false);
+});
+
 test("account-protection close loop stops issuing mutations as soon as the lease is lost", async () => {
   let renewals = 0;
   const dispatched = [];
