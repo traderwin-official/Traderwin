@@ -25,3 +25,12 @@ test("MT5 DEMO scalping controls stay disabled until the broker lifecycle is ver
   assert.match(panel, /complete broker order lifecycle passes its safety checks/i);
   assert.match(panel, /No paper-trading fallback is used/i);
 });
+
+
+test("MT5 scalping risk cap is explicit and manual lot/risk controls are absent", async () => {
+  const html = await readFile("demo.html", "utf8");
+  const panel = html.slice(html.indexOf('<section class="card" id="scalping">'));
+  assert.match(html, /fixed 0\.25% maximum risk budget per trade/i);
+  assert.doesNotMatch(html, /lot-size-control|lotSizeInput|manual risk percentage/i);
+  assert.doesNotMatch(panel, /<input\b|<select\b|<textarea\b/i);
+});
