@@ -46,12 +46,7 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
  </section>
  <section class="card" id="scalping">
   <h2>Automatic scalping</h2>
-  <p class="muted">Scalping is fully automatic. Before starting, enter only the lot size to use for each trade. The bot handles entries, protective stop-loss, final take-profit and position management automatically.</p>
-  <div class="lot-size-control">
-   <label for="lotSize"><strong>Lot size per trade</strong></label>
-   <input id="lotSize" name="lotSize" type="number" inputmode="decimal" min="0.00000001" step="any" placeholder="Enter lot size" required aria-describedby="lotSizeHelp">
-   <p class="muted" id="lotSizeHelp">Your entered size is used as-is only when it matches your broker's volume step and stays within the 0.25% risk limit. The bot will reject an unsafe size rather than silently changing it.</p>
-  </div>
+  <p class="muted">Fully automated MT5 DEMO scalping. Entry selection, broker-aware lot sizing, protective stop-loss, final take-profit and position management run automatically. No manual trade or strategy settings are required.</p>
   <div class="status" id="botStatus"><span class="dot"></span><span>Bot stopped — broker execution bridge not yet available</span></div>
   <div class="actions">
    <button id="startBot" disabled title="Requires a verified broker DEMO connection and enabled order execution">Start Bot</button>
@@ -79,9 +74,7 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
  const broker=document.getElementById("brokerServer");
  const accountStatus=document.getElementById("accountStatus");
  const botMessage=document.getElementById("botMessage");
- const lotSizeInput=document.getElementById("lotSize");
  let activeAccountRef=null;
- let loadedSettingsAccount=null;
  start.addEventListener("click",function(){start.disabled=true;botMessage.textContent="Execution is unavailable until the secure MT5 command service is deployed and verified.";});
  stop.addEventListener("click",function(){stop.disabled=true;botMessage.textContent="No broker bot session is active.";});
  try{
@@ -91,22 +84,6 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
   const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   const {data,error}=await client.auth.getSession();
   if(error||!data.session){window.location.replace("/auth.html");return;}
-  lotSizeInput.addEventListener("change",async function(){
-   const lotSize=Number(lotSizeInput.value);
-   if(!activeAccountRef){botMessage.textContent="Pair an MT5 DEMO account before saving the lot size.";return;}
-   if(!Number.isFinite(lotSize)||lotSize<0.00000001||lotSize>100||Number(lotSize.toFixed(8))!==lotSize){
-    botMessage.textContent="Enter a lot size between 0.00000001 and 100, with at most 8 decimal places.";return;
-   }
-   try{
-    const {data:session,error:sessionError}=await client.auth.getSession();
-    if(sessionError||!session.session)throw new Error("Sign in again to save settings.");
-    const saved=await fetch("/api/mt5/scalping-settings",{method:"PUT",headers:{Authorization:"Bearer "+session.session.access_token,"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({accountRef:activeAccountRef,lotSize})});
-    const result=await saved.json().catch(()=>({}));
-    if(!saved.ok)throw new Error(result.error||"Could not save lot size.");
-    loadedSettingsAccount=activeAccountRef;
-    botMessage.textContent="Lot size saved for this MT5 DEMO account. Trading remains disabled until broker execution testing is complete.";
-   }catch(error){botMessage.textContent=error.message||"Lot size could not be saved."}
-  });
   async function refreshConnection(){
    try{
     const {data:session,error:sessionError}=await client.auth.getSession();
@@ -127,7 +104,7 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
      botMessage.textContent="Pair your MT5 DEMO terminal first. Start Bot and Stop Bot remain disabled until the terminal execution lifecycle is tested.";
      return;
     }
-    activeAccountRef=active.accountRef;\n    if(loadedSettingsAccount!==activeAccountRef){\n     const settingsResponse=await fetch("/api/mt5/scalping-settings?accountRef="+encodeURIComponent(activeAccountRef),{headers:{Authorization:"Bearer "+session.session.access_token},credentials:"same-origin",cache:"no-store"});\n     const settingsResult=await settingsResponse.json().catch(()=>({}));\n     if(settingsResponse.ok&&settingsResult.settings){lotSizeInput.value=String(settingsResult.settings.lotSize);}\n     loadedSettingsAccount=activeAccountRef;\n    }\n    const connected=active.connected===true&&result.connected===true;
+    activeAccountRef=active.accountRef;\n    const connected=active.connected===true&&result.connected===true;
     connection.classList.toggle("connected",connected);
     connection.textContent=connected
      ?"MT5 DEMO terminal connected · heartbeat verified"
