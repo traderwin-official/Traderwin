@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  validateMt5DemoCommand,
+  validateMt5DemoAcknowledgement
+} from "../lib/mt5-demo-command-protocol.js";
+
+const accountRef = "550e8400-e29b-41d4-a716-446655440001";
+const commandId = "550e8400-e29b-41d4-a716-446655440002";
+const nowMs = Date.parse("2026-12-05T12:00:00.000Z");
+const base = {
+  protocolVersion: 1,
+  commandId,
+  accountRef,
+  accountMode: "DEMO",
+  commandType: "PLACE_MARKET_ORDER",
+  idempotencyKey: "mt5-demo-request-00000001",
+  expiresAt: "2026-12-05T12:00:30.000Z",
+  payload: {
+    symbol: "XAUUSD",
+    side: "BUY",
+    volume: 0.01,
+    stopLoss: 4200,
+    takeProfit: 4210,
+    magicNumber: 62026001
+  }
+};
+
+test("accepts a complete, short-lived, owner-scoped DEMO market command", () => {
+  const result = validateMt5DemoCommand(base, { accountRef, nowMs });
+  assert.equal(result.commandType, "PLACE_MARKET_ORDER");
+  assert.equal(result.accountMode, "DEMO");
+  assert.equal(result.payload.magicNumber, 62026001);
+});
+
+for (const [name, mutate] of [
+  ["wrong account", c => { c.accountRef = "550e8400-e29b-41d4-a716-446655440099"; }],
+  ["REAL mode", c => { c.accountMode = "REAL"; }],
+  ["unknown protocol", c => { c.protocolVersion = 2; }],
+  ["unknown command", c => { c.commandType = "EXECUTE_ARBITRARY"; }],
+  ["expired command", c => { c.expiresAt = "2026-12-05T11:59:59.000Z"; }],
+  ["excessive lifetime", c => { c.expiresAt = "2026-12-05T12:02:00.000Z"; }],
+  ["malformed idempotency key", c => { c.idempotencyKey = "short"; }],
+  ["unexpected envelope property", c => { c.admin = true; }],
+  ["unsafe volume", c => { c.payload.volume = 1000; }],
+  ["invalid side", c => { c.payload.side = "SHORT"; }],
+  ["missing stop loss", c => { delete c.payload.stopLoss; }],
+  ["unexpected payload property", c => { c.payload.comment = "bypass"; }]
+]) {
+  test("rejects " + name, () => {
+    const command = structuredClone(base);
+    mutate(command);
+    assert.throws(() => validateMt5DemoCommand(command, { accountRef, nowMs }), /MT5_PROTOCOL_INVALID/);
+  });
+}
+
+test("validates broker acknowledgements but does not treat APPLIED as a fill", () => {
+  const command = validateMt5DemoCommand(base, { accountRef, nowMs });
+  const ack = {
+    protocolVersion: 1,
+    commandId,
+    accountRef,
+    accountMode: "DEMO",
+    eventId: "terminal-event-00000001",
+    outcome: "APPLIED",
+    occurredAt: "2026-12-05T12:00:02.000Z",
+    brokerEvidence: { accepted: true }
+  };
+  const result = validateMt5DemoAcknowledgement(ack, { command, nowMs: nowMs + 3_000 });
+  assert.equal(result.outcome, "APPLIED");
+  assert.deepEqual(result.brokerEvidence, { accepted: true });
+});
+
+test("rejects acknowledgements with wrong command, outcome or stale timestamp", () => {
+  const command = validateMt5DemoCommand(base, { accountRef, nowMs });
+  const ack = {
+    protocolVersion: 1, commandId, accountRef, accountMode: "DEMO",
+    eventId: "terminal-event-00000001", outcome: "APPLIED",
+    occurredAt: "2026-12-05T12:00:02.000Z", brokerEvidence: {}
+  };
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, commandId: "550e8400-e29b-41d4-a716-446655440099" }, { command, nowMs }), /ACK_SCOPE/);
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, outcome: "FILLED" }, { command, nowMs }), /ACK_OUTCOME/);
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, occurredAt: "2026-12-05T11:00:00.000Z" }, { command, nowMs }), /ACK_TIME/);
+});
