@@ -61,7 +61,7 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 
 ### 6. Portfolio, daily-loss and emergency protection
 - Maximum 15 concurrent bot-owned positions/orders, counted account-wide and enforced atomically to prevent concurrent cycles exceeding the cap.
-- Apply the agreed per-trade risk budget (currently 0.25% of DEMO balance) and aggregate exposure/margin checks before every entry.
+- Apply a fixed 0.25% maximum risk budget per automated scalping trade, calculated against verified DEMO balance using broker tick value, and aggregate exposure/margin checks before every entry. This is the scalping strategy's own hard cap; it does not inherit or overwrite the separate 0.50% setting previously used by the website's general/manual DEMO simulator. The scalping screen exposes no manual risk or lot-size controls.
 - Daily-loss baseline is the verified start-of-broker-day balance. Halt and liquidate bot-owned positions when equity reaches 20% below that baseline.
 - When bot floating profit first reaches USD 20 peak, protect 80% of that peak (USD 16 floor at the activation point); ratchet the protected floor upward as the peak grows and never lower it.
 - Persist broker-day key, baseline and peak state with account identity. Reconstruct from complete broker history; fail closed if history is incomplete, too large, stale or inconsistent.
@@ -150,3 +150,10 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 
 - Extended lease fencing from per-mutation checks to a serialized heartbeat while a broker dispatch is in flight. The runner derives a renewal cadence from the lease's remaining lifetime, prevents overlapping renewal RPCs, and stops issuing further mutations after any renewal failure. A regression test holds a broker dispatch open across a heartbeat interval and verifies the lease is renewed before completion.
 - CI for commit `1c975e9135e3986059042c1055db0620cafb3326` completed successfully: all Node tests, serverless syntax checks, inline-script checks, Start/Stop UI regression tests, worker image build, and PostgreSQL migration integration checks passed.
+
+
+## Risk-setting reconciliation — 2026-12-06
+
+- Automated MT5 scalping: fixed maximum 0.25% risk per trade. This is the stricter automated execution cap and is calculated from verified broker tick-value/tick-size data; the user cannot raise it from the scalping screen.
+- Legacy website DEMO/manual configuration: 0.50% remains a separate setting for the general/manual paper-trading workflow. It is not read by, and cannot override, the MT5 automated scalping risk calculator.
+- No risk setting has been silently changed in the user's account. The MT5 scalping UI displays the fixed 0.25% policy in its risk summary and offers only Start Bot / Stop Bot controls.
