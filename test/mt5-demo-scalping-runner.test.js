@@ -128,3 +128,82 @@ test("fails closed when lease release is not confirmed", async () => {
     evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false })
   }), /LEASE_RELEASE_NOT_CONFIRMED/);
 });
+
+
+test("trusted executor runs only for actionable DEMO decisions while the account lease is held", async () => {
+  const calls = [];
+  let renewals = 0;
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope, symbol: "XAUUSD.a",
+    leaseRepository: { acquire: async () => lease({
+      renew: async () => { renewals++; return true; },
+      release: async () => { calls.push("release"); return true; }
+    }) },
+    evaluate: async () => ({
+      status: "ORDER_INTENT_READY_FOR_EXECUTOR",
+      executionAuthorized: false,
+      intent: { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef }
+    }),
+    executeDecision: async ({ decision, scope: receivedScope, leaseToken, renewLease }) => {
+      calls.push("execute");
+      assert.equal(decision.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
+      assert.equal(receivedScope.accountRef, scope.accountRef);
+      assert.equal(leaseToken, "550e8400-e29b-41d4-a716-446655440002");
+      assert.equal(await renewLease(), true);
+      return { ledgerState: "SUBMITTED", reconciled: false };
+    }
+  });
+  assert.equal(result.status, "EVALUATED");
+  assert.equal(result.execution.ledgerState, "SUBMITTED");
+  assert.equal(result.executionAuthorized, false);
+  assert.ok(renewals >= 4, "renew before dispatch, callback renewal, after dispatch and post-evaluation");
+  assert.deepEqual(calls, ["execute", "release"]);
+  assert.equal(Object.hasOwn(result, "leaseToken"), false);
+});
+
+test("executor is never called when the lease is lost before dispatch", async () => {
+  let renewals = 0;
+  let executed = false;
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({
+      renew: async () => { renewals++; return renewals === 1; }
+    }) },
+    evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false }),
+    executeDecision: async () => { executed = true; }
+  });
+  assert.equal(result.status, "ABORTED");
+  assert.equal(result.reason, "ACCOUNT_RUNNER_LEASE_LOST");
+  assert.equal(executed, false);
+});
+
+test("lease loss after a terminal dispatch preserves the unknown result for reconciliation", async () => {
+  let renewals = 0;
+  let released = false;
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({
+      renew: async () => { renewals++; return renewals < 4; },
+      release: async () => { released = true; return true; }
+    }) },
+    evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false }),
+    executeDecision: async () => ({ ledgerState: "UNKNOWN", idempotencyKey: "mt5-demo-unknown-0001" })
+  });
+  assert.equal(result.status, "ABORTED");
+  assert.equal(result.reason, "ACCOUNT_RUNNER_LEASE_LOST_AFTER_DISPATCH");
+  assert.equal(result.execution.ledgerState, "UNKNOWN");
+  assert.equal(result.executionAuthorized, false);
+  assert.equal(released, true);
+});
+
+test("WAIT decisions never invoke the executor", async () => {
+  let executed = false;
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease() },
+    evaluate: async () => ({ status: "WAIT", executionAuthorized: false }),
+    executeDecision: async () => { executed = true; }
+  });
+  assert.equal(result.decision.status, "WAIT");
+  assert.equal(executed, false);
+});
