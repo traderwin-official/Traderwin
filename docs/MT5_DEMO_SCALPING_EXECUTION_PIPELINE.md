@@ -127,3 +127,7 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 
 - Hardened the existing control-only MT5 queue consumer: it now requires UUID-shaped account references, validates idempotency keys and optional client-order IDs, and accepts only a minimal control payload with a bounded printable reason. It continues to allow only START_BOT/STOP_BOT rows; execution commands remain unclaimable.
 - Added regression tests for malformed account scope, short idempotency keys, header-injection text and unexpected payload fields. These changes have been committed, but the repository's CI run has not yet been observed for this head; no test pass is claimed.
+
+- Added a lease-fenced executor seam to the runner. For actionable entry/halt decisions, a trusted server-only callback can now run while the account lease remains held; the runner renews immediately before dispatch and after it returns, passes the fencing token only to that callback, preserves UNKNOWN results for reconciliation if the lease is lost after dispatch, and never sets executionAuthorized=true from a transport result.
+- Added runner regression tests for pre-dispatch lease loss, post-dispatch lease loss, WAIT non-dispatch and executor execution under a held lease.
+- This is an integration seam, not a completed executor: no production callback is wired yet, and the MT5 terminal bridge remains control-only.
