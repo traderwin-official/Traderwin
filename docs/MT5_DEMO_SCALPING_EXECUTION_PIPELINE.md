@@ -139,3 +139,6 @@ The bot must never claim to predict a candle with certainty. It may enter only o
 
 - Simplified `demo.html` scalping panel to the two requested controls only: Start Bot and Stop Bot, plus connection/status text. Removed the manual lot-size input and its settings API calls; automatic broker-tick/tick-value sizing under the 0.25% risk cap is now the strategy path. Both controls remain disabled until the verified broker lifecycle is actually available.
 - Added UI regression tests to prevent manual settings fields from reappearing and to preserve the fail-closed disabled state.
+
+- Corrected a durable-ledger retry defect discovered during integration: request UUID and expiry metadata are now excluded from the economic-intent hash. A retry may use a fresh short-lived envelope while the stable idempotency key and order parameters remain identical; altered symbol/side/volume/SL/TP still conflicts. Reconciliation now compares the same stable intent identity, so a restart/retry can reconcile the original stored request without a false mismatch.
+- Added regression tests for fresh-envelope idempotent retries and reconciliation using a retry envelope.
