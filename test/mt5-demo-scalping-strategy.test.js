@@ -399,8 +399,8 @@ test("daily loss guard halts signal admission and requires protective close work
 
 test("portfolio profit retention breach halts new scalping entries", async () => {
   const adapter = makeAdapter({
-    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO",
-      accountRef: scope.accountRef, profitUsd: 19 }],
+    positions: [{ id: "bot-303", brokerPositionId: "303", source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, symbol: "XAUUSD.a", direction: "BUY", volume: 0.01, profitUsd: 19 }],
     storedGuardState: { ...guardState, peakBotFloatingProfitUsd: 25 }
   });
   const result = await evaluateMt5DemoScalpingCycle({
