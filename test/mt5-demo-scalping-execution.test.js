@@ -54,6 +54,28 @@ test("coordinator submits one owner-bound market request through the durable led
   assert.equal(result.executionAuthorized, false);
 });
 
+
+test("lost account lease immediately before broker dispatch prevents any mutation", async () => {
+  let renewals = 0;
+  let dispatches = 0;
+  const fencedLease = {
+    ...lease,
+    renew: async () => (++renewals < 3),
+    release: async () => true
+  };
+  const result = await runMt5DemoScalpingExecutionCycle({
+    scope, jurisdiction: "KE", symbol: "XAUUSD.a",
+    leaseRepository: { acquire: async () => fencedLease },
+    executionLedger: { execute: async () => { dispatches++; return { state: "SUBMITTED" }; } },
+    evaluate: async () => entryDecision,
+    now: () => Date.parse("2026-12-05T10:00:01.000Z")
+  });
+  assert.equal(dispatches, 0);
+  assert.equal(result.execution.state, "ABORTED");
+  assert.equal(result.execution.reason, "ACCOUNT_RUNNER_LEASE_LOST_BEFORE_DISPATCH");
+  assert.equal(result.executionAuthorized, false);
+});
+
 test("same signal creates the same idempotency key across runner retries", async () => {
   const keys = [];
   for (let i = 0; i < 2; i++) {
