@@ -511,3 +511,19 @@ test("MT5 control queue rejects non-UUID account references before calling Supab
   await assert.rejects(() => store.claimCommands("bad/account"), /Invalid MT5 DEMO account reference/);
   assert.equal(calls, 0);
 });
+
+test("MT5 control queue rejects UUID-shaped but non-UUID account references before network access", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response([]); }
+  });
+  for (const accountRef of ["not-a-uuid-account", "12345678-1234-1234-1234-123456789abc", "00000000-0000-0000-0000-000000000000"]) {
+    await assert.rejects(
+      () => store.claimCommands(accountRef),
+      /Invalid MT5 DEMO account reference/
+    );
+  }
+  assert.equal(calls, 0);
+});
+
