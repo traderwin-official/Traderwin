@@ -58,9 +58,9 @@ begin
   -- Market orders, closes and protection changes still cannot be APPLIED.
   if p_outcome = 'APPLIED' and (
        v_command.command_type <> 'STOP_BOT'
-       or p_evidence->>'terminalStatus' <> 'CONFIRMED'
-       or p_evidence->>'botState' <> 'STOPPED'
-       or p_evidence->'pendingOrdersCancelled' <> 'true'::jsonb
+       or p_evidence->>'terminalStatus' is distinct from 'CONFIRMED'
+       or p_evidence->>'botState' is distinct from 'STOPPED'
+       or p_evidence->'pendingOrdersCancelled' is distinct from 'true'::jsonb
      ) then
     raise exception 'command-specific broker evidence required' using errcode = '22023';
   end if;
@@ -86,7 +86,7 @@ begin
     else 'UNKNOWN'
   end;
 
-  if v_command.state in ('APPLIED','REJECTED','UNKNOWN') and v_command.state <> v_state then
+  if v_command.state in ('APPLIED','REJECTED','UNKNOWN') then
     raise exception 'terminal command state cannot be rewritten' using errcode = '55000';
   end if;
 
