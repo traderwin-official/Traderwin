@@ -337,6 +337,36 @@ test("zero equity and zero free margin do not bypass account protection", async 
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
+test("account guard emits cancellation intents for bot pending orders before any position closes", async () => {
+  const pendingOrders = [{
+    id: "pending-501", brokerOrderId: "501", source: "BOT", status: "PENDING",
+    accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a"
+  }];
+  const adapter = makeAdapter({
+    positions: [{
+      id: "bot-101", brokerPositionId: "101", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+      direction: "BUY", volume: 0.01, profitUsd: -100
+    }],
+    pendingOrders,
+    storedGuardState: { ...guardState, dayStartBalance: 13000 }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => { throw new Error("guard must halt before analysis"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.cancelBotPendingOrdersRequired, true);
+  assert.deepEqual(result.cancelPendingOrderIntents, [{
+    broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+    orderTicket: "501", symbol: "XAUUSD.a",
+    reason: "ACCOUNT_PROTECTION_TRIGGERED", executionAuthorized: false
+  }]);
+  assert.equal(result.closePositionIntents[0].positionTicket, "101");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
 test("daily loss guard halts signal admission and requires protective close workflow", async () => {
   const adapter = makeAdapter({
     positions: [
