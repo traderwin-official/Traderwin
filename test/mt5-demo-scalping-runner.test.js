@@ -195,6 +195,30 @@ test("executor is never called when the lease is lost before dispatch", async ()
   assert.equal(executed, false);
 });
 
+
+test("lease heartbeat loss during an in-flight broker dispatch marks cycle aborted and retains ledger state", async () => {
+  let renewals = 0;
+  let released = false;
+  const result = await runMt5DemoScalpingRunnerCycle({
+    scope,
+    leaseRepository: { acquire: async () => lease({
+      expiresAt: new Date(Date.now() + 3000).toISOString(),
+      renew: async () => { renewals++; return renewals < 3; },
+      release: async () => { released = true; return true; }
+    }) },
+    evaluate: async () => ({ status: "ORDER_INTENT_READY_FOR_EXECUTOR", executionAuthorized: false }),
+    executeDecision: async () => new Promise(resolve => setTimeout(() => resolve({
+      ledgerState: "UNKNOWN", idempotencyKey: "mt5-scalp-timeout-reconcile-0001"
+    }), 1200))
+  });
+  assert.equal(result.status, "ABORTED");
+  assert.equal(result.reason, "ACCOUNT_RUNNER_LEASE_LOST_AFTER_DISPATCH");
+  assert.equal(result.execution.ledgerState, "UNKNOWN");
+  assert.equal(result.execution.idempotencyKey, "mt5-scalp-timeout-reconcile-0001");
+  assert.equal(result.executionAuthorized, false);
+  assert.equal(released, true);
+});
+
 test("lease loss after a terminal dispatch preserves the unknown result for reconciliation", async () => {
   let renewals = 0;
   let released = false;
