@@ -77,6 +77,21 @@ test("duplicate idempotency key returns existing state and never calls provider 
  assert.equal(result.duplicate,true);assert.equal(result.state,"UNKNOWN");
  assert.equal(dispatched,0);
 });
+test("same economic intent with a fresh request envelope is an idempotent retry",async()=>{
+ const {db,calls}=fakeDb({insertError:{code:"23505"},existing:calls=>({
+  id:"ledger-old",request_sha256:calls.insert[0].request_sha256,state:"UNKNOWN",
+  provider_order_id:null,provider_deal_id:null,provider_status:null,error_code:"TIMEOUT"
+ })});
+ let dispatched=0;
+ const approvedAdapter=makeApprovedAdapter(async()=>{dispatched++;});
+ const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
+ const retry={...request,requestId:"request-0002",expiresAt:"2026-12-03T12:00:20.000Z"};
+ const result=await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request:retry});
+ assert.equal(result.duplicate,true);
+ assert.equal(result.state,"UNKNOWN");
+ assert.equal(dispatched,0);
+});
+
 test("reusing an idempotency key for a different payload is rejected",async()=>{
  const {db}=fakeDb({insertError:{code:"23505"},existing:{id:"ledger-old",request_sha256:"0".repeat(64),state:"SUBMITTED"}});
  const approvedAdapter=makeApprovedAdapter(async()=>{throw new Error("must not dispatch");});
@@ -142,8 +157,9 @@ test("broker-confirmed MT5 DEMO fill reconciles the immutable ledger request",as
    dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
   }]
  };
+ const retryRequest={...request,requestId:"request-retry-0002",expiresAt:"2026-12-03T12:00:20.000Z"};
  const result=await ledger.reconcile({
-  context,request,botMagicNumber:62026001,snapshot,
+  context,request:retryRequest,botMagicNumber:62026001,snapshot,
   evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
    direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
    filledVolume:0.1,averageFillPrice:1.1}
