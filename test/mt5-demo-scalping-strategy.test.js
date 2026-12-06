@@ -22,7 +22,7 @@ const signal = {
   reason: "TEST_CONFIRMED_SETUP", indicators: {}
 };
 
-function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders = true, feed = market, storedGuardState = guardState } = {}) {
+function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders = true, feed = market, storedGuardState = guardState, gateResult = null } = {}) {
   const calls = [];
   return {
     calls,
@@ -40,6 +40,23 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
         emergency: { marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: false },
         accountGuardState: storedGuardState };
+    },
+    async loadMarketRiskGate(receivedScope, symbol, context) {
+      calls.push("gate");
+      assert.equal(receivedScope.accountRef, scope.accountRef);
+      assert.equal(symbol, "XAUUSD.a");
+      const checkedAt = new Date(context.now).toISOString();
+      return gateResult || {
+        decision: "ALLOW", allowEntries: true, executionAuthorized: false,
+        accountMode: "DEMO", accountRef: scope.accountRef, instrument: symbol,
+        checkedAt, expiresAtUnix: Math.floor(context.now / 1000) + 30,
+        sources: {
+          news: { status: "CLEAR", checkedAt },
+          calendar: { status: "CLEAR", checkedAt },
+          independentGold: { status: "PASS" }
+        },
+        reasons: []
+      };
     },
     async prepareScalpingMarketOrder(receivedScope, order) {
       calls.push("prepare");
@@ -98,7 +115,7 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
   assert.equal(result.executionAuthorized, false);
   assert.equal(result.intent.executionAuthorized, false);
   assert.equal(result.riskBudgetAccountCurrency, 25);
-  assert.deepEqual(adapter.calls, ["portfolio", "market", "prepare"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
 });
 
 
@@ -491,4 +508,42 @@ test("account guard never substitutes a database position ID for a missing MT5 b
   assert.deepEqual(result.closePositionIntents, []);
   assert.equal(result.executionAuthorized, false);
   assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+test("qualified website MT5 scalping signal is blocked when market intelligence is UNKNOWN", async () => {
+  const adapter = makeAdapter({
+    gateResult: {
+      decision: "BLOCK", allowEntries: false, executionAuthorized: false,
+      accountMode: "DEMO", accountRef: scope.accountRef, instrument: "XAUUSD.a",
+      checkedAt: new Date(1_800_000_000_000).toISOString(),
+      expiresAtUnix: Math.floor(1_800_000_000_000 / 1000) + 30,
+      sources: {
+        news: { status: "UNKNOWN", checkedAt: new Date(1_800_000_000_000).toISOString() },
+        calendar: { status: "CLEAR", checkedAt: new Date(1_800_000_000_000).toISOString() },
+        independentGold: { status: "PASS" }
+      },
+      reasons: ["NEWS_CLEARANCE_UNVERIFIED"]
+    }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "NEWS_CLEARANCE_UNVERIFIED");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate"]);
+});
+
+test("website MT5 scalper fails closed if the market-risk gate adapter is missing", async () => {
+  const adapter = makeAdapter();
+  delete adapter.loadMarketRiskGate;
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "MARKET_INTELLIGENCE_GATE_UNAVAILABLE");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
 });
