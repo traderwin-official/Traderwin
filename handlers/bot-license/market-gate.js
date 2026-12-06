@@ -10,7 +10,12 @@ const noStore = res => {
   res.setHeader("Pragma", "no-cache");
 };
 const hashKey = key => crypto.createHash("sha256").update(key).digest("hex");
-const validSymbol = value => /^[A-Z0-9]{3,16}$/.test(String(value || ""));
+const SUPPORTED_MARKET_SYMBOLS = ["XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD", "BTCUSD", "ETHUSD"];
+function canonicalMarketSymbol(value) {
+  const compact = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return SUPPORTED_MARKET_SYMBOLS.find(symbol => compact.startsWith(symbol) && compact.length - symbol.length <= 8) || null;
+}
+const validSymbol = value => /^[A-Z0-9._-]{3,24}$/.test(String(value || ""));
 const finitePositive = value => Number.isFinite(Number(value)) && Number(value) > 0;
 
 function bodyObject(body) {
@@ -45,12 +50,13 @@ export function createStandaloneMarketGateHandler({
     const mt5Server = String(body.mt5Server || "");
     const instrument = String(body.instrument || "").trim().toUpperCase();
     const accountMode = String(body.accountMode || "").trim().toUpperCase();
+    const riskInstrument = canonicalMarketSymbol(instrument);
     const bid = Number(body.bid);
     const ask = Number(body.ask);
     if (!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(licenseKey) ||
         !isValidMt5Login(mt5Login) || !isValidMt5Server(mt5Server) ||
-        !validSymbol(instrument) || accountMode !== "DEMO" ||
-        (instrument === "XAUUSD" && (!finitePositive(bid) || !finitePositive(ask) || ask < bid))) {
+        !validSymbol(instrument) || !riskInstrument || accountMode !== "DEMO" ||
+        (riskInstrument === "XAUUSD" && (!finitePositive(bid) || !finitePositive(ask) || ask < bid))) {
       return res.status(400).json({ allowEntries: false, decision: "BLOCK", reason: "REQUEST_IDENTITY_OR_MARKET_INVALID" });
     }
 
@@ -73,11 +79,11 @@ export function createStandaloneMarketGateHandler({
       const checkedAtMs = now();
       const checkedAt = new Date(checkedAtMs).toISOString();
       const [newsRisk, calendarRisk, goldReference] = await Promise.all([
-        getNewsRisk({ instrument, now: checkedAtMs }),
-        getCalendarRisk({ instrument, now: checkedAtMs }),
-        instrument === "XAUUSD" ? getGoldReference({ now: checkedAtMs }) : Promise.resolve(null)
+        getNewsRisk({ instrument: riskInstrument, now: checkedAtMs }),
+        getCalendarRisk({ instrument: riskInstrument, now: checkedAtMs }),
+        riskInstrument === "XAUUSD" ? getGoldReference({ now: checkedAtMs }) : Promise.resolve(null)
       ]);
-      const goldComparison = instrument === "XAUUSD"
+      const goldComparison = riskInstrument === "XAUUSD"
         ? compareGold({ brokerMid: (bid + ask) / 2, reference: goldReference })
         : null;
 
@@ -85,7 +91,7 @@ export function createStandaloneMarketGateHandler({
       // return UNKNOWN when they cannot prove source completeness.
       const newsClear = newsRisk?.status === "CLEAR";
       const calendarClear = calendarRisk?.status === "CLEAR";
-      const goldPass = instrument !== "XAUUSD" || goldComparison?.status === "PASS";
+      const goldPass = riskInstrument !== "XAUUSD" || goldComparison?.status === "PASS";
       const sourceFresh = [newsRisk?.checkedAt, calendarRisk?.checkedAt]
         .every(value => {
           const stamp = Date.parse(value || "");
@@ -101,6 +107,7 @@ export function createStandaloneMarketGateHandler({
       return res.status(200).json({
         schemaVersion: 1,
         instrument,
+        riskInstrument,
         accountMode: "DEMO",
         decision: allowEntries ? "ALLOW" : "BLOCK",
         allowEntries,
