@@ -103,17 +103,16 @@ test("XAUUSD requires a passing independent reference comparison", async () => {
 });
 
 test("license binding, product family and DEMO scope are mandatory", async () => {
-  for (const [overrides, body] of [
-    [{ license: { ...license, bound_mt5_login: "87654321" } }, {}],
-    [{ license: { ...license, product_code: "WEB_SUBSCRIPTION" } }, {}],
-    [{}, { accountMode: "REAL" }]
+  for (const [overrides, body, expectedStatus] of [
+    [{ license: { ...license, bound_mt5_login: "87654321" } }, {}, 403],
+    [{ license: { ...license, product_code: "WEB_SUBSCRIPTION" } }, {}, 403],
+    [{}, { accountMode: "REAL" }, 400]
   ]) {
     const res = response();
     await createHandler(overrides)(request(body), res);
-    assert.equal(res.statusCode, 403 === res.statusCode ? 403 : res.statusCode);
+    assert.equal(res.statusCode, expectedStatus);
     assert.equal(res.payload.allowEntries, false);
-  }
-});
+  }});
 
 test("malformed XAUUSD quote is rejected before source evaluation", async () => {
   const res = response();
