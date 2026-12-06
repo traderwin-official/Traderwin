@@ -6,6 +6,12 @@ Tiger Scheme is a separate, standalone MT5 Expert Advisor and execution product.
 
 This first execution build is DEMO-only. It rejects REAL/contest accounts at initialization and blocks new entries if the account identity changes. The license check never requests an MT5 master or investor password.
 
+## Broker/server switching
+
+The EA reads the active MT5 login and exact broker server from the terminal at runtime; broker names are not compiled into the EA. The license remains bound to one account at a time. A broker/account change is handled by the support-only `POST /api/admin/bot-license-transfer` operation, authenticated with `x-traderwin-admin-token`. Support must provide the exact current login/server and the exact destination login/server. The handler checks the active Tiger Scheme product and expiry, verifies the source binding, then uses a compare-and-swap update so a stale transfer cannot overwrite a newer binding. The same EA file and license key are then used on the destination DEMO account; no source edit or recompilation is needed.
+
+This endpoint is not a public self-service route. Never send the admin token or license key in chat, and do not weaken the single-account binding. The destination account must still satisfy the EA's USD DEMO and MT5 hedging requirements.
+
 ## Included in this implementation
 
 - Real MT5 market orders through the terminal's native trade API; no website paper-trade fallback.
