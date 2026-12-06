@@ -151,7 +151,7 @@ export function createStandaloneScalpingDecisionHandler({
         schemaVersion: 1, status: "DECISION", direction: analysis.direction,
         instrument, entry: analysis.entry, stopLoss: analysis.stopLoss,
         takeProfit: analysis.takeProfit, riskReward: analysis.riskReward,
-        confidence: analysis.confidence, signalAsOf: analysis.signalAsOf,
+        confidence: analysis.confidence, signalAsOf: analysis.signalAsOf, signalEpoch: candles.at(-1).epoch,
         reason: analysis.reason, strategyVersion: "SHARED_SCALPING_ENGINE_V1",
         marketGateExpiresAtUnix: gate.expiresAtUnix,
         expiresAtUnix: Math.min(expiresAtUnix, gate.expiresAtUnix),
