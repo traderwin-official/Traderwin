@@ -407,6 +407,13 @@ void EvaluateAndTradeLocked()
              rsi>=28.0 && rsi<=48.0;
    if(buy==sell) return;
 
+   // Persist one attempt per completed M5 signal across chart instances and restarts.
+   datetime signalBar=iTime(_Symbol,PERIOD_M5,1);
+   if(signalBar<=0) return;
+   string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
+                    IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
+   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalBar) return;
+
    ENUM_ORDER_TYPE orderType=buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
    double entry=buy ? tick.ask : tick.bid;
    double stopDistance=atr*InpStopAtrMultiplier;
@@ -420,6 +427,8 @@ void EvaluateAndTradeLocked()
    if(MathAbs(entry-sl)<minStopDistance || MathAbs(entry-tp)<minStopDistance) return;
    double volume=CalculateVolume(orderType,entry,sl);
    if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
+   GlobalVariableSet(signalKey,(double)signalBar);
+   GlobalVariablesFlush();
 
    bool sent=SendBotMarketOrder(buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL,volume,sl,tp);
    if(!sent)
