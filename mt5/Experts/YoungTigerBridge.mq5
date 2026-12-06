@@ -710,7 +710,7 @@ string BuildPositionSnapshots()
          if(OrderCalcProfit(riskOrderType,symbol,positionVolume,entryPrice,stopLoss,pnlAtStop) &&
             MathIsValidNumber(pnlAtStop))
          {
-            stopRiskAccountCurrency=MathMax(0.0,-pnlAtStop);
+            stopRiskAccountCurrency=MathCeil(MathMax(0.0,-pnlAtStop)*100000000.0)/100000000.0;
             stopRiskStatus="VERIFIED";
          }
       }
@@ -791,7 +791,7 @@ string BuildPendingOrderSnapshots()
          ENUM_ORDER_TYPE riskOrderType=(isBuy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
          if(OrderCalcProfit(riskOrderType,symbol,currentVolume,priceOpen,stopLoss,pnlAtStop) && MathIsValidNumber(pnlAtStop))
          {
-            stopRiskAccountCurrency=MathMax(0.0,-pnlAtStop);
+            stopRiskAccountCurrency=MathCeil(MathMax(0.0,-pnlAtStop)*100000000.0)/100000000.0;
             stopRiskStatus="VERIFIED";
          }
       }
