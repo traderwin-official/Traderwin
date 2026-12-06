@@ -65,9 +65,11 @@ bool CloseBotPosition(const ulong ticket)
    string symbol=PositionGetString(POSITION_SYMBOL);
    ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
    double volume=PositionGetDouble(POSITION_VOLUME);
+   ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
    MqlTick tick;
-   if(symbol=="" || volume<=0 || !SymbolInfoTick(symbol,tick) ||
-      tick.bid<=0 || tick.ask<tick.bid) return false;
+   if(symbol=="" || volume<=0 || positionId==0 ||
+      PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber ||
+      !SymbolInfoTick(symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return false;
    MqlTradeRequest request;
    MqlTradeResult result;
    ZeroMemory(request); ZeroMemory(result);
@@ -81,7 +83,20 @@ bool CloseBotPosition(const ulong ticket)
    request.deviation=20;
    if(!ResolveSymbolFillingMode(symbol,request.type_filling)) return false;
    request.comment="Tiger Scheme risk close";
-   if(!OrderSend(request,result) || result.retcode!=TRADE_RETCODE_DONE)
+   if(!OrderSend(request,result) || result.retcode!=TRADE_RETCODE_DONE ||
+      result.deal==0) return false;
+
+   // Require the exact broker close deal and full disappearance of this position.
+   if(!HistoryDealSelect(result.deal)) return false;
+   ENUM_DEAL_TYPE expected=(side==POSITION_TYPE_BUY ? DEAL_TYPE_SELL : DEAL_TYPE_BUY);
+   double closedVolume=HistoryDealGetDouble(result.deal,DEAL_VOLUME);
+   double step=SymbolInfoDouble(symbol,SYMBOL_VOLUME_STEP);
+   if(HistoryDealGetInteger(result.deal,DEAL_MAGIC)!=InpMagicNumber ||
+      HistoryDealGetString(result.deal,DEAL_SYMBOL)!=symbol ||
+      (ENUM_DEAL_TYPE)HistoryDealGetInteger(result.deal,DEAL_TYPE)!=expected ||
+      (ENUM_DEAL_ENTRY)HistoryDealGetInteger(result.deal,DEAL_ENTRY)!=DEAL_ENTRY_OUT ||
+      (ulong)HistoryDealGetInteger(result.deal,DEAL_POSITION_ID)!=positionId ||
+      step<=0 || MathAbs(closedVolume-volume)>step*0.5)
       return false;
    return !PositionSelectByTicket(ticket);
 }
