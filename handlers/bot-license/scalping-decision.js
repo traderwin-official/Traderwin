@@ -67,7 +67,10 @@ export function createStandaloneScalpingDecisionHandler({
     const instrument = String(body.instrument || "").trim().toUpperCase();
     const accountMode = String(body.accountMode || "").trim().toUpperCase();
     const bid = Number(body.bid), ask = Number(body.ask);
-    const quoteAsOfMs = Date.parse(body.quoteAsOf || "");
+    const quoteAsOfRaw = body.quoteAsOfUnix ?? body.quoteAsOf;
+    const quoteAsOfMs = typeof quoteAsOfRaw === "number"
+      ? (quoteAsOfRaw > 1_000_000_000_000 ? quoteAsOfRaw : quoteAsOfRaw * 1000)
+      : Date.parse(quoteAsOfRaw || "");
     const candles = body.candles;
     const trendCandles = body.trendCandles;
     const contextCandles = body.contextCandles;
