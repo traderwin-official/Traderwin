@@ -40,6 +40,7 @@ double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
 string g_lastStatus = "INITIALIZING";
 string g_peakKey = "";
+string g_dailyHaltKey = "";
 string g_entryLockKey = "";
 
 bool ResolveSymbolFillingMode(const string symbol,ENUM_ORDER_TYPE_FILLING &filling)
@@ -421,7 +422,11 @@ bool RefreshDayStartBalance()
    }
    g_dayStartBalance=AccountInfoDouble(ACCOUNT_BALANCE)-realized;
    g_dayStartAt=start;
-   g_dailyHalt=false;
+   // Persist a daily halt per broker day/account/magic. Restarting the EA or
+   // recovering equity must never silently re-enable entries before day rollover.
+   g_dailyHaltKey="TIGER_SCHEME_DAILY_HALT_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
+                  IntegerToString(InpMagicNumber)+"_"+IntegerToString((long)start);
+   g_dailyHalt=GlobalVariableCheck(g_dailyHaltKey) && GlobalVariableGet(g_dailyHaltKey)>0.5;
    return MathIsValidNumber(g_dayStartBalance) && g_dayStartBalance>0;
 }
 
@@ -441,6 +446,11 @@ bool CheckDailyLossGuard()
    if(equity<=floor)
    {
       g_dailyHalt=true;
+      if(g_dailyHaltKey!="")
+      {
+         GlobalVariableSet(g_dailyHaltKey,1.0);
+         GlobalVariablesFlush();
+      }
       g_lastStatus="DAILY_LOSS_LIMIT";
       return false;
    }
