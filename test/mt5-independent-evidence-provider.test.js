@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { loadConfiguredIndependentEvidence } from "../lib/mt5-market-risk-gate.js";
+import { loadConfiguredIndependentEvidence, loadConfiguredIndependentEvidenceBundle } from "../lib/mt5-market-risk-gate.js";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const SECRET = "tiger-scheme-independent-evidence-secret-32chars";
@@ -23,6 +23,8 @@ function payload(overrides = {}) {
       { source: "PROVIDER_BRAVO", category: "news", direction: "NEUTRAL", confidence: 85, asOf: new Date(NOW).toISOString() },
       { source: "PROVIDER_CHARLIE", category: "fundamental", direction: "NEUTRAL", confidence: 75, asOf: new Date(NOW).toISOString() }
     ],
+    newsRisk: { status: "CLEAR", completeness: "COMPLETE", checkedAt: new Date(NOW).toISOString(), sources: ["PROVIDER_ALPHA"] },
+    calendarRisk: { status: "CLEAR", completeness: "COMPLETE", checkedAt: new Date(NOW).toISOString(), sources: ["PROVIDER_BRAVO"] },
     ...overrides
   };
 }
@@ -101,4 +103,33 @@ test("independent evidence adapter fails closed when server credentials or HTTPS
     instrument: "XAUUSD", now: NOW,
     env: { ...env, MT5_INDEPENDENT_EVIDENCE_URL: "http://evidence.example.test" }
   }), []);
+});
+
+test("signed provider supplies complete fresh news and calendar clearance for both MT5 paths", async () => {
+  const bundle = await loadConfiguredIndependentEvidenceBundle({
+    instrument: "XAUUSD", now: NOW, env,
+    fetchImpl: async () => signedResponse(payload())
+  });
+  assert.equal(bundle.evidence.length, 3);
+  assert.equal(bundle.newsRisk.status, "CLEAR");
+  assert.equal(bundle.newsRisk.completeness, "COMPLETE");
+  assert.equal(bundle.calendarRisk.status, "CLEAR");
+  assert.equal(bundle.calendarRisk.completeness, "COMPLETE");
+});
+
+test("signed provider cannot clear stale, incomplete or unallowlisted news/calendar risk", async () => {
+  const base = payload();
+  const invalidRiskPayloads = [
+    { ...base, newsRisk: { ...base.newsRisk, completeness: "PARTIAL" } },
+    { ...base, calendarRisk: { ...base.calendarRisk, checkedAt: new Date(NOW - 61_000).toISOString() } },
+    { ...base, newsRisk: { ...base.newsRisk, sources: ["UNKNOWN_SOURCE"] } },
+    { ...base, calendarRisk: { ...base.calendarRisk, status: "UNKNOWN" } }
+  ];
+  for (const value of invalidRiskPayloads) {
+    const bundle = await loadConfiguredIndependentEvidenceBundle({
+      instrument: "XAUUSD", now: NOW, env,
+      fetchImpl: async () => signedResponse(value)
+    });
+    assert.deepEqual(bundle, { evidence: [], newsRisk: null, calendarRisk: null });
+  }
 });
