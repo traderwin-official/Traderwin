@@ -339,6 +339,8 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,con
       StringFind(payload,"\"accountMode\":\"DEMO\"")<0 ||
       StringFind(payload,"\"executionAuthorized\":false")<0 ||
       StringFind(payload,"\"instrument\":\""+symbol+"\"")<0 ||
+      StringFind(payload,"\"decision\":\"SIGNAL_READY_FOR_RISK_GATE\"")<0 ||
+      StringFind(payload,"\"direction\":\""+direction+"\"")<0 ||
       !ExtractJsonInteger(payload,"expiresAtUnix",expiresAt) ||
       expiresAt<now || expiresAt>now+60)
    {
