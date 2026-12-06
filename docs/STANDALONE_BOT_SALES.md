@@ -47,7 +47,7 @@ The existing storefront creates STK Push requests using these `DARAJA_*` names. 
 ## Product and license rules
 - MT5 product names are `TIGER SCHEME AI BOT — MT5 Lifetime` and `TIGER SCHEME AI BOT — MT5 Monthly`.
 - Lifetime licenses have no expiry. Monthly licenses currently run for 30 days; renewal/extension workflow still needs implementation.
-- First MT5 activation binds to the customer's MT5 login and broker server. The activation API must be embedded in the compiled EA before licenses can be technically enforced.
+- First MT5 activation binds to the customer's exact MT5 login and broker server. The new `TigerSchemeAI.mq5` source calls the activation endpoint on startup and re-verifies the binding periodically. This source change is not yet a customer-ready compiled release.
 - Do not activate a product or publish a price until the compiled `.ex5` bot, download delivery, product support terms and demo-account testing are complete.
 - Never request or store an MT5 master password. Never publish the raw license key or the encryption key.
 - The current license verification API records an MT5 login/server binding but does not authenticate broker ownership by itself.
@@ -57,5 +57,7 @@ The existing storefront creates STK Push requests using these `DARAJA_*` names. 
 - Resend account, verified sender domain and delivery credentials have not been configured.
 - Supabase migrations have not been confirmed as applied.
 - Scheduled retry job has not been configured.
-- The actual compiled TIGER SCHEME AI BOT `.ex5` and its in-EA license verification call have not yet been produced.
+- The standalone `TigerSchemeAI.mq5` source and in-EA license verification call now exist. MetaEditor compilation must pass for the final EA revision, the `.ex5` must be packaged for controlled delivery, and the bot must pass broker-connected DEMO acceptance before customer release.
+- In MT5, the customer must explicitly allow the HTTPS license API host in Tools → Options → Expert Advisors before attaching the EA.
+- The current EA uses native MT5 trade requests and is DEMO-only. Its local strategy does not yet include the website scalper's external news/calendar intelligence veto; do not distribute it for unattended use until the documented acceptance gate is passed.
 - No live customer payments should be accepted until sandbox tests and a small controlled production verification are completed.

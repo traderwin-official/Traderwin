@@ -219,7 +219,8 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       {
         ticket: "70001", symbol: "XAUUSD", direction: "BUY", volume: 0.01,
         entryPrice: 2000, stopLoss: 1990, takeProfit: 2020,
-        profitAccountCurrency: 2, profitCurrency: "USD", magic: 62026002
+        profitAccountCurrency: 2, profitCurrency: "USD", magic: 62026002,
+        stopRiskAccountCurrency: 1.0, stopRiskStatus: "VERIFIED"
       },
       {
         ticket: "70002", symbol: "XAUUSD", direction: "SELL", volume: 0.01,
@@ -227,7 +228,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
         profitAccountCurrency: -1, profitCurrency: "USD", magic: 62026001
       }
     ],
-    pendingOrders: [{ticket:"80001",symbol:"XAUUSD",orderType:2,volumeInitial:0.02,volumeCurrent:0.02,priceOpen:1995,stopLoss:1985,takeProfit:2015,magic:62026002,setupTimeMsc:Date.now()}],
+    pendingOrders: [{ticket:"80001",symbol:"XAUUSD",orderType:2,volumeInitial:0.02,volumeCurrent:0.02,priceOpen:1995,stopLoss:1985,takeProfit:2015,magic:62026002,stopRiskAccountCurrency:2.0,stopRiskStatus:"VERIFIED",setupTimeMsc:Date.now()}],
     recentDeals: [{ticket:"90001",orderTicket:"80000",positionId:"70000",symbol:"XAUUSD",dealType:0,entryType:0,volume:0.01,price:2000,profit:1.25,commission:-0.1,swap:0,magic:62026002,timeMsc:Date.now()}],
     symbols: [{
       symbol: "XAUUSD", bid: 2000, ask: 2000.5,
@@ -286,6 +287,32 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   });
   assert.equal(invalidLossValueResponse.status, 400);
 
+  const missingBotStopRiskSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    positions: snapshot.positions.map(({ stopRiskAccountCurrency, stopRiskStatus, ...position }) => position)
+  };
+  const missingBotStopRiskResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(missingBotStopRiskSnapshot)
+  });
+  assert.equal(missingBotStopRiskResponse.status, 400,
+    "bot positions without broker-calculated stop risk must not enter the trusted portfolio");
+
+  const missingPendingStopRiskSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    pendingOrders: snapshot.pendingOrders.map(({ stopRiskAccountCurrency, stopRiskStatus, ...order }) => order)
+  };
+  const missingPendingStopRiskResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(missingPendingStopRiskSnapshot)
+  });
+  assert.equal(missingPendingStopRiskResponse.status, 400,
+    "bot pending orders without broker-calculated stop risk must not enter the trusted portfolio");
+
   const portfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
   assert.equal(portfolioResponse.status, 200);
   const portfolio = await portfolioResponse.json();
@@ -308,12 +335,16 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.positions[0].source, "BOT");
   assert.equal(portfolio.positions[0].status, "OPEN");
   assert.equal(portfolio.positions[0].profitUsd, 2);
+  assert.equal(portfolio.positions[0].stopRiskAccountCurrency, 1);
+  assert.equal(portfolio.positions[0].stopRiskStatus, "VERIFIED");
   assert.equal(portfolio.positions[1].source, "MANUAL");
   assert.equal(portfolio.positions[1].status, "OPEN");
   assert.equal(portfolio.pendingOrders.length, 1);
   assert.equal(portfolio.pendingOrders[0].ticket, "80001");
   assert.equal(portfolio.pendingOrders[0].status, "PENDING");
   assert.equal(portfolio.pendingOrders[0].source, "BOT");
+  assert.equal(portfolio.pendingOrders[0].stopRiskAccountCurrency, 2);
+  assert.equal(portfolio.pendingOrders[0].stopRiskStatus, "VERIFIED");
   assert.equal(portfolio.recentDeals.length, 1);
   assert.equal(portfolio.recentDeals[0].ticket, "90001");
   assert.equal(portfolio.recentDeals[0].source, "BOT");

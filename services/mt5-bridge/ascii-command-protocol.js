@@ -1,5 +1,5 @@
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const IDEM_RE = /^[A-Za-z0-9._~-]{1,128}$/;
+const IDEM_RE = /^[A-Za-z0-9._:-]{16,128}$/;
 const COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const BOT_STATES = new Set(["RUNNING", "STOPPED", "UNKNOWN"]);
