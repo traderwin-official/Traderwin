@@ -67,10 +67,15 @@ export function createStandaloneScalpingDecisionHandler({
     const instrument = String(body.instrument || "").trim().toUpperCase();
     const accountMode = String(body.accountMode || "").trim().toUpperCase();
     const bid = Number(body.bid), ask = Number(body.ask);
+    // Prefer quote age measured by the MT5 broker clock. Reconstructing the
+    // quote timestamp from server time avoids assuming the broker clock is UTC.
+    const quoteAgeMs = Number(body.quoteAgeMs);
     const quoteAsOfRaw = body.quoteAsOfUnix ?? body.quoteAsOf;
-    const quoteAsOfMs = typeof quoteAsOfRaw === "number"
-      ? (quoteAsOfRaw > 1_000_000_000_000 ? quoteAsOfRaw : quoteAsOfRaw * 1000)
-      : Date.parse(quoteAsOfRaw || "");
+    const quoteAsOfMs = Number.isFinite(quoteAgeMs)
+      ? observedNow - quoteAgeMs
+      : (typeof quoteAsOfRaw === "number"
+          ? (quoteAsOfRaw > 1_000_000_000_000 ? quoteAsOfRaw : quoteAsOfRaw * 1000)
+          : Date.parse(quoteAsOfRaw || ""));
     const candles = body.candles;
     const trendCandles = body.trendCandles;
     const contextCandles = body.contextCandles;
@@ -81,7 +86,8 @@ export function createStandaloneScalpingDecisionHandler({
         !validSymbol(instrument) || accountMode !== "DEMO" ||
         !finitePositive(bid) || !finitePositive(ask) || ask < bid ||
         !Number.isFinite(quoteAsOfMs) || quoteAsOfMs > observedNow + 1000 ||
-        observedNow - quoteAsOfMs > 10_000 ||
+        observedNow - quoteAsOfMs < 0 || observedNow - quoteAsOfMs > 10_000 ||
+        (Number.isFinite(quoteAgeMs) && (quoteAgeMs < 0 || quoteAgeMs > 10_000)) ||
         !Array.isArray(candles) || candles.length < 35 || candles.length > 240 ||
         !Array.isArray(trendCandles) || trendCandles.length < 25 || trendCandles.length > 60 ||
         !contextCandles || typeof contextCandles !== "object" ||
