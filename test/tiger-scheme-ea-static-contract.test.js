@@ -84,3 +84,13 @@ test("Tiger Scheme requires the authenticated server-side news/calendar gate bef
   assert.match(gate, /executionAuthorized:false/);
   assert.match(router, /\/api\/mt5\/market-intelligence-gate/);
 });
+
+test("Tiger Scheme requires a fresh license-bound market intelligence ALLOW before every entry", () => {
+  assert.match(ea, /InpMarketGateApiUrl/);
+  assert.match(ea, /VerifyMarketIntelligenceGate\(tick\)/);
+  assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED/);
+  assert.match(ea, /expiresAtUnix/);
+  assert.match(ea, /expiresAt>now\+60/);
+  assert.match(ea, /executionAuthorized/);
+  assert.match(ea, /accountMode.*DEMO/);
+});
