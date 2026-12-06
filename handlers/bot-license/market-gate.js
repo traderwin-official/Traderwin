@@ -59,11 +59,13 @@ export function createStandaloneMarketGateHandler({
     const confidence = Number(body.confidence);
     const signalEpoch = Number(body.signalEpoch);
     const riskReward = Number(body.riskReward);
+    const quoteAgeMs = Number(body.quoteAgeMs);
     if (!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(licenseKey) ||
         !isValidMt5Login(mt5Login) || !isValidMt5Server(mt5Server) ||
         !validSymbol(instrument) || !riskInstrument || accountMode !== "DEMO" ||
         !["BUY", "SELL"].includes(direction) || !Number.isFinite(confidence) || confidence < 0 || confidence > 100 ||
         !Number.isInteger(signalEpoch) || signalEpoch <= 0 || !finitePositive(riskReward) ||
+        !Number.isInteger(quoteAgeMs) || quoteAgeMs < 0 || quoteAgeMs > 5_000 ||
         !finitePositive(bid) || !finitePositive(ask) || ask < bid) {
       return res.status(400).json({ allowEntries: false, decision: "BLOCK", reason: "REQUEST_IDENTITY_OR_MARKET_INVALID" });
     }
@@ -86,7 +88,9 @@ export function createStandaloneMarketGateHandler({
 
       const gate = await evaluateMt5MarketRiskGate({
         accountRef: null, accountMode: "DEMO", instrument, direction, confidence,
-        signalAsOf: signalEpoch, bid, ask, riskReward, now: now(), env,
+        signalAsOf: signalEpoch, bid, ask,
+        quoteAsOf: new Date(now() - quoteAgeMs).toISOString(),
+        riskReward, now: now(), env,
         getNewsRisk, getCalendarRisk, getGoldReference, compareGold, getIndependentEvidence
       });
       return res.status(200).json(gate);
