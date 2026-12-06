@@ -78,11 +78,13 @@ test("validates broker acknowledgements but does not treat APPLIED as a fill", (
     eventId: "terminal-event-00000001",
     outcome: "APPLIED",
     occurredAt: "2026-12-05T12:00:02.000Z",
-    brokerEvidence: { accepted: true }
+    brokerEvidence: { orderTicket: "700001", dealTicket: "700002", positionIdentifier: "700003", symbol: "XAUUSD", side: "BUY", volume: 0.01, fillPrice: 4205.1, magicNumber: 62026001 }
   };
   const result = validateMt5DemoAcknowledgement(ack, { command, nowMs: nowMs + 3_000 });
   assert.equal(result.outcome, "APPLIED");
-  assert.deepEqual(result.brokerEvidence, { accepted: true });
+  assert.equal(result.brokerEvidence.positionIdentifier, "700003");
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, brokerEvidence: { accepted: true } }, { command, nowMs: nowMs + 3_000 }), /PLACE_EVIDENCE_KEYS/);
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, brokerEvidence: { ...ack.brokerEvidence, volume: 0.02 } }, { command, nowMs: nowMs + 3_000 }), /PLACE_EVIDENCE_VOLUME/);
 });
 
 test("rejects acknowledgements with wrong command, outcome or stale timestamp", () => {
