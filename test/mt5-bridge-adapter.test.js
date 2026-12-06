@@ -38,7 +38,7 @@ const portfolio = {
   pendingOrders: [{
     ticket: 98765, source: "BOT", accountRef: "acct-7", accountMode: "DEMO",
     symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650,
-    stopLoss: 2640, takeProfit: 2670
+    stopLoss: 2640, takeProfit: 2670, stopRiskAccountCurrency: 2, stopRiskStatus: "VERIFIED"
   }]
 };
 
@@ -76,6 +76,8 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.pendingOrders[0].brokerOrderId, "98765");
   assert.equal(snapshot.pendingOrders[0].source, "BOT");
   assert.equal(snapshot.pendingOrders[0].volume, 0.02);
+  assert.equal(snapshot.pendingOrders[0].stopRiskUsd, 2);
+  assert.equal(snapshot.pendingOrders[0].stopRiskStatus, "VERIFIED");
   assert.equal(snapshot.balance, 10000);
   assert.equal(snapshot.equity, 10100);
   assert.equal(snapshot.freeMargin, 9000);
