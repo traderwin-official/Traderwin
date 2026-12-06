@@ -31,6 +31,8 @@ datetime g_lastBar = 0;
 datetime g_dayStartAt = 0;
 datetime g_lastLicenseCheck = 0;
 bool g_licenseVerified = false;
+long g_boundLogin = 0;
+string g_boundServer = "";
 bool g_dailyHalt = false;
 double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
@@ -142,6 +144,14 @@ bool IsSafeLicenseInput()
    }
    return StringFind(InpLicenseApiUrl,"https://")==0 &&
           StringFind(InpLicenseApiUrl,"?")<0 && StringFind(InpLicenseApiUrl,"#")<0;
+}
+
+bool IsBoundDemoAccountCurrent()
+{
+   return g_boundLogin>0 && g_boundServer!="" &&
+          AccountInfoInteger(ACCOUNT_LOGIN)==g_boundLogin &&
+          AccountInfoString(ACCOUNT_SERVER)==g_boundServer &&
+          (ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)==ACCOUNT_TRADE_MODE_DEMO;
 }
 
 bool VerifyLicense(const string action)
@@ -485,6 +495,8 @@ int OnInit()
       Print("Tiger Scheme requires an MT5 hedging account so bot-owned and manual positions remain isolated.");
       return INIT_FAILED;
    }
+   g_boundLogin=AccountInfoInteger(ACCOUNT_LOGIN);
+   g_boundServer=AccountInfoString(ACCOUNT_SERVER);
    g_licenseVerified=VerifyLicense("ACTIVATE");
    if(!g_licenseVerified) return INIT_FAILED;
    if(!RefreshDayStartBalance()) return INIT_FAILED;
@@ -515,11 +527,10 @@ int OnInit()
 
 void OnTimer()
 {
-   if((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO ||
-      AccountInfoInteger(ACCOUNT_LOGIN)<=0 || AccountInfoString(ACCOUNT_SERVER)=="")
+   if(!IsBoundDemoAccountCurrent())
    {
       g_licenseVerified=false;
-      g_lastStatus="ACCOUNT_IDENTITY_CHANGED_REAL_BLOCKED";
+      g_lastStatus="ACCOUNT_IDENTITY_CHANGED_BLOCKED";
       return;
    }
    if(TimeCurrent()-g_lastLicenseCheck>=InpLicenseRefreshSeconds)
@@ -535,7 +546,7 @@ void OnTimer()
 
 void OnTick()
 {
-   if(!g_licenseVerified) return;
+   if(!g_licenseVerified || !IsBoundDemoAccountCurrent()) return;
    ManageProfitProtection();
    if(IsNewM5Bar()) EvaluateAndTrade();
 }
