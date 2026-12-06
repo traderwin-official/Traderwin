@@ -424,7 +424,7 @@ bool RefreshDayStartBalance()
    g_dayStartAt=start;
    // Persist a daily halt per broker day/account/magic. Restarting the EA or
    // recovering equity must never silently re-enable entries before day rollover.
-   g_dailyHaltKey="TIGER_SCHEME_DAILY_HALT_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
+   g_dailyHaltKey="TG_DH_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
                   IntegerToString(InpMagicNumber)+"_"+IntegerToString((long)start);
    g_dailyHalt=GlobalVariableCheck(g_dailyHaltKey) && GlobalVariableGet(g_dailyHaltKey)>0.5;
    return MathIsValidNumber(g_dayStartBalance) && g_dayStartBalance>0;
