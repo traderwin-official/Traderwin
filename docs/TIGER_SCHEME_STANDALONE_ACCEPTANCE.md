@@ -27,7 +27,7 @@ The code being present is not proof of a successful compile, successful broker f
 
 1. MetaEditor compiles both EAs with zero errors and zero warnings; the generated `.ex5` is retained as CI evidence.
 2. Activate a valid standalone license on a dedicated MT5 DEMO login/server; confirm VERIFY succeeds on that same account.
-3. Confirm wrong license, changed login, changed server, expired/revoked license and REAL account all fail closed.
+3. Confirm wrong license, changed login, changed server, expired/revoked license, REAL account and netting account all fail closed.
 4. Run on a broker DEMO terminal and verify each BUY/SELL order appears in the terminal with the expected magic number, volume, SL and TP.
 5. Verify sizing against broker tick value, minimum volume, volume step, margin and stop/freeze levels for at least XAUUSD and one FX pair.
 6. Exercise M1/M5/M15/H1/H4 alignment and sweep/reclaim/continuation vetoes; no trade may be opened when a required timeframe or quote is missing/stale.
