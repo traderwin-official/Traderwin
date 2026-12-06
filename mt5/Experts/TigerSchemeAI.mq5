@@ -582,7 +582,7 @@ bool ExtractJsonNumber(const string payload,const string key,double &value)
 
 bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
                                double &entry,double &stopLoss,double &takeProfit,
-                               double &riskReward,double &confidence,datetime &signalEpoch)
+                               double &riskReward,double &confidence,long &signalEpoch)
 {
    direction="WAIT";
    string m1=BuildCandleArrayJson(PERIOD_M1,60);
@@ -723,7 +723,7 @@ void EvaluateAndTradeLocked()
 
    string direction;
    double sharedEntry=0,sl=0,tp=0,riskReward=0,confidence=0;
-   datetime signalEpoch=0;
+   long signalEpoch=0;
    if(!GetSharedScalpingDecision(tick,direction,sharedEntry,sl,tp,riskReward,confidence,signalEpoch))
       return;
 
