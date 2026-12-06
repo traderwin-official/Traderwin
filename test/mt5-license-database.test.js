@@ -25,7 +25,7 @@ test("preview refuses to fall back to production when isolated DEMO credentials 
   for (const patch of [
     { DEMO_SUPABASE_URL: "", DEMO_SUPABASE_SERVICE_ROLE_KEY: "", DEMO_SUPABASE_EXPECTED_PROJECT_REF: "" },
     { DEMO_SUPABASE_SERVICE_ROLE_KEY: "" },
-    { DEMO_SUPABASE_EXPECTED_PROJECT_REF: "productionprojectref000" },
+    { DEMO_SUPABASE_EXPECTED_PROJECT_REF: "abcdefghijklmnopqrst" },
     { DEMO_SUPABASE_URL: "https://production-project.supabase.co" }
   ]) {
     const result = resolveMt5LicenseDatabaseConfig({ ...demo, ...patch });
@@ -50,4 +50,22 @@ test("non-preview DEMO overrides must also match the expected Supabase project r
     DEMO_SUPABASE_URL: "https://another-project.supabase.co" });
   assert.equal(result.ok, false);
   assert.equal(result.reason, "DEMO_DATABASE_PROJECT_REF_MISMATCH");
+});
+
+test("all standalone license database handlers use the shared isolation resolver", async () => {
+  const paths = [
+    "../handlers/bot-license/activate.js",
+    "../handlers/bot-license/market-gate.js",
+    "../handlers/bot-license/scalping-decision.js",
+    "../handlers/admin/bot-license-transfer.js",
+    "../handlers/admin/bot-license-fulfill.js"
+  ];
+  const sources = await Promise.all(paths.map(path =>
+    import("node:fs/promises").then(fs => fs.readFile(new URL(path, import.meta.url), "utf8"))
+  ));
+  for (const source of sources) {
+    assert.match(source, /resolveMt5LicenseDatabaseConfig/);
+    assert.match(source, /database\.url/);
+    assert.match(source, /database\.serviceRoleKey/);
+  }
 });
