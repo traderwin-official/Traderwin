@@ -160,6 +160,7 @@ export function createStandaloneScalpingDecisionHandler({
         takeProfit: analysis.takeProfit, riskReward: analysis.riskReward,
         confidence: analysis.confidence, signalAsOf: analysis.signalAsOf, signalEpoch: candles.at(-1).epoch,
         reason: analysis.reason, strategyVersion: SCALPING_STRATEGY_VERSION,
+        riskPolicy: MT5_DEMO_SCALPING_POLICY,
         marketGateExpiresAtUnix: gate.expiresAtUnix,
         expiresAtUnix: Math.min(expiresAtUnix, gate.expiresAtUnix),
         executionAuthorized: false
