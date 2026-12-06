@@ -130,13 +130,13 @@ test("Tiger Scheme throttles failed license checks instead of retrying every tim
   assert.ok(verify.indexOf("g_lastLicenseCheck=TimeCurrent()") < verify.indexOf("WebRequest("));
 });
 
-test("Tiger Scheme sends bounded broker quote age and uses the signed shared provider loader", () => {
-  assert.ok(ea.includes("quoteAgeMs=((long)serverNow-(long)tick.time)*1000"));
-  assert.ok(ea.includes("MARKET_GATE_QUOTE_STALE"));
-  assert.ok(ea.includes("quoteAgeMs\\\":"));
-  assert.ok(gate.includes("getIndependentEvidence = loadConfiguredIndependentEvidenceBundle"));
-  assert.ok(gate.includes("quoteAgeMs > 5_000"));
-  assert.ok(gate.includes("quoteAsOf: new Date(now() - quoteAgeMs)"));
+test("Tiger Scheme submits a fresh broker quote timestamp to the signed shared decision gate", () => {
+  assert.ok(ea.includes("quoteAsOfUnix"));
+  assert.ok(decision.includes("quoteAsOfUnix"));
+  assert.ok(decision.includes("observedNow - quoteAsOfMs > 10_000"));
+  assert.ok(decision.includes("getIndependentEvidence = loadConfiguredIndependentEvidenceBundle"));
+  assert.ok(sharedGate.includes("getIndependentEvidence = loadConfiguredIndependentEvidenceBundle"));
+  assert.ok(gate.includes("isLicenseBoundToMt5Account"));
 });
 
 test("Tiger Scheme persists the daily loss halt across restarts until the next broker day", () => {
