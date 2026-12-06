@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { loadConfiguredIndependentEvidence, loadConfiguredIndependentEvidenceBundle } from "../lib/mt5-market-risk-gate.js";
+import { evaluateMt5MarketRiskGate, loadConfiguredIndependentEvidence, loadConfiguredIndependentEvidenceBundle } from "../lib/mt5-market-risk-gate.js";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const SECRET = "tiger-scheme-independent-evidence-secret-32chars";
@@ -122,8 +122,7 @@ test("signed provider cannot clear stale, incomplete or unallowlisted news/calen
   const invalidRiskPayloads = [
     { ...base, newsRisk: { ...base.newsRisk, completeness: "PARTIAL" } },
     { ...base, calendarRisk: { ...base.calendarRisk, checkedAt: new Date(NOW - 61_000).toISOString() } },
-    { ...base, newsRisk: { ...base.newsRisk, sources: ["UNKNOWN_SOURCE"] } },
-    { ...base, calendarRisk: { ...base.calendarRisk, status: "UNKNOWN" } }
+    { ...base, newsRisk: { ...base.newsRisk, sources: ["UNKNOWN_SOURCE"] } }
   ];
   for (const value of invalidRiskPayloads) {
     const bundle = await loadConfiguredIndependentEvidenceBundle({
@@ -132,4 +131,42 @@ test("signed provider cannot clear stale, incomplete or unallowlisted news/calen
     });
     assert.deepEqual(bundle, { evidence: [], newsRisk: null, calendarRisk: null });
   }
+});
+
+test("shared MT5 gate may use signed complete news and calendar clearance when built-in feeds are UNKNOWN", async () => {
+  const result = await evaluateMt5MarketRiskGate({
+    accountRef: "8a6f0e0e-4c7e-4f0d-ae5f-5a8e2f1d3c44",
+    accountMode: "DEMO", instrument: "EURUSD", direction: "BUY", confidence: 90,
+    signalAsOf: new Date(NOW - 1000).toISOString(), bid: 1.10000, ask: 1.10010,
+    quoteAsOf: new Date(NOW).toISOString(), riskReward: 2, now: NOW,
+    env: { ...env, SCALPING_MAX_SPREAD_BPS: "10" },
+    getNewsRisk: async () => ({ status: "UNKNOWN", provider: "GDELT", checkedAt: new Date(NOW).toISOString() }),
+    getCalendarRisk: async () => ({ status: "UNKNOWN", provider: "BIQUOTE", checkedAt: new Date(NOW).toISOString() }),
+    getIndependentEvidence: args => loadConfiguredIndependentEvidenceBundle({
+      ...args, env, fetchImpl: async () => signedResponse(payload())
+    })
+  });
+  assert.equal(result.decision, "ALLOW");
+  assert.equal(result.allowEntries, true);
+  assert.equal(result.sources.news.provider, "SIGNED_INDEPENDENT_EVIDENCE_FEED");
+  assert.equal(result.sources.calendar.provider, "SIGNED_INDEPENDENT_EVIDENCE_FEED");
+  assert.equal(result.executionAuthorized, false);
+});
+
+test("a built-in news blackout cannot be overridden by a signed provider clearance", async () => {
+  const result = await evaluateMt5MarketRiskGate({
+    accountRef: "8a6f0e0e-4c7e-4f0d-ae5f-5a8e2f1d3c44",
+    accountMode: "DEMO", instrument: "EURUSD", direction: "BUY", confidence: 90,
+    signalAsOf: new Date(NOW - 1000).toISOString(), bid: 1.10000, ask: 1.10010,
+    quoteAsOf: new Date(NOW).toISOString(), riskReward: 2, now: NOW,
+    env: { ...env, SCALPING_MAX_SPREAD_BPS: "10" },
+    getNewsRisk: async () => ({ status: "BLACKOUT", provider: "GDELT", checkedAt: new Date(NOW).toISOString() }),
+    getCalendarRisk: async () => ({ status: "UNKNOWN", provider: "BIQUOTE", checkedAt: new Date(NOW).toISOString() }),
+    getIndependentEvidence: args => loadConfiguredIndependentEvidenceBundle({
+      ...args, env, fetchImpl: async () => signedResponse(payload())
+    })
+  });
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(result.allowEntries, false);
+  assert.ok(result.reasons.includes("ADVERSE_NEWS_BLACKOUT"));
 });
