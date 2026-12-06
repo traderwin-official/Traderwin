@@ -30,6 +30,7 @@ import h38 from "../handlers/mt5/status.js";
 import h39 from "../handlers/mt5/scalping-settings.js";
 import h40 from "../handlers/bot-license/market-gate.js";
 import h41 from "../handlers/bot-license/scalping-decision.js";
+import h42 from "../handlers/admin/bot-license-transfer.js";
 
 const retiredDemoPaper = (_req, res) => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -42,6 +43,7 @@ const retiredDemoPaper = (_req, res) => {
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
+  "/api/admin/bot-license-transfer": h42,
   "/api/admin/instruments": h1,
   "/api/analysis/market": h2,
   "/api/analysis/strategy": h3,
