@@ -130,3 +130,42 @@ test("standalone EA consumes canonical server decisions rather than authorizing 
     assert.ok(ea.includes("BuildCandleArrayJson("+timeframe),"missing "+timeframe+" candle upload");
   assert.match(ea,/SHARED_SCALPING_ENGINE_V1/);
 });
+
+test("standalone returns only a short-lived shared-engine decision after the same DEMO market gate allows it",async()=>{
+  let gateInput=null;
+  const handler=createHandler({
+    evaluateGate:async input=>{
+      gateInput=input;
+      return {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:input.instrument,
+        marketIntelligence:{direction:input.direction},expiresAtUnix:Math.floor(NOW/1000)+30};
+    }
+  });
+  const res=response();
+  await handler(request(),res);
+  assert.equal(res.statusCode,200);
+  assert.equal(res.payload.status,"DECISION");
+  assert.equal(res.payload.direction,"BUY");
+  assert.equal(res.payload.strategyVersion,"SHARED_SCALPING_ENGINE_V1");
+  assert.equal(res.payload.signalEpoch,candles.at(-1).epoch);
+  assert.equal(res.payload.executionAuthorized,false);
+  assert.equal(gateInput.accountMode,"DEMO");
+  assert.equal(gateInput.instrument,"EURUSD");
+  assert.equal(gateInput.direction,"BUY");
+  assert.equal(res.payload.expiresAtUnix,Math.floor(NOW/1000)+5);
+  assert.equal(res.payload.marketGateExpiresAtUnix,Math.floor(NOW/1000)+30);
+});
+
+test("standalone rejects a market gate decision for another direction or instrument",async()=>{
+  for(const gate of [
+    {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:"EURUSD",
+      marketIntelligence:{direction:"SELL"},expiresAtUnix:Math.floor(NOW/1000)+30},
+    {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:"GBPUSD",
+      marketIntelligence:{direction:"BUY"},expiresAtUnix:Math.floor(NOW/1000)+30}
+  ]) {
+    const handler=createHandler({evaluateGate:async()=>gate});
+    const res=response();
+    await handler(request(),res);
+    assert.equal(res.payload.status,"WAIT");
+    assert.equal(res.payload.executionAuthorized,false);
+  }
+});
