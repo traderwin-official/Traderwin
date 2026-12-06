@@ -65,12 +65,25 @@ The signed payload JSON must have this shape:
       "asOf": "2026-12-06T11:59:45.000Z",
       "detail": "Brief source-specific evidence summary"
     }
-  ]
+  ],
+  "newsRisk": {
+    "status": "CLEAR",
+    "completeness": "COMPLETE",
+    "checkedAt": "2026-12-06T12:00:00.000Z",
+    "sources": ["PROVIDER_ALPHA"]
+  },
+  "calendarRisk": {
+    "status": "CLEAR",
+    "completeness": "COMPLETE",
+    "checkedAt": "2026-12-06T12:00:00.000Z",
+    "sources": ["PROVIDER_BRAVO"]
+  }
 }
 ```
 
 Requirements:
-- `completeness` must be exactly `COMPLETE`; partial or unknown coverage is rejected.
+- Top-level `completeness` must be exactly `COMPLETE`; partial or unknown coverage is rejected.
+- `newsRisk` and `calendarRisk` must each include `status`, `completeness`, `checkedAt` and non-empty allowlisted `sources`. A signed `CLEAR` is accepted only with `completeness: COMPLETE` and a timestamp no more than 60 seconds old. `BLACKOUT` always blocks; `UNKNOWN` never clears a built-in unknown.
 - `instrument` must match the canonical requested instrument.
 - `checkedAt` must be no more than 60 seconds old and cannot be future-dated.
 - At least three evidence items from three different allowlisted sources are required. A source may appear only once in the envelope.
@@ -85,4 +98,4 @@ Requirements:
 
 Missing credentials, provider timeout, non-HTTPS endpoint, bad signature, incomplete coverage, stale timestamps, duplicate/unapproved sources, or malformed evidence returns no independent evidence. The shared market-intelligence gate then returns WAIT/NO_TRADE. It does not authorize broker execution.
 
-The GDELT headline adapter remains context-only and the BiQuote calendar adapter remains UNKNOWN when its coverage is incomplete. This independent evidence feed does not override either news/calendar veto, and XAUUSD still requires the separate XAUS reference-price check.
+The GDELT headline adapter remains context-only and the BiQuote calendar adapter remains UNKNOWN when its coverage is incomplete. A signed complete feed may replace UNKNOWN for news/calendar only; it can never override a built-in BLACKOUT. XAUUSD still requires the separate XAUS reference-price check.
