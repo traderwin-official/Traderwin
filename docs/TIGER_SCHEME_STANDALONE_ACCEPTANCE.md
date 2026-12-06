@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-Tiger Scheme is a separate, standalone MT5 Expert Advisor. It is not the website scalper and does not depend on the website Start/Stop command queue. It reuses the existing Traderwin license activation endpoint and is bound to one exact MT5 login and broker server.
+Tiger Scheme is a separate, standalone MT5 Expert Advisor and execution product. It shares the canonical Young Tiger scalping decision engine with the website scalper, but it does not depend on the website Start/Stop command queue. It reuses the Traderwin license activation endpoint and is bound to one exact MT5 login and broker server.
 
 This first execution build is DEMO-only. It rejects REAL/contest accounts at initialization and blocks new entries if the account identity changes. The license check never requests an MT5 master or investor password.
 
@@ -15,11 +15,11 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - The endpoint accepts only the existing Tiger Scheme product license codes `MT5_GOLD_LIFETIME` and `MT5_GOLD_MONTHLY`; unrelated MT5 product licenses cannot call this gate for trading. It combines GDELT adverse-headline and BiQuote high-impact calendar checks with the shared `evaluateMarketConfluence` rules. It counts the licensed terminal candidate as one source only; it still requires four categories, at least three independent sources, fresh news/calendar clearance, acceptable spread, RR and directional agreement. External evidence must be minted by trusted server-side adapters.
 - The EA validates the gate schema, exact instrument, matching candidate direction and response expiry. It also sends the MT5 tick age, and the server rejects quotes older than five seconds or with missing/invalid age. Any HTTP error, stale response, BLACKOUT, UNKNOWN, malformed response or account mismatch blocks new entries.
 - License activation and recurring verification against the exact MT5 login and broker server.
-- Multi-timeframe M1/M5/M15/H1/H4 confirmation, M5 liquidity-sweep → reclaim → continuation, EMA trend alignment and RSI/ATR filters.
+- Shared server-side M1/M5/M15/H1/H4 strategy decisions, including the same liquidity-sweep → reclaim → continuation, trend, momentum, volatility and spread filters used by the website MT5 DEMO runner. The EA does not calculate a separate local entry signal.
 - One full-position stop-loss and one final take-profit; no partial exits, martingale or grid logic.
 - Risk sizing from broker-calculated loss at the proposed stop, capped at 0.25% of equity per entry; rejects volume below broker minimum or insufficient free margin.
 - Portfolio-wide open stop-risk ceiling of 2.0% of current equity across all Tiger Scheme positions and symbols. Existing positions with missing/invalid stops make the risk calculation invalid and block new entries.
-- Maximum 15 bot-owned concurrent positions, an atomic terminal-wide entry lock across chart instances, persistent per-M5-bar signal idempotency across restarts, broker spread/stops/freeze checks, and independent management by a fixed product magic number. The EA rejects attempts to change that magic or loosen the configured risk, reward/risk, stop-distance, position-count, spread or license-refresh bounds.
+- Maximum 15 bot-owned concurrent positions, an atomic terminal-wide entry lock across chart instances, persistent per-M1-signal-bar idempotency across restarts, broker spread/stops/freeze checks, and independent management by a fixed product magic number. The EA enforces the shared strategy's minimum/maximum reward-risk and broker stop constraints, and rejects attempts to loosen its configured risk, position-count, spread or license-refresh bounds.
 - Broker-day equity loss guard at 20% of reconstructed day-start balance. If the limit is breached, bot positions are sent through the close workflow and the halt remains active. The halt is persisted in terminal Global Variables per account, magic number and broker-day key, so EA/terminal restarts or a temporary equity recovery cannot re-enable entries before the next broker day.
 - Existing bot-owned DEMO positions continue to receive stop-ratchet and portfolio-profit protection even when license renewal fails or the entry gate is unavailable; only new entries are blocked. A triggered daily halt retries bot-owned closes on the timer until broker closure is confirmed.
 - 70% favourable-movement stop ratchet that only tightens the stop and leaves TP unchanged.
