@@ -28,7 +28,7 @@ test("Tiger Scheme uses multi-timeframe sweep continuation and bounded risk", ()
 
 test("Tiger Scheme has no martingale, grid, or partial-exit implementation", () => {
   assert.doesNotMatch(ea, /martingale|grid trading|partial close|PositionClosePartial/i);
-  assert.match(ea, /g_peakFloatingUsd\*0\.80/);
-  assert.match(ea, /candidate=entry\+favourable\*0\.70/);
-  assert.match(ea, /candidate=entry-favourable\*0\.70/);
+  assert.match(ea, /g_peakFloatingUsd\\*0\\.80/);
+  assert.match(ea, /entry\\+favourable\\*0\\.70/);
+  assert.match(ea, /entry-favourable\\*0\\.70/);
 });
