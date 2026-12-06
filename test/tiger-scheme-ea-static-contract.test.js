@@ -20,8 +20,10 @@ test("Tiger Scheme uses multi-timeframe sweep continuation and bounded risk", ()
     "InpDailyLossLimitPercent>20", "OrderCalcProfit", "OrderCalcMargin"]) {
     assert.ok(ea.includes(token), "missing required safety/strategy token: " + token);
   }
-  assert.match(ea, /g_trade\.Buy\(/);
-  assert.match(ea, /g_trade\.Sell\(/);
+  assert.match(ea, /SendBotMarketOrder\(/);
+  assert.match(ea, /TRADE_ACTION_DEAL/);
+  assert.match(ea, /OrderSend\(request,result\)/);
+  assert.doesNotMatch(ea, /#include <Trade\/Trade\.mqh>|CTrade/);
   assert.match(ea, /DEAL_COMMISSION/);
   assert.match(ea, /PORTFOLIO_PROFIT_GIVEBACK_GUARD/);
 });
