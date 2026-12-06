@@ -36,11 +36,13 @@ bool g_licenseVerified = false;
 long g_boundLogin = 0;
 string g_boundServer = "";
 bool g_dailyHalt = false;
+bool g_profitLockTriggered = false;
 double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
 string g_lastStatus = "INITIALIZING";
 string g_peakKey = "";
 string g_dailyHaltKey = "";
+string g_profitLockKey = "";
 string g_entryLockKey = "";
 
 bool ResolveSymbolFillingMode(const string symbol,ENUM_ORDER_TYPE_FILLING &filling)
@@ -476,7 +478,16 @@ void ManageProfitProtection()
    if(CountBotPositions()==0)
    {
       g_peakFloatingUsd=0.0;
-      if(g_peakKey!="") { GlobalVariableSet(g_peakKey,0.0); GlobalVariablesFlush(); }
+      g_profitLockTriggered=false;
+      if(g_peakKey!="") GlobalVariableSet(g_peakKey,0.0);
+      if(g_profitLockKey!="") GlobalVariableSet(g_profitLockKey,0.0);
+      GlobalVariablesFlush();
+      return;
+   }
+   if(g_profitLockTriggered)
+   {
+      CloseAllBotPositions();
+      g_lastStatus="PORTFOLIO_PROFIT_GIVEBACK_GUARD_CLOSE_PENDING";
       return;
    }
    double floating=BotFloatingProfit();
@@ -489,6 +500,12 @@ void ManageProfitProtection()
       }
       if(g_peakFloatingUsd>=20.0 && floating<=g_peakFloatingUsd*0.80)
       {
+         g_profitLockTriggered=true;
+         if(g_profitLockKey!="")
+         {
+            GlobalVariableSet(g_profitLockKey,1.0);
+            GlobalVariablesFlush();
+         }
          CloseAllBotPositions();
          g_lastStatus="PORTFOLIO_PROFIT_GIVEBACK_GUARD";
          return;
@@ -623,7 +640,7 @@ double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const doubl
 
 void EvaluateAndTradeLocked()
 {
-   if(!g_licenseVerified || !CheckDailyLossGuard() ||
+   if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered || !CheckDailyLossGuard() ||
       !TerminalInfoInteger(TERMINAL_CONNECTED) ||
       !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
       !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)) return;
@@ -766,11 +783,20 @@ int OnInit()
       g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
       return INIT_FAILED;
    g_peakKey="TIGER_SCHEME_PEAK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
+   g_profitLockKey="TG_PL_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    g_entryLockKey="TIGER_SCHEME_LOCK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    if(!GlobalVariableCheck(g_entryLockKey)) GlobalVariableTemp(g_entryLockKey);
    if(GlobalVariableCheck(g_peakKey)) g_peakFloatingUsd=MathMax(0.0,GlobalVariableGet(g_peakKey));
-   if(CountBotPositions()==0) g_peakFloatingUsd=0.0;
-   else g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
+   if(CountBotPositions()==0)
+   {
+      g_peakFloatingUsd=0.0;
+      g_profitLockTriggered=false;
+   }
+   else
+   {
+      g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
+      g_profitLockTriggered=GlobalVariableCheck(g_profitLockKey) && GlobalVariableGet(g_profitLockKey)>0.5;
+   }
    GlobalVariableSet(g_peakKey,g_peakFloatingUsd);
    GlobalVariablesFlush();
    EventSetTimer(5);
@@ -811,7 +837,7 @@ void OnTick()
    if(!IsBoundDemoAccountCurrent()) return;
    // Keep managing existing bot-owned positions if a license renewal fails.
    if(CountBotPositions()>0) ManageProfitProtection();
-   if(!g_licenseVerified || g_dailyHalt) return;
+   if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered) return;
    if(IsNewM5Bar()) EvaluateAndTrade();
 }
 
