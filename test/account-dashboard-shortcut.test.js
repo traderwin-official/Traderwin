@@ -17,8 +17,8 @@ test("account mode profile reads are scoped to the authenticated user and select
 });
 
 
-test("dashboard exposes the isolated browser-only practice sandbox", async () => {
+test("dashboard no longer links to the retired browser-only practice sandbox", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /href="\/demo-sandbox\.html"/);
-  assert.match(html, /Standalone virtual practice · illustrative prices/);
+  assert.match(html, /href="\/demo\.html"/);
+  assert.doesNotMatch(html, /href="\/demo-sandbox\.html"/);
 });

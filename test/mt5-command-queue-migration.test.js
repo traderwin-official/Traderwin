@@ -73,3 +73,36 @@ test("MT5 terminal pairing stores unique SHA-256 token hashes only", async () =>
   assert.match(sql, /where terminal_token_hash is not null/i);
   assert.match(sql, /raw token is shown once/i);
 });
+
+
+test("MT5 acknowledgement replay requires the exact original event tuple and rejects expired commands", async () => {
+  const sql = await readFile("supabase/migrations/202612020004_mt5_acknowledgement_hardening.sql", "utf8");
+  assert.match(sql, /v_existing_event\.command_id <> p_command_id/i);
+  assert.match(sql, /v_existing_event\.event_type <> p_outcome/i);
+  assert.match(sql, /v_existing_event\.evidence is distinct from v_evidence/i);
+  assert.match(sql, /terminal event ID was reused with different command evidence/i);
+  assert.match(sql, /v_command\.expires_at <= v_now/i);
+  assert.match(sql, /terminal command has expired/i);
+  assert.match(sql, /revoke all on function public\.mt5_ack_execution_command/i);
+  assert.match(sql, /grant execute on function public\.mt5_ack_execution_command/i);
+});
+
+test("latest MT5 command claim migration rejects future heartbeats and preserves control-only delivery", async () => {
+  const sql = await readFile("supabase/migrations/202612030001_mt5_reject_future_heartbeats.sql", "utf8");
+  assert.equal(sql.split("b.last_heartbeat_at <= v_now").length - 1, 2);
+  assert.equal(sql.split("c.command_type in ('START_BOT','STOP_BOT')").length - 1, 2);
+  assert.equal(sql.split("b.last_heartbeat_at >= v_now - interval '5 seconds'").length - 1, 2);
+  assert.match(sql, /c.state = 'QUEUED'/i);
+  assert.match(sql, /c.state = 'DELIVERED'/i);
+  assert.match(sql, /order and position commands remain unclaimable/i);
+  assert.ok(sql.includes("revoke all on function public.mt5_claim_execution_commands(text, integer)"));
+  assert.ok(sql.includes("grant execute on function public.mt5_claim_execution_commands(text, integer)"));
+});
+
+test("PostgreSQL CI applies the future-heartbeat migration before its integration assertions", async () => {
+  const workflow = await readFile(".github/workflows/traderwin-checks.yml", "utf8");
+  const migration = workflow.indexOf("supabase/migrations/202612030001_mt5_reject_future_heartbeats.sql");
+  const integration = workflow.indexOf("test/sql/mt5_command_queue_integration.sql");
+  assert.ok(migration >= 0, "CI must apply the latest MT5 heartbeat migration");
+  assert.ok(integration > migration, "the heartbeat migration must run before the integration test");
+});

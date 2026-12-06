@@ -4,6 +4,7 @@ import { createMt5BridgeAdapter } from "../lib/mt5-bridge-adapter.js";
 
 const now = Date.now();
 const payload = {
+  userId: "user-1",
   accountRef: "fxpro-real-account",
   accountMode: "REAL",
   connected: true,
@@ -15,9 +16,12 @@ const payload = {
     unrealizedProfitUsd: 12.5, accountRef: "fxpro-real-account",
     accountMode: "REAL", symbol: "XAUUSD", direction: "BUY", volume: 0.01
   }],
+  pendingOrders: [],
   emergency: {
     marketDataConnected: true,
     brokerConnected: true,
+    botEnabled: false,
+    killSwitchSupported: true,
     killSwitchActive: true,
     brokerHeartbeatAsOf: new Date(now).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000

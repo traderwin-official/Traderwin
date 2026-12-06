@@ -35,8 +35,8 @@ export default async function handler(req,res){
   const instrument=norm(session.instrument);
   if(!instrument)return res.status(409).json({error:"Choose a valid DEMO instrument first."});
   const [tickResult,signalResult]=await Promise.all([
-   db.from("scalping_market_ticks").select("instrument,provider_symbol,quote,bid,ask,quote_as_of,received_at,source").eq("instrument",instrument).maybeSingle(),
-   db.from("scalping_signal_events").select("instrument,direction,confidence,entry,stop_loss,take_profit,risk_reward,reason,signal_as_of,candle_epoch,status").eq("instrument",instrument).order("created_at",{ascending:false}).limit(10)
+   db.from("scalping_market_ticks").select("instrument,provider_symbol,quote,bid,ask,quote_as_of,received_at,source,expires_at").eq("instrument",instrument).gt("expires_at",new Date().toISOString()).maybeSingle(),
+   db.from("scalping_signal_events").select("instrument,direction,confidence,entry,stop_loss,take_profit,risk_reward,reason,signal_as_of,candle_epoch,status,expires_at").eq("instrument",instrument).gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(10)
   ]);
   if(tickResult.error||signalResult.error)return res.status(503).json({error:"Could not load the latest verified scalping data."});
   const now=Date.now(),tick=tickResult.data||null;

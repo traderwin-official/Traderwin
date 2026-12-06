@@ -4,6 +4,7 @@ import { createMt5BridgeAdapter, createMt5BridgeAdapterFromEnv, createMt5BridgeA
 
 const scope = { userId: "user-1", accountMode: "DEMO", broker: "MT5", accountRef: "acct-7" };
 const portfolio = {
+  userId: "user-1",
   accountRef: "acct-7",
   accountMode: "DEMO",
   connected: true,
@@ -13,10 +14,16 @@ const portfolio = {
   emergency: {
     marketDataConnected: true,
     brokerConnected: true,
+    killSwitchSupported: true,
     killSwitchActive: false,
+    botEnabled: true,
     brokerHeartbeatAsOf: new Date(1_000_000).toISOString(),
     maxBrokerHeartbeatAgeMs: 5000
   },
+  balance: 10000,
+  equity: 10100,
+  freeMargin: 9000,
+  accountCurrency: "USD",
   positions: [{
     ticket: 12345,
     source: "MANUAL",
@@ -27,6 +34,11 @@ const portfolio = {
     symbol: "XAUUSD",
     direction: "BUY",
     volume: 0.1
+  }],
+  pendingOrders: [{
+    ticket: 98765, source: "BOT", accountRef: "acct-7", accountMode: "DEMO",
+    symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650,
+    stopLoss: 2640, takeProfit: 2670
   }]
 };
 
@@ -53,16 +65,66 @@ test("requires HTTPS and a server-side bridge token", () => {
 });
 
 test("normalizes verified MT5 account positions and USD P&L", async () => {
+  const missingOwner = { ...scope, userId: "" };
+  await assert.rejects(() => makeAdapter().loadSnapshot(missingOwner), /authenticated owner identity/);
   const adapter = makeAdapter();
   const snapshot = await adapter.loadSnapshot(scope);
+  assert.equal(snapshot.userId, "user-1");
   assert.equal(snapshot.positions[0].id, "12345");
   assert.equal(snapshot.positions[0].profitUsd, 25.5);
   assert.equal(snapshot.positions[0].broker, "MT5");
+  assert.equal(snapshot.pendingOrders[0].brokerOrderId, "98765");
+  assert.equal(snapshot.pendingOrders[0].source, "BOT");
+  assert.equal(snapshot.pendingOrders[0].volume, 0.02);
+  assert.equal(snapshot.balance, 10000);
+  assert.equal(snapshot.equity, 10100);
+  assert.equal(snapshot.freeMargin, 9000);
+  assert.equal(snapshot.accountCurrency, "USD");
   assert.equal(snapshot.maxAgeMs, 3000);
 });
 
-test("blocks mismatched account identity and unverified conversion", async () => {
+test("legacy telemetry snapshots remain owner-unverified and cannot drive strategy admission", async () => {
+  const { userId, ...legacyPayload } = portfolio;
+  const snapshot = await makeAdapter(legacyPayload).loadSnapshot(scope);
+  assert.equal(snapshot.userId, null);
+});
+
+test("fails closed when the bridge omits pending-order inventory", async () => {
+  const { pendingOrders, ...incomplete } = portfolio;
+  await assert.rejects(
+    () => makeAdapter(incomplete).loadSnapshot(scope),
+    /pending-order inventory is missing or invalid/
+  );
+});
+
+test("rejects malformed or cross-account pending-order inventory", async () => {
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{
+      ticket: 98765, source: "BOT", accountRef: "another-account", accountMode: "DEMO",
+      symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650,
+      stopLoss: 2640, takeProfit: 2670
+    }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{ ticket: 98765, source: "BOT", accountRef: "acct-7",
+      accountMode: "DEMO", symbol: "XAUUSD", orderType: 2,
+      volumeCurrent: -0.02, priceOpen: 2650, stopLoss: 2640, takeProfit: 2670 }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{ ...portfolio.pendingOrders[0], orderType: 1 }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [{ ...portfolio.pendingOrders[0], stopLoss: "unknown" }]
+  }).loadSnapshot(scope));
+});
+
+test("blocks mismatched account identity, owner identity and unverified conversion", async () => {
   await assert.rejects(() => makeAdapter({ ...portfolio, accountRef: "other" }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({ ...portfolio, userId: "another-user" }).loadSnapshot(scope));
   const unverified = {
     ...portfolio,
     positions: [{ ...portfolio.positions[0], valuationStatus: "UNAVAILABLE" }]
@@ -90,7 +152,8 @@ test("supports REAL read-only snapshots while rejecting stale or future-dated qu
   const realPortfolio = {
     ...portfolio,
     accountMode: "REAL",
-    positions: portfolio.positions.map(position => ({ ...position, accountMode: "REAL" }))
+    positions: portfolio.positions.map(position => ({ ...position, accountMode: "REAL" })),
+    pendingOrders: portfolio.pendingOrders.map(order => ({ ...order, accountMode: "REAL" }))
   };
   const adapter = makeAdapter(realPortfolio);
   const realSnapshot = await adapter.loadSnapshot({ ...scope, accountMode: "REAL" });
@@ -173,6 +236,12 @@ test("rejects missing, malformed or stale MT5 emergency heartbeat state", async 
     }
   };
   await assert.rejects(() => makeAdapter(future).loadSnapshot(scope), /emergency state or broker heartbeat/);
+
+  const unknownKillSwitch = {
+    ...portfolio,
+    emergency: { ...portfolio.emergency, killSwitchActive: null }
+  };
+  await assert.rejects(() => makeAdapter(unknownKillSwitch).loadSnapshot(scope), /emergency state or broker heartbeat/);
 });
 
 
@@ -183,7 +252,8 @@ test("prepares MT5 DEMO market intents from broker symbol rules and live quotes 
     digits: 2,
     point: 0.01,
     tradeTickSize: 0.01,
-    tradeTickValue: 1,
+    tradeTickValue: 2,
+    tradeTickValueLoss: 1,
     contractSize: 100,
     volumeMin: 0.01,
     volumeMax: 50,
@@ -235,7 +305,8 @@ test("MT5 market intent preflight blocks REAL mode and stale broker quotes", asy
     digits: 2,
     point: 0.01,
     tradeTickSize: 0.01,
-    tradeTickValue: 1,
+    tradeTickValue: 2,
+    tradeTickValueLoss: 1,
     contractSize: 100,
     volumeMin: 0.01,
     volumeMax: 50,
@@ -277,7 +348,8 @@ test("MT5 adapter exposes USD risk-budget sizing from broker tick value without 
   const nowMs = 1_000_000;
   const symbolSpec = {
     symbol: "XAUUSD.a", digits: 2, point: 0.01,
-    tradeTickSize: 0.01, tradeTickValue: 1, contractSize: 100,
+    tradeTickSize: 0.01, tradeTickValue: 2,
+    tradeTickValueLoss: 1, contractSize: 100,
     volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
     stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL",
     currencyBase: "XAU", currencyProfit: "USD", currencyMargin: "USD"
@@ -340,4 +412,162 @@ test("legacy single MT5 bridge environment variables configure DEMO only", () =>
   });
   assert.equal(adapters.DEMO.broker, "MT5");
   assert.equal(adapters.REAL, undefined);
+});
+
+
+test("MT5 risk sizing uses loss-side tick value and refuses missing or zero loss-side valuation", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a", digits: 2, point: 0.01,
+    tradeTickSize: 0.01, tradeTickValue: 2, tradeTickValueLoss: 1,
+    contractSize: 100, volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+    stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL"
+  };
+  const quote = {
+    symbol: "XAUUSD.a", bid: 2350, ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(), tradeAllowed: true
+  };
+  const create = spec => createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async url => ({
+      ok: true, status: 200,
+      json: async () => url.endsWith("/specification") ? spec : quote
+    })
+  });
+  const order = {
+    symbol: "XAUUSD.a", side: "BUY",
+    riskBudgetAccountCurrency: 10, accountCurrency: "USD",
+    stopLoss: 2349.5, takeProfit: 2351
+  };
+  const intent = await create(symbolSpec).prepareMarketOrder(scope, order);
+  assert.equal(intent.volume, 0.12);
+  const { tradeTickValueLoss, ...withoutLossValue } = symbolSpec;
+  assert.equal(tradeTickValueLoss, 1);
+  await assert.rejects(
+    () => create(withoutLossValue).prepareMarketOrder(scope, order),
+    /incomplete, invalid/
+  );
+  await assert.rejects(
+    () => create({ ...symbolSpec, tradeTickValueLoss: 0 }).prepareMarketOrder(scope, order),
+    /incomplete, invalid/
+  );
+});
+
+test("loads strict broker-native MT5 DEMO scalping market data without submitting orders", async () => {
+  const nowMs = 1_800_000_000_000;
+  const makeCandles = (interval, count) => {
+    const end = Math.floor(nowMs / (interval * 1000)) * interval - interval;
+    return Array.from({ length: count }, (_, i) => {
+      const epoch = end - (count - 1 - i) * interval;
+      const price = 2300 + i * 0.01;
+      return { epoch, open: price, high: price + 0.05, low: price - 0.05, close: price + 0.02 };
+    });
+  };
+  const market = {
+    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "550e8400-e29b-41d4-a716-446655440000",
+    login: "12345678", server: "Broker-Demo", instrument: "XAUUSD.a",
+    bid: 2350, ask: 2350.2, quoteAsOf: new Date(nowMs).toISOString(),
+    receivedAt: new Date(nowMs).toISOString(),
+    m1Candles: makeCandles(60,180), m5Candles: makeCandles(300,120),
+    m15Candles: makeCandles(900,60), h1Candles: makeCandles(3600,40),
+    h4Candles: makeCandles(14400,30)
+  };
+  let captured;
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return { ok: true, status: 200, json: async () => market };
+    }
+  });
+  const result = await adapter.loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a");
+  assert.equal(result.tick.source, "MT5");
+  assert.equal(result.tick.accountRef, "550e8400-e29b-41d4-a716-446655440000");
+  assert.equal(result.candles.length, 180);
+  assert.equal(result.trendCandles.length, 120);
+  assert.equal(result.contextCandles.M15.length, 60);
+  assert.equal(result.contextCandles.H1.length, 40);
+  assert.equal(result.contextCandles.H4.length, 30);
+  assert.match(captured.url, /550e8400-e29b-41d4-a716-446655440000\/symbols\/XAUUSD\.a\/market$/);
+  assert.equal(captured.options.method, "GET");
+  assert.equal(captured.options.headers.Authorization, "Bearer server-side-test-token-long-enough");
+});
+test("MT5 scalping market reader rejects REAL mode, identity mismatch, stale quotes and incomplete candles", async () => {
+  const nowMs = 1_800_000_000_000;
+  const makeCandles = (interval, count) => {
+    const end = Math.floor(nowMs / (interval * 1000)) * interval - interval;
+    return Array.from({ length: count }, (_, i) => {
+      const epoch = end - (count - 1 - i) * interval;
+      return { epoch, open: 2300, high: 2301, low: 2299, close: 2300.5 };
+    });
+  };
+  const base = {
+    source: "MT5", broker: "MT5", accountMode: "DEMO", accountRef: "550e8400-e29b-41d4-a716-446655440000",
+    login: "12345678", server: "Broker-Demo", instrument: "XAUUSD.a",
+    bid: 2350, ask: 2350.2, quoteAsOf: new Date(nowMs).toISOString(),
+    receivedAt: new Date(nowMs).toISOString(),
+    m1Candles: makeCandles(60,180), m5Candles: makeCandles(300,120),
+    m15Candles: makeCandles(900,60), h1Candles: makeCandles(3600,40),
+    h4Candles: makeCandles(14400,30)
+  };
+  const make = payload => createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => payload })
+  });
+  await assert.rejects(() => make(base).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000", accountMode: "REAL" }, "XAUUSD.a"), /DEMO-only/);
+  await assert.rejects(() => make({ ...base, accountRef: "other" }).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /identity is invalid/);
+  await assert.rejects(() => make({ ...base, quoteAsOf: new Date(nowMs - 5000).toISOString() }).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /stale/);
+  const broken = { ...base, m1Candles: base.m1Candles.map((row, i) => i === 20 ? { ...row, epoch: row.epoch + 60 } : row) };
+  await assert.rejects(() => make(broken).loadScalpingMarketData({ ...scope, accountRef: "550e8400-e29b-41d4-a716-446655440000" }, "XAUUSD.a"), /incomplete, malformed or non-contiguous/);
+});
+
+test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO quote", async () => {
+  const nowMs = 1_000_000;
+  const symbolSpec = {
+    symbol: "XAUUSD.a", digits: 2, point: 0.01, tradeTickSize: 0.01,
+    tradeTickValue: 2, tradeTickValueLoss: 1, contractSize: 100,
+    volumeMin: 0.01, volumeMax: 50, volumeStep: 0.01,
+    stopsLevelPoints: 20, freezeLevelPoints: 10, tradeMode: "FULL"
+  };
+  const quote = {
+    symbol: "XAUUSD.a", bid: 2350, ask: 2350.2,
+    asOf: new Date(nowMs).toISOString(), tradeAllowed: true
+  };
+  const adapter = createMt5BridgeAdapter({
+    baseUrl: "https://mt5-bridge.example.test",
+    apiToken: "server-side-test-token-long-enough",
+    now: () => nowMs,
+    fetchImpl: async url => ({
+      ok: true, status: 200,
+      json: async () => url.endsWith("/specification") ? symbolSpec : quote
+    })
+  });
+  const intent = await adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.507, takeProfit: 2352.003,
+    requestedVolume: 0.01, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  });
+  assert.equal(intent.stopLoss, 2349.5);
+  assert.equal(intent.takeProfit, 2352.01);
+  assert.ok(intent.bufferedLossAccountCurrency <= 25);
+  assert.ok(intent.rewardRisk >= 1.5 && intent.rewardRisk <= 3);
+  assert.equal(intent.executionAuthorized, false);
+  assert.equal(intent.accountMode, "DEMO");
+  assert.equal(intent.volume, 0.01, "the user-entered lot size must not be silently resized");
+  await assert.rejects(() => adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.5, takeProfit: 2352.01,
+    requestedVolume: 1, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  }), /exceeds the 0.25% account risk budget/);
+  await assert.rejects(() => adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.5, takeProfit: 2352.01,
+    requestedVolume: 0.015, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  }), /exact volume step/);
 });
