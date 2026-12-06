@@ -186,3 +186,24 @@ test("Tiger Scheme fails closed on non-USD accounts until USD guard conversion i
   assert.ok(ea.includes("AccountInfoString(ACCOUNT_CURRENCY)!=\"USD\""));
   assert.ok(ea.includes("requires a USD-denominated DEMO account"));
 });
+
+test("Tiger Scheme connects and verifies FXPesa DEMO before exposing explicit Start Bot and Stop Bot controls",()=>{
+  assert.match(ea,/TIGER_START_BUTTON/);
+  assert.match(ea,/TIGER_STOP_BUTTON/);
+  assert.match(ea,/CreateBotControlButton\(TIGER_START_BUTTON,"START BOT"/);
+  assert.match(ea,/CreateBotControlButton\(TIGER_STOP_BUTTON,"STOP BOT"/);
+  assert.match(ea,/g_licenseVerified=VerifyLicense\("ACTIVATE"\)/);
+  assert.match(ea,/g_lastStatus="CONNECTED_READY_TO_START"/);
+  assert.match(ea,/g_botStarted=false/);
+  assert.match(ea,/void OnChartEvent\(/);
+  assert.match(ea,/if\(!g_botStarted \|\| !g_licenseVerified \|\| g_dailyHalt \|\| g_profitLockTriggered\) return/);
+  assert.match(ea,/g_lastStatus="BOT_STARTED_WAITING_FOR_VALID_SIGNAL"/);
+  assert.match(ea,/g_lastStatus="BOT_STOPPED_EXISTING_POSITIONS_MANAGED"/);
+  assert.match(ea,/Bot: ",\(g_botStarted \? "RUNNING" : "STOPPED"\)/);
+  const stopStart=ea.indexOf('else if(sparam==TIGER_STOP_BUTTON)');
+  const stopEnd=ea.indexOf('\n   }\n}',stopStart);
+  assert.ok(stopStart>=0&&stopEnd>stopStart);
+  const stopBody=ea.slice(stopStart,stopEnd);
+  assert.match(stopBody,/g_botStarted=false/);
+  assert.doesNotMatch(stopBody,/CloseAllBotPositions|CloseBotPosition|TRADE_ACTION_DEAL/);
+});
