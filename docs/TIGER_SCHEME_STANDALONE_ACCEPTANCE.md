@@ -77,5 +77,26 @@ The website scalper and standalone Tiger Scheme must be two execution clients of
 - Add parity tests proving both clients call the same strategy version and configuration, and contract tests proving identical market snapshots produce the same BUY/SELL/WAIT decision before execution-specific sizing.
 - A change to the canonical strategy or risk defaults must update both clients through the shared engine/configuration, with regression tests for both products in the same pull request.
 
-### Release blocker
-The current standalone EA still contains a local MQL5 entry strategy and is not yet a client of the canonical website decision engine. Therefore the two products currently share market-intelligence and safety concepts, but they do **not** yet satisfy the same-code strategy requirement. Do not mark website/standalone strategy parity complete, distribute the standalone bot as parity-complete, or enable either REAL execution path until this shared-decision integration and its MT5 DEMO acceptance tests pass.
+### Implementation status (2026-12-06)
+
+The shared-decision integration is now wired on this feature branch:
+
+- `/api/bot-license/scalping-decision` validates the active standalone license against the exact MT5 login/server, DEMO mode, symbol, live quote and supplied completed candle sets, then invokes the canonical `analyseScalping` implementation from `lib/scalping-engine.js`.
+- The endpoint uses the same strict `requireLiquiditySweepContinuation: true` configuration as `evaluateMt5DemoScalpingCycle` in `lib/mt5-demo-scalping-strategy.js`. It returns only a short-lived BUY/SELL decision after the independent market-risk gate passes; WAIT, stale, malformed, mismatched or unavailable responses remain non-executable.
+- The standalone EA now submits M1, M5, M15, H1 and H4 candle context plus the live MT5 Bid/Ask quote, verifies the returned strategy version, instrument, expiry and protective levels, then applies local broker sizing/stops and the license-bound market gate before native MT5 order submission.
+- The duplicate local MQL5 EMA/RSI/ATR/sweep entry calculation has been removed. Strategy changes now flow through the shared JavaScript engine. The EA polls for fresh continuation decisions on a one-second throttle rather than waiting for a new M5 candle.
+- Higher-timeframe validation accepts broker-anchored H4 session boundaries and bounded Friday-to-Sunday market closures while continuing to reject malformed, stale and weekday-gap candle sequences.
+- Website and standalone still use separate execution adapters: the website uses its paired MT5 bridge/ledger; Tiger Scheme submits and reconciles native terminal orders. The strategy endpoint never places or authorizes a broker order itself.
+
+### Remaining release blockers
+
+The source integration is **not yet DEMO-release complete**. Keep both products DEMO-only and keep REAL locked until all of the following pass:
+
+1. The complete GitHub Node/unit test and serverless syntax workflows pass on this branch.
+2. TigerSchemeAI.mq5 compiles cleanly in MetaEditor for the supported MT5 terminal build; source-level tests are not a substitute for MetaEditor compilation.
+3. A connected, license-bound MT5 DEMO account returns fresh decisions with matching symbol/account identity and verifies that WAIT/stale/error responses never open trades.
+4. Broker-side DEMO tests confirm correct SL/TP placement, lot sizing, up-to-15 independent positions, fill/deal reconciliation, daily-loss halt, and peak-profit protection under real broker symbol precision, stop levels and execution modes.
+5. The independent evidence feed and all required news/calendar/reference providers are configured and independently validated. Missing or UNKNOWN evidence must continue to block entries.
+6. Website and standalone produce the same BUY/SELL/WAIT result for identical market snapshots before execution-specific sizing, and both retain the same shared risk limits.
+
+Do not merge to production, distribute this branch as production-ready, or enable either REAL execution path until the remaining release blockers are closed and the user explicitly approves production release.
