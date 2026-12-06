@@ -1,14 +1,15 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from "../../lib/standalone-license-policy.js";
+import { resolveMt5LicenseDatabaseConfig } from "../../lib/mt5-license-database.js";
 
 const noStore=res=>{res.setHeader("Cache-Control","no-store");res.setHeader("Pragma","no-cache");};
 const hashKey=key=>crypto.createHash("sha256").update(key).digest("hex");
 export default async function handler(req,res) {
   noStore(res);
   if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed."});}
-  const {SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY}=process.env;
-  if(!SUPABASE_URL||!SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({error:"License verification is not configured."});
+  const database = resolveMt5LicenseDatabaseConfig(process.env);
+  if(!database.ok)return res.status(503).json({valid:false,error:"License verification is not safely configured.",reason:database.reason});
   try{
     const body=typeof req.body==="string"?JSON.parse(req.body):(req.body||{});
     const key=String(body.licenseKey||"").trim().toUpperCase();
@@ -18,7 +19,7 @@ export default async function handler(req,res) {
     if(!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(key)||!isValidMt5Login(mt5Login)||!isValidMt5Server(mt5Server)||!["ACTIVATE","VERIFY"].includes(action)){
       return res.status(400).json({valid:false,error:"Provide a valid Traderwin license key, MT5 account number, broker server and action."});
     }
-    const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+    const db=createClient(database.url,database.serviceRoleKey,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data:license,error}=await db.from("bot_licenses").select("id,product_code,license_type,status,expires_at,bound_mt5_login,bound_mt5_server,activated_at").eq("license_key_hash",hashKey(key)).maybeSingle();
     if(error)throw error;
     if(!license||license.status!=="ACTIVE")return res.status(403).json({valid:false,error:"License not found or not active. Contact Traderwin support."});
