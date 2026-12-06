@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const ea = await readFile(new URL("../mt5/Experts/TigerSchemeAI.mq5", import.meta.url), "utf8");
+
+test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => {
+  assert.match(ea, /#property description "Tiger Scheme AI Bot standalone MT5 Expert Advisor/);
+  assert.match(ea, /VerifyLicense\("ACTIVATE"\)/);
+  assert.match(ea, /VerifyLicense\("VERIFY"\)/);
+  assert.match(ea, /ACCOUNT_TRADE_MODE_DEMO/);
+  assert.match(ea, /REAL and contest accounts are blocked/);
+  assert.match(ea, /MT5_/);
+  assert.match(ea, /accountBound/);
+});
+
+test("Tiger Scheme uses multi-timeframe sweep continuation and bounded risk", () => {
+  for (const token of ["PERIOD_M1", "PERIOD_M5", "PERIOD_M15", "PERIOD_H1", "PERIOD_H4",
+    "HasSweepContinuation", "InpRiskPercent>0.25", "InpMaxConcurrentPositions>15",
+    "InpDailyLossLimitPercent>20", "OrderCalcProfit", "OrderCalcMargin"]) {
+    assert.ok(ea.includes(token), "missing required safety/strategy token: " + token);
+  }
+  assert.match(ea, /g_trade\.Buy\(/);
+  assert.match(ea, /g_trade\.Sell\(/);
+  assert.match(ea, /DEAL_COMMISSION/);
+  assert.match(ea, /PORTFOLIO_PROFIT_GIVEBACK_GUARD/);
+});
+
+test("Tiger Scheme has no martingale, grid, or partial-exit implementation", () => {
+  assert.doesNotMatch(ea, /martingale|grid trading|partial close|PositionClosePartial/i);
+  assert.match(ea, /g_peakFloatingUsd\*0\.80/);
+  assert.match(ea, /candidate=entry\+favourable\*0\.70/);
+  assert.match(ea, /candidate=entry-favourable\*0\.70/);
+});
