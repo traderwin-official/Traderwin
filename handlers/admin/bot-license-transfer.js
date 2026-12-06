@@ -23,13 +23,14 @@ function bodyObject(body) {
  * A transfer must name the exact currently bound account, preventing a stale
  * support request from overwriting a newer binding. The EA remains unchanged.
  */
-export default async function handler(req, res) {
+export function createAdminLicenseTransferHandler({ createClientImpl = createClient, env = process.env, now = () => Date.now() } = {}) {
+  return async function handler(req, res) {
   noStore(res);
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ transferred: false, error: "Method not allowed." });
   }
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TRADERWIN_LICENSE_ADMIN_TOKEN } = process.env;
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TRADERWIN_LICENSE_ADMIN_TOKEN } = env;
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !TRADERWIN_LICENSE_ADMIN_TOKEN) {
     return res.status(503).json({ transferred: false, error: "Private license administration is not configured." });
   }
@@ -52,7 +53,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    const db = createClientImpl(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: license, error } = await db.from("bot_licenses")
@@ -61,14 +62,14 @@ export default async function handler(req, res) {
     if (error) throw error;
     if (!license || license.status !== "ACTIVE" ||
         !["MT5_GOLD_LIFETIME", "MT5_GOLD_MONTHLY"].includes(license.product_code) ||
-        (license.expires_at && (!Number.isFinite(Date.parse(license.expires_at)) || Date.parse(license.expires_at) <= Date.now()))) {
+        (license.expires_at && (!Number.isFinite(Date.parse(license.expires_at)) || Date.parse(license.expires_at) <= now()))) {
       return res.status(403).json({ transferred: false, error: "Active Tiger Scheme license not found." });
     }
     if (license.bound_mt5_login !== fromLogin || license.bound_mt5_server !== fromServer) {
       return res.status(409).json({ transferred: false, error: "Source account does not match the license's current binding. No change was made." });
     }
 
-    const transferredAt = new Date().toISOString();
+    const transferredAt = new Date(now()).toISOString();
     const { data: updated, error: updateError } = await db.from("bot_licenses")
       .update({ bound_mt5_login: toLogin, bound_mt5_server: toServer,
         activated_at: transferredAt, last_verified_at: transferredAt })
@@ -83,4 +84,7 @@ export default async function handler(req, res) {
     console.error("Tiger Scheme license transfer failed:", error?.message || "unknown");
     return res.status(503).json({ transferred: false, error: "License transfer is temporarily unavailable." });
   }
+  };
 }
+
+export default createAdminLicenseTransferHandler();
