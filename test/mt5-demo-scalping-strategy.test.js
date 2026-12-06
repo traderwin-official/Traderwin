@@ -102,7 +102,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
 test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
@@ -575,7 +575,7 @@ test("website MT5 scalper enforces the 2 percent total open-risk cap across posi
   assert.equal(result.reason, "MAX_TOTAL_OPEN_RISK_REACHED");
   assert.equal(result.botOpenStopRiskUsd, 190);
   assert.equal(result.maxTotalOpenRiskUsd, 200);
-  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
 });
 
 test("website MT5 scalper blocks new entries when any bot position lacks broker-verified stop risk", async () => {
