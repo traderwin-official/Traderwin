@@ -36,6 +36,7 @@ double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
 string g_lastStatus = "INITIALIZING";
 string g_peakKey = "";
+string g_entryLockKey = "";
 
 ENUM_ORDER_TYPE_FILLING GetSymbolFillingMode(const string symbol)
 {
@@ -374,7 +375,7 @@ double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const doubl
    return NormalizeDouble(volume,8);
 }
 
-void EvaluateAndTrade()
+void EvaluateAndTradeLocked()
 {
    if(!g_licenseVerified || !CheckDailyLossGuard() ||
       !TerminalInfoInteger(TERMINAL_CONNECTED) ||
@@ -430,6 +431,33 @@ void EvaluateAndTrade()
    g_lastStatus=buy ? "DEMO_BUY_SUBMITTED" : "DEMO_SELL_SUBMITTED";
 }
 
+
+bool AcquireEntryLock(double &token)
+{
+   token=0.0;
+   if(g_entryLockKey=="") return false;
+   if(!GlobalVariableCheck(g_entryLockKey)) GlobalVariableSet(g_entryLockKey,0.0);
+   double current=GlobalVariableGet(g_entryLockKey);
+   datetime now=TimeLocal();
+   if(current!=0.0 && now-(datetime)current<30) return false;
+   token=(double)now+(double)(GetTickCount()%1000)/1000.0;
+   return GlobalVariableSetOnCondition(g_entryLockKey,token,current);
+}
+
+void ReleaseEntryLock(const double token)
+{
+   if(token>0.0 && g_entryLockKey!="")
+      GlobalVariableSetOnCondition(g_entryLockKey,0.0,token);
+}
+
+void EvaluateAndTrade()
+{
+   double lockToken=0.0;
+   if(!AcquireEntryLock(lockToken)) return;
+   EvaluateAndTradeLocked();
+   ReleaseEntryLock(lockToken);
+}
+
 int OnInit()
 {
    if(InpMagicNumber<=0 || InpRiskPercent<=0 || InpRiskPercent>0.25 ||
@@ -459,6 +487,7 @@ int OnInit()
       g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
       return INIT_FAILED;
    g_peakKey="TIGER_SCHEME_PEAK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
+   g_entryLockKey="TIGER_SCHEME_LOCK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    if(GlobalVariableCheck(g_peakKey)) g_peakFloatingUsd=MathMax(0.0,GlobalVariableGet(g_peakKey));
    g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
    GlobalVariableSet(g_peakKey,g_peakFloatingUsd);
