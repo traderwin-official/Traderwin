@@ -128,7 +128,7 @@ test("qualified signal is automatically risk-sized without a user-entered lot si
   assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
   assert.equal(result.intent.volume, 0.01);
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["portfolio", "market", "prepare"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
 });
 
 test("14 open bot positions plus one pending bot order block another signal", async () => {
