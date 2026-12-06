@@ -9,6 +9,7 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 - The strategy evaluator is read-only and returns intents with execution authorization false.
 - The command protocol and SQL claim RPC currently expose only START_BOT / STOP_BOT control commands. START_BOT must remain rejected until the complete execution path below is implemented and verified.
 - Never treat a database row ID as an MT5 position/order ticket. Never infer broker execution from an HTTP response or terminal acknowledgement alone.
+- MT5 DEMO close acknowledgements are not reported as closed unless the bridge returns VERIFIED reconciliation evidence bound to the exact account reference, DEMO mode, broker position ticket and numeric broker deal ID. Missing or mismatched evidence remains `RECONCILIATION_REQUIRED`.
 - Unknown dispatch outcomes must be reconciled from broker evidence; never blindly retry an order or close.
 
 ## Required implementation — one coordinated protocol change
