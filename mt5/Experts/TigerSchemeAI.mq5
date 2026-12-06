@@ -96,6 +96,66 @@ bool ModifyBotPositionStop(const ulong ticket,const string symbol,
           MathAbs(PositionGetDouble(POSITION_TP)-takeProfit)<=point*0.5;
 }
 
+bool VerifyEntryExecutionEvidence(const MqlTradeResult &result,
+                                   const ENUM_ORDER_TYPE side,
+                                   const double requestedVolume)
+{
+   // A successful OrderSend/retcode is not sufficient evidence of a complete fill.
+   // Reconcile every deal for this exact order and require one matching live position.
+   if(result.order==0 || result.deal==0 || requestedVolume<=0) return false;
+   datetime now=TimeTradeServer();
+   if(now<=0 || !HistorySelect(now-180,now+5)) return false;
+
+   double filledVolume=0.0;
+   ulong positionId=0;
+   ENUM_DEAL_TYPE expected=(side==ORDER_TYPE_BUY ? DEAL_TYPE_BUY : DEAL_TYPE_SELL);
+   int matchingDeals=0;
+   for(int i=0;i<HistoryDealsTotal();i++)
+   {
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal==0) continue;
+      if((ulong)HistoryDealGetInteger(deal,DEAL_ORDER)!=(ulong)result.order) continue;
+      if(HistoryDealGetInteger(deal,DEAL_MAGIC)!=InpMagicNumber ||
+         HistoryDealGetString(deal,DEAL_SYMBOL)!=_Symbol ||
+         (ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE)!=expected ||
+         (ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY)!=DEAL_ENTRY_IN)
+         return false;
+      double dealVolume=HistoryDealGetDouble(deal,DEAL_VOLUME);
+      double dealPrice=HistoryDealGetDouble(deal,DEAL_PRICE);
+      ulong thisPosition=(ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID);
+      if(!MathIsValidNumber(dealVolume) || dealVolume<=0 ||
+         !MathIsValidNumber(dealPrice) || dealPrice<=0 || thisPosition==0)
+         return false;
+      if(positionId!=0 && positionId!=thisPosition) return false;
+      positionId=thisPosition;
+      filledVolume+=dealVolume;
+      matchingDeals++;
+   }
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(matchingDeals==0 || positionId==0 || step<=0 ||
+      MathAbs(filledVolume-requestedVolume)>step*0.5)
+      return false;
+
+   bool positionFound=false;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) continue;
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)!=positionId) continue;
+      if(PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber ||
+         PositionGetString(POSITION_SYMBOL)!=_Symbol)
+         return false;
+      ENUM_POSITION_TYPE expectedPosition=(side==ORDER_TYPE_BUY ? POSITION_TYPE_BUY : POSITION_TYPE_SELL);
+      if((ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)!=expectedPosition)
+         return false;
+      double liveVolume=PositionGetDouble(POSITION_VOLUME);
+      if(MathAbs(liveVolume-filledVolume)>step*0.5) return false;
+      positionFound=true;
+      break;
+   }
+   return positionFound;
+}
+
 bool SendBotMarketOrder(const ENUM_ORDER_TYPE side,const double volume,
                         const double stopLoss,const double takeProfit)
 {
@@ -116,8 +176,18 @@ bool SendBotMarketOrder(const ENUM_ORDER_TYPE side,const double volume,
    request.type_filling=GetSymbolFillingMode(_Symbol);
    request.comment=(side==ORDER_TYPE_BUY ? "Tiger Scheme sweep BUY" : "Tiger Scheme sweep SELL");
    if(!OrderSend(request,result)) return false;
-   return result.retcode==TRADE_RETCODE_DONE ||
-          result.retcode==TRADE_RETCODE_DONE_PARTIAL;
+   if(result.retcode!=TRADE_RETCODE_DONE)
+   {
+      if(result.retcode==TRADE_RETCODE_DONE_PARTIAL)
+         g_lastStatus="BROKER_PARTIAL_FILL_RECONCILIATION_REQUIRED";
+      return false;
+   }
+   if(!VerifyEntryExecutionEvidence(result,side,volume))
+   {
+      g_lastStatus="BROKER_FILL_EVIDENCE_UNRESOLVED";
+      return false;
+   }
+   return true;
 }
 
 string JsonEscape(const string value)
