@@ -385,6 +385,7 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
    ArrayResize(request,copied-1);
    string responseHeaders;
    ResetLastError();
+   // One authenticated round trip returns both the shared strategy decision and its market-risk clearance.
    int status=WebRequest("POST",InpScalpingDecisionApiUrl,headers,InpHttpTimeoutMs,
                          request,response,responseHeaders);
    if(status!=200)
