@@ -78,6 +78,8 @@ jobs:
           name: young-tiger-mt5-compile-${{ github.sha }}
           path: |
             ${{ runner.temp }}\YoungTigerBridge-compile.log
+            ${{ runner.temp }}\TigerSchemeAI-compile.log
             mt5\Experts\YoungTigerBridge.ex5
+            mt5\Experts\TigerSchemeAI.ex5
           if-no-files-found: warn
           retention-days: 30
