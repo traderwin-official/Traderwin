@@ -11,6 +11,8 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - Real MT5 market orders through the terminal's native trade API; no website paper-trade fallback.
 - Entry acceptance now reconciles all broker deals for the exact order, checks magic/symbol/side/entry type, sums filled volume, and requires the matching live MT5 position before reporting a confirmed entry. Partial or ambiguous fills remain unresolved and are not treated as complete.
 - Order filling policy is selected against the symbol's actual execution mode; unsupported modes fail closed rather than falling back to an invalid RETURN policy.
+- Every new entry now requires a server-side, account-bound market-intelligence response from the existing GDELT adverse-headline and BiQuote high-impact calendar adapters. The endpoint verifies the standalone license is active and bound to the exact MT5 login/server, checks source timestamps, and never authorizes execution itself.
+- The EA validates the gate schema, exact instrument and response timestamp. Any HTTP error, stale response, BLACKOUT, UNKNOWN, malformed response or account mismatch blocks new entries.
 - License activation and recurring verification against the exact MT5 login and broker server.
 - Multi-timeframe M1/M5/M15/H1/H4 confirmation, M5 liquidity-sweep → reclaim → continuation, EMA trend alignment and RSI/ATR filters.
 - One full-position stop-loss and one final take-profit; no partial exits, martingale or grid logic.
