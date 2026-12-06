@@ -43,6 +43,7 @@ export function createStandaloneScalpingDecisionHandler({
   getGoldReference = getXausGoldReference,
   compareGold = compareGoldReference,
   getIndependentEvidence = loadConfiguredIndependentEvidenceBundle,
+  evaluateGate = evaluateMt5MarketRiskGate,
   env = process.env,
   now = () => Date.now()
 } = {}) {
@@ -118,8 +119,14 @@ export function createStandaloneScalpingDecisionHandler({
         return wait(res, "SHARED_STRATEGY_INVALID_RESPONSE");
       }
       if (analysis.direction === "WAIT") return wait(res, analysis.reason || "NO_QUALIFIED_SETUP");
+      if (analysis.brokerAccountRef !== accountRef || analysis.marketDataSource !== "MT5" ||
+          analysis.instrument !== instrument ||
+          ![analysis.entry, analysis.stopLoss, analysis.takeProfit].every(finitePositive) ||
+          !Number.isFinite(analysis.riskReward) || analysis.riskReward < 1.5 || analysis.riskReward > 3) {
+        return wait(res, "SHARED_STRATEGY_IDENTITY_OR_LEVELS_INVALID");
+      }
 
-      const gate = await evaluateMt5MarketRiskGate({
+      const gate = await evaluateGate({
         accountRef: null, accountMode: "DEMO", instrument,
         direction: analysis.direction, confidence: analysis.confidence,
         signalAsOf: candles.at(-1).epoch, bid, ask,
@@ -130,6 +137,7 @@ export function createStandaloneScalpingDecisionHandler({
       const expiresAtUnix = Math.floor(observedNow / 1000) + 5;
       if (gate?.decision !== "ALLOW" || gate?.allowEntries !== true ||
           gate?.accountMode !== "DEMO" || gate?.instrument !== instrument ||
+          gate?.executionAuthorized !== false ||
           gate?.marketIntelligence?.direction !== analysis.direction ||
           !Number.isSafeInteger(gate?.expiresAtUnix) || gate.expiresAtUnix < Math.floor(observedNow / 1000) ||
           gate.expiresAtUnix > Math.floor(observedNow / 1000) + 60) {
