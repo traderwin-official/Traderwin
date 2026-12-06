@@ -136,7 +136,10 @@ test("blocks mismatched account identity, owner identity and unverified conversi
 
 test("sends idempotent close request to the correct MT5 account and ticket", async () => {
   let captured;
-  const adapter = makeAdapter({ closed: true, status: "DONE", dealId: 88 }, (url, options) => {
+  const adapter = makeAdapter({ closed: true, status: "DONE", dealId: 88, reconciliation: {
+    status: "VERIFIED", accountRef: "acct-7", accountMode: "DEMO",
+    positionTicket: "12345", dealId: "88"
+  } }, (url, options) => {
     captured = { url, options };
   }, { allowDemoClose: true });
   const result = await adapter.closePosition({
@@ -144,10 +147,23 @@ test("sends idempotent close request to the correct MT5 account and ticket", asy
     accountMode: "DEMO", source: "MANUAL"
   }, { idempotencyKey: "protect:demo:mt5:12345", reason: "PORTFOLIO_PROFIT_GIVEBACK" });
   assert.equal(result.closed, true);
+  assert.equal(result.status, "RECONCILED");
+  assert.equal(result.brokerDealId, "88");
   assert.match(captured.url, /acct-7\/positions\/12345\/close$/);
   assert.equal(captured.options.headers["Idempotency-Key"], "protect:demo:mt5:12345");
   assert.equal(captured.options.headers.Authorization, "Bearer server-side-test-token-long-enough");
   assert.equal(JSON.parse(captured.options.body).expectedPositionSource, "MANUAL");
+});
+
+test("does not treat a successful HTTP close acknowledgement as broker-confirmed closure", async () => {
+  const adapter = makeAdapter({ closed: true, status: "DONE", dealId: 88 }, () => {}, { allowDemoClose: true });
+  const result = await adapter.closePosition({
+    broker: "MT5", brokerPositionId: "12345", accountRef: "acct-7",
+    accountMode: "DEMO", source: "MANUAL"
+  }, { idempotencyKey: "close-unreconciled", reason: "TEST" });
+  assert.equal(result.closed, false);
+  assert.equal(result.status, "RECONCILIATION_REQUIRED");
+  assert.equal(result.brokerDealId, null);
 });
 
 test("supports REAL read-only snapshots while rejecting stale or future-dated quotes", async () => {
