@@ -13,6 +13,8 @@ test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => 
   assert.match(ea, /REAL and contest accounts are blocked/);
   assert.match(ea, /MT5_/);
   assert.match(ea, /accountBound/);
+  assert.match(ea, /IsBoundDemoAccountCurrent\(\)/);
+  assert.match(ea, /ACCOUNT_IDENTITY_CHANGED_BLOCKED/);
 });
 
 test("Tiger Scheme uses multi-timeframe sweep continuation and bounded risk", () => {
