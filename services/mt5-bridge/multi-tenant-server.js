@@ -289,7 +289,9 @@ function portfolioPayload(accountState, binding, botMagicNumber) {
       volume: position.volume,
       entryPrice: position.entryPrice,
       stopLoss: position.stopLoss,
-      takeProfit: position.takeProfit
+      takeProfit: position.takeProfit,
+      stopRiskAccountCurrency: Number(position.magic) === botMagicNumber ? position.stopRiskAccountCurrency : null,
+      stopRiskStatus: Number(position.magic) === botMagicNumber ? position.stopRiskStatus : "NOT_APPLICABLE"
     };
   });
   return {
@@ -481,7 +483,10 @@ export function createMultiTenantMt5BridgeHandler({
         finite(position.stopLoss) && position.stopLoss >= 0 &&
         finite(position.takeProfit) && position.takeProfit >= 0 &&
         finite(position.profitAccountCurrency) && validText(position.profitCurrency) &&
-        Number.isSafeInteger(Number(position.magic))
+        Number.isSafeInteger(Number(position.magic)) &&
+        (Number(position.magic) !== botMagicNumber ||
+          (position.stopRiskStatus === "VERIFIED" &&
+           finite(position.stopRiskAccountCurrency) && position.stopRiskAccountCurrency >= 0))
       );
       const pendingOrdersValid = (body.pendingOrders || []).every(order =>
         validText(order.ticket) && validText(order.symbol) &&
