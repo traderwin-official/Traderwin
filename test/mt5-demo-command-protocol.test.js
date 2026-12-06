@@ -20,6 +20,7 @@ const base = {
     symbol: "XAUUSD",
     side: "BUY",
     volume: 0.01,
+    expectedPrice: 4205,
     stopLoss: 4200,
     takeProfit: 4210,
     magicNumber: 62026001
@@ -45,6 +46,10 @@ for (const [name, mutate] of [
   ["unsafe volume", c => { c.payload.volume = 1000; }],
   ["invalid side", c => { c.payload.side = "SHORT"; }],
   ["missing stop loss", c => { delete c.payload.stopLoss; }],
+  ["BUY stop geometry", c => { c.payload.stopLoss = 4206; }],
+  ["BUY target geometry", c => { c.payload.takeProfit = 4204; }],
+  ["missing expected price", c => { delete c.payload.expectedPrice; }],
+  ["non-positive expected price", c => { c.payload.expectedPrice = 0; }],
   ["unexpected payload property", c => { c.payload.comment = "bypass"; }]
 ]) {
   test("rejects " + name, () => {
@@ -53,6 +58,15 @@ for (const [name, mutate] of [
     assert.throws(() => validateMt5DemoCommand(command, { accountRef, nowMs }), /MT5_PROTOCOL_INVALID/);
   });
 }
+
+test("accepts correctly ordered SELL protection geometry", () => {
+  const command = structuredClone(base);
+  command.payload.side = "SELL";
+  command.payload.expectedPrice = 4205;
+  command.payload.stopLoss = 4210;
+  command.payload.takeProfit = 4200;
+  assert.equal(validateMt5DemoCommand(command, { accountRef, nowMs }).payload.side, "SELL");
+});
 
 test("validates broker acknowledgements but does not treat APPLIED as a fill", () => {
   const command = validateMt5DemoCommand(base, { accountRef, nowMs });
