@@ -151,3 +151,14 @@ test("Tiger Scheme cannot bypass portfolio guards by changing its magic or loose
   assert.ok(ea.includes("InpRewardRisk<1.5 || InpRewardRisk>3.0"));
   assert.ok(ea.includes("InpLicenseRefreshSeconds>600"));
 });
+
+test("Tiger Scheme reconciles every deal for a full close order, including broker-split fills", () => {
+  const close = ea.slice(ea.indexOf("bool CloseBotPosition"), ea.indexOf("bool VerifyEntryExecutionEvidence"));
+  assert.ok(close.includes("HistorySelect(serverNow-180,serverNow+5)"));
+  assert.ok(close.includes("DEAL_ORDER"));
+  assert.ok(close.includes("DEAL_ENTRY_OUT"));
+  assert.ok(close.includes("DEAL_POSITION_ID"));
+  assert.ok(close.includes("closedVolume+=dealVolume"));
+  assert.ok(close.includes("MathAbs(closedVolume-volume)>step*0.5"));
+  assert.ok(close.includes("return !PositionSelectByTicket(ticket)"));
+});
