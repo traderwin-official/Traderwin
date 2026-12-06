@@ -120,7 +120,7 @@ test("only a fresh, account-scoped shared-engine decision with a passing market 
 test("standalone EA consumes canonical server decisions rather than authorizing local entry signals",()=>{
   const ea=readFileSync(new URL("../mt5/Experts/TigerSchemeAI.mq5",import.meta.url),"utf8");
   const start=ea.indexOf("void EvaluateAndTradeLocked()");
-  const end=ea.indexOf("\n\n\nbool AcquireEntryLock",start);
+  const end=ea.indexOf("bool AcquireEntryLock",start);
   assert.ok(start>=0&&end>start,"EA entry routine exists");
   const entryRoutine=ea.slice(start,end);
   assert.match(entryRoutine,/GetSharedScalpingDecision\(tick/);
