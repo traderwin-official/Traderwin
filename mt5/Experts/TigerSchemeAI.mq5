@@ -38,6 +38,7 @@ bool g_dailyHalt = false;
 double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
 string g_lastStatus = "INITIALIZING";
+string g_peakKey = "";
 
 string JsonEscape(const string value)
 {
@@ -183,7 +184,11 @@ void ManageProfitProtection()
    double floating=BotFloatingProfit();
    if(AccountInfoString(ACCOUNT_CURRENCY)=="USD")
    {
-      if(floating>g_peakFloatingUsd) g_peakFloatingUsd=floating;
+      if(floating>g_peakFloatingUsd)
+      {
+         g_peakFloatingUsd=floating;
+         if(g_peakKey!="") { GlobalVariableSet(g_peakKey,g_peakFloatingUsd); GlobalVariablesFlush(); }
+      }
       if(g_peakFloatingUsd>=20.0 && floating<=g_peakFloatingUsd*0.80)
       {
          CloseAllBotPositions();
@@ -334,7 +339,9 @@ void EvaluateAndTrade()
    int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
    sl=NormalizeDouble(sl,digits); tp=NormalizeDouble(tp,digits);
    long stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
-   if(MathAbs(entry-sl)<(double)stops*point || MathAbs(entry-tp)<(double)stops*point) return;
+   long freeze=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
+   double minStopDistance=(double)MathMax(stops,freeze)*point;
+   if(MathAbs(entry-sl)<minStopDistance || MathAbs(entry-tp)<minStopDistance) return;
    double volume=CalculateVolume(orderType,entry,sl);
    if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
 
@@ -384,6 +391,11 @@ int OnInit()
       g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
       return INIT_FAILED;
    g_trade.SetExpertMagicNumber(InpMagicNumber);
+   g_peakKey="TIGER_SCHEME_PEAK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
+   if(GlobalVariableCheck(g_peakKey)) g_peakFloatingUsd=MathMax(0.0,GlobalVariableGet(g_peakKey));
+   g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
+   GlobalVariableSet(g_peakKey,g_peakFloatingUsd);
+   GlobalVariablesFlush();
    EventSetTimer(5);
    g_lastStatus="READY_DEMO";
    return INIT_SUCCEEDED;
