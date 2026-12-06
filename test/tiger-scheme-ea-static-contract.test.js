@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const ea = await readFile(new URL("../mt5/Experts/TigerSchemeAI.mq5", import.meta.url), "utf8");
+const gate = await readFile(new URL("../handlers/mt5/market-intelligence-gate.js", import.meta.url), "utf8");
+const router = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
 
 test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => {
   assert.match(ea, /#property description "Tiger Scheme AI Bot standalone MT5 Expert Advisor/);
@@ -65,4 +67,20 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
   assert.match(ea, /DEAL_POSITION_ID/);
   assert.match(ea, /MathAbs\(closedVolume-volume\)>step\*0\.5/);
   assert.match(ea, /return !PositionSelectByTicket\(ticket\)/);
+});
+
+test("Tiger Scheme requires the authenticated server-side news/calendar gate before every new entry", () => {
+  assert.match(ea, /InpMarketGateApiUrl/);
+  assert.match(ea, /VerifyMarketIntelligenceGate\(\)/);
+  assert.match(ea, /if\(!VerifyMarketIntelligenceGate\(\)\) return/);
+  assert.match(ea, /YT_MARKET_GATE_V1/);
+  assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED_OR_UNKNOWN/);
+  assert.match(gate, /isLicenseBoundToMt5Account/);
+  assert.match(gate, /getGdeltNewsRiskStatus/);
+  assert.match(gate, /getBiQuoteCalendarRiskStatus/);
+  assert.match(gate, /statuses\.every\(value=>value===\"CLEAR\"\)/);
+  assert.match(gate, /newsFresh/);
+  assert.match(gate, /calendarFresh/);
+  assert.match(gate, /executionAuthorized:false/);
+  assert.match(router, /\/api\/mt5\/market-intelligence-gate/);
 });
