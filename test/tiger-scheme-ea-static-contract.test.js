@@ -49,3 +49,11 @@ test("Tiger Scheme requires broker-deal and live-position evidence before accept
   assert.match(ea, /POSITION_IDENTIFIER/);
   assert.doesNotMatch(ea, /return result\.retcode==TRADE_RETCODE_DONE \|\|\s*result\.retcode==TRADE_RETCODE_DONE_PARTIAL/);
 });
+
+test("Tiger Scheme selects only a broker-supported MT5 filling policy", () => {
+  assert.match(ea, /ResolveSymbolFillingMode/);
+  assert.match(ea, /SYMBOL_TRADE_EXEMODE/);
+  assert.match(ea, /SYMBOL_TRADE_EXECUTION_MARKET/);
+  assert.match(ea, /if\(!ResolveSymbolFillingMode/);
+  assert.match(ea, /RETURN is not valid for Market Execution/);
+});
