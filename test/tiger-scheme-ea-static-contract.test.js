@@ -57,3 +57,12 @@ test("Tiger Scheme selects only a broker-supported MT5 filling policy", () => {
   assert.match(ea, /if\(!ResolveSymbolFillingMode/);
   assert.match(ea, /RETURN is not valid for Market Execution/);
 });
+
+test("Tiger Scheme requires exact broker close-deal evidence before confirming a close", () => {
+  assert.match(ea, /positionId=\(ulong\)PositionGetInteger\(POSITION_IDENTIFIER\)/);
+  assert.match(ea, /HistoryDealSelect\(result\.deal\)/);
+  assert.match(ea, /DEAL_ENTRY_OUT/);
+  assert.match(ea, /DEAL_POSITION_ID/);
+  assert.match(ea, /MathAbs\(closedVolume-volume\)>step\*0\.5/);
+  assert.match(ea, /return !PositionSelectByTicket\(ticket\)/);
+});
