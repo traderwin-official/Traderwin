@@ -162,3 +162,13 @@ test("Tiger Scheme reconciles every deal for a full close order, including broke
   assert.ok(close.includes("MathAbs(closedVolume-volume)>step*0.5"));
   assert.ok(close.includes("return !PositionSelectByTicket(ticket)"));
 });
+
+test("Tiger Scheme persists portfolio giveback liquidation and blocks new entries until flat", () => {
+  assert.ok(ea.includes("g_profitLockKey=\"TG_PL_\""));
+  assert.ok(ea.includes("GlobalVariableSet(g_profitLockKey,1.0)"));
+  assert.ok(ea.includes("g_profitLockTriggered=GlobalVariableCheck(g_profitLockKey)"));
+  assert.ok(ea.includes("if(g_profitLockTriggered)"));
+  assert.ok(ea.includes("PORTFOLIO_PROFIT_GIVEBACK_GUARD_CLOSE_PENDING"));
+  assert.ok(ea.includes("g_profitLockTriggered=false"));
+  assert.ok(ea.includes("GlobalVariableSet(g_profitLockKey,0.0)"));
+});
