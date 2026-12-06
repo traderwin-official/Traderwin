@@ -1,0 +1,130 @@
+import crypto from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from "../../lib/standalone-license-policy.js";
+import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
+import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
+import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
+
+const noStore = res => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+};
+const hashKey = key => crypto.createHash("sha256").update(key).digest("hex");
+const validSymbol = value => /^[A-Z0-9]{3,16}$/.test(String(value || ""));
+const finitePositive = value => Number.isFinite(Number(value)) && Number(value) > 0;
+
+function bodyObject(body) {
+  if (typeof body === "string") return JSON.parse(body);
+  return body && typeof body === "object" && !Array.isArray(body) ? body : {};
+}
+
+export function createStandaloneMarketGateHandler({
+  createClientImpl = createClient,
+  getNewsRisk = getGdeltNewsRiskStatus,
+  getCalendarRisk = getBiQuoteCalendarRiskStatus,
+  getGoldReference = getXausGoldReference,
+  compareGold = compareGoldReference,
+  env = process.env,
+  now = () => Date.now()
+} = {}) {
+  return async function handler(req, res) {
+    noStore(res);
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      return res.status(405).json({ allowEntries: false, decision: "BLOCK", reason: "METHOD_NOT_ALLOWED" });
+    }
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      return res.status(503).json({ allowEntries: false, decision: "BLOCK", reason: "LICENSE_SERVICE_UNAVAILABLE" });
+    }
+    let body;
+    try { body = bodyObject(req.body); }
+    catch { return res.status(400).json({ allowEntries: false, decision: "BLOCK", reason: "INVALID_JSON" }); }
+
+    const licenseKey = String(body.licenseKey || "").trim().toUpperCase();
+    const mt5Login = String(body.mt5Login || "").trim();
+    const mt5Server = String(body.mt5Server || "");
+    const instrument = String(body.instrument || "").trim().toUpperCase();
+    const accountMode = String(body.accountMode || "").trim().toUpperCase();
+    const bid = Number(body.bid);
+    const ask = Number(body.ask);
+    if (!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(licenseKey) ||
+        !isValidMt5Login(mt5Login) || !isValidMt5Server(mt5Server) ||
+        !validSymbol(instrument) || accountMode !== "DEMO" ||
+        (instrument === "XAUUSD" && (!finitePositive(bid) || !finitePositive(ask) || ask < bid))) {
+      return res.status(400).json({ allowEntries: false, decision: "BLOCK", reason: "REQUEST_IDENTITY_OR_MARKET_INVALID" });
+    }
+
+    try {
+      const db = createClientImpl(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+      const { data: license, error } = await db.from("bot_licenses")
+        .select("id,product_code,status,expires_at,bound_mt5_login,bound_mt5_server")
+        .eq("license_key_hash", hashKey(licenseKey))
+        .maybeSingle();
+      if (error) throw error;
+      if (!license || license.status !== "ACTIVE" ||
+          !String(license.product_code || "").startsWith("MT5_") ||
+          (license.expires_at && Date.parse(license.expires_at) <= now()) ||
+          !isLicenseBoundToMt5Account(license, mt5Login, mt5Server)) {
+        return res.status(403).json({ allowEntries: false, decision: "BLOCK", reason: "LICENSE_OR_ACCOUNT_BINDING_INVALID" });
+      }
+
+      const checkedAtMs = now();
+      const checkedAt = new Date(checkedAtMs).toISOString();
+      const [newsRisk, calendarRisk, goldReference] = await Promise.all([
+        getNewsRisk({ instrument, now: checkedAtMs }),
+        getCalendarRisk({ instrument, now: checkedAtMs }),
+        instrument === "XAUUSD" ? getGoldReference({ now: checkedAtMs }) : Promise.resolve(null)
+      ]);
+      const goldComparison = instrument === "XAUUSD"
+        ? compareGold({ brokerMid: (bid + ask) / 2, reference: goldReference })
+        : null;
+
+      // UNKNOWN is never CLEAR. Both upstream providers currently intentionally
+      // return UNKNOWN when they cannot prove source completeness.
+      const newsClear = newsRisk?.status === "CLEAR";
+      const calendarClear = calendarRisk?.status === "CLEAR";
+      const goldPass = instrument !== "XAUUSD" || goldComparison?.status === "PASS";
+      const sourceFresh = [newsRisk?.checkedAt, calendarRisk?.checkedAt]
+        .every(value => {
+          const stamp = Date.parse(value || "");
+          return Number.isFinite(stamp) && stamp <= checkedAtMs && checkedAtMs - stamp <= 60_000;
+        });
+      const allowEntries = newsClear && calendarClear && goldPass && sourceFresh;
+      const reasons = [];
+      if (!newsClear) reasons.push(newsRisk?.status === "BLACKOUT" ? "ADVERSE_NEWS_BLACKOUT" : "NEWS_CLEARANCE_UNVERIFIED");
+      if (!calendarClear) reasons.push(calendarRisk?.status === "BLACKOUT" ? "ECONOMIC_CALENDAR_BLACKOUT" : "CALENDAR_CLEARANCE_UNVERIFIED");
+      if (!goldPass) reasons.push(goldComparison?.status === "BLOCK" ? "INDEPENDENT_GOLD_REFERENCE_DIVERGENCE" : "INDEPENDENT_GOLD_REFERENCE_UNVERIFIED");
+      if (!sourceFresh) reasons.push("SOURCE_TIMESTAMP_STALE_OR_MISSING");
+
+      return res.status(200).json({
+        schemaVersion: 1,
+        instrument,
+        accountMode: "DEMO",
+        decision: allowEntries ? "ALLOW" : "BLOCK",
+        allowEntries,
+        checkedAt,
+        expiresAtUnix: Math.floor(checkedAtMs / 1000) + 30,
+        sources: {
+          news: { provider: newsRisk?.provider || "GDELT", status: newsRisk?.status || "UNKNOWN", checkedAt: newsRisk?.checkedAt || null },
+          calendar: { provider: calendarRisk?.provider || "BIQUOTE", status: calendarRisk?.status || "UNKNOWN", checkedAt: calendarRisk?.checkedAt || null },
+          independentGold: instrument === "XAUUSD"
+            ? { provider: goldReference?.provider || "XAUS", status: goldComparison?.status || "UNKNOWN",
+                asOf: goldReference?.asOf || null, deviationBps: goldComparison?.deviationBps ?? null }
+            : { status: "NOT_APPLICABLE" }
+        },
+        reasons,
+        executionAuthorized: false,
+        message: allowEntries
+          ? "Market-risk veto checks passed. This response is not broker authorization."
+          : "Entry blocked: one or more independent risk sources are BLACKOUT, UNKNOWN, stale or incomplete. UNKNOWN is not CLEAR."
+      });
+    } catch (error) {
+      console.error("Standalone market gate failed:", error?.message || "unknown");
+      return res.status(503).json({ allowEntries: false, decision: "BLOCK", reason: "MARKET_GATE_UNAVAILABLE" });
+    }
+  };
+}
+
+export default createStandaloneMarketGateHandler();
