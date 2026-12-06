@@ -11,13 +11,13 @@ const eventId = "66666666-6666-4666-8666-666666666666";
 const nowMs = 1_800_000_000_000;
 const command = {
   id: commandId, accountRef, accountMode: "DEMO",
-  commandType: "START_BOT", idempotencyKey: "start-bot.001",
+  commandType: "START_BOT", idempotencyKey: "start-bot.command.001",
   expiresAt: new Date(nowMs + 30_000).toISOString()
 };
 
 test("MT5 command record encodes and decodes exact seven-field DEMO controls", () => {
   const line = encodeMt5CommandRecord(command, { nowMs });
-  assert.equal(line, `YTMT5CMD1|${commandId}|${accountRef}|DEMO|START_BOT|start-bot.001|1800000030\n`);
+  assert.equal(line, `YTMT5CMD1|${commandId}|${accountRef}|DEMO|START_BOT|start-bot.command.001|1800000030\n`);
   assert.deepEqual(decodeMt5CommandRecord(line, { expectedAccountRef: accountRef, nowMs }), {
     ...command,
     expiresAt: new Date(nowMs + 30_000).toISOString()
@@ -31,7 +31,7 @@ test("MT5 command record rejects malformed, extra, cross-account, non-DEMO and e
     good.replace("|DEMO|", "|REAL|"),
     good.replace(accountRef, "77777777-7777-4777-8777-777777777777"),
     good.replace("|START_BOT|", "|PLACE_MARKET_ORDER|"),
-    good.replace("|start-bot.001|", "|bad;key|"),
+    good.replace("|start-bot.command.001|", "|bad;key|"),
     good.replace("|1800000030", "|1800000000"),
     good.replace("|1800000030", "|1800000061"),
     good + "\r",
