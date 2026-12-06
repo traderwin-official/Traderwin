@@ -87,19 +87,33 @@ bool CloseBotPosition(const ulong ticket)
    if(!ResolveSymbolFillingMode(symbol,request.type_filling)) return false;
    request.comment="Tiger Scheme risk close";
    if(!OrderSend(request,result) || result.retcode!=TRADE_RETCODE_DONE ||
-      result.deal==0) return false;
+      result.order==0 || result.deal==0) return false;
 
-   // Require the exact broker close deal and full disappearance of this position.
-   if(!HistoryDealSelect(result.deal)) return false;
+   // Aggregate every deal for this exact close order. A broker may split one
+   // full close into multiple deals; never infer closure from only the last deal.
+   datetime serverNow=TimeTradeServer();
+   if(serverNow<=0 || !HistorySelect(serverNow-180,serverNow+5)) return false;
    ENUM_DEAL_TYPE expected=(side==POSITION_TYPE_BUY ? DEAL_TYPE_SELL : DEAL_TYPE_BUY);
-   double closedVolume=HistoryDealGetDouble(result.deal,DEAL_VOLUME);
+   double closedVolume=0.0;
+   int matchingDeals=0;
+   for(int i=0;i<HistoryDealsTotal();i++)
+   {
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal==0) continue;
+      if((ulong)HistoryDealGetInteger(deal,DEAL_ORDER)!=(ulong)result.order) continue;
+      if(HistoryDealGetInteger(deal,DEAL_MAGIC)!=InpMagicNumber ||
+         HistoryDealGetString(deal,DEAL_SYMBOL)!=symbol ||
+         (ENUM_DEAL_TYPE)HistoryDealGetInteger(deal,DEAL_TYPE)!=expected ||
+         (ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal,DEAL_ENTRY)!=DEAL_ENTRY_OUT ||
+         (ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID)!=positionId)
+         return false;
+      double dealVolume=HistoryDealGetDouble(deal,DEAL_VOLUME);
+      if(!MathIsValidNumber(dealVolume) || dealVolume<=0) return false;
+      closedVolume+=dealVolume;
+      matchingDeals++;
+   }
    double step=SymbolInfoDouble(symbol,SYMBOL_VOLUME_STEP);
-   if(HistoryDealGetInteger(result.deal,DEAL_MAGIC)!=InpMagicNumber ||
-      HistoryDealGetString(result.deal,DEAL_SYMBOL)!=symbol ||
-      (ENUM_DEAL_TYPE)HistoryDealGetInteger(result.deal,DEAL_TYPE)!=expected ||
-      (ENUM_DEAL_ENTRY)HistoryDealGetInteger(result.deal,DEAL_ENTRY)!=DEAL_ENTRY_OUT ||
-      (ulong)HistoryDealGetInteger(result.deal,DEAL_POSITION_ID)!=positionId ||
-      step<=0 || MathAbs(closedVolume-volume)>step*0.5)
+   if(matchingDeals==0 || step<=0 || MathAbs(closedVolume-volume)>step*0.5)
       return false;
    return !PositionSelectByTicket(ticket);
 }
