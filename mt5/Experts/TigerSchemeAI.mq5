@@ -436,7 +436,8 @@ bool AcquireEntryLock(double &token)
 {
    token=0.0;
    if(g_entryLockKey=="") return false;
-   if(!GlobalVariableCheck(g_entryLockKey)) GlobalVariableSet(g_entryLockKey,0.0);
+   if(!GlobalVariableCheck(g_entryLockKey)) GlobalVariableTemp(g_entryLockKey);
+   if(!GlobalVariableCheck(g_entryLockKey)) return false;
    double current=GlobalVariableGet(g_entryLockKey);
    datetime now=TimeLocal();
    if(current!=0.0 && now-(datetime)current<30) return false;
@@ -488,6 +489,7 @@ int OnInit()
       return INIT_FAILED;
    g_peakKey="TIGER_SCHEME_PEAK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    g_entryLockKey="TIGER_SCHEME_LOCK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
+   if(!GlobalVariableCheck(g_entryLockKey)) GlobalVariableTemp(g_entryLockKey);
    if(GlobalVariableCheck(g_peakKey)) g_peakFloatingUsd=MathMax(0.0,GlobalVariableGet(g_peakKey));
    g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
    GlobalVariableSet(g_peakKey,g_peakFloatingUsd);
