@@ -4,6 +4,7 @@ import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from ".
 import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
+import { evaluateMarketConfluence } from "../../lib/market-intelligence.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -29,6 +30,7 @@ export function createStandaloneMarketGateHandler({
   getCalendarRisk = getBiQuoteCalendarRiskStatus,
   getGoldReference = getXausGoldReference,
   compareGold = compareGoldReference,
+  getIndependentEvidence = async () => [],
   env = process.env,
   now = () => Date.now()
 } = {}) {
@@ -56,7 +58,7 @@ export function createStandaloneMarketGateHandler({
     if (!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(licenseKey) ||
         !isValidMt5Login(mt5Login) || !isValidMt5Server(mt5Server) ||
         !validSymbol(instrument) || !riskInstrument || accountMode !== "DEMO" ||
-        (riskInstrument === "XAUUSD" && (!finitePositive(bid) || !finitePositive(ask) || ask < bid))) {
+        (!finitePositive(bid) || !finitePositive(ask) || ask < bid)) {
       return res.status(400).json({ allowEntries: false, decision: "BLOCK", reason: "REQUEST_IDENTITY_OR_MARKET_INVALID" });
     }
 
@@ -97,8 +99,30 @@ export function createStandaloneMarketGateHandler({
           const stamp = Date.parse(value || "");
           return Number.isFinite(stamp) && stamp <= checkedAtMs && checkedAtMs - stamp <= 60_000;
         });
-      const allowEntries = newsClear && calendarClear && goldPass && sourceFresh;
-      const reasons = [];
+      const spreadMid = (bid + ask) / 2;
+      const spreadBps = spreadMid > 0 ? ((ask - bid) / spreadMid) * 10000 : null;
+      const configuredMaxSpreadBps = Number(env.SCALPING_MAX_SPREAD_BPS);
+      const independentEvidence = await getIndependentEvidence({ instrument: riskInstrument, now: checkedAtMs });
+      const sharedGate = evaluateMarketConfluence({
+        instrument: riskInstrument,
+        timeframe: "M1",
+        evidence: Array.isArray(independentEvidence) ? independentEvidence : [],
+        market: { tradable: true, quoteFresh: true, candleClosed: true },
+        risk: {
+          spreadBps,
+          maxSpreadBps: Number.isFinite(configuredMaxSpreadBps) && configuredMaxSpreadBps > 0 ? configuredMaxSpreadBps : null,
+          riskReward: null,
+          minimumRiskReward: 1.5,
+          entryTriggerConfirmed: false,
+          newsStatus: newsClear && calendarClear ? "CLEAR" : "UNKNOWN",
+          highImpactNewsWindow: newsRisk?.status === "BLACKOUT" || calendarRisk?.status === "BLACKOUT",
+          independentReferenceRequired: riskInstrument === "XAUUSD",
+          independentReferenceStatus: riskInstrument === "XAUUSD" ? (goldComparison?.status || "UNKNOWN") : "NOT_APPLICABLE"
+        },
+        now: checkedAtMs
+      });
+      const allowEntries = newsClear && calendarClear && goldPass && sourceFresh && sharedGate.decision === "SIGNAL_READY_FOR_RISK_GATE";
+      const reasons = [...(sharedGate.reasons || [])];
       if (!newsClear) reasons.push(newsRisk?.status === "BLACKOUT" ? "ADVERSE_NEWS_BLACKOUT" : "NEWS_CLEARANCE_UNVERIFIED");
       if (!calendarClear) reasons.push(calendarRisk?.status === "BLACKOUT" ? "ECONOMIC_CALENDAR_BLACKOUT" : "CALENDAR_CLEARANCE_UNVERIFIED");
       if (!goldPass) reasons.push(goldComparison?.status === "BLOCK" ? "INDEPENDENT_GOLD_REFERENCE_DIVERGENCE" : "INDEPENDENT_GOLD_REFERENCE_UNVERIFIED");
@@ -121,11 +145,13 @@ export function createStandaloneMarketGateHandler({
                 asOf: goldReference?.asOf || null, deviationBps: goldComparison?.deviationBps ?? null }
             : { status: "NOT_APPLICABLE" }
         },
-        reasons,
+        spreadBps,
+        marketIntelligence: { decision: sharedGate.decision, direction: sharedGate.direction, confidence: sharedGate.confidence, categories: sharedGate.categories, independentSources: sharedGate.independentSources, reasons: sharedGate.reasons },
+        reasons: [...new Set(reasons)],
         executionAuthorized: false,
         message: allowEntries
-          ? "Market-risk veto checks passed. This response is not broker authorization."
-          : "Entry blocked: one or more independent risk sources are BLACKOUT, UNKNOWN, stale or incomplete. UNKNOWN is not CLEAR."
+          ? "Shared market-intelligence quality gate passed. This response is not broker authorization."
+          : "Entry blocked: shared evidence breadth, independent provider count, news/calendar clearance, spread, risk/reward or reference checks are incomplete. UNKNOWN is not CLEAR."
       });
     } catch (error) {
       console.error("Standalone market gate failed:", error?.message || "unknown");
