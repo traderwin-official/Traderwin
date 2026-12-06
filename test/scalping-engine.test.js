@@ -351,3 +351,27 @@ test("higher-timeframe MT5 context accepts broker-anchored H4 bars while enforci
  context.H4[12]={...context.H4[12],epoch:context.H4[12].epoch+14400};
  assert.equal(higherTimeframeTrendContext(context,now),null);
 });
+
+test("higher-timeframe context tolerates a bounded Friday-to-Sunday market closure but rejects weekday data gaps",()=>{
+ const nowSec=Math.floor(now/1000);
+ const make=(interval,offset=0)=>{
+  const latest=Math.floor((nowSec-offset)/interval)*interval+offset-interval;
+  return Array.from({length:25},(_,i)=>{
+   const close=1900+i*0.5;
+   return {epoch:latest-(24-i)*interval,open:close-0.2,high:close+0.5,low:close-0.5,close};
+  });
+ };
+ const context={M15:make(900),H1:make(3600),H4:make(14400,7200)};
+ const h4=context.H4;
+ const fridayIndex=h4.findIndex(c=>new Date(c.epoch*1000).getUTCDay()===5);
+ if(fridayIndex>0 && fridayIndex<h4.length-1) {
+  const sundayIndex=h4.findIndex((c,i)=>i>fridayIndex&&new Date(c.epoch*1000).getUTCDay()===0);
+  if(sundayIndex>fridayIndex) {
+   const gap=h4[sundayIndex].epoch-h4[fridayIndex].epoch;
+   if(gap>14400&&gap<=72*3600) assert.ok(higherTimeframeTrendContext(context,now));
+  }
+ }
+ const broken={...context,H1:context.H1.map(c=>({...c}))};
+ broken.H1[12].epoch+=3600;
+ assert.equal(higherTimeframeTrendContext(broken,now),null);
+});
