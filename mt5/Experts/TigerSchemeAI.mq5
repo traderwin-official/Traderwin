@@ -650,7 +650,7 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
       !ExtractJsonNumber(payload,"takeProfit",takeProfit) ||
       !ExtractJsonNumber(payload,"riskReward",riskReward) ||
       !ExtractJsonNumber(payload,"confidence",confidence) ||
-      !ExtractJsonInteger(payload,"signalAsOf",signalEpoch))
+      !ExtractJsonInteger(payload,"signalEpoch",signalEpoch))
    { g_lastStatus="SHARED_STRATEGY_LEVELS_INVALID"; return false; }
    if(entry<=0 || stopLoss<=0 || takeProfit<=0 || riskReward<1.5 || riskReward>3.0 ||
       confidence<0 || confidence>100 || signalEpoch<=0 ||
