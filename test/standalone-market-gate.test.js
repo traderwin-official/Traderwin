@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStandaloneMarketGateHandler } from "../handlers/bot-license/market-gate.js";
 import { attestMarketEvidence } from "../lib/market-intelligence.js";
+import { canonicalMt5RiskSymbol } from "../lib/mt5-market-risk-gate.js";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const license = {
@@ -144,6 +145,13 @@ test("broker suffixes map to an audited canonical market without changing termin
   assert.equal(res.payload.instrument, "EURUSD.A");
   assert.equal(res.payload.riskInstrument, "EURUSD");
   assert.equal(newsInstrument, "EURUSD");
+});
+
+test("MT5 broker symbol prefixes and suffixes map only when the canonical instrument is unambiguous", () => {
+  assert.equal(canonicalMt5RiskSymbol("mXAUUSD"), "XAUUSD");
+  assert.equal(canonicalMt5RiskSymbol("EURUSD.a"), "EURUSD");
+  assert.equal(canonicalMt5RiskSymbol("XAUUSDJPY"), null);
+  assert.equal(canonicalMt5RiskSymbol("GOLD"), null);
 });
 
 test("invalid license expiry timestamps fail closed", async () => {
