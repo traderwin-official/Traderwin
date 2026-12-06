@@ -47,7 +47,7 @@ The code being present is not proof of a successful compile, successful broker f
 
 ## Current limitations to close during validation
 
-- The website's external news/calendar and source-audited market-intelligence veto is not yet available as a safe, authenticated, timestamped MT5 feed to this standalone EA. This remains a parity blocker; do not invent a local CLEAR state or weaken the website's fail-closed policy to make trades fire. Keep the standalone EA in controlled DEMO validation until a shared authenticated gate contract is implemented and tested.
+- The authenticated MT5 market-gate transport is implemented, but genuine external provider coverage remains incomplete. GDELT and BiQuote return UNKNOWN when they cannot prove source completeness, and the platform lacks enough independent sentiment/order-flow/liquidity adapters to meet the shared threshold. The gate therefore blocks entries until real source coverage is available.
 - This EA's entry engine is a local MQL5 implementation of the shared multi-timeframe sweep/continuation concept; it is not yet a byte-for-byte port of the website strategy engine.
 - Broker-specific contract sizing, symbol suffixes, execution modes and filling policies require terminal testing for each supported broker.
 
@@ -59,8 +59,3 @@ The code being present is not proof of a successful compile, successful broker f
 - The server does not count client-supplied terminal evidence as independent external corroboration. Future independent evidence must come from trusted server-side provider adapters; the terminal candidate is only one source.
 - Important current blocker: GDELT and BiQuote return UNKNOWN when they cannot prove source completeness, and the platform does not yet have enough independent sentiment/order-flow/liquidity adapters to satisfy the shared four-category, three-provider scalping threshold. Therefore the endpoint currently returns NO_TRADE and blocks new entries. This matches the website scalper's current WAIT behavior.
 - MT5 Tools > Options > Expert Advisors must allow the HTTPS host used by both the license endpoint and the market-gate endpoint. The gate endpoint is not deployed to production by this branch; production remains untouched.
-## Market-intelligence gate status
-
-- The standalone EA calls `/api/bot-license/market-gate` before every new entry. It is account-bound, DEMO-only, expires quickly, checks adverse news/calendar and the independent gold reference for XAUUSD, and runs the shared multi-source confluence gate.
-- GDELT and BiQuote intentionally return `UNKNOWN` when source completeness cannot be established. UNKNOWN is not CLEAR, so the current gate blocks entries. Do not weaken this rule; a provider with verifiable coverage/completeness is still required.
-- The website scalper uses the shared confluence evaluator directly in its worker. The standalone endpoint now uses that same evaluator; the missing piece is real independent provider coverage, not another local bypass.
