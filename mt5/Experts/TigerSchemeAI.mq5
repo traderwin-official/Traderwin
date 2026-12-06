@@ -791,6 +791,7 @@ int OnInit()
    {
       g_peakFloatingUsd=0.0;
       g_profitLockTriggered=false;
+      GlobalVariableSet(g_profitLockKey,0.0);
    }
    else
    {
