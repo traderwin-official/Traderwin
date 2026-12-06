@@ -11,6 +11,7 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - Real MT5 market orders through the terminal's native trade API; no website paper-trade fallback.
 - Entry acceptance now reconciles all broker deals for the exact order, checks magic/symbol/side/entry type, sums filled volume, and requires the matching live MT5 position before reporting a confirmed entry. Partial or ambiguous fills remain unresolved and are not treated as complete.
 - Order filling policy is selected against the symbol's actual execution mode; unsupported modes fail closed rather than falling back to an invalid RETURN policy.
+- Every new entry requires a fresh `ALLOW` from `/api/bot-license/market-gate`, which verifies the active standalone license is bound to the exact MT5 login/server and checks GDELT adverse-headline risk, BiQuote high-impact calendar risk, and the independent XAUS reference for XAUUSD. The EA rejects expired gate responses and never treats the gate as broker execution authorization.
 - Every new entry now requires a server-side, account-bound market-intelligence response from the existing GDELT adverse-headline and BiQuote high-impact calendar adapters. The endpoint verifies the standalone license is active and bound to the exact MT5 login/server, checks source timestamps, and never authorizes execution itself.
 - The EA validates the gate schema, exact instrument and response timestamp. Any HTTP error, stale response, BLACKOUT, UNKNOWN, malformed response or account mismatch blocks new entries.
 - License activation and recurring verification against the exact MT5 login and broker server.
@@ -56,3 +57,8 @@ The code being present is not proof of a successful compile, successful broker f
 - The server never accepts client-supplied evidence as independent evidence. Future evidence must come from trusted server-side provider adapters.
 - Important current blocker: GDELT and BiQuote return UNKNOWN when they cannot prove source completeness, and the platform does not yet have enough independent sentiment/order-flow/liquidity adapters to satisfy the shared four-category, three-provider scalping threshold. Therefore the new endpoint currently returns NO_TRADE and blocks new entries. This is intentional parity with the website scalper, not a reason to fabricate CLEAR or weaken the gate.
 - MT5 Tools > Options > Expert Advisors must allow the HTTPS host used by both the license endpoint and the market-gate endpoint. The gate endpoint is not deployed to production by this branch; production remains untouched.
+## Market-intelligence gate status
+
+- The standalone EA calls `/api/bot-license/market-gate` before every new entry. It is account-bound, DEMO-only, expires quickly, and checks adverse news, the high-impact calendar, and independent gold reference for XAUUSD.
+- GDELT and BiQuote intentionally return `UNKNOWN` when source completeness cannot be established. UNKNOWN is not CLEAR, so the current gate blocks entries. Do not weaken this rule; a provider with verifiable coverage/completeness is still required.
+- The website scalper's own execution path is not yet connected to this same veto. Both paths must enforce the same gate before either is approved for unattended DEMO operation.
