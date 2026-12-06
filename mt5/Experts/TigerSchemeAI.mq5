@@ -346,6 +346,23 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick)
    return true;
 }
 
+bool HasFreshGateTimestamp(const string payload)
+{
+   string key="\"checkedAt\":\"";
+   int start=StringFind(payload,key);
+   if(start<0) return false;
+   start+=StringLen(key);
+   int finish=StringFind(payload,"\"",start);
+   if(finish<0) return false;
+   string iso=StringSubstr(payload,start,finish-start);
+   if(StringLen(iso)<19) return false;
+   string date=StringSubstr(iso,0,10);
+   StringReplace(date,"-",".");
+   datetime stamp=StringToTime(date+" "+StringSubstr(iso,11,8));
+   if(stamp<=0) return false;
+   long age=(long)TimeGMT()-(long)stamp;
+   return age>=-5 && age<=120;
+}
 bool VerifyMarketIntelligenceGate()
 {
    if(!IsBoundDemoAccountCurrent() || !g_licenseVerified ||
@@ -374,7 +391,8 @@ bool VerifyMarketIntelligenceGate()
       StringFind(payload,"\"status\":\"CLEAR\"")<0 ||
       StringFind(payload,"\"instrument\":\""+_Symbol+"\"")<0 ||
       StringFind(payload,"\"news\":{")<0 || StringFind(payload,"\"calendar\":{")<0 ||
-      StringFind(payload,"\"executionAuthorized\":false")<0)
+      StringFind(payload,"\"executionAuthorized\":false")<0 ||
+      !HasFreshGateTimestamp(payload))
    {
       g_lastStatus="MARKET_INTELLIGENCE_BLOCKED_OR_UNKNOWN";
       return false;
