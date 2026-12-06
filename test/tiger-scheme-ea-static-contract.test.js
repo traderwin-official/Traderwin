@@ -32,6 +32,7 @@ test("Tiger Scheme uses multi-timeframe sweep continuation and bounded risk", ()
   assert.doesNotMatch(ea, /#include <Trade\/Trade\.mqh>|CTrade/);
   assert.match(ea, /DEAL_COMMISSION/);
   assert.match(ea, /PORTFOLIO_PROFIT_GIVEBACK_GUARD/);
+  assert.match(ea, /InpMaxTotalOpenRiskPercent/);
 });
 
 test("Tiger Scheme has no martingale, grid, or partial-exit implementation", () => {
@@ -85,6 +86,8 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(ea, /accountMode.*DEMO/);
   assert.match(gate, /createStandaloneMarketGateHandler/);
   assert.match(gate, /isLicenseBoundToMt5Account/);
+  assert.match(gate, /MT5_GOLD_LIFETIME/);
+  assert.match(gate, /MT5_GOLD_MONTHLY/);
   assert.match(gate, /getGdeltNewsRiskStatus/);
   assert.match(gate, /getBiQuoteCalendarRiskStatus/);
   assert.match(gate, /getXausGoldReference/);
