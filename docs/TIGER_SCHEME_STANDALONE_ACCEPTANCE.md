@@ -23,7 +23,7 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - Broker-day equity loss guard at 20% of reconstructed day-start balance. If the limit is breached, bot positions are sent through the close workflow and the halt remains active. The halt is persisted in terminal Global Variables per account, magic number and broker-day key, so EA/terminal restarts or a temporary equity recovery cannot re-enable entries before the next broker day.
 - Existing bot-owned DEMO positions continue to receive stop-ratchet and portfolio-profit protection even when license renewal fails or the entry gate is unavailable; only new entries are blocked. A triggered daily halt retries bot-owned closes on the timer until broker closure is confirmed.
 - 70% favourable-movement stop ratchet that only tightens the stop and leaves TP unchanged.
-- USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. The peak is persisted across EA restarts.
+- USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. Both the peak and triggered liquidation state are persisted across EA restarts; the EA blocks new entries and retries closure until the account is flat, then clears the trigger.
 - Separate MetaEditor compile job for both `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5`.
 
 ## Not yet release-approved
