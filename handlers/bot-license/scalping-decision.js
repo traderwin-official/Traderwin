@@ -7,6 +7,7 @@ import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { evaluateMt5MarketRiskGate, loadConfiguredIndependentEvidenceBundle } from "../../lib/mt5-market-risk-gate.js";
+import { resolveMt5LicenseDatabaseConfig } from "../../lib/mt5-license-database.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -98,7 +99,7 @@ export function createStandaloneScalpingDecisionHandler({
     }
 
     try {
-      const db = createClientImpl(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+      const db = createClientImpl(database.url, database.serviceRoleKey, {
         auth: { persistSession: false, autoRefreshToken: false }
       });
       const { data: license, error } = await db.from("bot_licenses")
