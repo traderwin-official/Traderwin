@@ -4,7 +4,6 @@
 
 input string InpLicenseKey = "";
 input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
-input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/mt5/market-intelligence-gate";
 input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/market-gate";
 input long   InpMagicNumber = 62026002;
 input double InpRiskPercent = 0.25;
