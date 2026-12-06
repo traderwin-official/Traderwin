@@ -143,7 +143,7 @@ test("shared MT5 gate may use signed complete news and calendar clearance when b
     getNewsRisk: async () => ({ status: "UNKNOWN", provider: "GDELT", checkedAt: new Date(NOW).toISOString() }),
     getCalendarRisk: async () => ({ status: "UNKNOWN", provider: "BIQUOTE", checkedAt: new Date(NOW).toISOString() }),
     getIndependentEvidence: args => loadConfiguredIndependentEvidenceBundle({
-      ...args, env, fetchImpl: async () => signedResponse(payload())
+      ...args, env, fetchImpl: async () => signedResponse(payload({ instrument: "EURUSD" }))
     })
   });
   assert.equal(result.decision, "ALLOW");
