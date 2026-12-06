@@ -100,11 +100,12 @@ export function createStandaloneMarketGateHandler({
       const newsClear = newsRisk?.status === "CLEAR";
       const calendarClear = calendarRisk?.status === "CLEAR";
       const goldPass = riskInstrument !== "XAUUSD" || goldComparison?.status === "PASS";
-      const sourceFresh = [newsRisk?.checkedAt, calendarRisk?.checkedAt]
-        .every(value => {
-          const stamp = Date.parse(value || "");
-          return Number.isFinite(stamp) && stamp <= checkedAtMs && checkedAtMs - stamp <= 60_000;
-        });
+      const newsCheckedAt = Date.parse(newsRisk?.checkedAt || "");
+      const calendarCheckedAt = Date.parse(calendarRisk?.checkedAt || "");
+      const sourceFresh = Number.isFinite(newsCheckedAt) && newsCheckedAt <= checkedAtMs &&
+        checkedAtMs - newsCheckedAt <= 15 * 60_000 &&
+        Number.isFinite(calendarCheckedAt) && calendarCheckedAt <= checkedAtMs &&
+        checkedAtMs - calendarCheckedAt <= 60_000;
       const signalAsOf = signalEpoch * 1000;
       const signalAgeMs = checkedAtMs - signalAsOf;
       if (!Number.isFinite(signalAgeMs) || signalAgeMs < 0 || signalAgeMs > 300_000) {
