@@ -136,7 +136,7 @@ test("standalone returns only a short-lived shared-engine decision after the sam
   const handler=createHandler({
     evaluateGate:async input=>{
       gateInput=input;
-      return {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:input.instrument,
+      return {decision:"ALLOW",allowEntries:true,executionAuthorized:false,accountMode:"DEMO",instrument:input.instrument,
         marketIntelligence:{direction:input.direction},executionAuthorized:false,expiresAtUnix:Math.floor(NOW/1000)+30};
     }
   });
