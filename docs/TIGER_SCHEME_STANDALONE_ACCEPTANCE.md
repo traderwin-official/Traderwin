@@ -34,9 +34,12 @@ This endpoint is not a public self-service route. Never send the admin token or 
 
 ## DEMO endpoint safety
 
+- The feature-branch Vercel Preview environment routes both server-side `SUPABASE_URL` and browser-side `NEXT_PUBLIC_SUPABASE_URL` to the isolated Supabase project `mexyezwhojjjzojvdfzl`; the publishable anon key is also scoped to this preview branch. The production project URL and database are not the preview target.
+- `DEMO_SUPABASE_URL` and `DEMO_SUPABASE_EXPECTED_PROJECT_REF` are branch-scoped. License activation, market-gate, scalping-decision and admin license handlers use the shared `resolveMt5LicenseDatabaseConfig` guard. On Vercel Preview they refuse to fall back to global production credentials.
+- **Still required before license API testing:** add `DEMO_SUPABASE_SERVICE_ROLE_KEY` as a Vercel Secret, targeted only to Preview branch `feature/tiger-scheme-standalone-mt5-demo-parity-20261206`, using the service-role key from the isolated DEMO project. Do not use the production service-role key. Until this exact secret exists, license activation and decision endpoints intentionally return a configuration failure and no license mutation can occur.
+- Other server-side preview routes receive the isolated DEMO URL while the global production service-role key does not match that project, so they cannot authenticate against the production database. Do not use preview for state-changing tests until the dedicated DEMO service-role secret is present and the deployment has been rebuilt.
 - The EA API URL inputs now default to blank. During DEMO validation they must be set explicitly to approved non-production HTTPS endpoints for both license activation and shared decisions.
 - The EA rejects the production host `traderwin-naq2.vercel.app` for these API inputs. Do not point a feature-branch EA at production services or a production database.
-- Do not configure a preview endpoint until its Supabase project and license data are isolated from production and its deployment is verified to contain this branch.
 
 ## Not yet release-approved
 
