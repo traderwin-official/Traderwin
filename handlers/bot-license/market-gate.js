@@ -146,7 +146,7 @@ export function createStandaloneMarketGateHandler({
         now: checkedAtMs,
         maxAgeMs: 300_000
       });
-      const allowEntries = newsClear && calendarClear && goldPass && sourceFresh && sharedGate.decision === "SIGNAL_READY_FOR_RISK_GATE";
+      const allowEntries = newsClear && calendarClear && goldPass && sourceFresh && sharedGate.decision === "SIGNAL_READY_FOR_RISK_GATE" && sharedGate.direction === direction;
       const reasons = [...(sharedGate.reasons || [])];
       if (!newsClear) reasons.push(newsRisk?.status === "BLACKOUT" ? "ADVERSE_NEWS_BLACKOUT" : "NEWS_CLEARANCE_UNVERIFIED");
       if (!calendarClear) reasons.push(calendarRisk?.status === "BLACKOUT" ? "ECONOMIC_CALENDAR_BLACKOUT" : "CALENDAR_CLEARANCE_UNVERIFIED");
