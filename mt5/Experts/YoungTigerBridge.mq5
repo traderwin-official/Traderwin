@@ -767,6 +767,7 @@ string BuildPendingOrderSnapshots()
       double takeProfit = OrderGetDouble(ORDER_TP);
       long magic = OrderGetInteger(ORDER_MAGIC);
       long setupTimeMsc = OrderGetInteger(ORDER_TIME_SETUP_MSC);
+      ENUM_ORDER_TYPE orderType=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
       if(symbol == "" ||
          !MathIsValidNumber(initialVolume) || initialVolume <= 0 ||
          !MathIsValidNumber(currentVolume) || currentVolume <= 0 ||
@@ -780,22 +781,40 @@ string BuildPendingOrderSnapshots()
          Print("Young Tiger snapshot incomplete: pending-order row has unreadable broker fields. Ticket=",ticket);
          continue;
       }
+      string stopRiskStatus=(magic==InpBotMagicNumber ? "UNAVAILABLE" : "NOT_APPLICABLE");
+      double stopRiskAccountCurrency=0.0;
+      bool isBuy=(orderType==ORDER_TYPE_BUY_LIMIT || orderType==ORDER_TYPE_BUY_STOP || orderType==ORDER_TYPE_BUY_STOP_LIMIT);
+      bool isSell=(orderType==ORDER_TYPE_SELL_LIMIT || orderType==ORDER_TYPE_SELL_STOP || orderType==ORDER_TYPE_SELL_STOP_LIMIT);
+      if(magic==InpBotMagicNumber && stopLoss>0 && AccountInfoString(ACCOUNT_CURRENCY)=="USD" && (isBuy || isSell))
+      {
+         double pnlAtStop=0.0;
+         ENUM_ORDER_TYPE riskOrderType=(isBuy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+         if(OrderCalcProfit(riskOrderType,symbol,currentVolume,priceOpen,stopLoss,pnlAtStop) && MathIsValidNumber(pnlAtStop))
+         {
+            stopRiskAccountCurrency=MathMax(0.0,-pnlAtStop);
+            stopRiskStatus="VERIFIED";
+         }
+      }
+      if(magic==InpBotMagicNumber && stopRiskStatus!="VERIFIED")
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: bot pending-order stop risk cannot be verified. Ticket=",ticket);
+      }
       if(!first) json += ",";
       first = false;
       json += StringFormat(
          "{\"ticket\":\"%I64u\",\"symbol\":\"%s\","
          "\"orderType\":%d,\"volumeInitial\":%.8f,\"volumeCurrent\":%.8f,"
          "\"priceOpen\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
+         "\"stopRiskAccountCurrency\":%.2f,\"stopRiskStatus\":\"%s\","
          "\"magic\":%I64d,\"setupTimeMsc\":%I64d}",
-         ticket, JsonEscape(symbol), (int)OrderGetInteger(ORDER_TYPE),
-         initialVolume, currentVolume, priceOpen,
-         stopLoss, takeProfit, magic, setupTimeMsc
+         ticket, JsonEscape(symbol), (int)orderType, initialVolume, currentVolume,
+         priceOpen, stopLoss, takeProfit, stopRiskAccountCurrency, stopRiskStatus, magic, setupTimeMsc
       );
    }
    json += "]";
    return json;
 }
-
 string BuildRecentDealSnapshots()
 {
    string json = "[";
