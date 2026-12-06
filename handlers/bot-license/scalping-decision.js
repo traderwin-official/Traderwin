@@ -67,6 +67,7 @@ export function createStandaloneScalpingDecisionHandler({
     const instrument = String(body.instrument || "").trim().toUpperCase();
     const accountMode = String(body.accountMode || "").trim().toUpperCase();
     const bid = Number(body.bid), ask = Number(body.ask);
+    const observedNow = now();
     // Prefer quote age measured by the MT5 broker clock. Reconstructing the
     // quote timestamp from server time avoids assuming the broker clock is UTC.
     const quoteAgeMs = Number(body.quoteAgeMs);
@@ -79,7 +80,6 @@ export function createStandaloneScalpingDecisionHandler({
     const candles = body.candles;
     const trendCandles = body.trendCandles;
     const contextCandles = body.contextCandles;
-    const observedNow = now();
 
     if (!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(licenseKey) ||
         !isValidMt5Login(mt5Login) || !isValidMt5Server(mt5Server) ||
