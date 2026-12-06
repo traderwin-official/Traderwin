@@ -45,7 +45,7 @@ function request(overrides={}) {
   return {method:"POST",body:{
     licenseKey:"TW-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF",mt5Login:"12345678",
     mt5Server:"Broker-Demo",instrument:"EURUSD",accountMode:"DEMO",
-    bid:1.1,ask:1.1001,quoteAsOfUnix:(NOW-500)/1000,
+    bid:1.1,ask:1.1001,quoteAgeMs:500,
     candles,trendCandles:Array.from({length:30},(_,i)=>({...candles.at(-1),epoch:Math.floor(NOW/1000/300)*300-(30-i)*300})),
     contextCandles:context,...overrides
   }};
@@ -78,7 +78,7 @@ test("standalone receives a short-lived decision from the canonical website stra
 });
 
 test("bad account binding and stale quotes fail closed before strategy analysis",async()=>{
-  for(const body of [{accountMode:"REAL"},{mt5Login:"87654321"},{quoteAsOfUnix:(NOW-20000)/1000}]){
+  for(const body of [{accountMode:"REAL"},{mt5Login:"87654321"},{quoteAgeMs:20000}]){
     let analysed=false;
     const handler=createHandler({analyse:()=>{analysed=true;return {direction:"WAIT"};}});
     const res=response();await handler(request(body),res);
@@ -168,4 +168,14 @@ test("standalone rejects a market gate decision for another direction or instrum
     assert.equal(res.payload.status,"WAIT");
     assert.equal(res.payload.executionAuthorized,false);
   }
+});
+
+test("standalone reconstructs broker quote time from server receipt time and measured age",async()=>{
+  let captured=null;
+  const handler=createHandler({analyse:input=>{captured=input.tick;return {direction:"WAIT"};}});
+  const res=response();
+  await handler(request({quoteAgeMs:1200}),res);
+  assert.equal(res.payload.status,"WAIT");
+  assert.equal(Date.parse(captured.quoteAsOf),NOW-1200);
+  assert.equal(Date.parse(captured.receivedAt),NOW);
 });
