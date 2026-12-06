@@ -81,6 +81,8 @@ test("Tiger Scheme requires a fresh shared-strategy decision and license-bound m
   assert.doesNotMatch(ea, /InpMarketGateApiUrl|VerifyMarketIntelligenceGate/);
   assert.ok(ea.includes("GetSharedScalpingDecision(tick"));
   assert.match(ea, /SHARED_SCALPING_ENGINE_V1/);
+  for (const key of ["maxBotExposures","riskPerEntryPct","maxTotalOpenRiskPct","dailyLossLimitPct","portfolioActivationUsd","portfolioGivebackPct"]) assert.ok(ea.includes(`"${key}"`));
+  assert.ok(ea.includes("SHARED_RISK_POLICY_MISMATCH"));
   assert.match(ea, /expiresAtUnix/);
   assert.ok(ea.includes('ExtractJsonInteger(payload,"marketGateExpiresAtUnix",marketGateExpiry)'));
   assert.match(ea, /executionAuthorized/);
