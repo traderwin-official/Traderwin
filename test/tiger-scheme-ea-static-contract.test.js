@@ -78,6 +78,7 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
 
 test("Tiger Scheme requires a fresh shared-strategy decision and license-bound market-risk ALLOW before every entry", () => {
   assert.match(ea, /InpScalpingDecisionApiUrl/);
+  assert.doesNotMatch(ea, /InpMarketGateApiUrl|VerifyMarketIntelligenceGate/);
   assert.ok(ea.includes("GetSharedScalpingDecision(tick"));
   assert.match(ea, /SHARED_SCALPING_ENGINE_V1/);
   assert.match(ea, /expiresAtUnix/);
