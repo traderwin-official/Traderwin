@@ -12,25 +12,10 @@ input double InpMaxTotalOpenRiskPercent = 2.0;
 input double InpDailyLossLimitPercent = 20.0;
 input int    InpMaxConcurrentPositions = 15;
 input int    InpMaxSpreadPoints = 80;
-input int    InpFastEmaPeriod = 9;
-input int    InpSlowEmaPeriod = 21;
-input int    InpTrendEmaPeriod = 50;
-input int    InpRsiPeriod = 14;
-input int    InpAtrPeriod = 14;
-input double InpStopAtrMultiplier = 1.5;
-input double InpRewardRisk = 1.5;
 input int    InpLicenseRefreshSeconds = 300;
 input int    InpHttpTimeoutMs = 5000;
 
-int g_fastEma = INVALID_HANDLE;
-int g_slowEma = INVALID_HANDLE;
-int g_trendEma = INVALID_HANDLE;
-int g_m15FastEma = INVALID_HANDLE;
-int g_m15SlowEma = INVALID_HANDLE;
-int g_h4TrendEma = INVALID_HANDLE;
-int g_rsi = INVALID_HANDLE;
-int g_atr = INVALID_HANDLE;
-datetime g_lastBar = 0;
+uint g_lastDecisionMs = 0;
 datetime g_dayStartAt = 0;
 datetime g_lastLicenseCheck = 0;
 bool g_licenseVerified = false;
@@ -639,6 +624,7 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
       StringFind(payload,"\"status\":\"DECISION\"")<0 ||
       StringFind(payload,"\"strategyVersion\":\"SHARED_SCALPING_ENGINE_V1\"")<0 ||
       StringFind(payload,"\"executionAuthorized\":false")<0 ||
+      StringFind(payload,"\\"instrument\\":\\""+symbol+"\\"")<0 ||
       !ExtractJsonInteger(payload,"expiresAtUnix",expiry) ||
       expiry<(long)TimeGMT() || expiry>(long)TimeGMT()+10)
    { g_lastStatus="SHARED_STRATEGY_WAIT_OR_STALE"; return false; }
@@ -660,39 +646,13 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
    return true;
 }
 
-bool IsNewM5Bar()
+bool IsDecisionCheckDue()
 {
-   datetime bar=iTime(_Symbol,PERIOD_M5,0);
-   if(bar<=0 || bar==g_lastBar) return false;
-   g_lastBar=bar;
-   return true;
-}
-
-bool GetValue(const int handle,const int shift,double &value)
-{
-   double data[];
-   ArraySetAsSeries(data,true);
-   if(handle==INVALID_HANDLE || CopyBuffer(handle,0,shift,1,data)!=1) return false;
-   value=data[0];
-   return MathIsValidNumber(value) && value>0;
-}
-
-bool HasSweepContinuation(bool &buy,bool &sell)
-{
-   buy=false; sell=false;
-   MqlRates r[];
-   ArraySetAsSeries(r,true);
-   if(CopyRates(_Symbol,PERIOD_M5,1,12,r)!=12) return false;
-   double priorLow=DBL_MAX,priorHigh=0.0;
-   for(int i=2;i<12;i++)
-   {
-      priorLow=MathMin(priorLow,r[i].low);
-      priorHigh=MathMax(priorHigh,r[i].high);
-   }
-   bool bullishSweep=r[1].low<priorLow && r[1].close>priorLow;
-   bool bearishSweep=r[1].high>priorHigh && r[1].close<priorHigh;
-   buy=bullishSweep && r[0].close>r[1].high;
-   sell=bearishSweep && r[0].close<r[1].low;
+   // The shared engine uses completed candles plus the live tick for its
+   // continuation trigger. Check once per second, not once per M5 candle.
+   uint nowMs=GetTickCount();
+   if(g_lastDecisionMs!=0 && (uint)(nowMs-g_lastDecisionMs)<1000) return false;
+   g_lastDecisionMs=nowMs;
    return true;
 }
 
@@ -842,8 +802,6 @@ int OnInit()
       InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>20 ||
       InpMaxConcurrentPositions<1 || InpMaxConcurrentPositions>15 ||
       InpMaxSpreadPoints<1 || InpMaxSpreadPoints>500 ||
-      InpStopAtrMultiplier<=0 || InpStopAtrMultiplier>3.0 ||
-      InpRewardRisk<1.5 || InpRewardRisk>3.0 ||
       InpLicenseRefreshSeconds<60 || InpLicenseRefreshSeconds>600 ||
       InpHttpTimeoutMs<1000 || InpHttpTimeoutMs>15000)
       return INIT_PARAMETERS_INCORRECT;
@@ -867,19 +825,6 @@ int OnInit()
    g_licenseVerified=VerifyLicense("ACTIVATE");
    if(!g_licenseVerified) return INIT_FAILED;
    if(!RefreshDayStartBalance()) return INIT_FAILED;
-   g_fastEma=iMA(_Symbol,PERIOD_M5,InpFastEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   g_slowEma=iMA(_Symbol,PERIOD_M5,InpSlowEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   g_trendEma=iMA(_Symbol,PERIOD_H1,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   g_m15FastEma=iMA(_Symbol,PERIOD_M15,InpFastEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   g_m15SlowEma=iMA(_Symbol,PERIOD_M15,InpSlowEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   g_h4TrendEma=iMA(_Symbol,PERIOD_H4,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   g_rsi=iRSI(_Symbol,PERIOD_M5,InpRsiPeriod,PRICE_CLOSE);
-   g_atr=iATR(_Symbol,PERIOD_M5,InpAtrPeriod);
-   if(g_fastEma==INVALID_HANDLE || g_slowEma==INVALID_HANDLE ||
-      g_trendEma==INVALID_HANDLE || g_m15FastEma==INVALID_HANDLE ||
-      g_m15SlowEma==INVALID_HANDLE || g_h4TrendEma==INVALID_HANDLE ||
-      g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
-      return INIT_FAILED;
    g_peakKey="TIGER_SCHEME_PEAK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    g_profitLockKey="TG_PL_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    g_entryLockKey="TIGER_SCHEME_LOCK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
@@ -937,19 +882,11 @@ void OnTick()
    // Keep managing existing bot-owned positions if a license renewal fails.
    if(CountBotPositions()>0) ManageProfitProtection();
    if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered) return;
-   if(IsNewM5Bar()) EvaluateAndTrade();
+   if(IsDecisionCheckDue()) EvaluateAndTrade();
 }
 
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   if(g_fastEma!=INVALID_HANDLE) IndicatorRelease(g_fastEma);
-   if(g_slowEma!=INVALID_HANDLE) IndicatorRelease(g_slowEma);
-   if(g_trendEma!=INVALID_HANDLE) IndicatorRelease(g_trendEma);
-   if(g_m15FastEma!=INVALID_HANDLE) IndicatorRelease(g_m15FastEma);
-   if(g_m15SlowEma!=INVALID_HANDLE) IndicatorRelease(g_m15SlowEma);
-   if(g_h4TrendEma!=INVALID_HANDLE) IndicatorRelease(g_h4TrendEma);
-   if(g_rsi!=INVALID_HANDLE) IndicatorRelease(g_rsi);
-   if(g_atr!=INVALID_HANDLE) IndicatorRelease(g_atr);
    Comment("");
 }
