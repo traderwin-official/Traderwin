@@ -56,6 +56,14 @@ test("Tiger Scheme requires broker-deal and live-position evidence before accept
   assert.doesNotMatch(ea, /return result\.retcode==TRADE_RETCODE_DONE \|\|\s*result\.retcode==TRADE_RETCODE_DONE_PARTIAL/);
 });
 
+test("Tiger Scheme normalizes entry and protective prices to broker tick size", () => {
+  assert.match(ea, /NormalizeBrokerPrice\(const string symbol,const double price\)/);
+  assert.match(ea, /SYMBOL_TRADE_TICK_SIZE/);
+  assert.match(ea, /sl=NormalizeBrokerPrice\(_Symbol,sl\)/);
+  assert.match(ea, /tp=NormalizeBrokerPrice\(_Symbol,tp\)/);
+  assert.match(ea, /candidate=NormalizeBrokerPrice\(symbol,candidate\)/);
+});
+
 test("Tiger Scheme selects only a broker-supported MT5 filling policy", () => {
   assert.match(ea, /ResolveSymbolFillingMode/);
   assert.match(ea, /SYMBOL_TRADE_EXEMODE/);
