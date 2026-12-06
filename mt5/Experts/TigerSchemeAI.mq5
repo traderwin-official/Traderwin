@@ -1,0 +1,404 @@
+#property strict
+#property version   "1.00"
+#property description "Tiger Scheme AI Bot standalone MT5 Expert Advisor. DEMO-only, license-bound, automated multi-confirmation execution."
+
+#include <Trade/Trade.mqh>
+
+input string InpLicenseKey = "";
+input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
+input long   InpMagicNumber = 62026002;
+input double InpRiskPercent = 0.25;
+input double InpDailyLossLimitPercent = 20.0;
+input int    InpMaxConcurrentPositions = 15;
+input int    InpMaxSpreadPoints = 80;
+input int    InpFastEmaPeriod = 9;
+input int    InpSlowEmaPeriod = 21;
+input int    InpTrendEmaPeriod = 50;
+input int    InpRsiPeriod = 14;
+input int    InpAtrPeriod = 14;
+input double InpStopAtrMultiplier = 1.5;
+input double InpRewardRisk = 1.5;
+input int    InpLicenseRefreshSeconds = 300;
+input int    InpHttpTimeoutMs = 5000;
+
+CTrade g_trade;
+int g_fastEma = INVALID_HANDLE;
+int g_slowEma = INVALID_HANDLE;
+int g_trendEma = INVALID_HANDLE;
+int g_rsi = INVALID_HANDLE;
+int g_atr = INVALID_HANDLE;
+datetime g_lastBar = 0;
+datetime g_lastLicenseCheck = 0;
+bool g_licenseVerified = false;
+bool g_dailyHalt = false;
+double g_dayStartBalance = 0.0;
+double g_peakFloatingUsd = 0.0;
+string g_lastStatus = "INITIALIZING";
+
+string JsonEscape(const string value)
+{
+   string out="";
+   for(int i=0;i<StringLen(value);i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(c=='\\') out+="\\\\";
+      else if(c=='"') out+="\\\"";
+      else if(c<32) return "";
+      else out+=StringSubstr(value,i,1);
+   }
+   return out;
+}
+
+bool IsSafeLicenseInput()
+{
+   if(StringLen(InpLicenseKey)<20 || StringLen(InpLicenseKey)>80) return false;
+   for(int i=0;i<StringLen(InpLicenseKey);i++)
+   {
+      ushort c=StringGetCharacter(InpLicenseKey,i);
+      if(!((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-')) return false;
+   }
+   return StringFind(InpLicenseApiUrl,"https://")==0 &&
+          StringFind(InpLicenseApiUrl,"?")<0 && StringFind(InpLicenseApiUrl,"#")<0;
+}
+
+bool VerifyLicense(const string action)
+{
+   if(!IsSafeLicenseInput()) { g_lastStatus="LICENSE_INPUT_INVALID"; return false; }
+   string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
+      "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
+      "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
+      "\",\"action\":\""+action+"\"}";
+   char request[],response[];
+   string headers="Content-Type: application/json\r\nAccept: application/json\r\n";
+   int copied=StringToCharArray(body,request,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) return false;
+   ArrayResize(request,copied-1);
+   string responseHeaders;
+   ResetLastError();
+   int status=WebRequest("POST",InpLicenseApiUrl,headers,InpHttpTimeoutMs,
+                         request,response,responseHeaders);
+   if(status!=200) { g_lastStatus="LICENSE_HTTP_"+IntegerToString(status); return false; }
+   string payload=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
+   if(StringFind(payload,"\"valid\":true")<0 ||
+      StringFind(payload,"\"accountBound\":true")<0 ||
+      StringFind(payload,"\"productCode\":\"MT5_")<0)
+   { g_lastStatus="LICENSE_REJECTED"; return false; }
+   g_lastLicenseCheck=TimeCurrent();
+   g_lastStatus="LICENSE_VERIFIED_DEMO";
+   return true;
+}
+
+int CountBotPositions()
+{
+   int count=0;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) continue;
+      if(PositionGetInteger(POSITION_MAGIC)==InpMagicNumber) count++;
+   }
+   return count;
+}
+
+double BotFloatingProfit()
+{
+   double total=0.0;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) continue;
+      if(PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber) continue;
+      total+=PositionGetDouble(POSITION_PROFIT)+PositionGetDouble(POSITION_SWAP);
+   }
+   return total;
+}
+
+bool CloseAllBotPositions()
+{
+   bool all=true;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) { all=false; continue; }
+      if(PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber) continue;
+      if(!g_trade.PositionClose(ticket)) all=false;
+   }
+   return all;
+}
+
+bool RefreshDayStartBalance()
+{
+   datetime now=TimeTradeServer();
+   if(now<=0) return false;
+   MqlDateTime day;
+   TimeToStruct(now,day);
+   day.hour=0; day.min=0; day.sec=0;
+   datetime start=StructToTime(day);
+   if(start<=0 || !HistorySelect(start,now)) return false;
+   double realized=0.0;
+   for(int i=0;i<HistoryDealsTotal();i++)
+   {
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal==0) return false;
+      realized+=HistoryDealGetDouble(deal,DEAL_PROFIT)+
+                HistoryDealGetDouble(deal,DEAL_COMMISSION)+
+                HistoryDealGetDouble(deal,DEAL_SWAP)+
+                HistoryDealGetDouble(deal,DEAL_FEE);
+   }
+   g_dayStartBalance=AccountInfoDouble(ACCOUNT_BALANCE)-realized;
+   return MathIsValidNumber(g_dayStartBalance) && g_dayStartBalance>0;
+}
+
+bool CheckDailyLossGuard()
+{
+   if(g_dayStartBalance<=0 && !RefreshDayStartBalance()) return false;
+   double equity=AccountInfoDouble(ACCOUNT_EQUITY);
+   double floor=g_dayStartBalance*(1.0-InpDailyLossLimitPercent/100.0);
+   if(!MathIsValidNumber(equity) || equity<=0) return false;
+   if(equity<=floor)
+   {
+      g_dailyHalt=true;
+      g_lastStatus="DAILY_LOSS_LIMIT";
+      CloseAllBotPositions();
+      return false;
+   }
+   return !g_dailyHalt;
+}
+
+void ManageProfitProtection()
+{
+   double floating=BotFloatingProfit();
+   if(AccountInfoString(ACCOUNT_CURRENCY)=="USD")
+   {
+      if(floating>g_peakFloatingUsd) g_peakFloatingUsd=floating;
+      if(g_peakFloatingUsd>=20.0 && floating<=g_peakFloatingUsd*0.20)
+      {
+         CloseAllBotPositions();
+         g_lastStatus="PORTFOLIO_PROFIT_GIVEBACK_GUARD";
+         return;
+      }
+   }
+
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) continue;
+      if(PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber) continue;
+      string symbol=PositionGetString(POSITION_SYMBOL);
+      ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double oldSl=PositionGetDouble(POSITION_SL);
+      double tp=PositionGetDouble(POSITION_TP);
+      MqlTick tick;
+      if(!SymbolInfoTick(symbol,tick) || tick.bid<=0 || tick.ask<tick.bid || tp<=0) continue;
+      double targetDistance=MathAbs(tp-entry);
+      double favourable=(side==POSITION_TYPE_BUY ? tick.bid-entry : entry-tick.ask);
+      if(targetDistance<=0 || favourable<targetDistance*0.70) continue;
+      double candidate=(side==POSITION_TYPE_BUY ? entry+favourable*0.70 : entry-favourable*0.70);
+      double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
+      int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+      long stops=SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
+      long freeze=SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL);
+      double minDistance=(double)MathMax(stops,freeze)*point;
+      if(side==POSITION_TYPE_BUY)
+      {
+         candidate=MathMin(candidate,tick.bid-minDistance);
+         if(candidate<=entry || candidate>=tp || (oldSl>0 && candidate<=oldSl+point)) continue;
+      }
+      else
+      {
+         candidate=MathMax(candidate,tick.ask+minDistance);
+         if(candidate>=entry || candidate<=tp || (oldSl>0 && candidate>=oldSl-point)) continue;
+      }
+      candidate=NormalizeDouble(candidate,digits);
+      if(!g_trade.PositionModify(ticket,candidate,tp))
+         Print("Tiger Scheme could not confirm protective stop update. Ticket=",ticket,
+               " retcode=",g_trade.ResultRetcode());
+   }
+}
+
+bool IsNewM5Bar()
+{
+   datetime bar=iTime(_Symbol,PERIOD_M5,0);
+   if(bar<=0 || bar==g_lastBar) return false;
+   g_lastBar=bar;
+   return true;
+}
+
+bool GetValue(const int handle,const int shift,double &value)
+{
+   double data[];
+   ArraySetAsSeries(data,true);
+   if(handle==INVALID_HANDLE || CopyBuffer(handle,0,shift,1,data)!=1) return false;
+   value=data[0];
+   return MathIsValidNumber(value) && value>0;
+}
+
+bool HasSweepContinuation(bool &buy,bool &sell)
+{
+   buy=false; sell=false;
+   MqlRates r[];
+   ArraySetAsSeries(r,true);
+   if(CopyRates(_Symbol,PERIOD_M5,1,12,r)!=12) return false;
+   double priorLow=DBL_MAX,priorHigh=0.0;
+   for(int i=2;i<12;i++)
+   {
+      priorLow=MathMin(priorLow,r[i].low);
+      priorHigh=MathMax(priorHigh,r[i].high);
+   }
+   bool bullishSweep=r[1].low<priorLow && r[1].close>priorLow;
+   bool bearishSweep=r[1].high>priorHigh && r[1].close<priorHigh;
+   buy=bullishSweep && r[0].close>r[1].high;
+   sell=bearishSweep && r[0].close<r[1].low;
+   return true;
+}
+
+double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const double sl)
+{
+   double riskCash=AccountInfoDouble(ACCOUNT_EQUITY)*InpRiskPercent/100.0;
+   double oneLotPnl=0.0;
+   if(riskCash<=0 || !OrderCalcProfit(type,_Symbol,1.0,entry,sl,oneLotPnl)) return 0.0;
+   double lossPerLot=MathAbs(oneLotPnl);
+   if(lossPerLot<=0 || !MathIsValidNumber(lossPerLot)) return 0.0;
+   double raw=riskCash/lossPerLot;
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   double minVol=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);
+   double maxVol=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX);
+   if(step<=0 || minVol<=0 || maxVol<minVol) return 0.0;
+   double volume=MathFloor(raw/step)*step;
+   if(volume<minVol) return 0.0;
+   volume=MathMin(volume,maxVol);
+   double margin=0.0;
+   if(!OrderCalcMargin(type,_Symbol,volume,entry,margin) ||
+      margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*0.80) return 0.0;
+   return NormalizeDouble(volume,8);
+}
+
+void EvaluateAndTrade()
+{
+   if(!g_licenseVerified || !CheckDailyLossGuard() ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)) return;
+   if(CountBotPositions()>=InpMaxConcurrentPositions) return;
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return;
+   double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
+   if(point<=0 || (tick.ask-tick.bid)/point>InpMaxSpreadPoints) return;
+
+   double fast,slow,trend,rsi,atr;
+   if(!GetValue(g_fastEma,1,fast) || !GetValue(g_slowEma,1,slow) ||
+      !GetValue(g_trendEma,1,trend) || !GetValue(g_rsi,1,rsi) ||
+      !GetValue(g_atr,1,atr)) return;
+   double h1TrendBuffer[];
+   ArraySetAsSeries(h1TrendBuffer,true);
+   int h1=iMA(_Symbol,PERIOD_H1,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   if(h1==INVALID_HANDLE) return;
+   bool h1Ok=CopyBuffer(h1,0,1,1,h1TrendBuffer)==1;
+   IndicatorRelease(h1);
+   if(!h1Ok || !MathIsValidNumber(h1TrendBuffer[0])) return;
+   double h1Close=iClose(_Symbol,PERIOD_H1,1);
+   bool sweepBuy=false,sweepSell=false;
+   if(!HasSweepContinuation(sweepBuy,sweepSell)) return;
+   bool buy=sweepBuy && fast>slow && tick.ask>h1TrendBuffer[0] &&
+            h1Close>h1TrendBuffer[0] && rsi>=52.0 && rsi<=72.0;
+   bool sell=sweepSell && fast<slow && tick.bid<h1TrendBuffer[0] &&
+             h1Close<h1TrendBuffer[0] && rsi>=28.0 && rsi<=48.0;
+   if(buy==sell) return;
+
+   ENUM_ORDER_TYPE orderType=buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+   double entry=buy ? tick.ask : tick.bid;
+   double stopDistance=atr*InpStopAtrMultiplier;
+   double sl=buy ? entry-stopDistance : entry+stopDistance;
+   double tp=buy ? entry+stopDistance*InpRewardRisk : entry-stopDistance*InpRewardRisk;
+   int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
+   sl=NormalizeDouble(sl,digits); tp=NormalizeDouble(tp,digits);
+   long stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
+   if(MathAbs(entry-sl)<(double)stops*point || MathAbs(entry-tp)<(double)stops*point) return;
+   double volume=CalculateVolume(orderType,entry,sl);
+   if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
+
+   g_trade.SetExpertMagicNumber(InpMagicNumber);
+   g_trade.SetDeviationInPoints(20);
+   g_trade.SetTypeFillingBySymbol(_Symbol);
+   bool sent=buy ? g_trade.Buy(volume,_Symbol,0.0,sl,tp,"Tiger Scheme sweep BUY") :
+                   g_trade.Sell(volume,_Symbol,0.0,sl,tp,"Tiger Scheme sweep SELL");
+   if(!sent || (g_trade.ResultRetcode()!=TRADE_RETCODE_DONE &&
+                g_trade.ResultRetcode()!=TRADE_RETCODE_PLACED &&
+                g_trade.ResultRetcode()!=TRADE_RETCODE_DONE_PARTIAL))
+   {
+      g_lastStatus="BROKER_ORDER_NOT_CONFIRMED";
+      Print("Tiger Scheme entry not confirmed. Retcode=",g_trade.ResultRetcode(),
+            " ",g_trade.ResultRetcodeDescription());
+      return;
+   }
+   g_lastStatus=buy ? "DEMO_BUY_SUBMITTED" : "DEMO_SELL_SUBMITTED";
+}
+
+int OnInit()
+{
+   if(InpMagicNumber<=0 || InpRiskPercent<=0 || InpRiskPercent>0.25 ||
+      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>20 ||
+      InpMaxConcurrentPositions<1 || InpMaxConcurrentPositions>15 ||
+      InpMaxSpreadPoints<1 || InpLicenseRefreshSeconds<60)
+      return INIT_PARAMETERS_INCORRECT;
+   if((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
+   {
+      Print("Tiger Scheme is DEMO-only. REAL and contest accounts are blocked.");
+      return INIT_FAILED;
+   }
+   g_licenseVerified=VerifyLicense("ACTIVATE");
+   if(!g_licenseVerified) return INIT_FAILED;
+   if(!RefreshDayStartBalance()) return INIT_FAILED;
+   g_fastEma=iMA(_Symbol,PERIOD_M5,InpFastEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   g_slowEma=iMA(_Symbol,PERIOD_M5,InpSlowEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   g_trendEma=iMA(_Symbol,PERIOD_H1,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   g_rsi=iRSI(_Symbol,PERIOD_M5,InpRsiPeriod,PRICE_CLOSE);
+   g_atr=iATR(_Symbol,PERIOD_M5,InpAtrPeriod);
+   if(g_fastEma==INVALID_HANDLE || g_slowEma==INVALID_HANDLE ||
+      g_trendEma==INVALID_HANDLE || g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
+      return INIT_FAILED;
+   g_trade.SetExpertMagicNumber(InpMagicNumber);
+   EventSetTimer(5);
+   g_lastStatus="READY_DEMO";
+   return INIT_SUCCEEDED;
+}
+
+void OnTimer()
+{
+   if((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO ||
+      AccountInfoInteger(ACCOUNT_LOGIN)<=0 || AccountInfoString(ACCOUNT_SERVER)=="")
+   {
+      g_licenseVerified=false;
+      g_lastStatus="ACCOUNT_IDENTITY_CHANGED";
+      CloseAllBotPositions();
+      return;
+   }
+   if(TimeCurrent()-g_lastLicenseCheck>=InpLicenseRefreshSeconds)
+      g_licenseVerified=VerifyLicense("VERIFY");
+   if(!CheckDailyLossGuard()) return;
+   ManageProfitProtection();
+   Comment("TIGER SCHEME AI BOT | ",g_lastStatus,
+           "\nAccount: DEMO | Symbol: ",_Symbol,
+           "\nBot positions: ",CountBotPositions(),"/",InpMaxConcurrentPositions,
+           "\nRisk/trade: ",DoubleToString(InpRiskPercent,2),"%",
+           "\nDaily loss cap: ",DoubleToString(InpDailyLossLimitPercent,1),"%");
+}
+
+void OnTick()
+{
+   if(!g_licenseVerified) return;
+   ManageProfitProtection();
+   if(IsNewM5Bar()) EvaluateAndTrade();
+}
+
+void OnDeinit(const int reason)
+{
+   EventKillTimer();
+   if(g_fastEma!=INVALID_HANDLE) IndicatorRelease(g_fastEma);
+   if(g_slowEma!=INVALID_HANDLE) IndicatorRelease(g_slowEma);
+   if(g_trendEma!=INVALID_HANDLE) IndicatorRelease(g_trendEma);
+   if(g_rsi!=INVALID_HANDLE) IndicatorRelease(g_rsi);
+   if(g_atr!=INVALID_HANDLE) IndicatorRelease(g_atr);
+   Comment("");
+}
