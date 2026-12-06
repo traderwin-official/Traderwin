@@ -1,0 +1,61 @@
+# Young Tiger FX — MT5 DEMO execution acceptance gate
+
+Status: **NOT EXECUTION-READY**. This document is a release gate, not authorization to enable order submission.
+
+## Non-negotiable safety boundary
+
+- The terminal bridge remains DEMO-only. REAL account initialization and REAL order execution remain prohibited.
+- The current EA is telemetry + protection-sidecar + limited control only. Its only trade-server action is stop-loss/take-profit protection modification; it does not submit market orders or close positions.
+- The strategy evaluator is read-only and returns intents with execution authorization false.
+- The command protocol and SQL claim RPC currently expose only START_BOT / STOP_BOT control commands. START_BOT must remain rejected until the complete execution path below is implemented and verified.
+- Never treat a database row ID as an MT5 position/order ticket. Never infer broker execution from an HTTP response or terminal acknowledgement alone.
+- Unknown dispatch outcomes must be reconciled from broker evidence; never blindly retry an order or close.
+
+## Required implementation — one coordinated protocol change
+
+1. **Versioned command envelope**
+   - Add a new, explicitly versioned execution protocol shared by the server, durable command store, SQL claim/ack RPCs, EA parser, EA replay journal and tests.
+   - Bind every command to the exact account UUID, owner-bound terminal binding, DEMO mode, broker login/server, expiry, unique command ID, idempotency key and bot magic number.
+   - Strictly validate symbol, side, volume/step/min/max, quote freshness, SL/TP, stop/freeze distances, and the maximum 15-position limit.
+   - Reject unknown fields, malformed numbers, stale commands, duplicate IDs/keys and cross-account replay.
+
+2. **Market-entry lifecycle**
+   - Route the durable execution ledger through a bridge command outbox to the paired terminal; do not add a disconnected executor.
+   - Persist DISPATCHING before delivery. Treat timeouts, disconnects, partial fills and ambiguous responses as UNKNOWN until broker snapshots/deals reconcile them.
+   - Verify deal/order/position IDs, symbol, side, magic, volume and VWAP against fresh broker evidence before marking an entry filled.
+   - Enforce one final TP and one SL per trade; no partial TP1/TP2/TP3 behavior.
+
+3. **Close and pending-order cancellation lifecycle**
+   - Implement independent per-ticket close and cancellation commands with the same owner/account/DEMO binding and idempotency rules.
+   - Require numeric broker tickets from a fresh snapshot; do not substitute database IDs.
+   - Verify broker history and a fresh post-action snapshot before APPLIED. Partial close, rejection, requote, timeout or uncertain state remains unresolved.
+   - An unresolved bot position or pending order blocks an account-wide liquidation batch; stop subsequent mutations after lease/fencing loss.
+
+4. **Risk and concurrency gates**
+   - Enforce max 15 concurrent bot-owned positions, fixed 0.25% per-entry risk budget, daily loss stop at 20% of day-start balance, and the portfolio peak giveback guard (after USD 20 peak, protect 80% of peak).
+   - Use broker-confirmed Bid/Ask-side prices, quote age, volume step, tick size, stop/freeze levels and account-currency conversion. Fail closed when any input is incomplete.
+   - Keep the independent 70%-favourable-movement stop-lock sidecar monotonic: tighten only, preserve TP, and never touch manual positions.
+   - Stop Bot prevents new entries and cancels bot pending orders; existing bot positions remain protected until an explicit, separately confirmed close policy is implemented.
+
+5. **Recovery and observability**
+   - Persist command attempts, terminal event IDs, broker deal/order/position identifiers and evidence hashes.
+   - Reconcile UNKNOWN and partial states without redispatching the same mutation.
+   - Add metrics/alerts for stale snapshots, lease loss, rejected commands, unresolved broker identity, UNKNOWN executions and guard activation.
+
+## Required automated tests
+
+- Protocol round-trip and malformed/unknown-field rejection across Node and MQL5 fixtures.
+- Cross-account, REAL-mode, expired-command, replay, duplicate-idempotency and duplicate-ticket rejection.
+- Market-order partial-fill, full-fill, rejection, requote, disconnect-before-send, disconnect-after-send and unknown-outcome recovery.
+- Per-position close and pending cancellation: success, partial, already-closed, wrong magic, wrong symbol, stale snapshot and broker-ticket mismatch.
+- Lease expiry/fencing during every mutation boundary; no later mutation after lease loss.
+- 15-position cap, risk sizing, stop/freeze constraints, daily-loss and portfolio giveback guard.
+- End-to-end integration against a real MT5 DEMO terminal and broker account, including confirmation that trades appear in the user's MT5 terminal.
+
+## Release sequence
+
+1. Implement the entire server/SQL/EA protocol together on a feature branch.
+2. Run Node tests, SQL migration tests, MetaEditor compile (0 errors/0 warnings), static checks and integration tests.
+3. Install the reviewed EA on the user's paired MT5 DEMO terminal and complete the broker-side acceptance scenarios above.
+4. Keep Start Bot disabled until all automated and terminal acceptance checks pass.
+5. Obtain explicit user approval before any production merge/deploy. REAL stays locked and is not part of this DEMO release.
