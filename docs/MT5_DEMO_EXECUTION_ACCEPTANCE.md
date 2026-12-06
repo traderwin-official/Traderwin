@@ -32,7 +32,10 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
    - An unresolved bot position or pending order blocks an account-wide liquidation batch; stop subsequent mutations after lease/fencing loss.
 
 4. **Risk and concurrency gates**
-   - Enforce max 15 concurrent bot-owned positions, fixed 0.25% per-entry risk budget, daily loss stop at 20% of day-start balance, and the portfolio peak giveback guard (after USD 20 peak, protect 80% of peak).
+   - Enforce max 15 concurrent bot-owned positions, fixed 0.25% per-entry risk budget, and a 2.0% total open stop-risk ceiling across bot positions and pending orders, measured against current equity.
+   - The MT5 bridge snapshot must include broker-calculated `stopRiskAccountCurrency`/`stopRiskStatus` for every bot position and pending order using terminal `OrderCalcProfit`. Missing/invalid stop risk makes the snapshot incomplete and blocks new entries; never estimate risk from pip values in Node.
+   - Include the planned buffered stop loss of the next entry in the 2.0% ceiling before returning an order intent.
+   - Enforce daily loss stop at 20% of day-start balance and the portfolio peak giveback guard (after USD 20 peak, protect 80% of peak).
    - Use broker-confirmed Bid/Ask-side prices, quote age, volume step, tick size, stop/freeze levels and account-currency conversion. Fail closed when any input is incomplete.
    - Keep the independent 70%-favourable-movement stop-lock sidecar monotonic: tighten only, preserve TP, and never touch manual positions.
    - Stop Bot prevents new entries and cancels bot pending orders; existing bot positions remain protected until an explicit, separately confirmed close policy is implemented.
@@ -49,7 +52,7 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 - Market-order partial-fill, full-fill, rejection, requote, disconnect-before-send, disconnect-after-send and unknown-outcome recovery.
 - Per-position close and pending cancellation: success, partial, already-closed, wrong magic, wrong symbol, stale snapshot and broker-ticket mismatch.
 - Lease expiry/fencing during every mutation boundary; no later mutation after lease loss.
-- 15-position cap, risk sizing, stop/freeze constraints, daily-loss and portfolio giveback guard.
+- 15-position cap, 0.25% per-entry sizing, 2.0% portfolio open stop-risk cap across positions and pending orders, missing/unprotected stop evidence, stop/freeze constraints, daily-loss and portfolio giveback guard.
 - End-to-end integration against a real MT5 DEMO terminal and broker account, including confirmation that trades appear in the user's MT5 terminal.
 
 ## Release sequence
