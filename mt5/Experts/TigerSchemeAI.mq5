@@ -882,6 +882,8 @@ void OnChartEvent(const int id,const long &lparam,const double &dparam,const str
    {
       ObjectSetInteger(0,TIGER_START_BUTTON,OBJPROP_STATE,false);
       if(!IsBoundDemoAccountCurrent() || !g_licenseVerified ||
+         !TerminalInfoInteger(TERMINAL_CONNECTED) || !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
+         !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
          (ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
       {
          g_botStarted=false;
