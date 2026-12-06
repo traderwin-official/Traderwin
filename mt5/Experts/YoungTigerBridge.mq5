@@ -763,6 +763,7 @@ string BuildPendingOrderSnapshots()
       double initialVolume = OrderGetDouble(ORDER_VOLUME_INITIAL);
       double currentVolume = OrderGetDouble(ORDER_VOLUME_CURRENT);
       double priceOpen = OrderGetDouble(ORDER_PRICE_OPEN);
+      double riskEntryPrice = priceOpen;
       double stopLoss = OrderGetDouble(ORDER_SL);
       double takeProfit = OrderGetDouble(ORDER_TP);
       long magic = OrderGetInteger(ORDER_MAGIC);
@@ -785,11 +786,17 @@ string BuildPendingOrderSnapshots()
       double stopRiskAccountCurrency=0.0;
       bool isBuy=(orderType==ORDER_TYPE_BUY_LIMIT || orderType==ORDER_TYPE_BUY_STOP || orderType==ORDER_TYPE_BUY_STOP_LIMIT);
       bool isSell=(orderType==ORDER_TYPE_SELL_LIMIT || orderType==ORDER_TYPE_SELL_STOP || orderType==ORDER_TYPE_SELL_STOP_LIMIT);
-      if(magic==InpBotMagicNumber && stopLoss>0 && AccountInfoString(ACCOUNT_CURRENCY)=="USD" && (isBuy || isSell))
+      if(orderType==ORDER_TYPE_BUY_STOP_LIMIT || orderType==ORDER_TYPE_SELL_STOP_LIMIT)
+      {
+         riskEntryPrice=OrderGetDouble(ORDER_PRICE_STOPLIMIT);
+         if(!MathIsValidNumber(riskEntryPrice) || riskEntryPrice<=0) riskEntryPrice=0.0;
+      }
+      if(magic==InpBotMagicNumber && stopLoss>0 && riskEntryPrice>0 &&
+         AccountInfoString(ACCOUNT_CURRENCY)=="USD" && (isBuy || isSell))
       {
          double pnlAtStop=0.0;
          ENUM_ORDER_TYPE riskOrderType=(isBuy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
-         if(OrderCalcProfit(riskOrderType,symbol,currentVolume,priceOpen,stopLoss,pnlAtStop) && MathIsValidNumber(pnlAtStop))
+         if(OrderCalcProfit(riskOrderType,symbol,currentVolume,riskEntryPrice,stopLoss,pnlAtStop) && MathIsValidNumber(pnlAtStop))
          {
             stopRiskAccountCurrency=MathCeil(MathMax(0.0,-pnlAtStop)*100000000.0)/100000000.0;
             stopRiskStatus="VERIFIED";
