@@ -22,6 +22,7 @@ long g_boundLogin = 0;
 string g_boundServer = "";
 bool g_dailyHalt = false;
 bool g_profitLockTriggered = false;
+bool g_botStarted = false;
 double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
 string g_lastStatus = "INITIALIZING";
@@ -29,6 +30,34 @@ string g_peakKey = "";
 string g_dailyHaltKey = "";
 string g_profitLockKey = "";
 string g_entryLockKey = "";
+
+#define TIGER_START_BUTTON "TIGER_SCHEME_START_BOT"
+#define TIGER_STOP_BUTTON  "TIGER_SCHEME_STOP_BOT"
+
+void CreateBotControlButton(const string name,const string caption,const int x,
+                            const color background,const color foreground)
+{
+   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_BUTTON,0,0,0);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,20);
+   ObjectSetInteger(0,name,OBJPROP_XSIZE,112);
+   ObjectSetInteger(0,name,OBJPROP_YSIZE,30);
+   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,background);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,foreground);
+   ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,foreground);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
+   ObjectSetString(0,name,OBJPROP_TEXT,caption);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+}
+
+void DrawBotControls()
+{
+   CreateBotControlButton(TIGER_START_BUTTON,"START BOT",20,clrDarkGreen,clrWhite);
+   CreateBotControlButton(TIGER_STOP_BUTTON,"STOP BOT",140,clrMaroon,clrWhite);
+   ChartRedraw(0);
+}
 
 bool ResolveSymbolFillingMode(const string symbol,ENUM_ORDER_TYPE_FILLING &filling)
 {
@@ -672,7 +701,7 @@ double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const doubl
 
 void EvaluateAndTradeLocked()
 {
-   if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered || !CheckDailyLossGuard() ||
+   if(!g_botStarted || !g_licenseVerified || g_dailyHalt || g_profitLockTriggered || !CheckDailyLossGuard() ||
       !TerminalInfoInteger(TERMINAL_CONNECTED) ||
       !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
       !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)) return;
@@ -802,7 +831,9 @@ int OnInit()
    GlobalVariableSet(g_peakKey,g_peakFloatingUsd);
    GlobalVariablesFlush();
    EventSetTimer(5);
-   g_lastStatus="READY_DEMO";
+   g_botStarted=false;
+   g_lastStatus="CONNECTED_READY_TO_START";
+   DrawBotControls();
    return INIT_SUCCEEDED;
 }
 
@@ -839,12 +870,47 @@ void OnTick()
    if(!IsBoundDemoAccountCurrent()) return;
    // Keep managing existing bot-owned positions if a license renewal fails.
    if(CountBotPositions()>0) ManageProfitProtection();
-   if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered) return;
+   if(!g_botStarted || !g_licenseVerified || g_dailyHalt || g_profitLockTriggered) return;
    EvaluateAndTrade();
+}
+
+void OnChartEvent(const int id,const long &lparam,const double &dparam,const string &sparam)
+{
+   if(id!=CHARTEVENT_OBJECT_CLICK) return;
+   if(sparam==TIGER_START_BUTTON)
+   {
+      ObjectSetInteger(0,TIGER_START_BUTTON,OBJPROP_STATE,false);
+      if(!IsBoundDemoAccountCurrent() || !g_licenseVerified ||
+         (ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
+      {
+         g_botStarted=false;
+         g_lastStatus="START_BLOCKED_ACCOUNT_OR_LICENSE";
+      }
+      else if(g_dailyHalt || g_profitLockTriggered)
+      {
+         g_botStarted=false;
+         g_lastStatus="START_BLOCKED_RISK_HALT";
+      }
+      else
+      {
+         g_botStarted=true;
+         g_lastStatus="BOT_STARTED_WAITING_FOR_VALID_SIGNAL";
+      }
+      DrawBotControls();
+   }
+   else if(sparam==TIGER_STOP_BUTTON)
+   {
+      ObjectSetInteger(0,TIGER_STOP_BUTTON,OBJPROP_STATE,false);
+      g_botStarted=false;
+      g_lastStatus="BOT_STOPPED_EXISTING_POSITIONS_MANAGED";
+      DrawBotControls();
+   }
 }
 
 void OnDeinit(const int reason)
 {
    EventKillTimer();
+   ObjectDelete(0,TIGER_START_BUTTON);
+   ObjectDelete(0,TIGER_STOP_BUTTON);
    Comment("");
 }
