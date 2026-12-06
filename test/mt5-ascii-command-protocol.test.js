@@ -49,6 +49,18 @@ test("MT5 command record encoder rejects REAL and unsupported order commands", (
   assert.throws(() => encodeMt5CommandRecord({ ...command, expiresAt: new Date(nowMs + 60_001).toISOString() }, { nowMs }));
 });
 
+test("MT5 wire idempotency grammar matches the durable command store", () => {
+  const colonKey = "execution:command:0001";
+  const line = encodeMt5CommandRecord({ ...command, idempotencyKey: colonKey }, { nowMs });
+  assert.ok(line.includes("|" + colonKey + "|"));
+  assert.equal(
+    decodeMt5CommandRecord(line, { expectedAccountRef: accountRef, nowMs }).idempotencyKey,
+    colonKey
+  );
+  assert.throws(() => encodeMt5CommandRecord({ ...command, idempotencyKey: "short" }, { nowMs }));
+  assert.throws(() => encodeMt5CommandRecord({ ...command, idempotencyKey: "execution~command~0001" }, { nowMs }));
+});
+
 test("MT5 empty queue record is explicit and account-bound", () => {
   assert.equal(encodeMt5EmptyQueueRecord(accountRef), `YTMT5EMPTY1|${accountRef}|DEMO\n`);
   assert.throws(() => encodeMt5EmptyQueueRecord("not-a-uuid"));
