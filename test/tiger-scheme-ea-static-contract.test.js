@@ -37,3 +37,15 @@ test("Tiger Scheme has no martingale, grid, or partial-exit implementation", () 
   assert.match(ea, /entry\+favourable\*0\.70/);
   assert.match(ea, /entry-favourable\*0\.70/);
 });
+
+test("Tiger Scheme requires broker-deal and live-position evidence before accepting an entry", () => {
+  assert.match(ea, /VerifyEntryExecutionEvidence/);
+  assert.match(ea, /DEAL_ORDER/);
+  assert.match(ea, /DEAL_MAGIC/);
+  assert.match(ea, /DEAL_POSITION_ID/);
+  assert.match(ea, /BROKER_PARTIAL_FILL_RECONCILIATION_REQUIRED/);
+  assert.match(ea, /BROKER_FILL_EVIDENCE_UNRESOLVED/);
+  assert.match(ea, /MathAbs\(filledVolume-requestedVolume\)>step\*0\.5/);
+  assert.match(ea, /POSITION_IDENTIFIER/);
+  assert.doesNotMatch(ea, /return result\.retcode==TRADE_RETCODE_DONE \|\|\s*result\.retcode==TRADE_RETCODE_DONE_PARTIAL/);
+});
