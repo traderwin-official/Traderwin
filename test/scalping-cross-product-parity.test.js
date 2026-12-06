@@ -23,6 +23,12 @@ test("website and standalone call the same canonical scalping engine with strict
 });
 
 test("website and standalone retain identical DEMO risk and exposure defaults", () => {
+  assert.ok(policy.includes("maxBotExposures: 15"));
+  assert.ok(policy.includes("riskPerEntryPct: 0.25"));
+  assert.ok(policy.includes("maxTotalOpenRiskPct: 2.0"));
+  assert.ok(policy.includes("dailyLossLimitPct: 20"));
+  assert.ok(policy.includes("portfolioActivationUsd: 20"));
+  assert.ok(policy.includes("portfolioGivebackPct: 20"));
   assert.ok(website.includes("const MAX_BOT_EXPOSURES = MT5_DEMO_SCALPING_POLICY.maxBotExposures"));
   assert.ok(website.includes("portfolio.equity * MT5_DEMO_SCALPING_POLICY.riskPerEntryPct / 100"));
   assert.ok(website.includes("portfolio.equity * MT5_DEMO_SCALPING_POLICY.maxTotalOpenRiskPct / 100"));
