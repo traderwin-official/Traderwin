@@ -9,6 +9,7 @@ test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => 
   assert.match(ea, /VerifyLicense\("ACTIVATE"\)/);
   assert.match(ea, /VerifyLicense\("VERIFY"\)/);
   assert.match(ea, /ACCOUNT_TRADE_MODE_DEMO/);
+  assert.match(ea, /ACCOUNT_MARGIN_MODE_RETAIL_HEDGING/);
   assert.match(ea, /REAL and contest accounts are blocked/);
   assert.match(ea, /MT5_/);
   assert.match(ea, /accountBound/);
