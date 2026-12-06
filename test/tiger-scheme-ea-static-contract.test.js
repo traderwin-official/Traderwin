@@ -133,3 +133,11 @@ test("Tiger Scheme sends bounded broker quote age and uses the signed shared pro
   assert.ok(gate.includes("quoteAgeMs > 5_000"));
   assert.ok(gate.includes("quoteAsOf: new Date(now() - quoteAgeMs)"));
 });
+
+test("Tiger Scheme persists the daily loss halt across restarts until the next broker day", () => {
+  assert.ok(ea.includes("g_dailyHaltKey=\"TG_DH_\""));
+  assert.ok(ea.includes("GlobalVariableCheck(g_dailyHaltKey) && GlobalVariableGet(g_dailyHaltKey)>0.5"));
+  assert.ok(ea.includes("GlobalVariableSet(g_dailyHaltKey,1.0)"));
+  assert.ok(ea.includes("GlobalVariablesFlush()"));
+  assert.doesNotMatch(ea.slice(ea.indexOf("bool RefreshDayStartBalance"), ea.indexOf("bool CheckDailyLossGuard")), /g_dailyHalt=false/);
+});
