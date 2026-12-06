@@ -2,8 +2,6 @@
 #property version   "1.00"
 #property description "Tiger Scheme AI Bot standalone MT5 Expert Advisor. DEMO-only, license-bound, automated multi-confirmation execution."
 
-#include <Trade/Trade.mqh>
-
 input string InpLicenseKey = "";
 input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
 input long   InpMagicNumber = 62026002;
@@ -21,7 +19,6 @@ input double InpRewardRisk = 1.5;
 input int    InpLicenseRefreshSeconds = 300;
 input int    InpHttpTimeoutMs = 5000;
 
-CTrade g_trade;
 int g_fastEma = INVALID_HANDLE;
 int g_slowEma = INVALID_HANDLE;
 int g_trendEma = INVALID_HANDLE;
@@ -39,6 +36,86 @@ double g_dayStartBalance = 0.0;
 double g_peakFloatingUsd = 0.0;
 string g_lastStatus = "INITIALIZING";
 string g_peakKey = "";
+
+ENUM_ORDER_TYPE_FILLING GetSymbolFillingMode(const string symbol)
+{
+   long modes=SymbolInfoInteger(symbol,SYMBOL_FILLING_MODE);
+   if((modes & SYMBOL_FILLING_FOK)==SYMBOL_FILLING_FOK) return ORDER_FILLING_FOK;
+   if((modes & SYMBOL_FILLING_IOC)==SYMBOL_FILLING_IOC) return ORDER_FILLING_IOC;
+   return ORDER_FILLING_RETURN;
+}
+
+bool CloseBotPosition(const ulong ticket)
+{
+   if(ticket==0 || !PositionSelectByTicket(ticket)) return false;
+   string symbol=PositionGetString(POSITION_SYMBOL);
+   ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+   double volume=PositionGetDouble(POSITION_VOLUME);
+   MqlTick tick;
+   if(symbol=="" || volume<=0 || !SymbolInfoTick(symbol,tick) ||
+      tick.bid<=0 || tick.ask<tick.bid) return false;
+   MqlTradeRequest request;
+   MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(result);
+   request.action=TRADE_ACTION_DEAL;
+   request.position=ticket;
+   request.symbol=symbol;
+   request.magic=(ulong)InpMagicNumber;
+   request.volume=volume;
+   request.type=(side==POSITION_TYPE_BUY ? ORDER_TYPE_SELL : ORDER_TYPE_BUY);
+   request.price=(side==POSITION_TYPE_BUY ? tick.bid : tick.ask);
+   request.deviation=20;
+   request.type_filling=GetSymbolFillingMode(symbol);
+   request.comment="Tiger Scheme risk close";
+   if(!OrderSend(request,result) || result.retcode!=TRADE_RETCODE_DONE)
+      return false;
+   return !PositionSelectByTicket(ticket);
+}
+
+bool ModifyBotPositionStop(const ulong ticket,const string symbol,
+                           const double stopLoss,const double takeProfit)
+{
+   MqlTradeRequest request;
+   MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(result);
+   request.action=TRADE_ACTION_SLTP;
+   request.position=ticket;
+   request.symbol=symbol;
+   request.magic=(ulong)InpMagicNumber;
+   request.sl=stopLoss;
+   request.tp=takeProfit;
+   if(!OrderSend(request,result) || result.retcode!=TRADE_RETCODE_DONE)
+      return false;
+   if(!PositionSelectByTicket(ticket)) return false;
+   double confirmed=PositionGetDouble(POSITION_SL);
+   double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
+   return point>0 && MathAbs(confirmed-stopLoss)<=point*0.5 &&
+          MathAbs(PositionGetDouble(POSITION_TP)-takeProfit)<=point*0.5;
+}
+
+bool SendBotMarketOrder(const ENUM_ORDER_TYPE side,const double volume,
+                        const double stopLoss,const double takeProfit)
+{
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return false;
+   MqlTradeRequest request;
+   MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(result);
+   request.action=TRADE_ACTION_DEAL;
+   request.symbol=_Symbol;
+   request.magic=(ulong)InpMagicNumber;
+   request.volume=volume;
+   request.type=side;
+   request.price=(side==ORDER_TYPE_BUY ? tick.ask : tick.bid);
+   request.sl=stopLoss;
+   request.tp=takeProfit;
+   request.deviation=20;
+   request.type_filling=GetSymbolFillingMode(_Symbol);
+   request.comment=(side==ORDER_TYPE_BUY ? "Tiger Scheme sweep BUY" : "Tiger Scheme sweep SELL");
+   if(!OrderSend(request,result)) return false;
+   return result.retcode==TRADE_RETCODE_DONE ||
+          result.retcode==TRADE_RETCODE_DONE_PARTIAL;
+}
 
 string JsonEscape(const string value)
 {
@@ -126,7 +203,7 @@ bool CloseAllBotPositions()
       ulong ticket=PositionGetTicket(i);
       if(ticket==0 || !PositionSelectByTicket(ticket)) { all=false; continue; }
       if(PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber) continue;
-      if(!g_trade.PositionClose(ticket)) all=false;
+      if(!CloseBotPosition(ticket)) all=false;
    }
    return all;
 }
@@ -229,9 +306,8 @@ void ManageProfitProtection()
          if(candidate>=entry || candidate<=tp || (oldSl>0 && candidate>=oldSl-point)) continue;
       }
       candidate=NormalizeDouble(candidate,digits);
-      if(!g_trade.PositionModify(ticket,candidate,tp))
-         Print("Tiger Scheme could not confirm protective stop update. Ticket=",ticket,
-               " retcode=",g_trade.ResultRetcode());
+      if(!ModifyBotPositionStop(ticket,symbol,candidate,tp))
+         Print("Tiger Scheme could not confirm protective stop update. Ticket=",ticket);
    }
 }
 
@@ -345,18 +421,11 @@ void EvaluateAndTrade()
    double volume=CalculateVolume(orderType,entry,sl);
    if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
 
-   g_trade.SetExpertMagicNumber(InpMagicNumber);
-   g_trade.SetDeviationInPoints(20);
-   g_trade.SetTypeFillingBySymbol(_Symbol);
-   bool sent=buy ? g_trade.Buy(volume,_Symbol,0.0,sl,tp,"Tiger Scheme sweep BUY") :
-                   g_trade.Sell(volume,_Symbol,0.0,sl,tp,"Tiger Scheme sweep SELL");
-   if(!sent || (g_trade.ResultRetcode()!=TRADE_RETCODE_DONE &&
-                g_trade.ResultRetcode()!=TRADE_RETCODE_PLACED &&
-                g_trade.ResultRetcode()!=TRADE_RETCODE_DONE_PARTIAL))
+   bool sent=SendBotMarketOrder(buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL,volume,sl,tp);
+   if(!sent)
    {
       g_lastStatus="BROKER_ORDER_NOT_CONFIRMED";
-      Print("Tiger Scheme entry not confirmed. Retcode=",g_trade.ResultRetcode(),
-            " ",g_trade.ResultRetcodeDescription());
+      Print("Tiger Scheme entry was not confirmed by the broker. No success is assumed.");
       return;
    }
    g_lastStatus=buy ? "DEMO_BUY_SUBMITTED" : "DEMO_SELL_SUBMITTED";
@@ -390,7 +459,6 @@ int OnInit()
       g_m15SlowEma==INVALID_HANDLE || g_h4TrendEma==INVALID_HANDLE ||
       g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
       return INIT_FAILED;
-   g_trade.SetExpertMagicNumber(InpMagicNumber);
    g_peakKey="TIGER_SCHEME_PEAK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    if(GlobalVariableCheck(g_peakKey)) g_peakFloatingUsd=MathMax(0.0,GlobalVariableGet(g_peakKey));
    g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
