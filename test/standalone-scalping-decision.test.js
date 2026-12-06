@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createStandaloneScalpingDecisionHandler } from "../handlers/bot-license/scalping-decision.js";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
@@ -44,7 +45,7 @@ function request(overrides={}) {
   return {method:"POST",body:{
     licenseKey:"TW-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF",mt5Login:"12345678",
     mt5Server:"Broker-Demo",instrument:"EURUSD",accountMode:"DEMO",
-    bid:1.1,ask:1.1001,quoteAsOf:new Date(NOW-500).toISOString(),
+    bid:1.1,ask:1.1001,quoteAsOfUnix:(NOW-500)/1000,
     candles,trendCandles:Array.from({length:30},(_,i)=>({...candles.at(-1),epoch:Math.floor(NOW/1000/300)*300-(30-i)*300})),
     contextCandles:context,...overrides
   }};
@@ -77,7 +78,7 @@ test("standalone receives a short-lived decision from the canonical website stra
 });
 
 test("bad account binding and stale quotes fail closed before strategy analysis",async()=>{
-  for(const body of [{accountMode:"REAL"},{mt5Login:"87654321"},{quoteAsOf:new Date(NOW-20000).toISOString()}]){
+  for(const body of [{accountMode:"REAL"},{mt5Login:"87654321"},{quoteAsOfUnix:(NOW-20000)/1000}]){
     let analysed=false;
     const handler=createHandler({analyse:()=>{analysed=true;return {direction:"WAIT"};}});
     const res=response();await handler(request(body),res);
@@ -113,4 +114,18 @@ test("only a fresh, account-scoped shared-engine decision with a passing market 
   assert.equal(res.payload.direction,"BUY");
   assert.equal(res.payload.expiresAtUnix,Math.floor(NOW/1000)+5);
   assert.equal(res.payload.executionAuthorized,false);
+});
+
+test("standalone EA consumes canonical server decisions rather than authorizing local entry signals",()=>{
+  const ea=readFileSync(new URL("../mt5/Experts/TigerSchemeAI.mq5",import.meta.url),"utf8");
+  const start=ea.indexOf("void EvaluateAndTradeLocked()");
+  const end=ea.indexOf("\\n\\n\\nbool AcquireEntryLock",start);
+  assert.ok(start>=0&&end>start,"EA entry routine exists");
+  const entryRoutine=ea.slice(start,end);
+  assert.match(entryRoutine,/GetSharedScalpingDecision\\(tick/);
+  assert.doesNotMatch(entryRoutine,/HasSweepContinuation|GetValue\\(g_fastEma|g_m15FastEma/);
+  assert.match(ea,/quoteAsOfUnix/);
+  for(const timeframe of ["PERIOD_M1","PERIOD_M5","PERIOD_M15","PERIOD_H1","PERIOD_H4"])
+    assert.ok(ea.includes("BuildCandleArrayJson("+timeframe),"missing "+timeframe+" candle upload");
+  assert.match(ea,/SHARED_SCALPING_ENGINE_V1/);
 });
