@@ -306,6 +306,13 @@ bool ExtractJsonInteger(const string payload,const string key,long &value)
 bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,const double confidence,const datetime signalEpoch,const double riskReward)
 {
    if(!IsSafeLicenseInput()) { g_lastStatus="MARKET_GATE_LICENSE_INPUT_INVALID"; return false; }
+   datetime serverNow=TimeTradeServer();
+   long quoteAgeMs=((long)serverNow-(long)tick.time)*1000;
+   if(serverNow<=0 || tick.time<=0 || quoteAgeMs<0 || quoteAgeMs>5000)
+   {
+      g_lastStatus="MARKET_GATE_QUOTE_STALE";
+      return false;
+   }
    string symbol=_Symbol;
    StringToUpper(symbol);
    string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
@@ -317,6 +324,7 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,con
       ",\"confidence\":"+DoubleToString(confidence,1)+
       ",\"signalEpoch\":"+IntegerToString((long)signalEpoch)+
       ",\"riskReward\":"+DoubleToString(riskReward,2)+
+      ",\"quoteAgeMs\":"+IntegerToString(quoteAgeMs)+
       ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
       ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+"}";
    char request[],response[];
