@@ -554,7 +554,7 @@ double CurrentBotOpenRiskCash(bool &valid)
       ENUM_ORDER_TYPE type=(side==POSITION_TYPE_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
       double pnlAtStop=0.0;
       if(!OrderCalcProfit(type,symbol,volume,entry,stop,pnlAtStop) || !MathIsValidNumber(pnlAtStop)) return 0.0;
-      total+=MathMax(0.0,-pnlAtStop);
+      total+=MathCeil(MathMax(0.0,-pnlAtStop)*100.0)/100.0;
    }
    valid=MathIsValidNumber(total) && total>=0;
    return valid ? total : 0.0;
@@ -583,7 +583,7 @@ double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const doubl
    double equity=AccountInfoDouble(ACCOUNT_EQUITY);
    if(!openRiskValid || !OrderCalcProfit(type,_Symbol,volume,entry,sl,plannedPnl) ||
       !MathIsValidNumber(plannedPnl) || !MathIsValidNumber(equity) || equity<=0) return 0.0;
-   double plannedRisk=MathMax(0.0,-plannedPnl);
+   double plannedRisk=MathCeil(MathMax(0.0,-plannedPnl)*100.0)/100.0;
    double totalRiskLimit=equity*InpMaxTotalOpenRiskPercent/100.0;
    if(currentRisk+plannedRisk>totalRiskLimit) { g_lastStatus="MAX_TOTAL_OPEN_RISK_REACHED"; return 0.0; }
    return NormalizeDouble(volume,8);
