@@ -72,8 +72,8 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
 
 test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW before every new entry", () => {
   assert.match(ea, /InpMarketGateApiUrl/);
-  assert.match(ea, /VerifyMarketIntelligenceGate\(tick\)/);
-  assert.match(ea, /if\(!VerifyMarketIntelligenceGate\(tick\)\) return/);
+  assert.match(ea, /VerifyMarketIntelligenceGate\(tick,/);
+  assert.match(ea, /if\(!VerifyMarketIntelligenceGate\(tick,buy \? "BUY" : "SELL",signalBar\+300,InpRewardRisk\)\) return/);
   assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED/);
   assert.match(ea, /expiresAtUnix/);
   assert.match(ea, /expiresAt>now\+60/);
@@ -84,6 +84,9 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(gate, /getGdeltNewsRiskStatus/);
   assert.match(gate, /getBiQuoteCalendarRiskStatus/);
   assert.match(gate, /getXausGoldReference/);
+  assert.match(gate, /evaluateMarketConfluence/);
+  assert.match(gate, /attestMarketEvidence/);
+  assert.match(gate, /minimumIndependentSources/);
   assert.match(gate, /newsRisk\?\.status === "CLEAR"/);
   assert.match(gate, /calendarRisk\?\.status === "CLEAR"/);
   assert.match(gate, /executionAuthorized: false/);
