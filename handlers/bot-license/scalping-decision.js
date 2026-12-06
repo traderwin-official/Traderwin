@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { analyseScalping } from "../../lib/scalping-engine.js";
+import { SCALPING_STRATEGY_VERSION, MT5_DEMO_SCALPING_POLICY } from "../../lib/scalping-policy.js";
 import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from "../../lib/standalone-license-policy.js";
 import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
@@ -123,7 +124,7 @@ export function createStandaloneScalpingDecisionHandler({
       };
       const analysis = analyse({
         instrument, candles, tick, trendCandles, contextCandles,
-        now: observedNow, config: { requireLiquiditySweepContinuation: true }
+        now: observedNow, config: { requireLiquiditySweepContinuation: MT5_DEMO_SCALPING_POLICY.requireLiquiditySweepContinuation }
       });
       if (!analysis || !["BUY","SELL","WAIT"].includes(analysis.direction)) {
         return wait(res, "SHARED_STRATEGY_INVALID_RESPONSE");
@@ -158,7 +159,7 @@ export function createStandaloneScalpingDecisionHandler({
         instrument, entry: analysis.entry, stopLoss: analysis.stopLoss,
         takeProfit: analysis.takeProfit, riskReward: analysis.riskReward,
         confidence: analysis.confidence, signalAsOf: analysis.signalAsOf, signalEpoch: candles.at(-1).epoch,
-        reason: analysis.reason, strategyVersion: "SHARED_SCALPING_ENGINE_V1",
+        reason: analysis.reason, strategyVersion: SCALPING_STRATEGY_VERSION,
         marketGateExpiresAtUnix: gate.expiresAtUnix,
         expiresAtUnix: Math.min(expiresAtUnix, gate.expiresAtUnix),
         executionAuthorized: false
