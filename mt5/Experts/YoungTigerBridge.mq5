@@ -698,21 +698,40 @@ string BuildPositionSnapshots()
          Print("Young Tiger snapshot incomplete: net floating valuation overflowed. Ticket=",ticket);
          continue;
       }
+      double entryPrice=PositionGetDouble(POSITION_PRICE_OPEN);
+      double stopLoss=PositionGetDouble(POSITION_SL);
+      double positionVolume=PositionGetDouble(POSITION_VOLUME);
+      double stopRiskAccountCurrency=0.0;
+      string stopRiskStatus=(source=="BOT" ? "UNAVAILABLE" : "NOT_APPLICABLE");
+      if(source=="BOT" && stopLoss>0 && AccountInfoString(ACCOUNT_CURRENCY)=="USD")
+      {
+         double pnlAtStop=0.0;
+         ENUM_ORDER_TYPE riskOrderType=(type==POSITION_TYPE_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+         if(OrderCalcProfit(riskOrderType,symbol,positionVolume,entryPrice,stopLoss,pnlAtStop) &&
+            MathIsValidNumber(pnlAtStop))
+         {
+            stopRiskAccountCurrency=MathMax(0.0,-pnlAtStop);
+            stopRiskStatus="VERIFIED";
+         }
+      }
+      if(source=="BOT" && stopRiskStatus!="VERIFIED")
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: bot position stop risk cannot be verified. Ticket=",ticket);
+      }
       if(!first) json += ",";
       first = false;
       json += StringFormat(
          "{\"ticket\":\"%I64u\",\"positionIdentifier\":\"%I64u\",\"symbol\":\"%s\","
          "\"direction\":\"%s\",\"volume\":%.8f,"
          "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
+         "\"stopRiskAccountCurrency\":%.2f,\"stopRiskStatus\":\"%s\","
          "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
          "\"magic\":%I64d,\"sourceHint\":\"%s\","
          "\"accountRef\":\"%s\",\"accountMode\":\"%s\"}",
          ticket, PositionGetInteger(POSITION_IDENTIFIER), JsonEscape(symbol), direction,
-         PositionGetDouble(POSITION_VOLUME),
-         PositionGetDouble(POSITION_PRICE_OPEN),
-         PositionGetDouble(POSITION_SL),
-         PositionGetDouble(POSITION_TP),
-         netFloatingProfit,
+         positionVolume, entryPrice, stopLoss, PositionGetDouble(POSITION_TP),
+         stopRiskAccountCurrency, stopRiskStatus, netFloatingProfit,
          JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
          magic, source, JsonEscape(InpAccountRef), CurrentAccountMode()
       );
@@ -720,7 +739,6 @@ string BuildPositionSnapshots()
    json += "]";
    return json;
 }
-
 string BuildPendingOrderSnapshots()
 {
    string json = "[";
