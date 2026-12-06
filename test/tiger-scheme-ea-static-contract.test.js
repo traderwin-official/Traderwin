@@ -124,3 +124,12 @@ test("Tiger Scheme throttles failed license checks instead of retrying every tim
   const verify = ea.slice(ea.indexOf("bool VerifyLicense"), ea.indexOf("bool ExtractJsonInteger"));
   assert.ok(verify.indexOf("g_lastLicenseCheck=TimeCurrent()") < verify.indexOf("WebRequest("));
 });
+
+test("Tiger Scheme sends bounded broker quote age and uses the signed shared provider loader", () => {
+  assert.ok(ea.includes("quoteAgeMs=((long)serverNow-(long)tick.time)*1000"));
+  assert.ok(ea.includes("MARKET_GATE_QUOTE_STALE"));
+  assert.ok(ea.includes("quoteAgeMs\\\":"));
+  assert.ok(gate.includes("getIndependentEvidence = loadConfiguredIndependentEvidenceBundle"));
+  assert.ok(gate.includes("quoteAgeMs > 5_000"));
+  assert.ok(gate.includes("quoteAsOf: new Date(now() - quoteAgeMs)"));
+});
