@@ -615,3 +615,31 @@ test("rejects duplicate broker position or pending-order tickets in a snapshot",
     pendingOrders: [portfolio.pendingOrders[0], { ...portfolio.pendingOrders[0] }]
   }).loadSnapshot(scope));
 });
+
+test("normalizes broker-calculated stop risk for bot positions", async () => {
+  const botPosition = {
+    ticket: 12346, source: "BOT", valuationStatus: "VERIFIED",
+    unrealizedProfitUsd: -3, accountRef: "acct-7", accountMode: "DEMO",
+    symbol: "XAUUSD", direction: "BUY", volume: 0.02,
+    entryPrice: 2650, stopLoss: 2640, takeProfit: 2670,
+    stopRiskAccountCurrency: 18.5, stopRiskStatus: "VERIFIED"
+  };
+  const snapshot = await makeAdapter({ ...portfolio, positions: [botPosition] }).loadSnapshot(scope);
+  assert.equal(snapshot.positions[0].stopRiskUsd, 18.5);
+  assert.equal(snapshot.positions[0].stopRiskStatus, "VERIFIED");
+  assert.equal(snapshot.positions[0].entryPrice, 2650);
+  assert.equal(snapshot.positions[0].stopLoss, 2640);
+});
+
+test("unverified bot stop risk is preserved as unavailable for strategy fail-closed handling", async () => {
+  const botPosition = {
+    ticket: 12347, source: "BOT", valuationStatus: "VERIFIED",
+    unrealizedProfitUsd: 0, accountRef: "acct-7", accountMode: "DEMO",
+    symbol: "XAUUSD", direction: "BUY", volume: 0.02,
+    entryPrice: 2650, stopLoss: 0, takeProfit: 2670,
+    stopRiskAccountCurrency: null, stopRiskStatus: "UNAVAILABLE"
+  };
+  const snapshot = await makeAdapter({ ...portfolio, positions: [botPosition] }).loadSnapshot(scope);
+  assert.equal(snapshot.positions[0].stopRiskUsd, null);
+  assert.equal(snapshot.positions[0].stopRiskStatus, "UNAVAILABLE");
+});
