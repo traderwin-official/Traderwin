@@ -147,6 +147,21 @@ test("broker suffixes map to an audited canonical market without changing termin
   assert.equal(newsInstrument, "EURUSD");
 });
 
+test("standalone market gate accepts an unambiguous broker-prefixed symbol through the shared resolver", async () => {
+  let newsInstrument = null;
+  const res = response();
+  await createHandler({
+    getNewsRisk: async ({ instrument }) => {
+      newsInstrument = instrument;
+      return { status: "CLEAR", provider: "NEWS", checkedAt: new Date(NOW).toISOString() };
+    }
+  })(request({ instrument: "mEURUSD" }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.instrument, "MEURUSD");
+  assert.equal(res.payload.riskInstrument, "EURUSD");
+  assert.equal(newsInstrument, "EURUSD");
+});
+
 test("MT5 broker symbol prefixes and suffixes map only when the canonical instrument is unambiguous", () => {
   assert.equal(canonicalMt5RiskSymbol("mXAUUSD"), "XAUUSD");
   assert.equal(canonicalMt5RiskSymbol("EURUSD.a"), "EURUSD");
