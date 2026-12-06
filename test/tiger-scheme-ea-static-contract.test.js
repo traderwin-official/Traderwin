@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const ea = await readFile(new URL("../mt5/Experts/TigerSchemeAI.mq5", import.meta.url), "utf8");
 const gate = await readFile(new URL("../handlers/bot-license/market-gate.js", import.meta.url), "utf8");
+const decision = await readFile(new URL("../handlers/bot-license/scalping-decision.js", import.meta.url), "utf8");
 const sharedGate = await readFile(new URL("../lib/mt5-market-risk-gate.js", import.meta.url), "utf8");
 const router = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
 const confluence = await readFile(new URL("../lib/market-intelligence.js", import.meta.url), "utf8");
@@ -78,16 +79,16 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
 test("Tiger Scheme requires a fresh shared-strategy decision and license-bound market-risk ALLOW before every entry", () => {
   assert.match(ea, /InpScalpingDecisionApiUrl/);
   assert.ok(ea.includes("GetSharedScalpingDecision(tick"));
-  assert.ok(ea.includes("VerifyMarketIntelligenceGate(tick,direction,confidence,signalEpoch,riskReward)"));
-  assert.ok(ea.includes("DoubleToString(confidence,1)"));
   assert.match(ea, /SHARED_SCALPING_ENGINE_V1/);
-  assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED/);
   assert.match(ea, /expiresAtUnix/);
-  assert.ok(ea.includes("expiresAt>now+60"));
+  assert.ok(ea.includes('ExtractJsonInteger(payload,"marketGateExpiresAtUnix",marketGateExpiry)'));
   assert.match(ea, /executionAuthorized/);
   assert.match(ea, /accountMode.*DEMO/);
   assert.match(ea, /IsDecisionCheckDue/);
   assert.doesNotMatch(ea, /HasSweepContinuation|InpFastEmaPeriod|InpRewardRisk/);
+  assert.match(decision, /evaluateMt5MarketRiskGate/);
+  assert.match(decision, /gate\?\.decision !== "ALLOW"/);
+  assert.match(decision, /marketGateExpiresAtUnix/);
   assert.match(gate, /createStandaloneMarketGateHandler/);
   assert.match(gate, /isLicenseBoundToMt5Account/);
   assert.match(gate, /MT5_GOLD_LIFETIME/);
