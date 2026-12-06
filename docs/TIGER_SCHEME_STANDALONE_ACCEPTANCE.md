@@ -18,8 +18,10 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - Multi-timeframe M1/M5/M15/H1/H4 confirmation, M5 liquidity-sweep → reclaim → continuation, EMA trend alignment and RSI/ATR filters.
 - One full-position stop-loss and one final take-profit; no partial exits, martingale or grid logic.
 - Risk sizing from broker-calculated loss at the proposed stop, capped at 0.25% of equity per entry; rejects volume below broker minimum or insufficient free margin.
+- Portfolio-wide open stop-risk ceiling of 2.0% of current equity across all Tiger Scheme positions and symbols. Existing positions with missing/invalid stops make the risk calculation invalid and block new entries.
 - Maximum 15 bot-owned concurrent positions, an atomic terminal-wide entry lock across chart instances, persistent per-M5-bar signal idempotency across restarts, broker spread/stops/freeze checks, and independent management by the EA magic number.
-- Broker-day equity loss guard at 20% of reconstructed day-start balance. A triggered daily halt retries bot-owned closes on the timer until broker closure is confirmed.
+- Broker-day equity loss guard at 20% of reconstructed day-start balance. If the limit is breached, bot positions are sent through the close workflow and the halt remains active.
+- Existing bot-owned DEMO positions continue to receive stop-ratchet and portfolio-profit protection even when license renewal fails or the entry gate is unavailable; only new entries are blocked. A triggered daily halt retries bot-owned closes on the timer until broker closure is confirmed.
 - 70% favourable-movement stop ratchet that only tightens the stop and leaves TP unchanged.
 - USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. The peak is persisted across EA restarts.
 - Separate MetaEditor compile job for both `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5`.
@@ -36,7 +38,7 @@ The code being present is not proof of a successful compile, successful broker f
 4. Run on a broker DEMO terminal and verify each BUY/SELL order appears in the terminal with the expected magic number, volume, SL and TP.
 5. Verify sizing against broker tick value, minimum volume, volume step, margin and stop/freeze levels for at least XAUUSD and one FX pair.
 6. Exercise M1/M5/M15/H1/H4 alignment and sweep/reclaim/continuation vetoes; no trade may be opened when a required timeframe or quote is missing/stale.
-7. Verify the 15-position cap across multiple chart instances, independent position management, 70% stop ratchet, unchanged TP, manual-position exclusion, daily loss shutdown and persisted portfolio giveback guard.
+7. Verify the 15-position cap across multiple chart instances, the 2.0% portfolio open-risk ceiling across symbols, independent position management, 70% stop ratchet, unchanged TP, manual-position exclusion, daily loss shutdown and persisted portfolio giveback guard.
 8. Exercise full fill, multi-deal fill, partial fill, rejected order, missing deal ticket, wrong magic/symbol/side, missing live position and mismatched live volume. No ambiguous outcome may be reported as FILLED or blindly resent.
 9. Run multiple chart instances for the same account and verify the shared entry lock enforces the 15-position cap and a single attempt per M5 signal. Restart MT5 and the EA during open positions; confirm existing broker SL/TP remain active, the peak guard is restored, and no duplicate entries are created from the same signal.
 10. Keep the bot to one MT5 terminal instance per account during validation; terminal global-variable locks do not coordinate separate MT5 installations on different machines.
