@@ -174,3 +174,8 @@ test("Tiger Scheme persists portfolio giveback liquidation and blocks new entrie
   assert.ok(ea.includes("g_profitLockTriggered=false"));
   assert.ok(ea.includes("GlobalVariableSet(g_profitLockKey,0.0)"));
 });
+
+test("Tiger Scheme fails closed on non-USD accounts until USD guard conversion is verified", () => {
+  assert.ok(ea.includes("AccountInfoString(ACCOUNT_CURRENCY)!=\"USD\""));
+  assert.ok(ea.includes("requires a USD-denominated DEMO account"));
+});
