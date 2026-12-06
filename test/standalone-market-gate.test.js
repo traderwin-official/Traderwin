@@ -73,7 +73,6 @@ test("standalone gate still requires the full shared evidence standard after CLE
   assert.equal(res.payload.executionAuthorized, false);
   assert.equal(res.payload.marketIntelligence.decision, "NO_TRADE");
   assert.ok(res.payload.reasons.includes("INSUFFICIENT_INDEPENDENT_SOURCES"));
-  assert.ok(res.payload.reasons.includes("INSUFFICIENT_INDEPENDENT_SOURCES"));
   assert.equal(res.payload.expiresAtUnix, Math.floor(NOW / 1000) + 30);
   assert.equal(res.headers["Cache-Control"], "no-store, max-age=0");
 });
@@ -121,7 +120,8 @@ test("license binding, product family and DEMO scope are mandatory", async () =>
     await createHandler(overrides)(request(body), res);
     assert.equal(res.statusCode, expectedStatus);
     assert.equal(res.payload.allowEntries, false);
-  }});
+  }
+});
 
 test("malformed XAUUSD quote is rejected before source evaluation", async () => {
   const res = response();
