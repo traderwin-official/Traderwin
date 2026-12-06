@@ -36,8 +36,9 @@ export function createStandaloneMarketGateHandler({
       res.setHeader("Allow", "POST");
       return res.status(405).json({ allowEntries: false, decision: "BLOCK", reason: "METHOD_NOT_ALLOWED" });
     }
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-      return res.status(503).json({ allowEntries: false, decision: "BLOCK", reason: "LICENSE_SERVICE_UNAVAILABLE" });
+    const database = resolveMt5LicenseDatabaseConfig(env);
+    if (!database.ok) {
+      return res.status(503).json({ allowEntries: false, decision: "BLOCK", reason: database.reason });
     }
     let body;
     try { body = bodyObject(req.body); }
