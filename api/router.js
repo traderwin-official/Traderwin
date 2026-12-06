@@ -5,6 +5,7 @@ import h1 from "../handlers/admin/instruments.js";
 import h2 from "../handlers/analysis/market.js";
 import h3 from "../handlers/analysis/strategy.js";
 import h4 from "../handlers/bot-license/activate.js";
+import h40 from "../handlers/bot-license/market-gate.js";
 import h5 from "../handlers/bot-shop-status.js";
 import h6 from "../handlers/bot-shop.js";
 import h12 from "../handlers/bots/emergency/control.js";
@@ -45,6 +46,7 @@ const ROUTES = {
   "/api/analysis/market": h2,
   "/api/analysis/strategy": h3,
   "/api/bot-license/activate": h4,
+  "/api/bot-license/market-gate": h40,
   "/api/bot-shop-status": h5,
   "/api/bot-shop": h6,
   "/api/bots/demo/close": retiredDemoPaper,
