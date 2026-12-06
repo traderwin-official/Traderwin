@@ -4,18 +4,13 @@ import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from ".
 import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
-import { evaluateMt5MarketRiskGate, loadConfiguredIndependentEvidenceBundle } from "../../lib/mt5-market-risk-gate.js";
+import { canonicalMt5RiskSymbol, evaluateMt5MarketRiskGate, loadConfiguredIndependentEvidenceBundle } from "../../lib/mt5-market-risk-gate.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
   res.setHeader("Pragma", "no-cache");
 };
 const hashKey = key => crypto.createHash("sha256").update(key).digest("hex");
-const SUPPORTED_MARKET_SYMBOLS = ["XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD", "BTCUSD", "ETHUSD"];
-function canonicalMarketSymbol(value) {
-  const compact = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return SUPPORTED_MARKET_SYMBOLS.find(symbol => compact.startsWith(symbol) && compact.length - symbol.length <= 8) || null;
-}
 const validSymbol = value => /^[A-Z0-9._-]{3,24}$/.test(String(value || ""));
 const finitePositive = value => Number.isFinite(Number(value)) && Number(value) > 0;
 
@@ -52,7 +47,7 @@ export function createStandaloneMarketGateHandler({
     const mt5Server = String(body.mt5Server || "");
     const instrument = String(body.instrument || "").trim().toUpperCase();
     const accountMode = String(body.accountMode || "").trim().toUpperCase();
-    const riskInstrument = canonicalMarketSymbol(instrument);
+    const riskInstrument = canonicalMt5RiskSymbol(instrument);
     const bid = Number(body.bid);
     const ask = Number(body.ask);
     const direction = String(body.direction || "").trim().toUpperCase();
