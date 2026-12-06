@@ -497,7 +497,10 @@ export function createMultiTenantMt5BridgeHandler({
         finite(order.takeProfit) && order.takeProfit >= 0 &&
         Number.isSafeInteger(Number(order.magic)) &&
         Number.isSafeInteger(order.setupTimeMsc) && order.setupTimeMsc > 0 &&
-        order.setupTimeMsc <= Date.now() + 1000);
+        order.setupTimeMsc <= Date.now() + 1000 &&
+        (Number(order.magic) !== botMagicNumber ||
+          (order.stopRiskStatus === "VERIFIED" &&
+           finite(order.stopRiskAccountCurrency) && order.stopRiskAccountCurrency >= 0)));
       const recentDealsValid = (body.recentDeals || []).every(deal =>
         validText(deal.ticket) && validText(deal.orderTicket) &&
         validText(deal.positionId) && validText(deal.symbol) &&
