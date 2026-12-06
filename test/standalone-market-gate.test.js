@@ -120,3 +120,25 @@ test("malformed XAUUSD quote is rejected before source evaluation", async () => 
   assert.equal(res.statusCode, 400);
   assert.equal(res.payload.allowEntries, false);
 });
+
+test("broker suffixes map to an audited canonical market without changing terminal symbol identity", async () => {
+  let newsInstrument = null;
+  const res = response();
+  await createHandler({
+    getNewsRisk: async ({ instrument }) => {
+      newsInstrument = instrument;
+      return { status: "CLEAR", provider: "NEWS", checkedAt: new Date(NOW).toISOString() };
+    }
+  })(request({ instrument: "EURUSD.a" }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.instrument, "EURUSD.A");
+  assert.equal(res.payload.riskInstrument, "EURUSD");
+  assert.equal(newsInstrument, "EURUSD");
+});
+
+test("invalid license expiry timestamps fail closed", async () => {
+  const res = response();
+  await createHandler({ license: { ...license, expires_at: "not-a-date" } })(request(), res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.payload.allowEntries, false);
+});
