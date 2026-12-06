@@ -102,7 +102,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.executionAuthorized, false);
-  assert.deepEqual(adapter.calls, ["portfolio"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
 });
 
 test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
@@ -592,5 +592,5 @@ test("website MT5 scalper blocks new entries when any bot position lacks broker-
   });
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BOT_OPEN_STOP_RISK_UNVERIFIED");
-  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
 });
