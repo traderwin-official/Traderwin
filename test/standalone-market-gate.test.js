@@ -58,13 +58,16 @@ function response() {
   };
 }
 
-test("standalone market gate allows only fresh explicit CLEAR source statuses", async () => {
+test("standalone gate still requires the full shared evidence standard after CLEAR risk sources", async () => {
   const res = response();
   await createHandler()(request(), res);
   assert.equal(res.statusCode, 200);
-  assert.equal(res.payload.allowEntries, true);
-  assert.equal(res.payload.decision, "ALLOW");
+  assert.equal(res.payload.allowEntries, false);
+  assert.equal(res.payload.decision, "BLOCK");
   assert.equal(res.payload.executionAuthorized, false);
+  assert.equal(res.payload.marketIntelligence.decision, "NO_TRADE");
+  assert.ok(res.payload.reasons.includes("MISSING_MULTI_TIMEFRAME_CONFIRMATION"));
+  assert.ok(res.payload.reasons.includes("INSUFFICIENT_INDEPENDENT_SOURCES"));
   assert.equal(res.payload.expiresAtUnix, Math.floor(NOW / 1000) + 30);
   assert.equal(res.headers["Cache-Control"], "no-store, max-age=0");
 });
