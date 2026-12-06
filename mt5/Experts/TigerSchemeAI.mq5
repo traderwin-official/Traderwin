@@ -300,7 +300,7 @@ bool ExtractJsonInteger(const string payload,const string key,long &value)
    return true;
 }
 
-bool VerifyMarketIntelligenceGate(const MqlTick &tick)
+bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,const datetime signalEpoch,const double riskReward)
 {
    if(!IsSafeLicenseInput()) { g_lastStatus="MARKET_GATE_LICENSE_INPUT_INVALID"; return false; }
    string symbol=_Symbol;
@@ -310,6 +310,10 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick)
       "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
       "\",\"instrument\":\""+JsonEscape(symbol)+
       "\",\"accountMode\":\"DEMO\""+
+      ",\"direction\":\""+direction+"\""+
+      ",\"confidence\":100"+
+      ",\"signalEpoch\":"+IntegerToString((long)signalEpoch)+
+      ",\"riskReward\":"+DoubleToString(riskReward,2)+
       ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
       ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+"}";
    char request[],response[];
@@ -580,11 +584,13 @@ void EvaluateAndTradeLocked()
              h1Close<trend && h4Close<h4Trend && m1Close<m1Open &&
              rsi>=28.0 && rsi<=48.0;
    if(buy==sell) return;
-   if(!VerifyMarketIntelligenceGate(tick)) return;
 
    // Persist one attempt per completed M5 signal across chart instances and restarts.
    datetime signalBar=iTime(_Symbol,PERIOD_M5,1);
    if(signalBar<=0) return;
+   // Confidence is a rule-completeness score, not a probability of profit.
+   // Independent provider evidence remains mandatory at the shared server gate.
+   if(!VerifyMarketIntelligenceGate(tick,buy ? "BUY" : "SELL",signalBar+300,InpRewardRisk)) return;
    string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
                     IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
    if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalBar) return;
