@@ -46,22 +46,28 @@ export default async function handler(req,res) {
     ]);
     const statuses=[news.status,calendar.status];
     const blackout=statuses.includes("BLACKOUT");
+    const now=Date.now();
+    const newsAt=Date.parse(news.checkedAt||"");
+    const calendarAt=Date.parse(calendar.checkedAt||"");
+    const newsFresh=Number.isFinite(newsAt)&&now-newsAt>=0&&now-newsAt<=20*60*1000;
+    const calendarFresh=Number.isFinite(calendarAt)&&now-calendarAt>=0&&now-calendarAt<=2*60*1000;
     // UNKNOWN is not clearance. Both upstream providers must explicitly establish
-    // CLEAR before an EA can receive CLEAR. Current adapters intentionally do not
-    // issue CLEAR without a completeness watermark, so this endpoint fails closed.
-    const clear=statuses.length===2&&statuses.every(value=>value==="CLEAR");
-    const checkedAt=new Date().toISOString();
+    // CLEAR, with recent source timestamps, before an EA can receive CLEAR.
+    const clear=statuses.length===2&&statuses.every(value=>value==="CLEAR")&&newsFresh&&calendarFresh;
+    const checkedAt=new Date(now).toISOString();
     return res.status(200).json({
       ok:true,
       schema:"YT_MARKET_GATE_V1",
       status:clear?"CLEAR":"BLOCKED",
       reason:blackout?"HIGH_IMPACT_NEWS_OR_CALENDAR_BLACKOUT":
+        !newsFresh?"NEWS_SOURCE_STALE_OR_UNVERIFIED":
+        !calendarFresh?"CALENDAR_SOURCE_STALE_OR_UNVERIFIED":
         clear?"ALL_REQUIRED_RISK_SOURCES_CLEAR":"MARKET_INTELLIGENCE_CLEARANCE_NOT_ESTABLISHED",
       instrument,
       checkedAt,
       sources:{
-        news:{provider:news.provider||"GDELT_DOC_2_0",status:news.status||"UNKNOWN",checkedAt:news.checkedAt||null,reason:news.reason||"UNKNOWN"},
-        calendar:{provider:calendar.provider||"BIQUOTE",status:calendar.status||"UNKNOWN",checkedAt:calendar.checkedAt||null,reason:calendar.reason||"UNKNOWN"}
+        news:{provider:news.provider||"GDELT_DOC_2_0",status:news.status||"UNKNOWN",checkedAt:news.checkedAt||null,fresh:newsFresh,reason:news.reason||"UNKNOWN"},
+        calendar:{provider:calendar.provider||"BIQUOTE",status:calendar.status||"UNKNOWN",checkedAt:calendar.checkedAt||null,fresh:calendarFresh,reason:calendar.reason||"UNKNOWN"}
       },
       executionAuthorized:false
     });
