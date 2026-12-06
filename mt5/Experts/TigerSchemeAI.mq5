@@ -508,7 +508,7 @@ void EvaluateAndTradeLocked()
 
    // Reject a decision if the live quote has moved materially since the
    // server evaluated its completed candles. The server decision is advisory;
-   // broker-side risk sizing and the independent market gate still apply.
+   // broker-side risk sizing and the server-validated market gate remain authoritative.
    double entry=(direction=="BUY" ? tick.ask : tick.bid);
    double maxDrift=MathMax((tick.ask-tick.bid)*3.0,point*10.0);
    if(MathAbs(entry-sharedEntry)>maxDrift)
