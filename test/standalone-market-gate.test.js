@@ -29,7 +29,7 @@ function createHandler(overrides = {}) {
     getCalendarRisk: overrides.getCalendarRisk || (async () => ({ status: "CLEAR", provider: "CALENDAR", checkedAt: new Date(NOW).toISOString() })),
     getGoldReference: overrides.getGoldReference || (async () => ({ status: "FRESH", provider: "XAUS", asOf: new Date(NOW).toISOString() })),
     compareGold: overrides.compareGold || (() => ({ status: "PASS", deviationBps: 2 })),
-    getIndependentEvidence: overrides.getIndependentEvidence || (async () => []),
+    ...(overrides.getIndependentEvidence ? { getIndependentEvidence: overrides.getIndependentEvidence } : {}),
     env: { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ...(overrides.env || {}) },
     now: () => NOW
   });
