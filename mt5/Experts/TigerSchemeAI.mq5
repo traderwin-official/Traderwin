@@ -257,6 +257,8 @@ bool IsBoundDemoAccountCurrent()
 bool VerifyLicense(const string action)
 {
    if(!IsSafeLicenseInput()) { g_lastStatus="LICENSE_INPUT_INVALID"; return false; }
+   // Throttle failed as well as successful checks; do not hammer the license API.
+   g_lastLicenseCheck=TimeCurrent();
    string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
       "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
       "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
