@@ -57,6 +57,7 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
       return gateResult || {
         decision: "ALLOW", allowEntries: true, executionAuthorized: false,
         accountMode: "DEMO", accountRef: scope.accountRef, instrument: symbol,
+        marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "BUY" },
         checkedAt, expiresAtUnix: Math.floor(context.now / 1000) + 30,
         sources: {
           news: { status: "CLEAR", checkedAt },
