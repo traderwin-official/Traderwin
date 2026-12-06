@@ -59,6 +59,14 @@ void DrawBotControls()
    ChartRedraw(0);
 }
 
+double NormalizeBrokerPrice(const string symbol,const double price)
+{
+   double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   if(tickSize<=0 || digits<0 || digits>12 || !MathIsValidNumber(price)) return 0.0;
+   return NormalizeDouble(MathRound(price/tickSize)*tickSize,digits);
+}
+
 bool ResolveSymbolFillingMode(const string symbol,ENUM_ORDER_TYPE_FILLING &filling)
 {
    long modes=SymbolInfoInteger(symbol,SYMBOL_FILLING_MODE);
@@ -640,7 +648,8 @@ void ManageProfitProtection()
          candidate=MathMax(candidate,tick.ask+minDistance);
          if(candidate>=entry || candidate<=tp || (oldSl>0 && candidate>=oldSl-point)) continue;
       }
-      candidate=NormalizeDouble(candidate,digits);
+      candidate=NormalizeBrokerPrice(symbol,candidate);
+      if(candidate<=0) continue;
       if(!ModifyBotPositionStop(ticket,symbol,candidate,tp))
          Print("Tiger Scheme could not confirm protective stop update. Ticket=",ticket);
    }
@@ -730,8 +739,9 @@ void EvaluateAndTradeLocked()
 
    ENUM_ORDER_TYPE orderType=(direction=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
    int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
-   sl=NormalizeDouble(sl,digits);
-   tp=NormalizeDouble(tp,digits);
+   sl=NormalizeBrokerPrice(_Symbol,sl);
+   tp=NormalizeBrokerPrice(_Symbol,tp);
+   if(sl<=0 || tp<=0) { g_lastStatus="SHARED_STRATEGY_BROKER_TICK_SIZE_INVALID"; return; }
    long stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
    long freeze=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
    double minStopDistance=(double)MathMax(1,MathMax(stops,freeze))*point;
