@@ -185,3 +185,32 @@ test("standalone reconstructs broker quote time from server receipt time and mea
   assert.equal(Date.parse(captured.quoteAsOf),NOW-1200);
   assert.equal(Date.parse(captured.receivedAt),NOW);
 });
+
+test("FXPesa DEMO server binding accepts EGMSecurities-Demo and rejects the LIVE server",async()=>{
+  const fxpesaLicense={...license,bound_mt5_server:"EGMSecurities-Demo"};
+  const handler=createHandler({
+    license:fxpesaLicense,
+    analyse:input=>({
+      direction:"BUY",instrument:"EURUSD",brokerAccountRef:input.tick.accountRef,
+      marketDataSource:"MT5",entry:1.1001,stopLoss:1.0991,takeProfit:1.1021,
+      riskReward:2,confidence:80,signalAsOf:input.tick.quoteAsOf,reason:"FXPESA_DEMO_BINDING"
+    }),
+    evaluateGate:async input=>({
+      decision:"ALLOW",allowEntries:true,executionAuthorized:false,
+      accountMode:"DEMO",instrument:"EURUSD",
+      marketIntelligence:{direction:input.direction},
+      expiresAtUnix:Math.floor(NOW/1000)+20
+    })
+  });
+  const demoRes=response();
+  await handler(request({mt5Server:"EGMSecurities-Demo"}),demoRes);
+  assert.equal(demoRes.payload.status,"DECISION");
+  assert.equal(demoRes.payload.executionAuthorized,false);
+
+  const liveRes=response();
+  await handler(request({mt5Server:"EGMSecurities-Live"}),liveRes);
+  assert.equal(liveRes.statusCode,403);
+  assert.equal(liveRes.payload.status,"WAIT");
+  assert.equal(liveRes.payload.reason,"LICENSE_OR_ACCOUNT_BINDING_INVALID");
+  assert.equal(liveRes.payload.executionAuthorized,false);
+});
