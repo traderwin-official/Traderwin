@@ -3,8 +3,8 @@
 #property description "Tiger Scheme AI Bot standalone MT5 Expert Advisor. DEMO-only, license-bound, automated multi-confirmation execution."
 
 input string InpLicenseKey = "";
-input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
-input string InpScalpingDecisionApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/scalping-decision";
+input string InpLicenseApiUrl = ""; // Set only to an explicitly approved non-production DEMO endpoint.
+input string InpScalpingDecisionApiUrl = ""; // Set only to an explicitly approved non-production DEMO endpoint.
 input long   InpMagicNumber = 62026002;
 input double InpRiskPercent = 0.25;
 input double InpMaxTotalOpenRiskPercent = 2.0;
@@ -280,8 +280,10 @@ bool IsSafeLicenseInput()
       if(!((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-')) return false;
    }
    return StringFind(InpLicenseApiUrl,"https://")==0 &&
+          StringFind(InpLicenseApiUrl,"https://traderwin-naq2.vercel.app/")!=0 &&
           StringFind(InpLicenseApiUrl,"?")<0 && StringFind(InpLicenseApiUrl,"#")<0 &&
           StringFind(InpScalpingDecisionApiUrl,"https://")==0 &&
+          StringFind(InpScalpingDecisionApiUrl,"https://traderwin-naq2.vercel.app/")!=0 &&
           StringFind(InpScalpingDecisionApiUrl,"?")<0 && StringFind(InpScalpingDecisionApiUrl,"#")<0;
 }
 
