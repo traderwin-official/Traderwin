@@ -5,7 +5,6 @@ import h1 from "../handlers/admin/instruments.js";
 import h2 from "../handlers/analysis/market.js";
 import h3 from "../handlers/analysis/strategy.js";
 import h4 from "../handlers/bot-license/activate.js";
-import h40 from "../handlers/bot-license/market-gate.js";
 import h5 from "../handlers/bot-shop-status.js";
 import h6 from "../handlers/bot-shop.js";
 import h12 from "../handlers/bots/emergency/control.js";
@@ -83,7 +82,6 @@ const ROUTES = {
   "/api/mt5/control": h37,
   "/api/mt5/status": h38,
   "/api/mt5/scalping-settings": h39,
-  "/api/mt5/market-intelligence-gate": h40
 };
 
 export default async function handler(req, res) {
