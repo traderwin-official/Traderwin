@@ -62,3 +62,11 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 3. Install the reviewed EA on the user's paired MT5 DEMO terminal and complete the broker-side acceptance scenarios above.
 4. Keep Start Bot disabled until all automated and terminal acceptance checks pass.
 5. Obtain explicit user approval before any production merge/deploy. REAL stays locked and is not part of this DEMO release.
+
+## Shared market-intelligence gate status (2026-12-06)
+
+- The website MT5 bridge adapter now exposes `loadMarketRiskGate`; the website strategy passes its exact MT5 candidate and fresh broker quote into the shared `lib/mt5-market-risk-gate.js` evaluator.
+- The standalone Tiger Scheme license-bound endpoint calls that same evaluator. Both paths require a fresh matching-direction gate decision, source timestamps, GDELT news clearance, BiQuote calendar clearance, and the independent XAUS reference for XAUUSD.
+- The terminal candidate is counted as one source only. Independent evidence must be attested by trusted server-side adapters; client-supplied evidence is never counted as independent corroboration.
+- Current provider coverage is still insufficient: GDELT/BiQuote return UNKNOWN when source completeness cannot be established, and the required additional independent sentiment/order-flow/liquidity providers are not yet wired. The gate therefore returns WAIT/NO_TRADE for new entries on both paths. This is intentional; do not lower the source-count or category threshold to make the bots trade.
+- This gate is separate from broker execution authorization. The website strategy and standalone EA still return or require `executionAuthorized: false` until their respective broker execution paths pass terminal DEMO acceptance.
