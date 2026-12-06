@@ -5,14 +5,14 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 ## Non-negotiable safety boundary
 
 - The terminal bridge remains DEMO-only. REAL account initialization and REAL order execution remain prohibited.
-- The current EA is telemetry + protection-sidecar + limited control only. Its only trade-server action is stop-loss/take-profit protection modification; it does not submit market orders or close positions.
-- The strategy evaluator is read-only and returns intents with execution authorization false.
-- The command protocol and SQL claim RPC currently expose only START_BOT / STOP_BOT control commands. START_BOT must remain rejected until the complete execution path below is implemented and verified.
+- The **website bridge EA** (`YoungTigerBridge.mq5`) is telemetry/control and protection-sidecar only; it does not submit new market entries. The separate **Tiger Scheme standalone EA** (`TigerSchemeAI.mq5`) contains native DEMO market-order and position-close code, but that separate path is not broker-accepted until its dedicated terminal tests pass.
+- The shared strategy/evidence endpoint is read-only and returns a short-lived decision with `executionAuthorized: false`; the standalone EA applies its own local DEMO-only execution guards before calling the MT5 trade API. This is not a server-side broker authorization.
+- The website bridge command protocol and SQL claim RPC expose START_BOT / STOP_BOT controls, not the standalone EA order lifecycle. Website bridge execution remains blocked pending the coordinated protocol below.
 - Never treat a database row ID as an MT5 position/order ticket. Never infer broker execution from an HTTP response or terminal acknowledgement alone.
 - MT5 DEMO close acknowledgements are not reported as closed unless the bridge returns VERIFIED reconciliation evidence bound to the exact account reference, DEMO mode, broker position ticket and numeric broker deal ID. Missing or mismatched evidence remains `RECONCILIATION_REQUIRED`.
 - Unknown dispatch outcomes must be reconciled from broker evidence; never blindly retry an order or close.
 
-## Required implementation — one coordinated protocol change
+## Required implementation — website bridge execution (separate from standalone EA)
 
 1. **Versioned command envelope**
    - Add a new, explicitly versioned execution protocol shared by the server, durable command store, SQL claim/ack RPCs, EA parser, EA replay journal and tests.
@@ -72,7 +72,7 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 - Current provider coverage is still insufficient: GDELT/BiQuote return UNKNOWN when source completeness cannot be established. A signed HMAC independent-evidence feed contract is now implemented and can replace UNKNOWN only with three allowlisted independent sources plus fresh COMPLETE news/calendar attestations; it cannot override a known BLACKOUT. Its endpoint, token, HMAC secret and source allowlist are not configured yet, so the gate still returns WAIT/NO_TRADE for new entries on both paths. This is intentional; do not lower the source-count or category threshold to make the bots trade.
 - This gate is separate from broker execution authorization. The website strategy and standalone EA still return or require `executionAuthorized: false` until their respective broker execution paths pass terminal DEMO acceptance.
 
-## FXPesa standalone connect-and-start acceptance
+## Standalone Tiger Scheme EA — separate acceptance path
 
 1. In MT5, sign in to the FXPesa DEMO account using the broker's published DEMO server name EGMSecurities-Demo. Confirm the terminal shows a DEMO account and that Algo Trading is enabled.
 2. Open the intended instrument's chart and attach TigerSchemeAI. The EA reads the account login and exact server from the terminal and sends them with the license activation request. The license is bound to that first account; a different login/server requires a support transfer.
