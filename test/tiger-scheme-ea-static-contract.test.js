@@ -96,3 +96,19 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(gate, /executionAuthorized: false/);
   assert.match(router, /"\/api\/bot-license\/market-gate": h40/);
 });
+
+test("Tiger Scheme enforces the shared 2 percent portfolio open-risk ceiling", () => {
+  assert.match(ea, /InpMaxTotalOpenRiskPercent = 2\.0/);
+  assert.match(ea, /CurrentBotOpenRiskCash/);
+  assert.match(ea, /OrderCalcProfit\(type,symbol,volume,entry,stop,pnlAtStop\)/);
+  assert.match(ea, /currentRisk\+plannedRisk>totalRiskLimit/);
+  assert.match(ea, /InpMaxTotalOpenRiskPercent>2\.0/);
+});
+
+test("Tiger Scheme keeps existing DEMO position protection active when license renewal fails", () => {
+  assert.match(ea, /if\(CountBotPositions\(\)>0\) ManageProfitProtection\(\)/);
+  assert.match(ea, /DAILY_LOSS_GUARD_CLOSE_PENDING/);
+  assert.match(ea, /bool allClosed=CloseAllBotPositions\(\)/);
+  const onTick = ea.slice(ea.indexOf("void OnTick()"), ea.indexOf("void OnDeinit"));
+  assert.ok(onTick.indexOf("ManageProfitProtection") < onTick.indexOf("if(!g_licenseVerified"));
+});
