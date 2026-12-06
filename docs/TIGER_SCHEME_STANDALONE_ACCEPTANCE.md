@@ -62,3 +62,20 @@ The code being present is not proof of a successful compile, successful broker f
 - The server does not count client-supplied terminal evidence as independent external corroboration. Future independent evidence must come from trusted server-side provider adapters; the terminal candidate is only one source.
 - Important current blocker: GDELT and BiQuote return UNKNOWN when they cannot prove source completeness, and the platform does not yet have enough independent sentiment/order-flow/liquidity adapters to satisfy the shared four-category, three-provider scalping threshold. Therefore the endpoint currently returns NO_TRADE and blocks new entries. This matches the website scalper's current WAIT behavior.
 - MT5 Tools > Options > Expert Advisors must allow the HTTPS host used by both the license endpoint and the market-gate endpoint. The gate endpoint is not deployed to production by this branch; production remains untouched.
+
+## Shared strategy-engine parity (required for website and standalone release)
+
+The website scalper and standalone Tiger Scheme must be two execution clients of one canonical Young Tiger scalping decision engine. They must not independently generate entry signals from separate strategy implementations.
+
+### Required architecture
+- Keep one versioned strategy implementation in the shared server-side codebase (the same `lib/scalping-engine.js` and `lib/mt5-demo-scalping-strategy.js` decision path used by the website MT5 DEMO runner).
+- The standalone EA must submit its fresh, account-bound MT5 market snapshot and candle history to an authenticated server endpoint that invokes that same canonical decision engine. The EA may perform broker-specific volume sizing, stop-distance validation, order submission, and position reconciliation only after receiving a fresh, owner/license/account/symbol-bound decision.
+- The standalone EA's local EMA/RSI/ATR/sweep entry decision must not independently authorize an order. A missing, stale, malformed, mismatched, WAIT, or unavailable shared decision must fail closed and place no order.
+- Both clients must consume the same versioned strategy configuration and decision schema: liquidity sweep → reclaim → continuation, multi-timeframe context, spread and quote freshness, confidence and minimum RR, and WAIT when evidence is insufficient.
+- Both clients must enforce the same safety characteristics: DEMO-only execution during validation, maximum 15 bot exposures, 0.25% maximum risk per entry, 2.0% portfolio-wide open stop-risk ceiling, 20% broker-day loss halt, and USD 20 peak-floating activation with 20% maximum giveback. Execution adapters may add stricter broker constraints but may never loosen shared limits.
+- Keep broker execution separate: website orders flow through its authenticated MT5 bridge/ledger; standalone orders flow through the licensed MT5 terminal EA. Each client must reconcile actual broker fills and positions and must never treat an accepted command as a confirmed fill.
+- Add parity tests proving both clients call the same strategy version and configuration, and contract tests proving identical market snapshots produce the same BUY/SELL/WAIT decision before execution-specific sizing.
+- A change to the canonical strategy or risk defaults must update both clients through the shared engine/configuration, with regression tests for both products in the same pull request.
+
+### Release blocker
+The current standalone EA still contains a local MQL5 entry strategy and is not yet a client of the canonical website decision engine. Therefore the two products currently share market-intelligence and safety concepts, but they do **not** yet satisfy the same-code strategy requirement. Do not mark website/standalone strategy parity complete, distribute the standalone bot as parity-complete, or enable either REAL execution path until this shared-decision integration and its MT5 DEMO acceptance tests pass.
