@@ -4,7 +4,7 @@ import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from ".
 import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
-import { evaluateMarketConfluence } from "../../lib/market-intelligence.js";
+import { attestMarketEvidence, evaluateMarketConfluence } from "../../lib/market-intelligence.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -55,10 +55,16 @@ export function createStandaloneMarketGateHandler({
     const riskInstrument = canonicalMarketSymbol(instrument);
     const bid = Number(body.bid);
     const ask = Number(body.ask);
+    const direction = String(body.direction || "").trim().toUpperCase();
+    const confidence = Number(body.confidence);
+    const signalEpoch = Number(body.signalEpoch);
+    const riskReward = Number(body.riskReward);
     if (!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(licenseKey) ||
         !isValidMt5Login(mt5Login) || !isValidMt5Server(mt5Server) ||
         !validSymbol(instrument) || !riskInstrument || accountMode !== "DEMO" ||
-        (!finitePositive(bid) || !finitePositive(ask) || ask < bid)) {
+        !["BUY", "SELL"].includes(direction) || !Number.isFinite(confidence) || confidence < 0 || confidence > 100 ||
+        !Number.isInteger(signalEpoch) || signalEpoch <= 0 || !finitePositive(riskReward) ||
+        !finitePositive(bid) || !finitePositive(ask) || ask < bid) {
       return res.status(400).json({ allowEntries: false, decision: "BLOCK", reason: "REQUEST_IDENTITY_OR_MARKET_INVALID" });
     }
 
@@ -99,27 +105,46 @@ export function createStandaloneMarketGateHandler({
           const stamp = Date.parse(value || "");
           return Number.isFinite(stamp) && stamp <= checkedAtMs && checkedAtMs - stamp <= 60_000;
         });
+      const signalAsOf = signalEpoch * 1000;
+      const signalAgeMs = checkedAtMs - signalAsOf;
+      if (!Number.isFinite(signalAgeMs) || signalAgeMs < 0 || signalAgeMs > 300_000) {
+        return res.status(200).json({ instrument, allowEntries: false, decision: "BLOCK",
+          reasons: ["STALE_OR_FUTURE_TERMINAL_SIGNAL"], executionAuthorized: false });
+      }
       const spreadMid = (bid + ask) / 2;
       const spreadBps = spreadMid > 0 ? ((ask - bid) / spreadMid) * 10000 : null;
       const configuredMaxSpreadBps = Number(env.SCALPING_MAX_SPREAD_BPS);
+      const terminalEvidence = ["technical", "multi_timeframe", "price_action", "liquidity"].map(category =>
+        attestMarketEvidence({
+          category,
+          direction,
+          source: "MT5_TERMINAL",
+          confidence,
+          instrument: riskInstrument,
+          ...(category === "multi_timeframe" ? { timeframes: ["M5", "M15", "H1", "H4"] } : { timeframe: "M5" }),
+          asOf: new Date(signalAsOf).toISOString(),
+          detail: "License-bound MT5 DEMO terminal candidate; not independent external corroboration"
+        })
+      );
       const independentEvidence = await getIndependentEvidence({ instrument: riskInstrument, now: checkedAtMs });
       const sharedGate = evaluateMarketConfluence({
         instrument: riskInstrument,
-        timeframe: "M1",
-        evidence: Array.isArray(independentEvidence) ? independentEvidence : [],
+        timeframe: "M5",
+        evidence: [...terminalEvidence, ...(Array.isArray(independentEvidence) ? independentEvidence : [])],
         market: { tradable: true, quoteFresh: true, candleClosed: true },
         risk: {
           spreadBps,
           maxSpreadBps: Number.isFinite(configuredMaxSpreadBps) && configuredMaxSpreadBps > 0 ? configuredMaxSpreadBps : null,
-          riskReward: null,
+          riskReward,
           minimumRiskReward: 1.5,
-          entryTriggerConfirmed: false,
+          entryTriggerConfirmed: true,
           newsStatus: newsClear && calendarClear ? "CLEAR" : "UNKNOWN",
           highImpactNewsWindow: newsRisk?.status === "BLACKOUT" || calendarRisk?.status === "BLACKOUT",
           independentReferenceRequired: riskInstrument === "XAUUSD",
           independentReferenceStatus: riskInstrument === "XAUUSD" ? (goldComparison?.status || "UNKNOWN") : "NOT_APPLICABLE"
         },
-        now: checkedAtMs
+        now: checkedAtMs,
+        maxAgeMs: 300_000
       });
       const allowEntries = newsClear && calendarClear && goldPass && sourceFresh && sharedGate.decision === "SIGNAL_READY_FOR_RISK_GATE";
       const reasons = [...(sharedGate.reasons || [])];
