@@ -35,8 +35,16 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
     async loadSnapshot(receivedScope) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      return { userId: scope.userId, accountMode: "DEMO", accountRef: scope.accountRef, positions,
-        ...(includePendingOrders ? { pendingOrders } : {}),
+      return { userId: scope.userId, accountMode: "DEMO", accountRef: scope.accountRef, positions: positions.map(position => ({
+        ...position,
+        stopRiskUsd: position.stopRiskUsd ?? 0,
+        stopRiskStatus: position.stopRiskStatus ?? "VERIFIED"
+      })),
+        ...(includePendingOrders ? { pendingOrders: pendingOrders.map(order => ({
+          ...order,
+          stopRiskUsd: order.stopRiskUsd ?? 0,
+          stopRiskStatus: order.stopRiskStatus ?? "VERIFIED"
+        })) } : {}),
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
         emergency: { marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: false },
         accountGuardState: storedGuardState };
@@ -545,5 +553,44 @@ test("website MT5 scalper fails closed if the market-risk gate adapter is missin
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "MARKET_INTELLIGENCE_GATE_UNAVAILABLE");
   assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
+});
+
+test("website MT5 scalper enforces the 2 percent total open-risk cap across positions and pending orders", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, profitUsd: 0, stopRiskUsd: 150
+    }],
+    pendingOrders: [{
+      source: "BOT", status: "PENDING", accountMode: "DEMO",
+      accountRef: scope.accountRef, stopRiskUsd: 40
+    }]
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "MAX_TOTAL_OPEN_RISK_REACHED");
+  assert.equal(result.botOpenStopRiskUsd, 190);
+  assert.equal(result.maxTotalOpenRiskUsd, 200);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate"]);
+});
+
+test("website MT5 scalper blocks new entries when any bot position lacks broker-verified stop risk", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, profitUsd: 0,
+      stopRiskUsd: null, stopRiskStatus: "UNAVAILABLE"
+    }]
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BOT_OPEN_STOP_RISK_UNVERIFIED");
   assert.deepEqual(adapter.calls, ["portfolio", "market"]);
 });
