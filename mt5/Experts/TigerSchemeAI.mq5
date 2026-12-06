@@ -827,7 +827,7 @@ void OnTick()
    // Keep managing existing bot-owned positions if a license renewal fails.
    if(CountBotPositions()>0) ManageProfitProtection();
    if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered) return;
-   if(IsNewM5Bar()) EvaluateAndTrade();
+   EvaluateAndTrade();
 }
 
 void OnDeinit(const int reason)
