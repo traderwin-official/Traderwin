@@ -68,8 +68,8 @@ begin
       v_user,v_account,gen_random_uuid(),15
     );
     raise exception 'Stale terminal heartbeat unexpectedly acquired runner lease';
-  exception when raise_exception then
-    if sqlerrm='Stale terminal heartbeat unexpectedly acquired runner lease' then raise; end if;
+  exception when SQLSTATE '55000' then
+    if sqlerrm <> 'MT5_DEMO_RUNNER_ACCOUNT_NOT_FRESHLY_CONNECTED' then raise; end if;
   end;
 
   if not (select relrowsecurity from pg_class
