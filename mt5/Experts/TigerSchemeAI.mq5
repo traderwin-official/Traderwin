@@ -388,6 +388,8 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
    { g_lastStatus="SHARED_STRATEGY_HTTP_"+IntegerToString(status); return false; }
    string payload=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
    long expiry=0;
+   // The server only emits DECISION after its internal market-risk gate passes.
+   // Validate both expiries so this single round trip replaces a duplicate gate request.
    if(StringFind(payload,"\"schemaVersion\":1")<0 ||
       StringFind(payload,"\"status\":\"DECISION\"")<0 ||
       StringFind(payload,"\"strategyVersion\":\"SHARED_SCALPING_ENGINE_V1\"")<0 ||
