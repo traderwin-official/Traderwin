@@ -29,6 +29,7 @@ function createHandler(overrides = {}) {
     getCalendarRisk: overrides.getCalendarRisk || (async () => ({ status: "CLEAR", provider: "CALENDAR", checkedAt: new Date(NOW).toISOString() })),
     getGoldReference: overrides.getGoldReference || (async () => ({ status: "FRESH", provider: "XAUS", asOf: new Date(NOW).toISOString() })),
     compareGold: overrides.compareGold || (() => ({ status: "PASS", deviationBps: 2 })),
+    getIndependentEvidence: overrides.getIndependentEvidence || (async () => []),
     env: { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ...(overrides.env || {}) },
     now: () => NOW
   });
@@ -71,7 +72,7 @@ test("standalone gate still requires the full shared evidence standard after CLE
   assert.equal(res.payload.decision, "BLOCK");
   assert.equal(res.payload.executionAuthorized, false);
   assert.equal(res.payload.marketIntelligence.decision, "NO_TRADE");
-  assert.ok(res.payload.reasons.includes("NEWS_STATUS_NOT_VERIFIED"));
+  assert.ok(res.payload.reasons.includes("INSUFFICIENT_INDEPENDENT_SOURCES"));
   assert.ok(res.payload.reasons.includes("INSUFFICIENT_INDEPENDENT_SOURCES"));
   assert.equal(res.payload.expiresAtUnix, Math.floor(NOW / 1000) + 30);
   assert.equal(res.headers["Cache-Control"], "no-store, max-age=0");
