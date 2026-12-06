@@ -5,6 +5,7 @@
 input string InpLicenseKey = "";
 input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
 input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/market-gate";
+input string InpScalpingDecisionApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/scalping-decision";
 input long   InpMagicNumber = 62026002;
 input double InpRiskPercent = 0.25;
 input double InpMaxTotalOpenRiskPercent = 2.0;
@@ -260,7 +261,9 @@ bool IsSafeLicenseInput()
    return StringFind(InpLicenseApiUrl,"https://")==0 &&
           StringFind(InpLicenseApiUrl,"?")<0 && StringFind(InpLicenseApiUrl,"#")<0 &&
           StringFind(InpMarketGateApiUrl,"https://")==0 &&
-          StringFind(InpMarketGateApiUrl,"?")<0 && StringFind(InpMarketGateApiUrl,"#")<0;
+          StringFind(InpMarketGateApiUrl,"?")<0 && StringFind(InpMarketGateApiUrl,"#")<0 &&
+          StringFind(InpScalpingDecisionApiUrl,"https://")==0 &&
+          StringFind(InpScalpingDecisionApiUrl,"?")<0 && StringFind(InpScalpingDecisionApiUrl,"#")<0;
 }
 
 bool IsBoundDemoAccountCurrent()
@@ -549,6 +552,114 @@ void ManageProfitProtection()
    }
 }
 
+string BuildCandleArrayJson(const ENUM_TIMEFRAMES timeframe,const int count)
+{
+   if(count<25 || count>240) return "";
+   MqlRates rates[];
+   ArraySetAsSeries(rates,true);
+   if(CopyRates(_Symbol,timeframe,1,count,rates)!=count) return "";
+   int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
+   string json="[";
+   for(int i=count-1;i>=0;i--)
+   {
+      if(rates[i].time<=0 || rates[i].open<=0 || rates[i].high<rates[i].low ||
+         rates[i].low<=0 || rates[i].open<rates[i].low || rates[i].open>rates[i].high ||
+         rates[i].close<rates[i].low || rates[i].close>rates[i].high) return "";
+      if(i<count-1) json+=",";
+      json+="{\"epoch\":"+IntegerToString((long)rates[i].time)+
+         ",\"open\":"+DoubleToString(rates[i].open,digits)+
+         ",\"high\":"+DoubleToString(rates[i].high,digits)+
+         ",\"low\":"+DoubleToString(rates[i].low,digits)+
+         ",\"close\":"+DoubleToString(rates[i].close,digits)+"}";
+   }
+   return json+"]";
+}
+
+bool ExtractJsonNumber(const string payload,const string key,double &value)
+{
+   string needle="\""+key+"\":";
+   int at=StringFind(payload,needle);
+   if(at<0) return false;
+   at+=StringLen(needle);
+   while(at<StringLen(payload) && (StringGetCharacter(payload,at)==' ' ||
+         StringGetCharacter(payload,at)=='\t')) at++;
+   int end=at;
+   while(end<StringLen(payload))
+   {
+      ushort c=StringGetCharacter(payload,end);
+      if(!((c>='0'&&c<='9') || c=='-' || c=='+' || c=='.' || c=='e' || c=='E')) break;
+      end++;
+   }
+   if(end<=at) return false;
+   value=StringToDouble(StringSubstr(payload,at,end-at));
+   return MathIsValidNumber(value);
+}
+
+bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
+                               double &entry,double &stopLoss,double &takeProfit,
+                               double &riskReward,double &confidence,datetime &signalEpoch)
+{
+   direction="WAIT";
+   string m1=BuildCandleArrayJson(PERIOD_M1,60);
+   string m5=BuildCandleArrayJson(PERIOD_M5,30);
+   string m15=BuildCandleArrayJson(PERIOD_M15,25);
+   string h1=BuildCandleArrayJson(PERIOD_H1,25);
+   string h4=BuildCandleArrayJson(PERIOD_H4,25);
+   if(m1=="" || m5=="" || m15=="" || h1=="" || h4=="")
+   { g_lastStatus="SHARED_STRATEGY_CANDLES_UNAVAILABLE"; return false; }
+
+   string symbol=_Symbol;
+   StringToUpper(symbol);
+   long quoteEpoch=(long)tick.time;
+   string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
+      "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
+      "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
+      "\",\"instrument\":\""+JsonEscape(symbol)+
+      "\",\"accountMode\":\"DEMO\""+
+      ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS))+
+      ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS))+
+      ",\"quoteAsOfUnix\":"+IntegerToString(quoteEpoch)+
+      ",\"candles\":"+m1+
+      ",\"trendCandles\":"+m5+
+      ",\"contextCandles\":{\"M15\":"+m15+",\"H1\":"+h1+",\"H4\":"+h4+"}}";
+   char request[],response[];
+   string headers="Content-Type: application/json\r\nAccept: application/json\r\n";
+   int copied=StringToCharArray(body,request,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) { g_lastStatus="SHARED_STRATEGY_REQUEST_INVALID"; return false; }
+   ArrayResize(request,copied-1);
+   string responseHeaders;
+   ResetLastError();
+   int status=WebRequest("POST",InpScalpingDecisionApiUrl,headers,InpHttpTimeoutMs,
+                         request,response,responseHeaders);
+   if(status!=200)
+   { g_lastStatus="SHARED_STRATEGY_HTTP_"+IntegerToString(status); return false; }
+   string payload=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
+   long expiry=0;
+   if(StringFind(payload,"\"schemaVersion\":1")<0 ||
+      StringFind(payload,"\"status\":\"DECISION\"")<0 ||
+      StringFind(payload,"\"strategyVersion\":\"SHARED_SCALPING_ENGINE_V1\"")<0 ||
+      StringFind(payload,"\"executionAuthorized\":false")<0 ||
+      !ExtractJsonInteger(payload,"expiresAtUnix",expiry) ||
+      expiry<(long)TimeGMT() || expiry>(long)TimeGMT()+10)
+   { g_lastStatus="SHARED_STRATEGY_WAIT_OR_STALE"; return false; }
+   if(StringFind(payload,"\"direction\":\"BUY\"")>=0) direction="BUY";
+   else if(StringFind(payload,"\"direction\":\"SELL\"")>=0) direction="SELL";
+   else { g_lastStatus="SHARED_STRATEGY_DIRECTION_INVALID"; return false; }
+   if(!ExtractJsonNumber(payload,"entry",entry) ||
+      !ExtractJsonNumber(payload,"stopLoss",stopLoss) ||
+      !ExtractJsonNumber(payload,"takeProfit",takeProfit) ||
+      !ExtractJsonNumber(payload,"riskReward",riskReward) ||
+      !ExtractJsonNumber(payload,"confidence",confidence) ||
+      !ExtractJsonInteger(payload,"signalAsOf",signalEpoch))
+   { g_lastStatus="SHARED_STRATEGY_LEVELS_INVALID"; return false; }
+   if(entry<=0 || stopLoss<=0 || takeProfit<=0 || riskReward<1.5 || riskReward>3.0 ||
+      confidence<0 || confidence>100 || signalEpoch<=0 ||
+      (direction=="BUY" && !(stopLoss<entry && takeProfit>entry)) ||
+      (direction=="SELL" && !(stopLoss>entry && takeProfit<entry)))
+   { g_lastStatus="SHARED_STRATEGY_LEVELS_INVALID"; return false; }
+   return true;
+}
+
 bool IsNewM5Bar()
 {
    datetime bar=iTime(_Symbol,PERIOD_M5,0);
@@ -650,69 +761,51 @@ void EvaluateAndTradeLocked()
    double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
    if(point<=0 || (tick.ask-tick.bid)/point>InpMaxSpreadPoints) return;
 
-   double fast,slow,trend,rsi,atr,m15Fast,m15Slow,h4Trend;
-   if(!GetValue(g_fastEma,1,fast) || !GetValue(g_slowEma,1,slow) ||
-      !GetValue(g_trendEma,1,trend) || !GetValue(g_rsi,1,rsi) ||
-      !GetValue(g_atr,1,atr) || !GetValue(g_m15FastEma,1,m15Fast) ||
-      !GetValue(g_m15SlowEma,1,m15Slow) || !GetValue(g_h4TrendEma,1,h4Trend)) return;
-   double h1Close=iClose(_Symbol,PERIOD_H1,1);
-   double h4Close=iClose(_Symbol,PERIOD_H4,1);
-   double m1Open=iOpen(_Symbol,PERIOD_M1,1);
-   double m1Close=iClose(_Symbol,PERIOD_M1,1);
-   if(h1Close<=0 || h4Close<=0 || m1Open<=0 || m1Close<=0) return;
-   bool sweepBuy=false,sweepSell=false;
-   if(!HasSweepContinuation(sweepBuy,sweepSell)) return;
-   bool buy=sweepBuy && fast>slow && m15Fast>m15Slow && tick.ask>trend &&
-            h1Close>trend && h4Close>h4Trend && m1Close>m1Open &&
-            rsi>=52.0 && rsi<=72.0;
-   bool sell=sweepSell && fast<slow && m15Fast<m15Slow && tick.bid<trend &&
-             h1Close<trend && h4Close<h4Trend && m1Close<m1Open &&
-             rsi>=28.0 && rsi<=48.0;
-   if(buy==sell) return;
+   string direction;
+   double sharedEntry=0,sl=0,tp=0,riskReward=0,confidence=0;
+   datetime signalEpoch=0;
+   if(!GetSharedScalpingDecision(tick,direction,sharedEntry,sl,tp,riskReward,confidence,signalEpoch))
+      return;
 
-   // Persist one attempt per completed M5 signal across chart instances and restarts.
-   datetime signalBar=iTime(_Symbol,PERIOD_M5,1);
-   if(signalBar<=0) return;
-   // Confidence is a transparent rule-strength score, not a probability of profit.
-   // Independent provider evidence remains mandatory at the shared server gate.
-   double confidence=70.0;
-   if(MathAbs(fast-slow)>=atr*0.05) confidence+=5.0;
-   if(MathAbs(m15Fast-m15Slow)>=atr*0.08) confidence+=5.0;
-   if(MathAbs(h1Close-trend)>=atr*0.10) confidence+=5.0;
-   if(MathAbs(h4Close-h4Trend)>=atr*0.15) confidence+=5.0;
-   if(MathAbs(m1Close-m1Open)>=atr*0.03) confidence+=5.0;
-   confidence=MathMin(95.0,confidence);
-   if(!VerifyMarketIntelligenceGate(tick,buy ? "BUY" : "SELL",confidence,signalBar+300,InpRewardRisk)) return;
+   // Reject a decision if the live quote has moved materially since the
+   // server evaluated its completed candles. The server decision is advisory;
+   // broker-side risk sizing and the independent market gate still apply.
+   double entry=(direction=="BUY" ? tick.ask : tick.bid);
+   double maxDrift=MathMax((tick.ask-tick.bid)*3.0,point*10.0);
+   if(MathAbs(entry-sharedEntry)>maxDrift)
+   { g_lastStatus="SHARED_STRATEGY_QUOTE_DRIFT"; return; }
+
    string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
                     IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
-   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalBar) return;
+   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalEpoch) return;
 
-   ENUM_ORDER_TYPE orderType=buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
-   double entry=buy ? tick.ask : tick.bid;
-   double stopDistance=atr*InpStopAtrMultiplier;
-   double sl=buy ? entry-stopDistance : entry+stopDistance;
-   double tp=buy ? entry+stopDistance*InpRewardRisk : entry-stopDistance*InpRewardRisk;
+   if(!VerifyMarketIntelligenceGate(tick,direction,confidence,signalEpoch,riskReward)) return;
+   ENUM_ORDER_TYPE orderType=(direction=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
    int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
-   sl=NormalizeDouble(sl,digits); tp=NormalizeDouble(tp,digits);
+   sl=NormalizeDouble(sl,digits);
+   tp=NormalizeDouble(tp,digits);
    long stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
    long freeze=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
    double minStopDistance=(double)MathMax(1,MathMax(stops,freeze))*point;
-   if(MathAbs(entry-sl)<minStopDistance || MathAbs(entry-tp)<minStopDistance) return;
+   if((direction=="BUY" && !(sl<entry && tp>entry)) ||
+      (direction=="SELL" && !(sl>entry && tp<entry)) ||
+      MathAbs(entry-sl)<minStopDistance || MathAbs(entry-tp)<minStopDistance)
+   { g_lastStatus="SHARED_STRATEGY_BROKER_STOPS_INVALID"; return; }
+
    double volume=CalculateVolume(orderType,entry,sl);
    if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
-   GlobalVariableSet(signalKey,(double)signalBar);
+   GlobalVariableSet(signalKey,(double)signalEpoch);
    GlobalVariablesFlush();
 
-   bool sent=SendBotMarketOrder(buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL,volume,sl,tp);
+   bool sent=SendBotMarketOrder(orderType,volume,sl,tp);
    if(!sent)
    {
       g_lastStatus="BROKER_ORDER_NOT_CONFIRMED";
       Print("Tiger Scheme entry was not confirmed by the broker. No success is assumed.");
       return;
    }
-   g_lastStatus=buy ? "DEMO_BUY_SUBMITTED" : "DEMO_SELL_SUBMITTED";
+   g_lastStatus=(direction=="BUY" ? "DEMO_BUY_SUBMITTED" : "DEMO_SELL_SUBMITTED");
 }
-
 
 bool AcquireEntryLock(double &token)
 {
