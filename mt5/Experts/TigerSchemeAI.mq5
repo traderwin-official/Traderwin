@@ -624,7 +624,7 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
       StringFind(payload,"\"status\":\"DECISION\"")<0 ||
       StringFind(payload,"\"strategyVersion\":\"SHARED_SCALPING_ENGINE_V1\"")<0 ||
       StringFind(payload,"\"executionAuthorized\":false")<0 ||
-      StringFind(payload,"\\"instrument\\":\\""+symbol+"\\"")<0 ||
+      StringFind(payload,"\"instrument\":\""+symbol+"\"")<0 ||
       !ExtractJsonInteger(payload,"expiresAtUnix",expiry) ||
       expiry<(long)TimeGMT() || expiry>(long)TimeGMT()+10)
    { g_lastStatus="SHARED_STRATEGY_WAIT_OR_STALE"; return false; }
