@@ -143,7 +143,7 @@ test("standalone returns only a short-lived shared-engine decision after the sam
   const res=response();
   await handler(request(),res);
   assert.equal(res.statusCode,200);
-  assert.equal(res.payload.status,"DECISION");
+  assert.equal(res.payload.status,"DECISION",JSON.stringify(res.payload));
   assert.equal(res.payload.direction,"BUY");
   assert.equal(res.payload.strategyVersion,"SHARED_SCALPING_ENGINE_V1");
   assert.equal(res.payload.signalEpoch,candles.at(-1).epoch);
