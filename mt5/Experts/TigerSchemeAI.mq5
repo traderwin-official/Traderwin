@@ -859,6 +859,7 @@ void OnTimer()
    // the daily entry gate is unavailable. New entries remain blocked.
    ManageProfitProtection();
    Comment("TIGER SCHEME AI BOT | ",g_lastStatus,
+           "\nBot: ",(g_botStarted ? "RUNNING" : "STOPPED"),
            "\nAccount: DEMO | Symbol: ",_Symbol,
            "\nBot positions: ",CountBotPositions(),"/",InpMaxConcurrentPositions,
            "\nRisk/trade: ",DoubleToString(InpRiskPercent,2),"%",
