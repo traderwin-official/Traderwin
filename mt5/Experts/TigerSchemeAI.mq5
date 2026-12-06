@@ -404,6 +404,23 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
       expiry<(long)TimeGMT() || expiry>(long)TimeGMT()+10 ||
       marketGateExpiry<(long)TimeGMT() || marketGateExpiry>(long)TimeGMT()+60)
    { g_lastStatus="SHARED_STRATEGY_WAIT_OR_STALE"; return false; }
+   long policyMaxBotExposures=0;
+   double policyRiskPerEntryPct=0,policyMaxTotalOpenRiskPct=0;
+   double policyDailyLossLimitPct=0,policyPortfolioActivationUsd=0,policyPortfolioGivebackPct=0;
+   if(!ExtractJsonInteger(payload,"maxBotExposures",policyMaxBotExposures) ||
+      !ExtractJsonNumber(payload,"riskPerEntryPct",policyRiskPerEntryPct) ||
+      !ExtractJsonNumber(payload,"maxTotalOpenRiskPct",policyMaxTotalOpenRiskPct) ||
+      !ExtractJsonNumber(payload,"dailyLossLimitPct",policyDailyLossLimitPct) ||
+      !ExtractJsonNumber(payload,"portfolioActivationUsd",policyPortfolioActivationUsd) ||
+      !ExtractJsonNumber(payload,"portfolioGivebackPct",policyPortfolioGivebackPct) ||
+      policyMaxBotExposures<1 || policyMaxBotExposures>15 ||
+      InpMaxConcurrentPositions>policyMaxBotExposures ||
+      InpRiskPercent>policyRiskPerEntryPct+1e-8 ||
+      InpMaxTotalOpenRiskPercent>policyMaxTotalOpenRiskPct+1e-8 ||
+      InpDailyLossLimitPercent>policyDailyLossLimitPct+1e-8 ||
+      MathAbs(policyPortfolioActivationUsd-20.0)>1e-8 ||
+      MathAbs(policyPortfolioGivebackPct-20.0)>1e-8)
+   { g_lastStatus="SHARED_RISK_POLICY_MISMATCH"; return false; }
    if(StringFind(payload,"\"direction\":\"BUY\"")>=0) direction="BUY";
    else if(StringFind(payload,"\"direction\":\"SELL\"")>=0) direction="SELL";
    else { g_lastStatus="SHARED_STRATEGY_DIRECTION_INVALID"; return false; }
