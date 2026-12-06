@@ -754,6 +754,11 @@ int OnInit()
       InpLicenseRefreshSeconds<60 || InpLicenseRefreshSeconds>600 ||
       InpHttpTimeoutMs<1000 || InpHttpTimeoutMs>15000)
       return INIT_PARAMETERS_INCORRECT;
+   if(AccountInfoString(ACCOUNT_CURRENCY)!="USD")
+   {
+      Print("Tiger Scheme currently requires a USD-denominated DEMO account so USD portfolio guards remain accurate.");
+      return INIT_FAILED;
+   }
    if((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
    {
       Print("Tiger Scheme is DEMO-only. REAL and contest accounts are blocked.");
