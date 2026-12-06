@@ -56,8 +56,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $experts = @("YoungTigerBridge", "TigerSchemeAI")
+          $expertsDir = Join-Path (Join-Path $env:GITHUB_WORKSPACE "mt5") "Experts"
           foreach ($name in $experts) {
-            $source = Join-Path $env:GITHUB_WORKSPACE ("mt5\\Experts\\" + $name + ".mq5")
+            $source = Join-Path $expertsDir ($name + ".mq5")
             $log = Join-Path $env:RUNNER_TEMP ($name + "-compile.log")
             $process = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList @("/compile:`"$source`"", "/log") -Wait -PassThru
             $sourceLog = Join-Path (Split-Path $source) ($name + ".log")
