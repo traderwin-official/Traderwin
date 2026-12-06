@@ -13,7 +13,7 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - Multi-timeframe M1/M5/M15/H1/H4 confirmation, M5 liquidity-sweep → reclaim → continuation, EMA trend alignment and RSI/ATR filters.
 - One full-position stop-loss and one final take-profit; no partial exits, martingale or grid logic.
 - Risk sizing from broker-calculated loss at the proposed stop, capped at 0.25% of equity per entry; rejects volume below broker minimum or insufficient free margin.
-- Maximum 15 bot-owned concurrent positions, broker spread/stops/freeze checks, and independent management by the EA magic number.
+- Maximum 15 bot-owned concurrent positions, an atomic terminal-wide entry lock across chart instances, persistent per-M5-bar signal idempotency across restarts, broker spread/stops/freeze checks, and independent management by the EA magic number.
 - Broker-day equity loss guard at 20% of reconstructed day-start balance.
 - 70% favourable-movement stop ratchet that only tightens the stop and leaves TP unchanged.
 - USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. The peak is persisted across EA restarts.
@@ -32,9 +32,10 @@ The code being present is not proof of a successful compile, successful broker f
 5. Verify sizing against broker tick value, minimum volume, volume step, margin and stop/freeze levels for at least XAUUSD and one FX pair.
 6. Exercise M1/M5/M15/H1/H4 alignment and sweep/reclaim/continuation vetoes; no trade may be opened when a required timeframe or quote is missing/stale.
 7. Verify the 15-position cap across multiple chart instances, independent position management, 70% stop ratchet, unchanged TP, manual-position exclusion, daily loss shutdown and persisted portfolio giveback guard.
-8. Restart MT5 and the EA during open positions; confirm existing broker SL/TP remain active, the peak guard is restored, and no duplicate entries are created from the same signal.
-9. Disconnect/reconnect the terminal and broker; confirm the EA fails closed until license and market data are valid again.
-10. Complete a monitored DEMO soak test and review actual broker deals, commissions, swaps, rejected orders and logs. Only then consider a separate release approval.
+8. Run multiple chart instances for the same account and verify the shared entry lock enforces the 15-position cap and a single attempt per M5 signal. Restart MT5 and the EA during open positions; confirm existing broker SL/TP remain active, the peak guard is restored, and no duplicate entries are created from the same signal.
+9. Keep the bot to one MT5 terminal instance per account during validation; terminal global-variable locks do not coordinate separate MT5 installations on different machines.
+10. Disconnect/reconnect the terminal and broker; confirm the EA fails closed until license and market data are valid again.
+11. Complete a monitored DEMO soak test and review actual broker deals, commissions, swaps, rejected orders and logs. Only then consider a separate release approval.
 
 ## Current limitations to close during validation
 
