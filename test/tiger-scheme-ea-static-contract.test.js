@@ -75,18 +75,19 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
 });
 
 
-test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW before every new entry", () => {
-  assert.match(ea, /InpMarketGateApiUrl/);
-  assert.match(ea, /VerifyMarketIntelligenceGate\(tick,/);
-  assert.match(ea, /if\(!VerifyMarketIntelligenceGate\(tick,buy \? "BUY" : "SELL",confidence,signalBar\+300,InpRewardRisk\)\) return/);
-  assert.match(ea, /DoubleToString\(confidence,1\)/);
-  assert.match(ea, /confidence=MathMin\(95\.0,confidence\)/);
-  assert.doesNotMatch(ea, /"confidence":100/);
+test("Tiger Scheme requires a fresh shared-strategy decision and license-bound market-risk ALLOW before every entry", () => {
+  assert.match(ea, /InpScalpingDecisionApiUrl/);
+  assert.match(ea, /GetSharedScalpingDecision\\(tick/);
+  assert.match(ea, /VerifyMarketIntelligenceGate\\(tick,direction,confidence,signalEpoch,riskReward\\)/);
+  assert.match(ea, /DoubleToString\\(confidence,1\\)/);
+  assert.match(ea, /SHARED_SCALPING_ENGINE_V1/);
   assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED/);
   assert.match(ea, /expiresAtUnix/);
-  assert.match(ea, /expiresAt>now\+60/);
+  assert.match(ea, /expiresAt>now\\+60/);
   assert.match(ea, /executionAuthorized/);
   assert.match(ea, /accountMode.*DEMO/);
+  assert.match(ea, /IsDecisionCheckDue/);
+  assert.doesNotMatch(ea, /HasSweepContinuation|InpFastEmaPeriod|InpRewardRisk/);
   assert.match(gate, /createStandaloneMarketGateHandler/);
   assert.match(gate, /isLicenseBoundToMt5Account/);
   assert.match(gate, /MT5_GOLD_LIFETIME/);
@@ -98,10 +99,10 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(sharedGate, /getIndependentEvidence = loadConfiguredIndependentEvidenceBundle/);
   assert.match(sharedGate, /attestMarketEvidence/);
   assert.match(confluence, /minimumIndependentSources = 3/);
-  assert.match(sharedGate, /newsRisk\?\.status === "CLEAR"/);
-  assert.match(sharedGate, /calendarRisk\?\.status === "CLEAR"/);
+  assert.match(sharedGate, /newsRisk\\?\\.status === "CLEAR"/);
+  assert.match(sharedGate, /calendarRisk\\?\\.status === "CLEAR"/);
   assert.match(sharedGate, /executionAuthorized: false/);
-  assert.match(router, /"\/api\/bot-license\/market-gate": h40/);
+  assert.match(router, /"\\/api\\/bot-license\\/market-gate": h40/);
 });
 
 test("Tiger Scheme enforces the shared 2 percent portfolio open-risk ceiling", () => {
