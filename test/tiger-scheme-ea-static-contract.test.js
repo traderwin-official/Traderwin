@@ -215,3 +215,11 @@ test("Tiger Scheme connects and verifies FXPesa DEMO before exposing explicit St
   assert.match(stopBody,/g_botStarted=false/);
   assert.doesNotMatch(stopBody,/CloseAllBotPositions|CloseBotPosition|TRADE_ACTION_DEAL/);
 });
+
+
+test("Tiger Scheme refuses implicit or production API endpoints during DEMO validation", () => {
+  assert.match(ea, /InpLicenseApiUrl = \"\"/);
+  assert.match(ea, /InpScalpingDecisionApiUrl = \"\"/);
+  assert.match(ea, /StringFind\(InpLicenseApiUrl,\"https:\\/\\/traderwin-naq2\\.vercel\\.app\\/\"\)!=0/);
+  assert.match(ea, /StringFind\(InpScalpingDecisionApiUrl,\"https:\\/\\/traderwin-naq2\\.vercel\\.app\\/\"\)!=0/);
+});
