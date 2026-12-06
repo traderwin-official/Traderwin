@@ -258,6 +258,12 @@ bool CheckDailyLossGuard()
 
 void ManageProfitProtection()
 {
+   if(CountBotPositions()==0)
+   {
+      g_peakFloatingUsd=0.0;
+      if(g_peakKey!="") { GlobalVariableSet(g_peakKey,0.0); GlobalVariablesFlush(); }
+      return;
+   }
    double floating=BotFloatingProfit();
    if(AccountInfoString(ACCOUNT_CURRENCY)=="USD")
    {
@@ -294,7 +300,7 @@ void ManageProfitProtection()
       int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
       long stops=SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
       long freeze=SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL);
-      double minDistance=(double)MathMax(stops,freeze)*point;
+      double minDistance=(double)MathMax(1,MathMax(stops,freeze))*point;
       if(side==POSITION_TYPE_BUY)
       {
          candidate=MathMin(candidate,tick.bid-minDistance);
@@ -385,13 +391,6 @@ void EvaluateAndTrade()
       !GetValue(g_trendEma,1,trend) || !GetValue(g_rsi,1,rsi) ||
       !GetValue(g_atr,1,atr) || !GetValue(g_m15FastEma,1,m15Fast) ||
       !GetValue(g_m15SlowEma,1,m15Slow) || !GetValue(g_h4TrendEma,1,h4Trend)) return;
-   double h1TrendBuffer[];
-   ArraySetAsSeries(h1TrendBuffer,true);
-   int h1=iMA(_Symbol,PERIOD_H1,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
-   if(h1==INVALID_HANDLE) return;
-   bool h1Ok=CopyBuffer(h1,0,1,1,h1TrendBuffer)==1;
-   IndicatorRelease(h1);
-   if(!h1Ok || !MathIsValidNumber(h1TrendBuffer[0])) return;
    double h1Close=iClose(_Symbol,PERIOD_H1,1);
    double h4Close=iClose(_Symbol,PERIOD_H4,1);
    double m1Open=iOpen(_Symbol,PERIOD_M1,1);
@@ -399,11 +398,11 @@ void EvaluateAndTrade()
    if(h1Close<=0 || h4Close<=0 || m1Open<=0 || m1Close<=0) return;
    bool sweepBuy=false,sweepSell=false;
    if(!HasSweepContinuation(sweepBuy,sweepSell)) return;
-   bool buy=sweepBuy && fast>slow && m15Fast>m15Slow && tick.ask>h1TrendBuffer[0] &&
-            h1Close>h1TrendBuffer[0] && h4Close>h4Trend && m1Close>m1Open &&
+   bool buy=sweepBuy && fast>slow && m15Fast>m15Slow && tick.ask>trend &&
+            h1Close>trend && h4Close>h4Trend && m1Close>m1Open &&
             rsi>=52.0 && rsi<=72.0;
-   bool sell=sweepSell && fast<slow && m15Fast<m15Slow && tick.bid<h1TrendBuffer[0] &&
-             h1Close<h1TrendBuffer[0] && h4Close<h4Trend && m1Close<m1Open &&
+   bool sell=sweepSell && fast<slow && m15Fast<m15Slow && tick.bid<trend &&
+             h1Close<trend && h4Close<h4Trend && m1Close<m1Open &&
              rsi>=28.0 && rsi<=48.0;
    if(buy==sell) return;
 
@@ -416,7 +415,7 @@ void EvaluateAndTrade()
    sl=NormalizeDouble(sl,digits); tp=NormalizeDouble(tp,digits);
    long stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
    long freeze=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
-   double minStopDistance=(double)MathMax(stops,freeze)*point;
+   double minStopDistance=(double)MathMax(1,MathMax(stops,freeze))*point;
    if(MathAbs(entry-sl)<minStopDistance || MathAbs(entry-tp)<minStopDistance) return;
    double volume=CalculateVolume(orderType,entry,sl);
    if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
