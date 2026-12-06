@@ -25,9 +25,13 @@ CTrade g_trade;
 int g_fastEma = INVALID_HANDLE;
 int g_slowEma = INVALID_HANDLE;
 int g_trendEma = INVALID_HANDLE;
+int g_m15FastEma = INVALID_HANDLE;
+int g_m15SlowEma = INVALID_HANDLE;
+int g_h4TrendEma = INVALID_HANDLE;
 int g_rsi = INVALID_HANDLE;
 int g_atr = INVALID_HANDLE;
 datetime g_lastBar = 0;
+datetime g_dayStartAt = 0;
 datetime g_lastLicenseCheck = 0;
 bool g_licenseVerified = false;
 bool g_dailyHalt = false;
@@ -146,12 +150,21 @@ bool RefreshDayStartBalance()
                 HistoryDealGetDouble(deal,DEAL_FEE);
    }
    g_dayStartBalance=AccountInfoDouble(ACCOUNT_BALANCE)-realized;
+   g_dayStartAt=start;
+   g_dailyHalt=false;
    return MathIsValidNumber(g_dayStartBalance) && g_dayStartBalance>0;
 }
 
 bool CheckDailyLossGuard()
 {
-   if(g_dayStartBalance<=0 && !RefreshDayStartBalance()) return false;
+   datetime brokerNow=TimeTradeServer();
+   if(brokerNow<=0) return false;
+   MqlDateTime currentDay;
+   TimeToStruct(brokerNow,currentDay);
+   currentDay.hour=0; currentDay.min=0; currentDay.sec=0;
+   datetime currentDayStart=StructToTime(currentDay);
+   if(g_dayStartBalance<=0 || currentDayStart!=g_dayStartAt)
+      if(!RefreshDayStartBalance()) return false;
    double equity=AccountInfoDouble(ACCOUNT_EQUITY);
    double floor=g_dayStartBalance*(1.0-InpDailyLossLimitPercent/100.0);
    if(!MathIsValidNumber(equity) || equity<=0) return false;
@@ -171,7 +184,7 @@ void ManageProfitProtection()
    if(AccountInfoString(ACCOUNT_CURRENCY)=="USD")
    {
       if(floating>g_peakFloatingUsd) g_peakFloatingUsd=floating;
-      if(g_peakFloatingUsd>=20.0 && floating<=g_peakFloatingUsd*0.20)
+      if(g_peakFloatingUsd>=20.0 && floating<=g_peakFloatingUsd*0.80)
       {
          CloseAllBotPositions();
          g_lastStatus="PORTFOLIO_PROFIT_GIVEBACK_GUARD";
@@ -286,10 +299,11 @@ void EvaluateAndTrade()
    double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
    if(point<=0 || (tick.ask-tick.bid)/point>InpMaxSpreadPoints) return;
 
-   double fast,slow,trend,rsi,atr;
+   double fast,slow,trend,rsi,atr,m15Fast,m15Slow,h4Trend;
    if(!GetValue(g_fastEma,1,fast) || !GetValue(g_slowEma,1,slow) ||
       !GetValue(g_trendEma,1,trend) || !GetValue(g_rsi,1,rsi) ||
-      !GetValue(g_atr,1,atr)) return;
+      !GetValue(g_atr,1,atr) || !GetValue(g_m15FastEma,1,m15Fast) ||
+      !GetValue(g_m15SlowEma,1,m15Slow) || !GetValue(g_h4TrendEma,1,h4Trend)) return;
    double h1TrendBuffer[];
    ArraySetAsSeries(h1TrendBuffer,true);
    int h1=iMA(_Symbol,PERIOD_H1,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
@@ -298,12 +312,18 @@ void EvaluateAndTrade()
    IndicatorRelease(h1);
    if(!h1Ok || !MathIsValidNumber(h1TrendBuffer[0])) return;
    double h1Close=iClose(_Symbol,PERIOD_H1,1);
+   double h4Close=iClose(_Symbol,PERIOD_H4,1);
+   double m1Open=iOpen(_Symbol,PERIOD_M1,1);
+   double m1Close=iClose(_Symbol,PERIOD_M1,1);
+   if(h1Close<=0 || h4Close<=0 || m1Open<=0 || m1Close<=0) return;
    bool sweepBuy=false,sweepSell=false;
    if(!HasSweepContinuation(sweepBuy,sweepSell)) return;
-   bool buy=sweepBuy && fast>slow && tick.ask>h1TrendBuffer[0] &&
-            h1Close>h1TrendBuffer[0] && rsi>=52.0 && rsi<=72.0;
-   bool sell=sweepSell && fast<slow && tick.bid<h1TrendBuffer[0] &&
-             h1Close<h1TrendBuffer[0] && rsi>=28.0 && rsi<=48.0;
+   bool buy=sweepBuy && fast>slow && m15Fast>m15Slow && tick.ask>h1TrendBuffer[0] &&
+            h1Close>h1TrendBuffer[0] && h4Close>h4Trend && m1Close>m1Open &&
+            rsi>=52.0 && rsi<=72.0;
+   bool sell=sweepSell && fast<slow && m15Fast<m15Slow && tick.bid<h1TrendBuffer[0] &&
+             h1Close<h1TrendBuffer[0] && h4Close<h4Trend && m1Close<m1Open &&
+             rsi>=28.0 && rsi<=48.0;
    if(buy==sell) return;
 
    ENUM_ORDER_TYPE orderType=buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
@@ -353,10 +373,15 @@ int OnInit()
    g_fastEma=iMA(_Symbol,PERIOD_M5,InpFastEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
    g_slowEma=iMA(_Symbol,PERIOD_M5,InpSlowEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
    g_trendEma=iMA(_Symbol,PERIOD_H1,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   g_m15FastEma=iMA(_Symbol,PERIOD_M15,InpFastEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   g_m15SlowEma=iMA(_Symbol,PERIOD_M15,InpSlowEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
+   g_h4TrendEma=iMA(_Symbol,PERIOD_H4,InpTrendEmaPeriod,0,MODE_EMA,PRICE_CLOSE);
    g_rsi=iRSI(_Symbol,PERIOD_M5,InpRsiPeriod,PRICE_CLOSE);
    g_atr=iATR(_Symbol,PERIOD_M5,InpAtrPeriod);
    if(g_fastEma==INVALID_HANDLE || g_slowEma==INVALID_HANDLE ||
-      g_trendEma==INVALID_HANDLE || g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
+      g_trendEma==INVALID_HANDLE || g_m15FastEma==INVALID_HANDLE ||
+      g_m15SlowEma==INVALID_HANDLE || g_h4TrendEma==INVALID_HANDLE ||
+      g_rsi==INVALID_HANDLE || g_atr==INVALID_HANDLE)
       return INIT_FAILED;
    g_trade.SetExpertMagicNumber(InpMagicNumber);
    EventSetTimer(5);
@@ -370,8 +395,7 @@ void OnTimer()
       AccountInfoInteger(ACCOUNT_LOGIN)<=0 || AccountInfoString(ACCOUNT_SERVER)=="")
    {
       g_licenseVerified=false;
-      g_lastStatus="ACCOUNT_IDENTITY_CHANGED";
-      CloseAllBotPositions();
+      g_lastStatus="ACCOUNT_IDENTITY_CHANGED_REAL_BLOCKED";
       return;
    }
    if(TimeCurrent()-g_lastLicenseCheck>=InpLicenseRefreshSeconds)
@@ -398,6 +422,9 @@ void OnDeinit(const int reason)
    if(g_fastEma!=INVALID_HANDLE) IndicatorRelease(g_fastEma);
    if(g_slowEma!=INVALID_HANDLE) IndicatorRelease(g_slowEma);
    if(g_trendEma!=INVALID_HANDLE) IndicatorRelease(g_trendEma);
+   if(g_m15FastEma!=INVALID_HANDLE) IndicatorRelease(g_m15FastEma);
+   if(g_m15SlowEma!=INVALID_HANDLE) IndicatorRelease(g_m15SlowEma);
+   if(g_h4TrendEma!=INVALID_HANDLE) IndicatorRelease(g_h4TrendEma);
    if(g_rsi!=INVALID_HANDLE) IndicatorRelease(g_rsi);
    if(g_atr!=INVALID_HANDLE) IndicatorRelease(g_atr);
    Comment("");
