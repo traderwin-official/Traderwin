@@ -7,6 +7,7 @@ input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-licen
 input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/market-gate";
 input long   InpMagicNumber = 62026002;
 input double InpRiskPercent = 0.25;
+input double InpMaxTotalOpenRiskPercent = 2.0;
 input double InpDailyLossLimitPercent = 20.0;
 input int    InpMaxConcurrentPositions = 15;
 input int    InpMaxSpreadPoints = 80;
@@ -431,7 +432,6 @@ bool CheckDailyLossGuard()
    {
       g_dailyHalt=true;
       g_lastStatus="DAILY_LOSS_LIMIT";
-      CloseAllBotPositions();
       return false;
    }
    return !g_dailyHalt;
@@ -534,6 +534,29 @@ bool HasSweepContinuation(bool &buy,bool &sell)
    return true;
 }
 
+double CurrentBotOpenRiskCash(bool &valid)
+{
+   valid=false;
+   double total=0.0;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0 || !PositionSelectByTicket(ticket)) return 0.0;
+      if(PositionGetInteger(POSITION_MAGIC)!=InpMagicNumber) continue;
+      string symbol=PositionGetString(POSITION_SYMBOL);
+      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double stop=PositionGetDouble(POSITION_SL);
+      double volume=PositionGetDouble(POSITION_VOLUME);
+      ENUM_POSITION_TYPE side=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      if(symbol=="" || entry<=0 || stop<=0 || volume<=0) return 0.0;
+      ENUM_ORDER_TYPE type=(side==POSITION_TYPE_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+      double pnlAtStop=0.0;
+      if(!OrderCalcProfit(type,symbol,volume,entry,stop,pnlAtStop) || !MathIsValidNumber(pnlAtStop)) return 0.0;
+      total+=MathMax(0.0,-pnlAtStop);
+   }
+   valid=MathIsValidNumber(total) && total>=0;
+   return valid ? total : 0.0;
+}
 double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const double sl)
 {
    double riskCash=AccountInfoDouble(ACCOUNT_EQUITY)*InpRiskPercent/100.0;
@@ -552,6 +575,15 @@ double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const doubl
    double margin=0.0;
    if(!OrderCalcMargin(type,_Symbol,volume,entry,margin) ||
       margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*0.80) return 0.0;
+   double plannedPnl=0.0;
+   bool openRiskValid=false;
+   double currentRisk=CurrentBotOpenRiskCash(openRiskValid);
+   double equity=AccountInfoDouble(ACCOUNT_EQUITY);
+   if(!openRiskValid || !OrderCalcProfit(type,_Symbol,volume,entry,sl,plannedPnl) ||
+      !MathIsValidNumber(plannedPnl) || !MathIsValidNumber(equity) || equity<=0) return 0.0;
+   double plannedRisk=MathMax(0.0,-plannedPnl);
+   double totalRiskLimit=equity*InpMaxTotalOpenRiskPercent/100.0;
+   if(currentRisk+plannedRisk>totalRiskLimit) { g_lastStatus="MAX_TOTAL_OPEN_RISK_REACHED"; return 0.0; }
    return NormalizeDouble(volume,8);
 }
 
@@ -661,6 +693,7 @@ void EvaluateAndTrade()
 int OnInit()
 {
    if(InpMagicNumber<=0 || InpRiskPercent<=0 || InpRiskPercent>0.25 ||
+      InpMaxTotalOpenRiskPercent<=0 || InpMaxTotalOpenRiskPercent>2.0 ||
       InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>20 ||
       InpMaxConcurrentPositions<1 || InpMaxConcurrentPositions>15 ||
       InpMaxSpreadPoints<1 || InpLicenseRefreshSeconds<60)
@@ -715,7 +748,16 @@ void OnTimer()
    }
    if(TimeCurrent()-g_lastLicenseCheck>=InpLicenseRefreshSeconds)
       g_licenseVerified=VerifyLicense("VERIFY");
-   if(!CheckDailyLossGuard()) return;
+   bool dailyAllowed=CheckDailyLossGuard();
+   if(!dailyAllowed && g_dailyHalt)
+   {
+      bool allClosed=CloseAllBotPositions();
+      g_lastStatus=allClosed ? "DAILY_LOSS_LIMIT" : "DAILY_LOSS_GUARD_CLOSE_PENDING";
+   }
+   else if(!dailyAllowed)
+      g_lastStatus="DAILY_LOSS_GUARD_UNAVAILABLE";
+   // Existing DEMO positions remain managed even when license verification or
+   // the daily entry gate is unavailable. New entries remain blocked.
    ManageProfitProtection();
    Comment("TIGER SCHEME AI BOT | ",g_lastStatus,
            "\nAccount: DEMO | Symbol: ",_Symbol,
@@ -726,8 +768,10 @@ void OnTimer()
 
 void OnTick()
 {
-   if(!g_licenseVerified || !IsBoundDemoAccountCurrent()) return;
-   ManageProfitProtection();
+   if(!IsBoundDemoAccountCurrent()) return;
+   // Keep managing existing bot-owned positions if a license renewal fails.
+   if(CountBotPositions()>0) ManageProfitProtection();
+   if(!g_licenseVerified || g_dailyHalt) return;
    if(IsNewM5Bar()) EvaluateAndTrade();
 }
 
