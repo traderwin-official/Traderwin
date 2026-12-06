@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { isValidMt5Login, isValidMt5Server } from "../../lib/standalone-license-policy.js";
+import { resolveMt5LicenseDatabaseConfig } from "../../lib/mt5-license-database.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -30,8 +31,9 @@ export function createAdminLicenseTransferHandler({ createClientImpl = createCli
     res.setHeader("Allow", "POST");
     return res.status(405).json({ transferred: false, error: "Method not allowed." });
   }
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TRADERWIN_LICENSE_ADMIN_TOKEN } = env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !TRADERWIN_LICENSE_ADMIN_TOKEN) {
+  const database = resolveMt5LicenseDatabaseConfig(env);
+  const { TRADERWIN_LICENSE_ADMIN_TOKEN } = env;
+  if (!database.ok || !TRADERWIN_LICENSE_ADMIN_TOKEN) {
     return res.status(503).json({ transferred: false, error: "Private license administration is not configured." });
   }
   if (!safeEqual(req.headers?.["x-traderwin-admin-token"], TRADERWIN_LICENSE_ADMIN_TOKEN)) {
@@ -53,7 +55,7 @@ export function createAdminLicenseTransferHandler({ createClientImpl = createCli
   }
 
   try {
-    const db = createClientImpl(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    const db = createClientImpl(database.url, database.serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: license, error } = await db.from("bot_licenses")
