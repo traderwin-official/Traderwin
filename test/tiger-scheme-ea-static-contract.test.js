@@ -106,6 +106,8 @@ test("Tiger Scheme enforces the shared 2 percent portfolio open-risk ceiling", (
   assert.match(ea, /CurrentBotOpenRiskCash/);
   assert.match(ea, /OrderCalcProfit\(type,symbol,volume,entry,stop,pnlAtStop\)/);
   assert.match(ea, /currentRisk\+plannedRisk>totalRiskLimit/);
+  assert.match(ea, /MathCeil\(MathMax\(0\.0,-pnlAtStop\)\*100\.0\)\/100\.0/);
+  assert.match(ea, /MathCeil\(MathMax\(0\.0,-plannedPnl\)\*100\.0\)\/100\.0/);
   assert.match(ea, /InpMaxTotalOpenRiskPercent>2\.0/);
 });
 
