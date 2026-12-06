@@ -74,7 +74,7 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 
 ## Standalone Tiger Scheme EA — separate acceptance path
 
-1. In MT5, sign in to the FXPesa DEMO account using the broker's published DEMO server name EGMSecurities-Demo. Confirm the terminal shows a DEMO account and that Algo Trading is enabled.
+1. Use the already-connected Exness DEMO account on server `ExnessKE-MT5Trial10` (USD 10,000, hedging). Confirm MT5 still identifies it as DEMO; do not create another account or change brokers for this acceptance run.
 2. Open the intended instrument's chart and attach TigerSchemeAI. The EA reads the account login and exact server from the terminal and sends them with the license activation request. The license is bound to that first account; a different login/server requires a support transfer.
 3. The EA only initializes on a USD-denominated, hedging-mode DEMO account. If initialization succeeds, the chart shows CONNECTED_READY_TO_START and two controls: START BOT and STOP BOT.
 4. Press START BOT to enable new entries. The EA still requires fresh completed candles, a fresh shared-strategy decision, a passing independent market-risk gate, valid broker stops, available margin, and all portfolio limits before it submits an MT5 market order.
