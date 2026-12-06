@@ -170,3 +170,25 @@ test("a built-in news blackout cannot be overridden by a signed provider clearan
   assert.equal(result.allowEntries, false);
   assert.ok(result.reasons.includes("ADVERSE_NEWS_BLACKOUT"));
 });
+
+test("a signed independent news blackout cannot be overridden by built-in CLEAR", async () => {
+  const value = payload({ newsRisk: {
+    status: "BLACKOUT", completeness: "COMPLETE",
+    checkedAt: new Date(NOW).toISOString(), sources: ["PROVIDER_ALPHA"]
+  }});
+  const result = await evaluateMt5MarketRiskGate({
+    accountRef: "8a6f0e0e-4c7e-4f0d-ae5f-5a8e2f1d3c44",
+    accountMode: "DEMO", instrument: "EURUSD", direction: "BUY", confidence: 90,
+    signalAsOf: new Date(NOW - 1000).toISOString(), bid: 1.10000, ask: 1.10010,
+    quoteAsOf: new Date(NOW).toISOString(), riskReward: 2, now: NOW,
+    env: { ...env, SCALPING_MAX_SPREAD_BPS: "10" },
+    getNewsRisk: async () => ({ status: "CLEAR", provider: "BUILT_IN_NEWS", checkedAt: new Date(NOW).toISOString() }),
+    getCalendarRisk: async () => ({ status: "CLEAR", provider: "BUILT_IN_CALENDAR", checkedAt: new Date(NOW).toISOString() }),
+    getIndependentEvidence: args => loadConfiguredIndependentEvidenceBundle({
+      ...args, env, fetchImpl: async () => signedResponse(value)
+    })
+  });
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(result.allowEntries, false);
+  assert.ok(result.reasons.includes("ADVERSE_NEWS_BLACKOUT"));
+});
