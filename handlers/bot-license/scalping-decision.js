@@ -56,8 +56,9 @@ export function createStandaloneScalpingDecisionHandler({
       res.setHeader("Allow", "POST");
       return wait(res, "METHOD_NOT_ALLOWED", 405);
     }
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-      return wait(res, "LICENSE_SERVICE_UNAVAILABLE", 503);
+    const database = resolveMt5LicenseDatabaseConfig(env);
+    if (!database.ok) {
+      return wait(res, database.reason, 503);
     }
     let body;
     try { body = bodyObject(req.body); }
