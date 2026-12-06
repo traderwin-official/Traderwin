@@ -98,3 +98,49 @@ test("rejects acknowledgements with wrong command, outcome or stale timestamp", 
   assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, outcome: "FILLED" }, { command, nowMs }), /ACK_OUTCOME/);
   assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, occurredAt: "2026-12-05T11:00:00.000Z" }, { command, nowMs }), /ACK_TIME/);
 });
+
+
+test("requires exact broker evidence for CLOSE_POSITION", () => {
+  const command = validateMt5DemoCommand({
+    ...base, commandType: "CLOSE_POSITION",
+    payload: { positionTicket: "710001", positionIdentifier: "710002", volume: 0.01, magicNumber: 62026001 }
+  }, { accountRef, nowMs });
+  const ack = {
+    protocolVersion: 1, commandId, accountRef, accountMode: "DEMO",
+    eventId: "terminal-close-event-01", outcome: "APPLIED",
+    occurredAt: "2026-12-05T12:00:02.000Z",
+    brokerEvidence: { positionTicket: "710001", positionIdentifier: "710002", dealTicket: "710003", closedVolume: 0.01, closePrice: 4204.8, magicNumber: 62026001 }
+  };
+  assert.equal(validateMt5DemoAcknowledgement(ack, { command, nowMs: nowMs + 3_000 }).outcome, "APPLIED");
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, brokerEvidence: { ...ack.brokerEvidence, positionTicket: "710099" } }, { command, nowMs: nowMs + 3_000 }), /CLOSE_EVIDENCE_IDENTITY/);
+});
+
+test("requires broker cancellation evidence for CANCEL_ORDER", () => {
+  const command = validateMt5DemoCommand({
+    ...base, commandType: "CANCEL_ORDER",
+    payload: { orderTicket: "720001", magicNumber: 62026001 }
+  }, { accountRef, nowMs });
+  const ack = {
+    protocolVersion: 1, commandId, accountRef, accountMode: "DEMO",
+    eventId: "terminal-cancel-event-01", outcome: "APPLIED",
+    occurredAt: "2026-12-05T12:00:02.000Z",
+    brokerEvidence: { orderTicket: "720001", magicNumber: 62026001, cancelled: true }
+  };
+  assert.equal(validateMt5DemoAcknowledgement(ack, { command, nowMs: nowMs + 3_000 }).outcome, "APPLIED");
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, brokerEvidence: { ...ack.brokerEvidence, cancelled: false } }, { command, nowMs: nowMs + 3_000 }), /CANCEL_EVIDENCE_STATE/);
+});
+
+test("requires broker-confirmed protection levels for MODIFY_PROTECTION", () => {
+  const command = validateMt5DemoCommand({
+    ...base, commandType: "MODIFY_PROTECTION",
+    payload: { positionTicket: "730001", positionIdentifier: "730002", stopLoss: 4200, takeProfit: 4210, magicNumber: 62026001 }
+  }, { accountRef, nowMs });
+  const ack = {
+    protocolVersion: 1, commandId, accountRef, accountMode: "DEMO",
+    eventId: "terminal-protection-event-01", outcome: "APPLIED",
+    occurredAt: "2026-12-05T12:00:02.000Z",
+    brokerEvidence: { positionTicket: "730001", positionIdentifier: "730002", stopLoss: 4200, takeProfit: 4210, magicNumber: 62026001 }
+  };
+  assert.equal(validateMt5DemoAcknowledgement(ack, { command, nowMs: nowMs + 3_000 }).outcome, "APPLIED");
+  assert.throws(() => validateMt5DemoAcknowledgement({ ...ack, brokerEvidence: { ...ack.brokerEvidence, stopLoss: 4199 } }, { command, nowMs: nowMs + 3_000 }), /PROTECTION_EVIDENCE_STATE/);
+});
