@@ -31,7 +31,7 @@ function createHandler(overrides = {}) {
     getGoldReference: overrides.getGoldReference || (async () => ({ status: "FRESH", provider: "XAUS", asOf: new Date(NOW).toISOString() })),
     compareGold: overrides.compareGold || (() => ({ status: "PASS", deviationBps: 2 })),
     ...(overrides.getIndependentEvidence ? { getIndependentEvidence: overrides.getIndependentEvidence } : {}),
-    env: { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ...(overrides.env || {}) },
+    env: { VERCEL_ENV: "preview", DEMO_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co", DEMO_SUPABASE_SERVICE_ROLE_KEY: "service-role-test", DEMO_SUPABASE_EXPECTED_PROJECT_REF: "abcdefghijklmnopqrst", SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "production-service-role-test", ...(overrides.env || {}) },
     now: () => NOW
   });
 }
