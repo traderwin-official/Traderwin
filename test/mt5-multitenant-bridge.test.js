@@ -287,6 +287,19 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   });
   assert.equal(invalidLossValueResponse.status, 400);
 
+  const missingBotStopRiskSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    positions: snapshot.positions.map(({ stopRiskAccountCurrency, stopRiskStatus, ...position }) => position)
+  };
+  const missingBotStopRiskResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(missingBotStopRiskSnapshot)
+  });
+  assert.equal(missingBotStopRiskResponse.status, 400,
+    "bot positions without broker-calculated stop risk must not enter the trusted portfolio");
+
   const portfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
   assert.equal(portfolioResponse.status, 200);
   const portfolio = await portfolioResponse.json();
@@ -309,12 +322,16 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(portfolio.positions[0].source, "BOT");
   assert.equal(portfolio.positions[0].status, "OPEN");
   assert.equal(portfolio.positions[0].profitUsd, 2);
+  assert.equal(portfolio.positions[0].stopRiskAccountCurrency, 1);
+  assert.equal(portfolio.positions[0].stopRiskStatus, "VERIFIED");
   assert.equal(portfolio.positions[1].source, "MANUAL");
   assert.equal(portfolio.positions[1].status, "OPEN");
   assert.equal(portfolio.pendingOrders.length, 1);
   assert.equal(portfolio.pendingOrders[0].ticket, "80001");
   assert.equal(portfolio.pendingOrders[0].status, "PENDING");
   assert.equal(portfolio.pendingOrders[0].source, "BOT");
+  assert.equal(portfolio.pendingOrders[0].stopRiskAccountCurrency, 2);
+  assert.equal(portfolio.pendingOrders[0].stopRiskStatus, "VERIFIED");
   assert.equal(portfolio.recentDeals.length, 1);
   assert.equal(portfolio.recentDeals[0].ticket, "90001");
   assert.equal(portfolio.recentDeals[0].source, "BOT");
