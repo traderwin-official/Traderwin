@@ -52,6 +52,9 @@ The code being present is not proof of a successful compile, successful broker f
 - Broker-specific contract sizing, symbol suffixes, execution modes and filling policies require terminal testing for each supported broker.
 
 ## Shared market-intelligence gate parity (2026-12-06)
+- The handler now uses the shared configured signed-evidence loader by default; it does not replace missing provider configuration with a test-only empty or permissive adapter.
+- To permit the external corroboration stage, deployment must configure `MT5_INDEPENDENT_EVIDENCE_URL` (HTTPS), `MT5_INDEPENDENT_EVIDENCE_API_TOKEN`, `MT5_INDEPENDENT_EVIDENCE_HMAC_SECRET` (at least 32 characters), and `MT5_INDEPENDENT_EVIDENCE_SOURCES` (at least three unique source IDs). The upstream endpoint must return a complete, HMAC-signed `YT_INDEPENDENT_EVIDENCE_V1` envelope with fresh evidence plus complete, fresh news and calendar risk clearances. Missing, stale, incomplete, unsigned, untrusted or conflicting evidence blocks entries.
+- These secrets must be set in the deployment environment, never embedded in the EA, committed to source control, or supplied by an MT5 client. Do not enable the gate in production until the provider endpoint and source allowlist have been independently validated.
 
 - The EA now calls the license-bound `/api/bot-license/market-gate` endpoint before every new entry attempt. The endpoint validates the active MT5 license, exact bound login/server and DEMO scope, then runs the same shared market-intelligence confluence gate used by the website scalper.
 - A gate response is short-lived, no-store, bound to the requested terminal symbol and DEMO mode. The EA requires an exact `ALLOW` decision, `allowEntries: true`, `executionAuthorized: false`, and a response expiry no more than 60 seconds ahead. HTTP errors, expired responses, identity mismatch and malformed payloads block entry.
