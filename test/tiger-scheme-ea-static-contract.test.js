@@ -94,3 +94,14 @@ test("Tiger Scheme requires a fresh license-bound market intelligence ALLOW befo
   assert.match(ea, /executionAuthorized/);
   assert.match(ea, /accountMode.*DEMO/);
 });
+
+test("Tiger Scheme rejects stale market-gate responses and requires both source statuses", () => {
+  assert.match(ea, /HasFreshGateTimestamp/);
+  assert.match(ea, /age>=-5 && age<=120/);
+  assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED_OR_UNKNOWN/);
+  assert.match(gate, /statuses\.every\(value=>value===\"CLEAR\"\)/);
+  assert.match(gate, /newsFresh/);
+  assert.match(gate, /calendarFresh/);
+  assert.match(gate, /now-newsAt>=0&&now-newsAt<=20\*60\*1000/);
+  assert.match(gate, /now-calendarAt>=0&&now-calendarAt<=2\*60\*1000/);
+});
