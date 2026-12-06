@@ -84,7 +84,7 @@ test("bad account binding and stale quotes fail closed before strategy analysis"
     const res=response();await handler(request(body),res);
     assert.notEqual(res.payload.status,"DECISION");
     assert.equal(res.payload.executionAuthorized,false);
-    if(body.accountMode==="REAL"||body.mt5Login==="87654321"||body.quoteAsOf) assert.equal(analysed,false);
+    if(body.accountMode==="REAL"||body.mt5Login==="87654321"||body.quoteAgeMs===20000) assert.equal(analysed,false);
   }
 });
 
