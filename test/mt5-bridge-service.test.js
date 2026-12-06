@@ -459,3 +459,13 @@ test("both MT5 bridge server modes expose the same DEMO-only candle market contr
     assert.match(source, /m5Candles: item\.m5Candles/);
   }
 });
+
+test("MT5 bridge snapshot carries broker-verified stop risk for bot positions and pending orders", async () => {
+  const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
+  assert.match(source, /stopRiskAccountCurrency/);
+  assert.match(source, /stopRiskStatus/);
+  assert.match(source, /OrderCalcProfit\(riskOrderType,symbol,currentVolume,riskEntryPrice,stopLoss,pnlAtStop\)/);
+  assert.match(source, /ORDER_PRICE_STOPLIMIT/);
+  assert.match(source, /bot pending-order stop risk cannot be verified/);
+  assert.match(source, /bot position stop risk cannot be verified/);
+});
