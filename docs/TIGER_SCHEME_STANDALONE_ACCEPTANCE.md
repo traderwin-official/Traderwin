@@ -63,7 +63,6 @@ The code being present is not proof of a successful compile, successful broker f
 ## Current limitations to close during validation
 
 - The authenticated MT5 market-gate transport is implemented, but genuine external provider coverage remains incomplete. GDELT and BiQuote return UNKNOWN when they cannot prove source completeness, and the platform lacks enough independent sentiment/order-flow/liquidity adapters to meet the shared threshold. The gate therefore blocks entries until real source coverage is available.
-- This EA's entry engine is a local MQL5 implementation of the shared multi-timeframe sweep/continuation concept; it is not yet a byte-for-byte port of the website strategy engine.
 - Broker-specific contract sizing, symbol suffixes, execution modes and filling policies require terminal testing for each supported broker.
 
 ## Shared market-intelligence gate parity (2026-12-06)
