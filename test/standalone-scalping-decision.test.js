@@ -137,7 +137,7 @@ test("standalone returns only a short-lived shared-engine decision after the sam
     evaluateGate:async input=>{
       gateInput=input;
       return {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:input.instrument,
-        marketIntelligence:{direction:input.direction},expiresAtUnix:Math.floor(NOW/1000)+30};
+        marketIntelligence:{direction:input.direction},executionAuthorized:false,expiresAtUnix:Math.floor(NOW/1000)+30};
     }
   });
   const res=response();
@@ -158,9 +158,9 @@ test("standalone returns only a short-lived shared-engine decision after the sam
 test("standalone rejects a market gate decision for another direction or instrument",async()=>{
   for(const gate of [
     {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:"EURUSD",
-      marketIntelligence:{direction:"SELL"},expiresAtUnix:Math.floor(NOW/1000)+30},
+      marketIntelligence:{direction:"SELL"},executionAuthorized:false,expiresAtUnix:Math.floor(NOW/1000)+30},
     {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:"GBPUSD",
-      marketIntelligence:{direction:"BUY"},expiresAtUnix:Math.floor(NOW/1000)+30}
+      marketIntelligence:{direction:"BUY"},executionAuthorized:false,expiresAtUnix:Math.floor(NOW/1000)+30}
   ]) {
     const handler=createHandler({evaluateGate:async()=>gate});
     const res=response();
