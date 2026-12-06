@@ -40,12 +40,23 @@ string g_lastStatus = "INITIALIZING";
 string g_peakKey = "";
 string g_entryLockKey = "";
 
-ENUM_ORDER_TYPE_FILLING GetSymbolFillingMode(const string symbol)
+bool ResolveSymbolFillingMode(const string symbol,ENUM_ORDER_TYPE_FILLING &filling)
 {
    long modes=SymbolInfoInteger(symbol,SYMBOL_FILLING_MODE);
-   if((modes & SYMBOL_FILLING_FOK)==SYMBOL_FILLING_FOK) return ORDER_FILLING_FOK;
-   if((modes & SYMBOL_FILLING_IOC)==SYMBOL_FILLING_IOC) return ORDER_FILLING_IOC;
-   return ORDER_FILLING_RETURN;
+   long execution=SymbolInfoInteger(symbol,SYMBOL_TRADE_EXEMODE);
+   bool allowsFok=(modes & SYMBOL_FILLING_FOK)==SYMBOL_FILLING_FOK;
+   bool allowsIoc=(modes & SYMBOL_FILLING_IOC)==SYMBOL_FILLING_IOC;
+   // RETURN is not valid for Market Execution. Never guess an unsupported mode.
+   if(execution==SYMBOL_TRADE_EXECUTION_MARKET)
+   {
+      if(allowsIoc) { filling=ORDER_FILLING_IOC; return true; }
+      if(allowsFok) { filling=ORDER_FILLING_FOK; return true; }
+      return false;
+   }
+   if(allowsIoc) { filling=ORDER_FILLING_IOC; return true; }
+   if(allowsFok) { filling=ORDER_FILLING_FOK; return true; }
+   filling=ORDER_FILLING_RETURN;
+   return true;
 }
 
 bool CloseBotPosition(const ulong ticket)
@@ -68,7 +79,7 @@ bool CloseBotPosition(const ulong ticket)
    request.type=(side==POSITION_TYPE_BUY ? ORDER_TYPE_SELL : ORDER_TYPE_BUY);
    request.price=(side==POSITION_TYPE_BUY ? tick.bid : tick.ask);
    request.deviation=20;
-   request.type_filling=GetSymbolFillingMode(symbol);
+   if(!ResolveSymbolFillingMode(symbol,request.type_filling)) return false;
    request.comment="Tiger Scheme risk close";
    if(!OrderSend(request,result) || result.retcode!=TRADE_RETCODE_DONE)
       return false;
@@ -173,7 +184,7 @@ bool SendBotMarketOrder(const ENUM_ORDER_TYPE side,const double volume,
    request.sl=stopLoss;
    request.tp=takeProfit;
    request.deviation=20;
-   request.type_filling=GetSymbolFillingMode(_Symbol);
+   if(!ResolveSymbolFillingMode(_Symbol,request.type_filling)) return false;
    request.comment=(side==ORDER_TYPE_BUY ? "Tiger Scheme sweep BUY" : "Tiger Scheme sweep SELL");
    if(!OrderSend(request,result)) return false;
    if(result.retcode!=TRADE_RETCODE_DONE)
