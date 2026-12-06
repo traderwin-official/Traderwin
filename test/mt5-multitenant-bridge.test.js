@@ -300,6 +300,19 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(missingBotStopRiskResponse.status, 400,
     "bot positions without broker-calculated stop risk must not enter the trusted portfolio");
 
+  const missingPendingStopRiskSnapshot = {
+    ...snapshot,
+    timestamp: new Date().toISOString(),
+    pendingOrders: snapshot.pendingOrders.map(({ stopRiskAccountCurrency, stopRiskStatus, ...order }) => order)
+  };
+  const missingPendingStopRiskResponse = await fetch(baseUrl + "/v1/terminal/snapshot", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(missingPendingStopRiskSnapshot)
+  });
+  assert.equal(missingPendingStopRiskResponse.status, 400,
+    "bot pending orders without broker-calculated stop risk must not enter the trusted portfolio");
+
   const portfolioResponse = await fetch(baseUrl + "/v1/accounts/" + accountRef + "/portfolio", { headers });
   assert.equal(portfolioResponse.status, 200);
   const portfolio = await portfolioResponse.json();
