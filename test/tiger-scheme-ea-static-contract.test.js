@@ -93,6 +93,7 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(gate, /getBiQuoteCalendarRiskStatus/);
   assert.match(gate, /getXausGoldReference/);
   assert.match(sharedGate, /evaluateMarketConfluence/);
+  assert.match(sharedGate, /getIndependentEvidence = loadConfiguredIndependentEvidenceBundle/);
   assert.match(sharedGate, /attestMarketEvidence/);
   assert.match(confluence, /minimumIndependentSources = 3/);
   assert.match(sharedGate, /newsRisk\?\.status === "CLEAR"/);
