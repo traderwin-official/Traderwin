@@ -314,7 +314,7 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick)
       ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
       ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+"}";
    char request[],response[];
-   string headers="Content-Type: application/json\\r\\nAccept: application/json\\r\\n";
+   string headers="Content-Type: application/json\r\nAccept: application/json\r\n";
    int copied=StringToCharArray(body,request,0,WHOLE_ARRAY,CP_UTF8);
    if(copied<=1) { g_lastStatus="MARKET_GATE_REQUEST_INVALID"; return false; }
    ArrayResize(request,copied-1);
