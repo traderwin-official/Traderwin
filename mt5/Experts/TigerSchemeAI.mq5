@@ -596,14 +596,6 @@ void ManageProfitProtection()
    }
 }
 
-bool IsNewM5Bar()
-{
-   datetime bar=iTime(_Symbol,PERIOD_M5,0);
-   if(bar<=0 || bar==g_lastBar) return false;
-   g_lastBar=bar;
-   return true;
-}
-
 double CurrentBotOpenRiskCash(bool &valid)
 {
    valid=false;
