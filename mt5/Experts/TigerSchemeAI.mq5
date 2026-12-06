@@ -480,6 +480,11 @@ int OnInit()
       Print("Tiger Scheme is DEMO-only. REAL and contest accounts are blocked.");
       return INIT_FAILED;
    }
+   if((ENUM_ACCOUNT_MARGIN_MODE)AccountInfoInteger(ACCOUNT_MARGIN_MODE)!=ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
+   {
+      Print("Tiger Scheme requires an MT5 hedging account so bot-owned and manual positions remain isolated.");
+      return INIT_FAILED;
+   }
    g_licenseVerified=VerifyLicense("ACTIVATE");
    if(!g_licenseVerified) return INIT_FAILED;
    if(!RefreshDayStartBalance()) return INIT_FAILED;
