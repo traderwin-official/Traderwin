@@ -300,7 +300,7 @@ bool ExtractJsonInteger(const string payload,const string key,long &value)
    return true;
 }
 
-bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,const datetime signalEpoch,const double riskReward)
+bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,const double confidence,const datetime signalEpoch,const double riskReward)
 {
    if(!IsSafeLicenseInput()) { g_lastStatus="MARKET_GATE_LICENSE_INPUT_INVALID"; return false; }
    string symbol=_Symbol;
@@ -311,7 +311,7 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick,const string direction,con
       "\",\"instrument\":\""+JsonEscape(symbol)+
       "\",\"accountMode\":\"DEMO\""+
       ",\"direction\":\""+direction+"\""+
-      ",\"confidence\":100"+
+      ",\"confidence\":"+DoubleToString(confidence,1)+
       ",\"signalEpoch\":"+IntegerToString((long)signalEpoch)+
       ",\"riskReward\":"+DoubleToString(riskReward,2)+
       ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
@@ -590,9 +590,16 @@ void EvaluateAndTradeLocked()
    // Persist one attempt per completed M5 signal across chart instances and restarts.
    datetime signalBar=iTime(_Symbol,PERIOD_M5,1);
    if(signalBar<=0) return;
-   // Confidence is a rule-completeness score, not a probability of profit.
+   // Confidence is a transparent rule-strength score, not a probability of profit.
    // Independent provider evidence remains mandatory at the shared server gate.
-   if(!VerifyMarketIntelligenceGate(tick,buy ? "BUY" : "SELL",signalBar+300,InpRewardRisk)) return;
+   double confidence=70.0;
+   if(MathAbs(fast-slow)>=atr*0.05) confidence+=5.0;
+   if(MathAbs(m15Fast-m15Slow)>=atr*0.08) confidence+=5.0;
+   if(MathAbs(h1Close-trend)>=atr*0.10) confidence+=5.0;
+   if(MathAbs(h4Close-h4Trend)>=atr*0.15) confidence+=5.0;
+   if(MathAbs(m1Close-m1Open)>=atr*0.03) confidence+=5.0;
+   confidence=MathMin(95.0,confidence);
+   if(!VerifyMarketIntelligenceGate(tick,buy ? "BUY" : "SELL",confidence,signalBar+300,InpRewardRisk)) return;
    string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
                     IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
    if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalBar) return;
