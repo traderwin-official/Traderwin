@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const ea = await readFile(new URL("../mt5/Experts/TigerSchemeAI.mq5", import.meta.url), "utf8");
 const gate = await readFile(new URL("../handlers/bot-license/market-gate.js", import.meta.url), "utf8");
 const router = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
+const confluence = await readFile(new URL("../lib/market-intelligence.js", import.meta.url), "utf8");
 
 test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => {
   assert.match(ea, /#property description "Tiger Scheme AI Bot standalone MT5 Expert Advisor/);
@@ -86,7 +87,7 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(gate, /getXausGoldReference/);
   assert.match(gate, /evaluateMarketConfluence/);
   assert.match(gate, /attestMarketEvidence/);
-  assert.match(gate, /minimumIndependentSources/);
+  assert.match(confluence, /minimumIndependentSources = 3/);
   assert.match(gate, /newsRisk\?\.status === "CLEAR"/);
   assert.match(gate, /calendarRisk\?\.status === "CLEAR"/);
   assert.match(gate, /executionAuthorized: false/);
