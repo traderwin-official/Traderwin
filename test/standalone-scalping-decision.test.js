@@ -35,6 +35,7 @@ function createHandler(overrides={}) {
     getGoldReference:async()=>({status:"FRESH",provider:"XAUS",asOf:new Date(NOW).toISOString()}),
     compareGold:()=>({status:"PASS",deviationBps:1}),
     getIndependentEvidence:async()=>[],
+    ...(overrides.evaluateGate ? {evaluateGate:overrides.evaluateGate} : {}),
     env:{SUPABASE_URL:"https://db.example",SUPABASE_SERVICE_ROLE_KEY:"service-role-test",...(overrides.env||{})},
     now:()=>NOW
   });
@@ -94,4 +95,22 @@ test("method and invalid payload are rejected with no-store responses",async()=>
   const bodyRes=response();await handler(request({candles:[]}),bodyRes);
   assert.equal(bodyRes.statusCode,400);
   assert.equal(bodyRes.payload.direction,"WAIT");
+});
+
+test("only a fresh, account-scoped shared-engine decision with a passing market gate is returned",async()=>{
+  const handler=createHandler({
+    evaluateGate:async input=>({
+      decision:"ALLOW",allowEntries:true,executionAuthorized:false,
+      accountMode:"DEMO",instrument:"EURUSD",
+      marketIntelligence:{direction:input.direction},
+      expiresAtUnix:Math.floor(NOW/1000)+20
+    })
+  });
+  const res=response();await handler(request(),res);
+  assert.equal(res.statusCode,200);
+  assert.equal(res.payload.status,"DECISION");
+  assert.equal(res.payload.strategyVersion,"SHARED_SCALPING_ENGINE_V1");
+  assert.equal(res.payload.direction,"BUY");
+  assert.equal(res.payload.expiresAtUnix,Math.floor(NOW/1000)+5);
+  assert.equal(res.payload.executionAuthorized,false);
 });
