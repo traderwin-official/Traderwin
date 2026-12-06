@@ -71,3 +71,14 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 - The terminal candidate is counted as one source only. Independent evidence must be attested by trusted server-side adapters; client-supplied evidence is never counted as independent corroboration.
 - Current provider coverage is still insufficient: GDELT/BiQuote return UNKNOWN when source completeness cannot be established. A signed HMAC independent-evidence feed contract is now implemented and can replace UNKNOWN only with three allowlisted independent sources plus fresh COMPLETE news/calendar attestations; it cannot override a known BLACKOUT. Its endpoint, token, HMAC secret and source allowlist are not configured yet, so the gate still returns WAIT/NO_TRADE for new entries on both paths. This is intentional; do not lower the source-count or category threshold to make the bots trade.
 - This gate is separate from broker execution authorization. The website strategy and standalone EA still return or require `executionAuthorized: false` until their respective broker execution paths pass terminal DEMO acceptance.
+
+## FXPesa standalone connect-and-start acceptance
+
+1. In MT5, sign in to the FXPesa DEMO account using the broker's published DEMO server name EGMSecurities-Demo. Confirm the terminal shows a DEMO account and that Algo Trading is enabled.
+2. Open the intended instrument's chart and attach TigerSchemeAI. The EA reads the account login and exact server from the terminal and sends them with the license activation request. The license is bound to that first account; a different login/server requires a support transfer.
+3. The EA only initializes on a USD-denominated, hedging-mode DEMO account. If initialization succeeds, the chart shows CONNECTED_READY_TO_START and two controls: START BOT and STOP BOT.
+4. Press START BOT to enable new entries. The EA still requires fresh completed candles, a fresh shared-strategy decision, a passing independent market-risk gate, valid broker stops, available margin, and all portfolio limits before it submits an MT5 market order.
+5. Verify actual trades in MT5's Trade tab and History. A trade is counted only after the EA reconciles the broker deal and live position; a server decision or HTTP acknowledgement is not a fill.
+6. Press STOP BOT to stop new entries. Existing bot-owned positions continue to be protected and managed; STOP does not silently close them.
+
+The controls do not bypass a missing license, disabled terminal trading, stale market data, or a blocked/unknown independent-evidence gate. No broker-connected FXPesa acceptance is claimed until a real DEMO order and its broker-side close have both been observed.
