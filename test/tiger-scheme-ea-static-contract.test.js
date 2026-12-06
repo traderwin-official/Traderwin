@@ -97,7 +97,7 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(confluence, /minimumIndependentSources = 3/);
   assert.match(sharedGate, /newsRisk\?\.status === "CLEAR"/);
   assert.match(sharedGate, /calendarRisk\?\.status === "CLEAR"/);
-  assert.match(gate, /executionAuthorized: false/);
+  assert.match(sharedGate, /executionAuthorized: false/);
   assert.match(router, /"\/api\/bot-license\/market-gate": h40/);
 });
 
