@@ -13,7 +13,7 @@ const noStore = res => {
 };
 const hashKey = key => crypto.createHash("sha256").update(key).digest("hex");
 const validSymbol = value => /^[A-Z0-9._-]{3,24}$/.test(String(value || ""));
-const normSymbol = value => String(value || "").trim().toUpperCase().replace(/[\\s/.-]/g, "");
+const normSymbol = value => String(value || "").trim().toUpperCase().replace(/[\s/.-]/g, "");
 const finitePositive = value => Number.isFinite(Number(value)) && Number(value) > 0;
 const uuidFrom = value => {
   const hex = crypto.createHash("sha256").update(value).digest("hex").slice(0, 32).split("");
