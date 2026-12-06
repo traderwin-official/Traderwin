@@ -363,7 +363,10 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
 
    string symbol=_Symbol;
    StringToUpper(symbol);
-   long quoteEpoch=(long)tick.time;
+   datetime serverNow=TimeTradeServer();
+   long quoteAgeMs=((long)serverNow-(long)tick.time)*1000;
+   if(serverNow<=0 || tick.time<=0 || quoteAgeMs<0 || quoteAgeMs>5000)
+   { g_lastStatus="SHARED_STRATEGY_QUOTE_STALE"; return false; }
    string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
       "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
       "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
@@ -371,7 +374,7 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
       "\",\"accountMode\":\"DEMO\""+
       ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS))+
       ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS))+
-      ",\"quoteAsOfUnix\":"+IntegerToString(quoteEpoch)+
+      ",\"quoteAgeMs\":"+IntegerToString(quoteAgeMs)+
       ",\"candles\":"+m1+
       ",\"trendCandles\":"+m5+
       ",\"contextCandles\":{\"M15\":"+m15+",\"H1\":"+h1+",\"H4\":"+h4+"}}";
