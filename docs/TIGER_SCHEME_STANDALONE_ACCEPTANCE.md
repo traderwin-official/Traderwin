@@ -1,0 +1,43 @@
+# Tiger Scheme AI Bot — MT5 DEMO acceptance
+
+## Product boundary
+
+Tiger Scheme is a separate, standalone MT5 Expert Advisor. It is not the website scalper and does not depend on the website Start/Stop command queue. It reuses the existing Traderwin license activation endpoint and is bound to one exact MT5 login and broker server.
+
+This first execution build is DEMO-only. It rejects REAL/contest accounts at initialization and blocks new entries if the account identity changes. The license check never requests an MT5 master or investor password.
+
+## Included in this implementation
+
+- Real MT5 market orders through the terminal's native trade API; no website paper-trade fallback.
+- License activation and recurring verification against the exact MT5 login and broker server.
+- Multi-timeframe M1/M5/M15/H1/H4 confirmation, M5 liquidity-sweep → reclaim → continuation, EMA trend alignment and RSI/ATR filters.
+- One full-position stop-loss and one final take-profit; no partial exits, martingale or grid logic.
+- Risk sizing from broker-calculated loss at the proposed stop, capped at 0.25% of equity per entry; rejects volume below broker minimum or insufficient free margin.
+- Maximum 15 bot-owned concurrent positions, broker spread/stops/freeze checks, and independent management by the EA magic number.
+- Broker-day equity loss guard at 20% of reconstructed day-start balance.
+- 70% favourable-movement stop ratchet that only tightens the stop and leaves TP unchanged.
+- USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. The peak is persisted across EA restarts.
+- Separate MetaEditor compile job for both `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5`.
+
+## Not yet release-approved
+
+The code being present is not proof of a successful compile, successful broker fill, or safe operation on every broker. Do not distribute or enable this EA for customer use until all acceptance steps below pass. REAL trading is not supported by this build.
+
+## Required acceptance before release
+
+1. MetaEditor compiles both EAs with zero errors and zero warnings; the generated `.ex5` is retained as CI evidence.
+2. Activate a valid standalone license on a dedicated MT5 DEMO login/server; confirm VERIFY succeeds on that same account.
+3. Confirm wrong license, changed login, changed server, expired/revoked license and REAL account all fail closed.
+4. Run on a broker DEMO terminal and verify each BUY/SELL order appears in the terminal with the expected magic number, volume, SL and TP.
+5. Verify sizing against broker tick value, minimum volume, volume step, margin and stop/freeze levels for at least XAUUSD and one FX pair.
+6. Exercise M1/M5/M15/H1/H4 alignment and sweep/reclaim/continuation vetoes; no trade may be opened when a required timeframe or quote is missing/stale.
+7. Verify the 15-position cap across multiple chart instances, independent position management, 70% stop ratchet, unchanged TP, manual-position exclusion, daily loss shutdown and persisted portfolio giveback guard.
+8. Restart MT5 and the EA during open positions; confirm existing broker SL/TP remain active, the peak guard is restored, and no duplicate entries are created from the same signal.
+9. Disconnect/reconnect the terminal and broker; confirm the EA fails closed until license and market data are valid again.
+10. Complete a monitored DEMO soak test and review actual broker deals, commissions, swaps, rejected orders and logs. Only then consider a separate release approval.
+
+## Current limitations to close during validation
+
+- News/calendar and external market-intelligence vetoes from the website scalper are not yet wired into this standalone EA. The EA therefore must remain in controlled DEMO validation, not unattended production distribution.
+- This EA's entry engine is a local MQL5 implementation of the shared multi-timeframe sweep/continuation concept; it is not yet a byte-for-byte port of the website strategy engine.
+- Broker-specific contract sizing, symbol suffixes, execution modes and filling policies require terminal testing for each supported broker.
