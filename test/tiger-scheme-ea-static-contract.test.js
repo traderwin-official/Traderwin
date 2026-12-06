@@ -141,3 +141,13 @@ test("Tiger Scheme persists the daily loss halt across restarts until the next b
   assert.ok(ea.includes("GlobalVariablesFlush()"));
   assert.doesNotMatch(ea.slice(ea.indexOf("bool RefreshDayStartBalance"), ea.indexOf("bool CheckDailyLossGuard")), /g_dailyHalt=false/);
 });
+
+test("Tiger Scheme cannot bypass portfolio guards by changing its magic or loosening execution parameters", () => {
+  assert.ok(ea.includes("InpMagicNumber!=62026002"));
+  assert.ok(ea.includes("InpRiskPercent>0.25"));
+  assert.ok(ea.includes("InpMaxTotalOpenRiskPercent>2.0"));
+  assert.ok(ea.includes("InpDailyLossLimitPercent>20"));
+  assert.ok(ea.includes("InpMaxConcurrentPositions>15"));
+  assert.ok(ea.includes("InpRewardRisk<1.5 || InpRewardRisk>3.0"));
+  assert.ok(ea.includes("InpLicenseRefreshSeconds>600"));
+});
