@@ -4,7 +4,7 @@ import { isValidMt5Login, isValidMt5Server, isLicenseBoundToMt5Account } from ".
 import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
-import { evaluateMt5MarketRiskGate } from "../../lib/mt5-market-risk-gate.js";
+import { evaluateMt5MarketRiskGate, loadConfiguredIndependentEvidenceBundle } from "../../lib/mt5-market-risk-gate.js";
 
 const noStore = res => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -30,7 +30,7 @@ export function createStandaloneMarketGateHandler({
   getCalendarRisk = getBiQuoteCalendarRiskStatus,
   getGoldReference = getXausGoldReference,
   compareGold = compareGoldReference,
-  getIndependentEvidence = async () => [],
+  getIndependentEvidence = loadConfiguredIndependentEvidenceBundle,
   env = process.env,
   now = () => Date.now()
 } = {}) {
