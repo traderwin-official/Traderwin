@@ -146,7 +146,7 @@ test("shared MT5 gate may use signed complete news and calendar clearance when b
       ...args, env, fetchImpl: async () => signedResponse(payload({ instrument: "EURUSD" }))
     })
   });
-  assert.equal(result.decision, "ALLOW");
+  assert.equal(result.decision, "ALLOW", JSON.stringify(result));
   assert.equal(result.allowEntries, true);
   assert.equal(result.sources.news.provider, "SIGNED_INDEPENDENT_EVIDENCE_FEED");
   assert.equal(result.sources.calendar.provider, "SIGNED_INDEPENDENT_EVIDENCE_FEED");
