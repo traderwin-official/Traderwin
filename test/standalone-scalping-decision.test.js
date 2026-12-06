@@ -125,7 +125,7 @@ test("standalone EA consumes canonical server decisions rather than authorizing 
   const entryRoutine=ea.slice(start,end);
   assert.match(entryRoutine,/GetSharedScalpingDecision\(tick/);
   assert.doesNotMatch(entryRoutine,/HasSweepContinuation|GetValue\(g_fastEma|g_m15FastEma/);
-  assert.match(ea,/quoteAsOfUnix/);
+  assert.match(ea,/quoteAgeMs/);
   for(const timeframe of ["PERIOD_M1","PERIOD_M5","PERIOD_M15","PERIOD_H1","PERIOD_H4"])
     assert.ok(ea.includes("BuildCandleArrayJson("+timeframe),"missing "+timeframe+" candle upload");
   assert.match(ea,/SHARED_SCALPING_ENGINE_V1/);
