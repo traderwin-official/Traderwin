@@ -4,6 +4,7 @@
 
 input string InpLicenseKey = "";
 input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
+input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/mt5/market-intelligence-gate";
 input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/market-gate";
 input long   InpMagicNumber = 62026002;
 input double InpRiskPercent = 0.25;
@@ -345,6 +346,43 @@ bool VerifyMarketIntelligenceGate(const MqlTick &tick)
    return true;
 }
 
+bool VerifyMarketIntelligenceGate()
+{
+   if(!IsBoundDemoAccountCurrent() || !g_licenseVerified ||
+      StringFind(InpMarketGateApiUrl,"https://")!=0 ||
+      StringFind(InpMarketGateApiUrl,"?")>=0 || StringFind(InpMarketGateApiUrl,"#")>=0)
+   {
+      g_lastStatus="MARKET_GATE_ACCOUNT_OR_URL_INVALID";
+      return false;
+   }
+   string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
+      "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
+      "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
+      "\",\"instrument\":\""+_Symbol+"\"}";
+   char request[],response[];
+   string headers="Content-Type: application/json\r\nAccept: application/json\r\n";
+   int copied=StringToCharArray(body,request,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) { g_lastStatus="MARKET_GATE_REQUEST_INVALID"; return false; }
+   ArrayResize(request,copied-1);
+   string responseHeaders;
+   ResetLastError();
+   int status=WebRequest("POST",InpMarketGateApiUrl,headers,InpHttpTimeoutMs,request,response,responseHeaders);
+   if(status!=200) { g_lastStatus="MARKET_GATE_HTTP_"+IntegerToString(status); return false; }
+   string payload=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
+   if(StringFind(payload,"\"ok\":true")<0 ||
+      StringFind(payload,"\"schema\":\"YT_MARKET_GATE_V1\"")<0 ||
+      StringFind(payload,"\"status\":\"CLEAR\"")<0 ||
+      StringFind(payload,"\"instrument\":\""+_Symbol+"\"")<0 ||
+      StringFind(payload,"\"news\":{")<0 || StringFind(payload,"\"calendar\":{")<0 ||
+      StringFind(payload,"\"executionAuthorized\":false")<0)
+   {
+      g_lastStatus="MARKET_INTELLIGENCE_BLOCKED_OR_UNKNOWN";
+      return false;
+   }
+   // The endpoint only emits CLEAR when both providers have fresh CLEAR evidence.
+   g_lastStatus="MARKET_INTELLIGENCE_CLEAR";
+   return true;
+}
 int CountBotPositions()
 {
    int count=0;
@@ -556,6 +594,7 @@ void EvaluateAndTradeLocked()
       !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
       !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)) return;
    if(CountBotPositions()>=InpMaxConcurrentPositions) return;
+   if(!VerifyMarketIntelligenceGate()) return;
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return;
    double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
