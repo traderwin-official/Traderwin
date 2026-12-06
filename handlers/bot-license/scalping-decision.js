@@ -13,6 +13,7 @@ const noStore = res => {
 };
 const hashKey = key => crypto.createHash("sha256").update(key).digest("hex");
 const validSymbol = value => /^[A-Z0-9._-]{3,24}$/.test(String(value || ""));
+const normSymbol = value => String(value || "").trim().toUpperCase().replace(/[\\s/.-]/g, "");
 const finitePositive = value => Number.isFinite(Number(value)) && Number(value) > 0;
 const uuidFrom = value => {
   const hex = crypto.createHash("sha256").update(value).digest("hex").slice(0, 32).split("");
@@ -120,7 +121,7 @@ export function createStandaloneScalpingDecisionHandler({
       }
       if (analysis.direction === "WAIT") return wait(res, analysis.reason || "NO_QUALIFIED_SETUP");
       if (analysis.brokerAccountRef !== accountRef || analysis.marketDataSource !== "MT5" ||
-          analysis.instrument !== instrument ||
+          analysis.instrument !== normSymbol(instrument) ||
           ![analysis.entry, analysis.stopLoss, analysis.takeProfit].every(finitePositive) ||
           !Number.isFinite(analysis.riskReward) || analysis.riskReward < 1.5 || analysis.riskReward > 3) {
         return wait(res, "SHARED_STRATEGY_IDENTITY_OR_LEVELS_INVALID");
