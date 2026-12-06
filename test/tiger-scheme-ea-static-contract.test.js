@@ -131,7 +131,10 @@ test("Tiger Scheme throttles failed license checks instead of retrying every tim
 });
 
 test("Tiger Scheme submits a fresh broker quote timestamp to the signed shared decision gate", () => {
-  assert.ok(ea.includes("quoteAsOfUnix"));
+  assert.ok(ea.includes("quoteAgeMs=((long)serverNow-(long)tick.time)*1000"));
+  assert.ok(ea.includes("quoteAgeMs\\\":"));
+  assert.ok(decision.includes("Number.isFinite(quoteAgeMs)"));
+  assert.ok(decision.includes("observedNow - quoteAsOfMs > 10_000"));
   assert.ok(decision.includes("quoteAsOfUnix"));
   assert.ok(decision.includes("observedNow - quoteAsOfMs > 10_000"));
   assert.ok(decision.includes("getIndependentEvidence = loadConfiguredIndependentEvidenceBundle"));
