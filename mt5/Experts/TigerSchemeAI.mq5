@@ -721,11 +721,20 @@ void EvaluateAndTradeLocked()
    double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
    if(point<=0 || (tick.ask-tick.bid)/point>InpMaxSpreadPoints) return;
 
+   // Avoid re-requesting the same already-traded completed M1 signal.
+   datetime currentSignalBar=iTime(_Symbol,PERIOD_M1,1);
+   if(currentSignalBar<=0) return;
+   string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
+                    IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
+   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)currentSignalBar) return;
+
    string direction;
    double sharedEntry=0,sl=0,tp=0,riskReward=0,confidence=0;
    long signalEpoch=0;
    if(!GetSharedScalpingDecision(tick,direction,sharedEntry,sl,tp,riskReward,confidence,signalEpoch))
       return;
+   if(signalEpoch!=(long)currentSignalBar)
+   { g_lastStatus="SHARED_STRATEGY_SIGNAL_BAR_CHANGED"; return; }
 
    // Reject a decision if the live quote has moved materially since the
    // server evaluated its completed candles. The server decision is advisory;
@@ -734,10 +743,6 @@ void EvaluateAndTradeLocked()
    double maxDrift=MathMax((tick.ask-tick.bid)*3.0,point*10.0);
    if(MathAbs(entry-sharedEntry)>maxDrift)
    { g_lastStatus="SHARED_STRATEGY_QUOTE_DRIFT"; return; }
-
-   string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
-                    IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
-   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalEpoch) return;
 
    if(!VerifyMarketIntelligenceGate(tick,direction,confidence,signalEpoch,riskReward)) return;
    ENUM_ORDER_TYPE orderType=(direction=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
