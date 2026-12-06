@@ -47,3 +47,12 @@ The code being present is not proof of a successful compile, successful broker f
 - The website's external news/calendar and source-audited market-intelligence veto is not yet available as a safe, authenticated, timestamped MT5 feed to this standalone EA. This remains a parity blocker; do not invent a local CLEAR state or weaken the website's fail-closed policy to make trades fire. Keep the standalone EA in controlled DEMO validation until a shared authenticated gate contract is implemented and tested.
 - This EA's entry engine is a local MQL5 implementation of the shared multi-timeframe sweep/continuation concept; it is not yet a byte-for-byte port of the website strategy engine.
 - Broker-specific contract sizing, symbol suffixes, execution modes and filling policies require terminal testing for each supported broker.
+
+## Shared market-intelligence gate parity (2026-12-06)
+
+- The EA now calls the license-bound `/api/bot-license/market-gate` endpoint before every new entry attempt. The endpoint validates the active MT5 license, exact bound login/server and DEMO scope, then runs the same shared market-intelligence confluence gate used by the website scalper.
+- A gate response is short-lived, no-store, bound to the requested terminal symbol and DEMO mode. The EA requires an exact `ALLOW` decision, `allowEntries: true`, `executionAuthorized: false`, and a response expiry no more than 60 seconds ahead. HTTP errors, expired responses, identity mismatch and malformed payloads block entry.
+- Broker symbol suffixes map only to a fixed supported canonical instrument list for risk-source lookup; the response retains the original terminal symbol so the EA cannot reuse a clearance for another symbol.
+- The server never accepts client-supplied evidence as independent evidence. Future evidence must come from trusted server-side provider adapters.
+- Important current blocker: GDELT and BiQuote return UNKNOWN when they cannot prove source completeness, and the platform does not yet have enough independent sentiment/order-flow/liquidity adapters to satisfy the shared four-category, three-provider scalping threshold. Therefore the new endpoint currently returns NO_TRADE and blocks new entries. This is intentional parity with the website scalper, not a reason to fabricate CLEAR or weaken the gate.
+- MT5 Tools > Options > Expert Advisors must allow the HTTPS host used by both the license endpoint and the market-gate endpoint. The gate endpoint is not deployed to production by this branch; production remains untouched.
