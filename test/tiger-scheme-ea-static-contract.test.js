@@ -115,3 +115,8 @@ test("Tiger Scheme keeps existing DEMO position protection active when license r
   const onTick = ea.slice(ea.indexOf("void OnTick()"), ea.indexOf("void OnDeinit"));
   assert.ok(onTick.indexOf("ManageProfitProtection") < onTick.indexOf("if(!g_licenseVerified"));
 });
+
+test("Tiger Scheme throttles failed license checks instead of retrying every timer tick", () => {
+  const verify = ea.slice(ea.indexOf("bool VerifyLicense"), ea.indexOf("bool ExtractJsonInteger"));
+  assert.ok(verify.indexOf("g_lastLicenseCheck=TimeCurrent()") < verify.indexOf("WebRequest("));
+});
