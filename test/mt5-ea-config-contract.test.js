@@ -192,6 +192,7 @@ test("MT5 bridge publishes broker-calculated stop risk for bot positions and pen
   assert.match(ea, /OrderCalcProfit\(riskOrderType,symbol,positionVolume,entryPrice,stopLoss,pnlAtStop\)/);
   assert.match(ea, /OrderCalcProfit\(riskOrderType,symbol,currentVolume,priceOpen,stopLoss,pnlAtStop\)/);
   assert.match(ea, /stopRiskStatus=\"VERIFIED\"/);
+  assert.match(ea, /MathCeil\(MathMax\(0\.0,-pnlAtStop\)\*100000000\.0\)\/100000000\.0/);
   assert.match(ea, /bot position stop risk cannot be verified/);
   assert.match(ea, /bot pending-order stop risk cannot be verified/);
 });
