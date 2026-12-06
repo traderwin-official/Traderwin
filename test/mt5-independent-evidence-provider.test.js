@@ -172,7 +172,7 @@ test("a built-in news blackout cannot be overridden by a signed provider clearan
 });
 
 test("a signed independent news blackout cannot be overridden by built-in CLEAR", async () => {
-  const value = payload({ newsRisk: {
+  const value = payload({ instrument: "EURUSD", newsRisk: {
     status: "BLACKOUT", completeness: "COMPLETE",
     checkedAt: new Date(NOW).toISOString(), sources: ["PROVIDER_ALPHA"]
   }});
