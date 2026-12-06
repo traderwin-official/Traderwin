@@ -559,7 +559,14 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
   assert.ok(intent.rewardRisk >= 1.5 && intent.rewardRisk <= 3);
   assert.equal(intent.executionAuthorized, false);
   assert.equal(intent.accountMode, "DEMO");
-  assert.equal(intent.volume, 0.01, "the user-entered lot size must not be silently resized");
+  assert.equal(intent.volume, 0.01, "the optional explicit volume remains capped by the risk budget");
+  const automatic = await adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.5, takeProfit: 2352.01,
+    riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  });
+  assert.equal(automatic.volume, 0.32, "automatic mode sizes from tick value and the risk budget");
+  assert.ok(automatic.bufferedLossAccountCurrency <= 25);
   await assert.rejects(() => adapter.prepareScalpingMarketOrder(scope, {
     symbol: "XAUUSD.a", side: "BUY",
     stopLoss: 2349.5, takeProfit: 2352.01,
@@ -570,4 +577,39 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
     stopLoss: 2349.5, takeProfit: 2352.01,
     requestedVolume: 0.015, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
   }), /exact volume step/);
+});
+
+
+test("rejects non-numeric or out-of-range MT5 broker tickets in portfolio inventory", async () => {
+  for (const ticket of ["abc123", "0", "123456789012345678901"]) {
+    await assert.rejects(() => makeAdapter({
+      ...portfolio,
+      positions: [{ ...portfolio.positions[0], ticket }]
+    }).loadSnapshot(scope));
+    await assert.rejects(() => makeAdapter({
+      ...portfolio,
+      pendingOrders: [{ ...portfolio.pendingOrders[0], ticket }]
+    }).loadSnapshot(scope));
+  }
+});
+
+test("DEMO close adapter refuses a non-numeric broker position ticket", async () => {
+  const adapter = makeAdapter({ closed: true, status: "DONE" }, () => {}, { allowDemoClose: true });
+  await assert.rejects(() => adapter.closePosition({
+    broker: "MT5", brokerPositionId: "db-row-12345", accountRef: "acct-7",
+    accountMode: "DEMO", source: "BOT"
+  }, { idempotencyKey: "close:invalid:ticket", reason: "ACCOUNT_PROTECTION_TRIGGERED" }),
+  /validated MT5 DEMO position/);
+});
+
+
+test("rejects duplicate broker position or pending-order tickets in a snapshot", async () => {
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    positions: [portfolio.positions[0], { ...portfolio.positions[0] }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [portfolio.pendingOrders[0], { ...portfolio.pendingOrders[0] }]
+  }).loadSnapshot(scope));
 });

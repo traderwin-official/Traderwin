@@ -472,3 +472,58 @@ test("MT5 STOP cannot be APPLIED without explicit pending-order cancellation pro
   ]) await assert.rejects(()=>store.acknowledgeCommand({accountRef,commandId,eventId:"event-stop-proof-0001",outcome:"APPLIED",evidence}),/command-specific terminal and broker evidence/);
   assert.equal(rpcCalls,0);
 });
+
+
+test("MT5 control command polling rejects malformed account scope and unsafe payloads", async () => {
+  const invalidRows = [
+    { id: commandId, account_ref: "not-a-uuid-account", account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+      payload: { reason: "user-request" }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "short",
+      payload: { reason: "user-request" }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+      payload: { reason: "stop\r\nAuthorization: Bearer forged" }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+      payload: { reason: "user-request", execute: true }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 }
+  ];
+  for (const row of invalidRows) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+      fetchImpl: async () => response([row])
+    });
+    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired, duplicated or cross-account/);
+  }
+});
+
+test("MT5 control queue rejects non-UUID account references before calling Supabase", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response([]); }
+  });
+  await assert.rejects(() => store.claimCommands("bad/account"), /Invalid MT5 DEMO account reference/);
+  assert.equal(calls, 0);
+});
+
+test("MT5 control queue rejects UUID-shaped but non-UUID account references before network access", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response([]); }
+  });
+  for (const accountRef of ["not-a-uuid-account", "12345678-1234-1234-1234-123456789abc", "00000000-0000-0000-0000-000000000000"]) {
+    await assert.rejects(
+      () => store.claimCommands(accountRef),
+      /Invalid MT5 DEMO account reference/
+    );
+  }
+  assert.equal(calls, 0);
+});
+

@@ -106,3 +106,18 @@ test("PostgreSQL CI applies the future-heartbeat migration before its integratio
   assert.ok(migration >= 0, "CI must apply the latest MT5 heartbeat migration");
   assert.ok(integration > migration, "the heartbeat migration must run before the integration test");
 });
+
+
+test("latest MT5 acknowledgement repair allows APPLIED only for fully confirmed STOP_BOT", async () => {
+  const sql = await readFile("supabase/migrations/202612050001_mt5_stop_applied_ack_repair.sql", "utf8");
+  assert.match(sql, /'ACKNOWLEDGED','APPLIED','REJECTED'/i);
+  assert.match(sql, /event_type in \('RECEIVED','APPLIED','REJECTED','UNKNOWN'\)/i);
+  assert.match(sql, /p_outcome not in \('RECEIVED','APPLIED','REJECTED','UNKNOWN'\)/i);
+  assert.match(sql, /if v_command\.command_type = 'STOP_BOT' then/i);
+  assert.match(sql, /terminalStatus' = 'CONFIRMED'/i);
+  assert.match(sql, /botState' = 'STOPPED'/i);
+  assert.match(sql, /pendingOrdersCancelled' is not distinct from 'true'::jsonb/i);
+  assert.match(sql, /when 'APPLIED' then 'APPLIED'/i);
+  assert.match(sql, /if v_command\.state in \('APPLIED','REJECTED','UNKNOWN'\) then/i);
+  assert.match(sql, /order\/position mutations remain disabled/i);
+});
