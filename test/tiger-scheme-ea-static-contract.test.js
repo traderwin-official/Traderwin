@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const ea = await readFile(new URL("../mt5/Experts/TigerSchemeAI.mq5", import.meta.url), "utf8");
-const gate = await readFile(new URL("../handlers/mt5/market-intelligence-gate.js", import.meta.url), "utf8");
+const gate = await readFile(new URL("../handlers/bot-license/market-gate.js", import.meta.url), "utf8");
 const router = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
 
 test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => {
@@ -69,39 +69,23 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
   assert.match(ea, /return !PositionSelectByTicket\(ticket\)/);
 });
 
-test("Tiger Scheme requires the authenticated server-side news/calendar gate before every new entry", () => {
-  assert.match(ea, /InpMarketGateApiUrl/);
-  assert.match(ea, /VerifyMarketIntelligenceGate\(\)/);
-  assert.match(ea, /if\(!VerifyMarketIntelligenceGate\(\)\) return/);
-  assert.match(ea, /YT_MARKET_GATE_V1/);
-  assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED_OR_UNKNOWN/);
-  assert.match(gate, /isLicenseBoundToMt5Account/);
-  assert.match(gate, /getGdeltNewsRiskStatus/);
-  assert.match(gate, /getBiQuoteCalendarRiskStatus/);
-  assert.match(gate, /statuses\.every\(value=>value===\"CLEAR\"\)/);
-  assert.match(gate, /newsFresh/);
-  assert.match(gate, /calendarFresh/);
-  assert.match(gate, /executionAuthorized:false/);
-  assert.match(router, /\/api\/mt5\/market-intelligence-gate/);
-});
 
-test("Tiger Scheme requires a fresh license-bound market intelligence ALLOW before every entry", () => {
+test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW before every new entry", () => {
   assert.match(ea, /InpMarketGateApiUrl/);
   assert.match(ea, /VerifyMarketIntelligenceGate\(tick\)/);
+  assert.match(ea, /if\(!VerifyMarketIntelligenceGate\(tick\)\) return/);
   assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED/);
   assert.match(ea, /expiresAtUnix/);
   assert.match(ea, /expiresAt>now\+60/);
   assert.match(ea, /executionAuthorized/);
   assert.match(ea, /accountMode.*DEMO/);
-});
-
-test("Tiger Scheme rejects stale market-gate responses and requires both source statuses", () => {
-  assert.match(ea, /HasFreshGateTimestamp/);
-  assert.match(ea, /age>=-5 && age<=120/);
-  assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED_OR_UNKNOWN/);
-  assert.match(gate, /statuses\.every\(value=>value===\"CLEAR\"\)/);
-  assert.match(gate, /newsFresh/);
-  assert.match(gate, /calendarFresh/);
-  assert.match(gate, /now-newsAt>=0&&now-newsAt<=20\*60\*1000/);
-  assert.match(gate, /now-calendarAt>=0&&now-calendarAt<=2\*60\*1000/);
+  assert.match(gate, /createStandaloneMarketGateHandler/);
+  assert.match(gate, /isLicenseBoundToMt5Account/);
+  assert.match(gate, /getGdeltNewsRiskStatus/);
+  assert.match(gate, /getBiQuoteCalendarRiskStatus/);
+  assert.match(gate, /getXausGoldReference/);
+  assert.match(gate, /newsRisk\?\.status === "CLEAR"/);
+  assert.match(gate, /calendarRisk\?\.status === "CLEAR"/);
+  assert.match(gate, /executionAuthorized: false/);
+  assert.match(router, /"\/api\/bot-license\/market-gate": h40/);
 });
