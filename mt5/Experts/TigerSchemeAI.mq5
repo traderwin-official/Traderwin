@@ -660,29 +660,36 @@ double CalculateVolume(const ENUM_ORDER_TYPE type,const double entry,const doubl
 void EvaluateAndTradeLocked()
 {
    if(!g_licenseVerified || g_dailyHalt || g_profitLockTriggered || !CheckDailyLossGuard() ||
-      !TerminalInfoInteger(TERMINAL_CONNECTED) || !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
       !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)) return;
+   if(!IsDecisionCheckDue()) return;
    if(CountBotPositions()>=InpMaxConcurrentPositions) return;
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return;
    double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
    if(point<=0 || (tick.ask-tick.bid)/point>InpMaxSpreadPoints) return;
-   datetime currentSignalBar=iTime(_Symbol,PERIOD_M1,1);
-   if(currentSignalBar<=0) return;
-   string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
-                    IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
-   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)currentSignalBar) return;
+
    string direction;
    double sharedEntry=0,sl=0,tp=0,riskReward=0,confidence=0;
    long signalEpoch=0,marketGateExpiry=0;
-   if(!GetSharedScalpingDecision(tick,direction,sharedEntry,sl,tp,riskReward,confidence,signalEpoch,marketGateExpiry)) return;
-   if(signalEpoch!=(long)currentSignalBar) { g_lastStatus="SHARED_STRATEGY_SIGNAL_BAR_CHANGED"; return; }
+   if(!GetSharedScalpingDecision(tick,direction,sharedEntry,sl,tp,riskReward,
+                                 confidence,signalEpoch,marketGateExpiry)) return;
+   if(marketGateExpiry<(long)TimeGMT() || marketGateExpiry>(long)TimeGMT()+60)
+   { g_lastStatus="MARKET_GATE_DECISION_EXPIRED"; return; }
+
    double entry=(direction=="BUY" ? tick.ask : tick.bid);
    double maxDrift=MathMax((tick.ask-tick.bid)*3.0,point*10.0);
-   if(MathAbs(entry-sharedEntry)>maxDrift) { g_lastStatus="SHARED_STRATEGY_QUOTE_DRIFT"; return; }
+   if(MathAbs(entry-sharedEntry)>maxDrift)
+   { g_lastStatus="SHARED_STRATEGY_QUOTE_DRIFT"; return; }
+   string signalKey="TGSIG_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
+                    IntegerToString(InpMagicNumber)+"_"+StringSubstr(_Symbol,0,12);
+   if(GlobalVariableCheck(signalKey) && GlobalVariableGet(signalKey)>=(double)signalEpoch) return;
+
    ENUM_ORDER_TYPE orderType=(direction=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
    int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
-   sl=NormalizeDouble(sl,digits); tp=NormalizeDouble(tp,digits);
+   sl=NormalizeDouble(sl,digits);
+   tp=NormalizeDouble(tp,digits);
    long stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
    long freeze=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
    double minStopDistance=(double)MathMax(1,MathMax(stops,freeze))*point;
@@ -690,11 +697,18 @@ void EvaluateAndTradeLocked()
       (direction=="SELL" && !(sl>entry && tp<entry)) ||
       MathAbs(entry-sl)<minStopDistance || MathAbs(entry-tp)<minStopDistance)
    { g_lastStatus="SHARED_STRATEGY_BROKER_STOPS_INVALID"; return; }
+
    double volume=CalculateVolume(orderType,entry,sl);
    if(volume<=0) { g_lastStatus="RISK_SIZE_BELOW_BROKER_MINIMUM"; return; }
-   GlobalVariableSet(signalKey,(double)signalEpoch); GlobalVariablesFlush();
-   if(!SendBotMarketOrder(orderType,volume,sl,tp))
-   { g_lastStatus="BROKER_ORDER_NOT_CONFIRMED"; Print("Tiger Scheme entry was not confirmed by the broker. No success is assumed."); return; }
+   GlobalVariableSet(signalKey,(double)signalEpoch);
+   GlobalVariablesFlush();
+   bool sent=SendBotMarketOrder(orderType,volume,sl,tp);
+   if(!sent)
+   {
+      g_lastStatus="BROKER_ORDER_NOT_CONFIRMED";
+      Print("Tiger Scheme entry was not confirmed by the broker. No success is assumed.");
+      return;
+   }
    g_lastStatus=(direction=="BUY" ? "DEMO_BUY_SUBMITTED" : "DEMO_SELL_SUBMITTED");
 }
 
