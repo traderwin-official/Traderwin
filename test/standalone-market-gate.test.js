@@ -49,6 +49,7 @@ function request(overrides = {}) {
       confidence: 100,
       signalEpoch: Math.floor(NOW / 1000),
       riskReward: 1.5,
+      quoteAgeMs: 250,
       ...overrides
     }
   };
@@ -179,4 +180,13 @@ test("shared market gate rejects independent evidence that conflicts with the te
   const res = response();
   await createHandler({ env: { SCALPING_MAX_SPREAD_BPS: "10" }, getIndependentEvidence: async () => evidence })(request(), res);
   assert.equal(res.payload.allowEntries, false);
+});
+
+test("standalone market gate rejects missing or stale terminal quote-age evidence", async () => {
+  for (const body of [{ quoteAgeMs: undefined }, { quoteAgeMs: 5001 }, { quoteAgeMs: -1 }]) {
+    const res = response();
+    await createHandler()(request(body), res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.payload.allowEntries, false);
+  }
 });
