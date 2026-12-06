@@ -712,11 +712,16 @@ void EvaluateAndTrade()
 
 int OnInit()
 {
-   if(InpMagicNumber<=0 || InpRiskPercent<=0 || InpRiskPercent>0.25 ||
+   if(InpMagicNumber!=62026002 ||
+      InpRiskPercent<=0 || InpRiskPercent>0.25 ||
       InpMaxTotalOpenRiskPercent<=0 || InpMaxTotalOpenRiskPercent>2.0 ||
       InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>20 ||
       InpMaxConcurrentPositions<1 || InpMaxConcurrentPositions>15 ||
-      InpMaxSpreadPoints<1 || InpLicenseRefreshSeconds<60)
+      InpMaxSpreadPoints<1 || InpMaxSpreadPoints>500 ||
+      InpStopAtrMultiplier<=0 || InpStopAtrMultiplier>3.0 ||
+      InpRewardRisk<1.5 || InpRewardRisk>3.0 ||
+      InpLicenseRefreshSeconds<60 || InpLicenseRefreshSeconds>600 ||
+      InpHttpTimeoutMs<1000 || InpHttpTimeoutMs>15000)
       return INIT_PARAMETERS_INCORRECT;
    if((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
    {
@@ -750,7 +755,8 @@ int OnInit()
    g_entryLockKey="TIGER_SCHEME_LOCK_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+"_"+IntegerToString(InpMagicNumber);
    if(!GlobalVariableCheck(g_entryLockKey)) GlobalVariableTemp(g_entryLockKey);
    if(GlobalVariableCheck(g_peakKey)) g_peakFloatingUsd=MathMax(0.0,GlobalVariableGet(g_peakKey));
-   g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
+   if(CountBotPositions()==0) g_peakFloatingUsd=0.0;
+   else g_peakFloatingUsd=MathMax(g_peakFloatingUsd,BotFloatingProfit());
    GlobalVariableSet(g_peakKey,g_peakFloatingUsd);
    GlobalVariablesFlush();
    EventSetTimer(5);
