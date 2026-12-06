@@ -595,3 +595,24 @@ test("website MT5 scalper blocks new entries when any bot position lacks broker-
   assert.equal(result.reason, "BOT_OPEN_STOP_RISK_UNVERIFIED");
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
+
+test("website MT5 scalper blocks a market gate whose consensus direction differs from its candidate", async () => {
+  const adapter = makeAdapter({ gateResult: {
+    decision: "ALLOW", allowEntries: true, executionAuthorized: false,
+    accountMode: "DEMO", accountRef: scope.accountRef, instrument: "XAUUSD.a",
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" },
+    checkedAt: new Date(1_800_000_000_000).toISOString(),
+    expiresAtUnix: Math.floor(1_800_000_000_000 / 1000) + 30,
+    sources: {
+      news: { status: "CLEAR", checkedAt: new Date(1_800_000_000_000).toISOString() },
+      calendar: { status: "CLEAR", checkedAt: new Date(1_800_000_000_000).toISOString() },
+      independentGold: { status: "PASS" }
+    },
+    reasons: []
+  } });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.executionAuthorized, false);
+});
