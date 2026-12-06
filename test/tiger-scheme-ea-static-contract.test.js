@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const ea = await readFile(new URL("../mt5/Experts/TigerSchemeAI.mq5", import.meta.url), "utf8");
 const gate = await readFile(new URL("../handlers/bot-license/market-gate.js", import.meta.url), "utf8");
+const sharedGate = await readFile(new URL("../lib/mt5-market-risk-gate.js", import.meta.url), "utf8");
 const router = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
 const confluence = await readFile(new URL("../lib/market-intelligence.js", import.meta.url), "utf8");
 
@@ -91,11 +92,11 @@ test("Tiger Scheme requires a fresh license-bound standalone market-risk ALLOW b
   assert.match(gate, /getGdeltNewsRiskStatus/);
   assert.match(gate, /getBiQuoteCalendarRiskStatus/);
   assert.match(gate, /getXausGoldReference/);
-  assert.match(gate, /evaluateMarketConfluence/);
-  assert.match(gate, /attestMarketEvidence/);
+  assert.match(sharedGate, /evaluateMarketConfluence/);
+  assert.match(sharedGate, /attestMarketEvidence/);
   assert.match(confluence, /minimumIndependentSources = 3/);
-  assert.match(gate, /newsRisk\?\.status === "CLEAR"/);
-  assert.match(gate, /calendarRisk\?\.status === "CLEAR"/);
+  assert.match(sharedGate, /newsRisk\?\.status === "CLEAR"/);
+  assert.match(sharedGate, /calendarRisk\?\.status === "CLEAR"/);
   assert.match(gate, /executionAuthorized: false/);
   assert.match(router, /"\/api\/bot-license\/market-gate": h40/);
 });
