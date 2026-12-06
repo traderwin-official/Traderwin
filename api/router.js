@@ -29,7 +29,7 @@ import h36 from "../handlers/mt5/pairing.js";
 import h37 from "../handlers/mt5/control.js";
 import h38 from "../handlers/mt5/status.js";
 import h39 from "../handlers/mt5/scalping-settings.js";
-import h40 from "../handlers/mt5/market-intelligence-gate.js";
+import h40 from "../handlers/bot-license/market-gate.js";
 
 const retiredDemoPaper = (_req, res) => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
