@@ -305,6 +305,127 @@ bool ExtractJsonInteger(const string payload,const string key,long &value)
    return true;
 }
 
+string BuildCandleArrayJson(const ENUM_TIMEFRAMES timeframe,const int count)
+{
+   if(count<25 || count>240) return "";
+   MqlRates rates[];
+   ArraySetAsSeries(rates,true);
+   if(CopyRates(_Symbol,timeframe,1,count,rates)!=count) return "";
+   int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
+   string json="[";
+   for(int i=count-1;i>=0;i--)
+   {
+      if(rates[i].time<=0 || rates[i].open<=0 || rates[i].high<rates[i].low ||
+         rates[i].low<=0 || rates[i].open<rates[i].low || rates[i].open>rates[i].high ||
+         rates[i].close<rates[i].low || rates[i].close>rates[i].high) return "";
+      if(i<count-1) json+=",";
+      json+="{\"epoch\":"+IntegerToString((long)rates[i].time)+
+         ",\"open\":"+DoubleToString(rates[i].open,digits)+
+         ",\"high\":"+DoubleToString(rates[i].high,digits)+
+         ",\"low\":"+DoubleToString(rates[i].low,digits)+
+         ",\"close\":"+DoubleToString(rates[i].close,digits)+"}";
+   }
+   return json+"]";
+}
+
+bool ExtractJsonNumber(const string payload,const string key,double &value)
+{
+   string needle="\""+key+"\":";
+   int at=StringFind(payload,needle);
+   if(at<0) return false;
+   at+=StringLen(needle);
+   while(at<StringLen(payload) && (StringGetCharacter(payload,at)==' ' ||
+         StringGetCharacter(payload,at)=='\t')) at++;
+   int end=at;
+   while(end<StringLen(payload))
+   {
+      ushort c=StringGetCharacter(payload,end);
+      if(!((c>='0'&&c<='9') || c=='-' || c=='+' || c=='.' || c=='e' || c=='E')) break;
+      end++;
+   }
+   if(end<=at) return false;
+   value=StringToDouble(StringSubstr(payload,at,end-at));
+   return MathIsValidNumber(value);
+}
+
+bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
+                               double &entry,double &stopLoss,double &takeProfit,
+                               double &riskReward,double &confidence,long &signalEpoch,long &marketGateExpiry)
+{
+   direction="WAIT";
+   string m1=BuildCandleArrayJson(PERIOD_M1,60);
+   string m5=BuildCandleArrayJson(PERIOD_M5,30);
+   string m15=BuildCandleArrayJson(PERIOD_M15,25);
+   string h1=BuildCandleArrayJson(PERIOD_H1,25);
+   string h4=BuildCandleArrayJson(PERIOD_H4,25);
+   if(m1=="" || m5=="" || m15=="" || h1=="" || h4=="")
+   { g_lastStatus="SHARED_STRATEGY_CANDLES_UNAVAILABLE"; return false; }
+
+   string symbol=_Symbol;
+   StringToUpper(symbol);
+   long quoteEpoch=(long)tick.time;
+   string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
+      "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
+      "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
+      "\",\"instrument\":\""+JsonEscape(symbol)+
+      "\",\"accountMode\":\"DEMO\""+
+      ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS))+
+      ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS))+
+      ",\"quoteAsOfUnix\":"+IntegerToString(quoteEpoch)+
+      ",\"candles\":"+m1+
+      ",\"trendCandles\":"+m5+
+      ",\"contextCandles\":{\"M15\":"+m15+",\"H1\":"+h1+",\"H4\":"+h4+"}}";
+   char request[],response[];
+   string headers="Content-Type: application/json\r\nAccept: application/json\r\n";
+   int copied=StringToCharArray(body,request,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) { g_lastStatus="SHARED_STRATEGY_REQUEST_INVALID"; return false; }
+   ArrayResize(request,copied-1);
+   string responseHeaders;
+   ResetLastError();
+   int status=WebRequest("POST",InpScalpingDecisionApiUrl,headers,InpHttpTimeoutMs,
+                         request,response,responseHeaders);
+   if(status!=200)
+   { g_lastStatus="SHARED_STRATEGY_HTTP_"+IntegerToString(status); return false; }
+   string payload=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
+   long expiry=0;
+   if(StringFind(payload,"\"schemaVersion\":1")<0 ||
+      StringFind(payload,"\"status\":\"DECISION\"")<0 ||
+      StringFind(payload,"\"strategyVersion\":\"SHARED_SCALPING_ENGINE_V1\"")<0 ||
+      StringFind(payload,"\"executionAuthorized\":false")<0 ||
+      StringFind(payload,"\"instrument\":\""+symbol+"\"")<0 ||
+      !ExtractJsonInteger(payload,"expiresAtUnix",expiry) ||
+      !ExtractJsonInteger(payload,"marketGateExpiresAtUnix",marketGateExpiry) ||
+      expiry<(long)TimeGMT() || expiry>(long)TimeGMT()+10 ||
+      marketGateExpiry<(long)TimeGMT() || marketGateExpiry>(long)TimeGMT()+60)
+   { g_lastStatus="SHARED_STRATEGY_WAIT_OR_STALE"; return false; }
+   if(StringFind(payload,"\"direction\":\"BUY\"")>=0) direction="BUY";
+   else if(StringFind(payload,"\"direction\":\"SELL\"")>=0) direction="SELL";
+   else { g_lastStatus="SHARED_STRATEGY_DIRECTION_INVALID"; return false; }
+   if(!ExtractJsonNumber(payload,"entry",entry) ||
+      !ExtractJsonNumber(payload,"stopLoss",stopLoss) ||
+      !ExtractJsonNumber(payload,"takeProfit",takeProfit) ||
+      !ExtractJsonNumber(payload,"riskReward",riskReward) ||
+      !ExtractJsonNumber(payload,"confidence",confidence) ||
+      !ExtractJsonInteger(payload,"signalEpoch",signalEpoch))
+   { g_lastStatus="SHARED_STRATEGY_LEVELS_INVALID"; return false; }
+   if(entry<=0 || stopLoss<=0 || takeProfit<=0 || riskReward<1.5 || riskReward>3.0 ||
+      confidence<0 || confidence>100 || signalEpoch<=0 ||
+      (direction=="BUY" && !(stopLoss<entry && takeProfit>entry)) ||
+      (direction=="SELL" && !(stopLoss>entry && takeProfit<entry)))
+   { g_lastStatus="SHARED_STRATEGY_LEVELS_INVALID"; return false; }
+   return true;
+}
+
+bool IsDecisionCheckDue()
+{
+   // The shared engine uses completed candles plus the live tick for its
+   // continuation trigger. Check once per second, not once per M5 candle.
+   uint nowMs=GetTickCount();
+   if(g_lastDecisionMs!=0 && (uint)(nowMs-g_lastDecisionMs)<1000) return false;
+   g_lastDecisionMs=nowMs;
+   return true;
+}
+
 double CurrentBotOpenRiskCash(bool &valid)
 {
    valid=false;
