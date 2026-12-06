@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStandaloneMarketGateHandler } from "../handlers/bot-license/market-gate.js";
+import { attestMarketEvidence } from "../lib/market-intelligence.js";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const license = {
@@ -28,7 +29,7 @@ function createHandler(overrides = {}) {
     getCalendarRisk: overrides.getCalendarRisk || (async () => ({ status: "CLEAR", provider: "CALENDAR", checkedAt: new Date(NOW).toISOString() })),
     getGoldReference: overrides.getGoldReference || (async () => ({ status: "FRESH", provider: "XAUS", asOf: new Date(NOW).toISOString() })),
     compareGold: overrides.compareGold || (() => ({ status: "PASS", deviationBps: 2 })),
-    env: { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "service-role-test" },
+    env: { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "service-role-test", ...(overrides.env || {}) },
     now: () => NOW
   });
 }
@@ -43,6 +44,10 @@ function request(overrides = {}) {
       accountMode: "DEMO",
       bid: 1.1000,
       ask: 1.1001,
+      direction: "BUY",
+      confidence: 100,
+      signalEpoch: Math.floor(NOW / 1000),
+      riskReward: 1.5,
       ...overrides
     }
   };
@@ -143,5 +148,34 @@ test("invalid license expiry timestamps fail closed", async () => {
   const res = response();
   await createHandler({ license: { ...license, expires_at: "not-a-date" } })(request(), res);
   assert.equal(res.statusCode, 403);
+  assert.equal(res.payload.allowEntries, false);
+});
+
+test("standalone gate passes only when trusted independent adapters satisfy the complete shared standard", async () => {
+  const asOf = new Date(NOW).toISOString();
+  const evidence = [
+    attestMarketEvidence({ category: "sentiment", direction: "BUY", source: "INDEPENDENT_SENTIMENT_A", confidence: 90, instrument: "EURUSD", asOf }),
+    attestMarketEvidence({ category: "news", direction: "BUY", source: "INDEPENDENT_NEWS_B", confidence: 90, instrument: "EURUSD", asOf }),
+    attestMarketEvidence({ category: "volatility", direction: "BUY", source: "INDEPENDENT_VOLATILITY_C", confidence: 90, instrument: "EURUSD", timeframe: "M5", asOf })
+  ];
+  const res = response();
+  await createHandler({ env: { SCALPING_MAX_SPREAD_BPS: "10" }, getIndependentEvidence: async () => evidence })(request(), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.allowEntries, true);
+  assert.equal(res.payload.decision, "ALLOW");
+  assert.equal(res.payload.marketIntelligence.independentSources, 4);
+  assert.equal(res.payload.marketIntelligence.direction, "BUY");
+  assert.equal(res.payload.executionAuthorized, false);
+});
+
+test("shared market gate rejects independent evidence that conflicts with the terminal candidate", async () => {
+  const asOf = new Date(NOW).toISOString();
+  const evidence = [
+    attestMarketEvidence({ category: "sentiment", direction: "SELL", source: "INDEPENDENT_SENTIMENT_A", confidence: 100, instrument: "EURUSD", asOf }),
+    attestMarketEvidence({ category: "news", direction: "SELL", source: "INDEPENDENT_NEWS_B", confidence: 100, instrument: "EURUSD", asOf }),
+    attestMarketEvidence({ category: "volatility", direction: "SELL", source: "INDEPENDENT_VOLATILITY_C", confidence: 100, instrument: "EURUSD", timeframe: "M5", asOf })
+  ];
+  const res = response();
+  await createHandler({ env: { SCALPING_MAX_SPREAD_BPS: "10" }, getIndependentEvidence: async () => evidence })(request(), res);
   assert.equal(res.payload.allowEntries, false);
 });
