@@ -13,13 +13,13 @@ This first execution build is DEMO-only. It rejects REAL/contest accounts at ini
 - Order filling policy is selected against the symbol's actual execution mode; unsupported modes fail closed rather than falling back to an invalid RETURN policy.
 - Every new entry requires a fresh `ALLOW` from `/api/bot-license/market-gate`, which verifies the active standalone license is bound to the exact MT5 login/server and checks GDELT adverse-headline risk, BiQuote high-impact calendar risk, and the independent XAUS reference for XAUUSD. The EA rejects expired gate responses and never treats the gate as broker execution authorization.
 - The endpoint combines the GDELT adverse-headline and BiQuote high-impact calendar checks with the shared `evaluateMarketConfluence` rules. It counts the licensed terminal candidate as one source only; it still requires four categories, at least three independent sources, fresh news/calendar clearance, acceptable spread, RR and directional agreement. External evidence must be minted by trusted server-side adapters.
-- The EA validates the gate schema, exact instrument and response timestamp. Any HTTP error, stale response, BLACKOUT, UNKNOWN, malformed response or account mismatch blocks new entries.
+- The EA validates the gate schema, exact instrument, matching candidate direction and response expiry. Any HTTP error, stale response, BLACKOUT, UNKNOWN, malformed response or account mismatch blocks new entries.
 - License activation and recurring verification against the exact MT5 login and broker server.
 - Multi-timeframe M1/M5/M15/H1/H4 confirmation, M5 liquidity-sweep → reclaim → continuation, EMA trend alignment and RSI/ATR filters.
 - One full-position stop-loss and one final take-profit; no partial exits, martingale or grid logic.
 - Risk sizing from broker-calculated loss at the proposed stop, capped at 0.25% of equity per entry; rejects volume below broker minimum or insufficient free margin.
 - Maximum 15 bot-owned concurrent positions, an atomic terminal-wide entry lock across chart instances, persistent per-M5-bar signal idempotency across restarts, broker spread/stops/freeze checks, and independent management by the EA magic number.
-- Broker-day equity loss guard at 20% of reconstructed day-start balance.
+- Broker-day equity loss guard at 20% of reconstructed day-start balance. A triggered daily halt retries bot-owned closes on the timer until broker closure is confirmed.
 - 70% favourable-movement stop ratchet that only tightens the stop and leaves TP unchanged.
 - USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. The peak is persisted across EA restarts.
 - Separate MetaEditor compile job for both `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5`.
