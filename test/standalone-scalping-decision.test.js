@@ -123,8 +123,8 @@ test("standalone EA consumes canonical server decisions rather than authorizing 
   const end=ea.indexOf("\n\n\nbool AcquireEntryLock",start);
   assert.ok(start>=0&&end>start,"EA entry routine exists");
   const entryRoutine=ea.slice(start,end);
-  assert.match(entryRoutine,/GetSharedScalpingDecision\\(tick/);
-  assert.doesNotMatch(entryRoutine,/HasSweepContinuation|GetValue\\(g_fastEma|g_m15FastEma/);
+  assert.match(entryRoutine,/GetSharedScalpingDecision\(tick/);
+  assert.doesNotMatch(entryRoutine,/HasSweepContinuation|GetValue\(g_fastEma|g_m15FastEma/);
   assert.match(ea,/quoteAsOfUnix/);
   for(const timeframe of ["PERIOD_M1","PERIOD_M5","PERIOD_M15","PERIOD_H1","PERIOD_H4"])
     assert.ok(ea.includes("BuildCandleArrayJson("+timeframe),"missing "+timeframe+" candle upload");
