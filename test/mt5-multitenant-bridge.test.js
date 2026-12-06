@@ -219,7 +219,8 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       {
         ticket: "70001", symbol: "XAUUSD", direction: "BUY", volume: 0.01,
         entryPrice: 2000, stopLoss: 1990, takeProfit: 2020,
-        profitAccountCurrency: 2, profitCurrency: "USD", magic: 62026002
+        profitAccountCurrency: 2, profitCurrency: "USD", magic: 62026002,
+        stopRiskAccountCurrency: 1.0, stopRiskStatus: "VERIFIED"
       },
       {
         ticket: "70002", symbol: "XAUUSD", direction: "SELL", volume: 0.01,
@@ -227,7 +228,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
         profitAccountCurrency: -1, profitCurrency: "USD", magic: 62026001
       }
     ],
-    pendingOrders: [{ticket:"80001",symbol:"XAUUSD",orderType:2,volumeInitial:0.02,volumeCurrent:0.02,priceOpen:1995,stopLoss:1985,takeProfit:2015,magic:62026002,setupTimeMsc:Date.now()}],
+    pendingOrders: [{ticket:"80001",symbol:"XAUUSD",orderType:2,volumeInitial:0.02,volumeCurrent:0.02,priceOpen:1995,stopLoss:1985,takeProfit:2015,magic:62026002,stopRiskAccountCurrency:2.0,stopRiskStatus:"VERIFIED",setupTimeMsc:Date.now()}],
     recentDeals: [{ticket:"90001",orderTicket:"80000",positionId:"70000",symbol:"XAUUSD",dealType:0,entryType:0,volume:0.01,price:2000,profit:1.25,commission:-0.1,swap:0,magic:62026002,timeMsc:Date.now()}],
     symbols: [{
       symbol: "XAUUSD", bid: 2000, ask: 2000.5,
