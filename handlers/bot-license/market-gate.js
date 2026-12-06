@@ -71,7 +71,7 @@ export function createStandaloneMarketGateHandler({
       if (error) throw error;
       if (!license || license.status !== "ACTIVE" ||
           !String(license.product_code || "").startsWith("MT5_") ||
-          (license.expires_at && Date.parse(license.expires_at) <= now()) ||
+          (license.expires_at && (!Number.isFinite(Date.parse(license.expires_at)) || Date.parse(license.expires_at) <= now())) ||
           !isLicenseBoundToMt5Account(license, mt5Login, mt5Server)) {
         return res.status(403).json({ allowEntries: false, decision: "BLOCK", reason: "LICENSE_OR_ACCOUNT_BINDING_INVALID" });
       }
@@ -116,7 +116,7 @@ export function createStandaloneMarketGateHandler({
         sources: {
           news: { provider: newsRisk?.provider || "GDELT", status: newsRisk?.status || "UNKNOWN", checkedAt: newsRisk?.checkedAt || null },
           calendar: { provider: calendarRisk?.provider || "BIQUOTE", status: calendarRisk?.status || "UNKNOWN", checkedAt: calendarRisk?.checkedAt || null },
-          independentGold: instrument === "XAUUSD"
+          independentGold: riskInstrument === "XAUUSD"
             ? { provider: goldReference?.provider || "XAUS", status: goldComparison?.status || "UNKNOWN",
                 asOf: goldReference?.asOf || null, deviationBps: goldComparison?.deviationBps ?? null }
             : { status: "NOT_APPLICABLE" }
