@@ -77,13 +77,13 @@ test("Tiger Scheme requires exact broker close-deal evidence before confirming a
 
 test("Tiger Scheme requires a fresh shared-strategy decision and license-bound market-risk ALLOW before every entry", () => {
   assert.match(ea, /InpScalpingDecisionApiUrl/);
-  assert.match(ea, /GetSharedScalpingDecision\\(tick/);
-  assert.match(ea, /VerifyMarketIntelligenceGate\\(tick,direction,confidence,signalEpoch,riskReward\\)/);
-  assert.match(ea, /DoubleToString\\(confidence,1\\)/);
+  assert.ok(ea.includes("GetSharedScalpingDecision(tick"));
+  assert.ok(ea.includes("VerifyMarketIntelligenceGate(tick,direction,confidence,signalEpoch,riskReward)"));
+  assert.ok(ea.includes("DoubleToString(confidence,1)"));
   assert.match(ea, /SHARED_SCALPING_ENGINE_V1/);
   assert.match(ea, /MARKET_INTELLIGENCE_BLOCKED/);
   assert.match(ea, /expiresAtUnix/);
-  assert.match(ea, /expiresAt>now\\+60/);
+  assert.ok(ea.includes("expiresAt>now+60"));
   assert.match(ea, /executionAuthorized/);
   assert.match(ea, /accountMode.*DEMO/);
   assert.match(ea, /IsDecisionCheckDue/);
@@ -99,10 +99,10 @@ test("Tiger Scheme requires a fresh shared-strategy decision and license-bound m
   assert.match(sharedGate, /getIndependentEvidence = loadConfiguredIndependentEvidenceBundle/);
   assert.match(sharedGate, /attestMarketEvidence/);
   assert.match(confluence, /minimumIndependentSources = 3/);
-  assert.match(sharedGate, /newsRisk\\?\\.status === "CLEAR"/);
-  assert.match(sharedGate, /calendarRisk\\?\\.status === "CLEAR"/);
+  assert.ok(sharedGate.includes("newsRisk?.status === \"CLEAR\""));
+  assert.ok(sharedGate.includes("calendarRisk?.status === \"CLEAR\""));
   assert.match(sharedGate, /executionAuthorized: false/);
-  assert.match(router, /"\\/api\\/bot-license\\/market-gate": h40/);
+  assert.ok(router.includes("\"/api/bot-license/market-gate\": h40"));
 });
 
 test("Tiger Scheme enforces the shared 2 percent portfolio open-risk ceiling", () => {
