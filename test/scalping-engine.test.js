@@ -331,3 +331,23 @@ test("scalping engine rejects stale or still-forming M1 candles",()=>{
  forming[forming.length-1]={...forming.at(-1),epoch:forming.at(-1).epoch+60};
  assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}));
 });
+
+test("higher-timeframe MT5 context accepts broker-anchored H4 bars while enforcing contiguous intervals",()=>{
+ const nowSec=Math.floor(now/1000);
+ const make=(interval,offset=0)=>{
+  const latest=Math.floor((nowSec-offset)/interval)*interval+offset-interval;
+  return Array.from({length:25},(_,i)=>{
+   const close=1900+i*0.5;
+   return {epoch:latest-(24-i)*interval,open:close-0.2,high:close+0.5,low:close-0.5,close};
+  });
+ };
+ const context={
+  M15:make(900),
+  H1:make(3600),
+  H4:make(14400,7200)
+ };
+ assert.equal(context.H4.at(-1).epoch%14400,7200);
+ assert.ok(higherTimeframeTrendContext(context,now));
+ context.H4[12]={...context.H4[12],epoch:context.H4[12].epoch+14400};
+ assert.equal(higherTimeframeTrendContext(context,now),null);
+});
