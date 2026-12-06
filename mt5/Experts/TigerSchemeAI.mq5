@@ -4,6 +4,7 @@
 
 input string InpLicenseKey = "";
 input string InpLicenseApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/activate";
+input string InpMarketGateApiUrl = "https://traderwin-naq2.vercel.app/api/bot-license/market-gate";
 input long   InpMagicNumber = 62026002;
 input double InpRiskPercent = 0.25;
 input double InpDailyLossLimitPercent = 20.0;
@@ -239,7 +240,9 @@ bool IsSafeLicenseInput()
       if(!((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-')) return false;
    }
    return StringFind(InpLicenseApiUrl,"https://")==0 &&
-          StringFind(InpLicenseApiUrl,"?")<0 && StringFind(InpLicenseApiUrl,"#")<0;
+          StringFind(InpLicenseApiUrl,"?")<0 && StringFind(InpLicenseApiUrl,"#")<0 &&
+          StringFind(InpMarketGateApiUrl,"https://")==0 &&
+          StringFind(InpMarketGateApiUrl,"?")<0 && StringFind(InpMarketGateApiUrl,"#")<0;
 }
 
 bool IsBoundDemoAccountCurrent()
@@ -274,6 +277,71 @@ bool VerifyLicense(const string action)
    { g_lastStatus="LICENSE_REJECTED"; return false; }
    g_lastLicenseCheck=TimeCurrent();
    g_lastStatus="LICENSE_VERIFIED_DEMO";
+   return true;
+}
+
+bool ExtractJsonInteger(const string payload,const string key,long &value)
+{
+   string needle="\""+key+"\":";
+   int at=StringFind(payload,needle);
+   if(at<0) return false;
+   at+=StringLen(needle);
+   while(at<StringLen(payload) && StringGetCharacter(payload,at)==' ') at++;
+   int end=at;
+   if(end<StringLen(payload) && StringGetCharacter(payload,end)=='-') end++;
+   while(end<StringLen(payload))
+   {
+      ushort c=StringGetCharacter(payload,end);
+      if(c<'0' || c>'9') break;
+      end++;
+   }
+   if(end==at || (end==at+1 && StringGetCharacter(payload,at)=='-')) return false;
+   value=StringToInteger(StringSubstr(payload,at,end-at));
+   return true;
+}
+
+bool VerifyMarketIntelligenceGate(const MqlTick &tick)
+{
+   if(!IsSafeLicenseInput()) { g_lastStatus="MARKET_GATE_LICENSE_INPUT_INVALID"; return false; }
+   string symbol=_Symbol;
+   StringToUpper(symbol);
+   string body="{\"licenseKey\":\""+JsonEscape(InpLicenseKey)+
+      "\",\"mt5Login\":\""+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))+
+      "\",\"mt5Server\":\""+JsonEscape(AccountInfoString(ACCOUNT_SERVER))+
+      "\",\"instrument\":\""+JsonEscape(symbol)+
+      "\",\"accountMode\":\"DEMO\""+
+      ",\"bid\":"+DoubleToString(tick.bid,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+
+      ",\"ask\":"+DoubleToString(tick.ask,(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS))+"}";
+   char request[],response[];
+   string headers="Content-Type: application/json\\r\\nAccept: application/json\\r\\n";
+   int copied=StringToCharArray(body,request,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) { g_lastStatus="MARKET_GATE_REQUEST_INVALID"; return false; }
+   ArrayResize(request,copied-1);
+   string responseHeaders;
+   ResetLastError();
+   int status=WebRequest("POST",InpMarketGateApiUrl,headers,InpHttpTimeoutMs,
+                         request,response,responseHeaders);
+   if(status!=200)
+   {
+      g_lastStatus="MARKET_GATE_HTTP_"+IntegerToString(status);
+      return false;
+   }
+   string payload=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
+   long expiresAt=0;
+   long now=TimeGMT();
+   if(StringFind(payload,"\"schemaVersion\":1")<0 ||
+      StringFind(payload,"\"decision\":\"ALLOW\"")<0 ||
+      StringFind(payload,"\"allowEntries\":true")<0 ||
+      StringFind(payload,"\"accountMode\":\"DEMO\"")<0 ||
+      StringFind(payload,"\"executionAuthorized\":false")<0 ||
+      StringFind(payload,"\"instrument\":\""+symbol+"\"")<0 ||
+      !ExtractJsonInteger(payload,"expiresAtUnix",expiresAt) ||
+      expiresAt<now || expiresAt>now+60)
+   {
+      g_lastStatus="MARKET_INTELLIGENCE_BLOCKED";
+      return false;
+   }
+   g_lastStatus="MARKET_INTELLIGENCE_PASS";
    return true;
 }
 
@@ -512,6 +580,7 @@ void EvaluateAndTradeLocked()
              h1Close<trend && h4Close<h4Trend && m1Close<m1Open &&
              rsi>=28.0 && rsi<=48.0;
    if(buy==sell) return;
+   if(!VerifyMarketIntelligenceGate(tick)) return;
 
    // Persist one attempt per completed M5 signal across chart instances and restarts.
    datetime signalBar=iTime(_Symbol,PERIOD_M5,1);
