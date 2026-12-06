@@ -643,3 +643,49 @@ test("unverified bot stop risk is preserved as unavailable for strategy fail-clo
   assert.equal(snapshot.positions[0].stopRiskUsd, null);
   assert.equal(snapshot.positions[0].stopRiskStatus, "UNAVAILABLE");
 });
+
+test("website MT5 bridge adapter invokes the same DEMO market-risk evaluator with exact candidate and quote", async () => {
+  let received = null;
+  const adapter = makeAdapter(portfolio, () => {}, {
+    marketGateEvaluator: async input => {
+      received = input;
+      return {
+        accountRef: input.accountRef,
+        accountMode: "DEMO",
+        instrument: input.instrument,
+        decision: "BLOCK",
+        allowEntries: false,
+        executionAuthorized: false
+      };
+    }
+  });
+  const candidate = {
+    direction: "BUY",
+    confidence: 88,
+    signalAsOf: new Date(999_000).toISOString(),
+    riskReward: 2
+  };
+  const tick = { bid: 1.1000, ask: 1.1001, quoteAsOf: new Date(999_500).toISOString() };
+  const result = await adapter.loadMarketRiskGate(scope, "EURUSD.a", {
+    tick, analysis: candidate, now: 1_000_000
+  });
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(received.accountRef, "acct-7");
+  assert.equal(received.accountMode, "DEMO");
+  assert.equal(received.instrument, "EURUSD.a");
+  assert.equal(received.direction, "BUY");
+  assert.equal(received.confidence, 88);
+  assert.equal(received.riskReward, 2);
+  assert.equal(received.bid, 1.1);
+  assert.equal(received.ask, 1.1001);
+  assert.equal(received.quoteAsOf, tick.quoteAsOf);
+  assert.equal(received.now, 1_000_000);
+});
+
+test("website MT5 bridge adapter fails closed for REAL market-risk requests", async () => {
+  const adapter = makeAdapter();
+  const result = await adapter.loadMarketRiskGate({ ...scope, accountMode: "REAL" }, "EURUSD", {});
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(result.allowEntries, false);
+  assert.equal(result.executionAuthorized, false);
+});
