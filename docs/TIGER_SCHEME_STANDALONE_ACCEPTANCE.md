@@ -32,6 +32,12 @@ This endpoint is not a public self-service route. Never send the admin token or 
 - USD portfolio giveback guard: once peak bot floating profit reaches USD 20, close bot-owned positions if remaining floating profit falls to 80% of that peak. Both the peak and triggered liquidation state are persisted across EA restarts; the EA blocks new entries and retries closure until the account is flat, then clears the trigger.
 - Separate MetaEditor compile job for both `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5`.
 
+## DEMO endpoint safety
+
+- The EA API URL inputs now default to blank. During DEMO validation they must be set explicitly to approved non-production HTTPS endpoints for both license activation and shared decisions.
+- The EA rejects the production host `traderwin-naq2.vercel.app` for these API inputs. Do not point a feature-branch EA at production services or a production database.
+- Do not configure a preview endpoint until its Supabase project and license data are isolated from production and its deployment is verified to contain this branch.
+
 ## Not yet release-approved
 
 The code being present is not proof of a successful compile, successful broker fill, or safe operation on every broker. Do not distribute or enable this EA for customer use until all acceptance steps below pass. REAL trading is not supported by this build.
@@ -99,7 +105,7 @@ The shared-decision integration is now wired on this feature branch:
 
 The source integration is **not yet DEMO-release complete**. The Node.js suite (including cross-product parity and shared-decision endpoint tests), serverless syntax checks, website DEMO UI checks, worker image build, disposable PostgreSQL migration checks, and MetaEditor compilation of both MT5 EAs have passed on commit `4d7e132347da5e9ad3ba24cc27028639200ce9e6` (Tiger Scheme and Young Tiger EA: 0 errors, 0 warnings). Keep both products DEMO-only and keep REAL locked until all of the following remaining items pass:
 
-1. A fresh Vercel preview deployment for the latest branch commit is available and the endpoint is smoke-tested there; the last preview currently visible is behind the latest source commit.
+1. A fresh Vercel preview deployment for the latest branch commit is available and the endpoint is smoke-tested there. The previously inspected preview was READY, but its safe Supabase isolation has not been established; do not use it for mutating license operations.
 2. A connected, license-bound MT5 DEMO account returns fresh decisions with matching symbol/account identity and verifies that WAIT/stale/error responses never open trades.
 3. Broker-side DEMO tests confirm correct SL/TP placement, lot sizing, up-to-15 independent positions, fill/deal reconciliation, daily-loss halt, and peak-profit protection under real broker symbol precision, stop levels and execution modes.
 4. The independent evidence feed and all required news/calendar/reference providers are configured and independently validated. Missing or UNKNOWN evidence must continue to block entries.
