@@ -6,7 +6,7 @@ import { attestMarketEvidence } from "../lib/market-intelligence.js";
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const license = {
   id: "license-1",
-  product_code: "MT5_TIGER_SCHEME",
+  product_code: "MT5_GOLD_LIFETIME",
   status: "ACTIVE",
   expires_at: null,
   bound_mt5_login: "12345678",
@@ -114,7 +114,7 @@ test("XAUUSD requires a passing independent reference comparison", async () => {
 test("license binding, product family and DEMO scope are mandatory", async () => {
   for (const [overrides, body, expectedStatus] of [
     [{ license: { ...license, bound_mt5_login: "87654321" } }, {}, 403],
-    [{ license: { ...license, product_code: "WEB_SUBSCRIPTION" } }, {}, 403],
+    [{ license: { ...license, product_code: "MT5_UNRELATED_PRODUCT" } }, {}, 403],
     [{}, { accountMode: "REAL" }, 400]
   ]) {
     const res = response();
