@@ -162,7 +162,15 @@ export function createStandaloneScalpingDecisionHandler({
         takeProfit: analysis.takeProfit, riskReward: analysis.riskReward,
         confidence: analysis.confidence, signalAsOf: analysis.signalAsOf, signalEpoch: candles.at(-1).epoch,
         reason: analysis.reason, strategyVersion: SCALPING_STRATEGY_VERSION,
+        // Keep the nested policy for API consumers and mirror its bounded values
+        // at the root for the standalone MT5 EA's strict response validator.
         riskPolicy: MT5_DEMO_SCALPING_POLICY,
+        maxBotExposures: MT5_DEMO_SCALPING_POLICY.maxBotExposures,
+        riskPerEntryPct: MT5_DEMO_SCALPING_POLICY.riskPerEntryPct,
+        maxTotalOpenRiskPct: MT5_DEMO_SCALPING_POLICY.maxTotalOpenRiskPct,
+        dailyLossLimitPct: MT5_DEMO_SCALPING_POLICY.dailyLossLimitPct,
+        portfolioActivationUsd: MT5_DEMO_SCALPING_POLICY.portfolioActivationUsd,
+        portfolioGivebackPct: MT5_DEMO_SCALPING_POLICY.portfolioGivebackPct,
         marketGateExpiresAtUnix: gate.expiresAtUnix,
         expiresAtUnix: Math.min(expiresAtUnix, gate.expiresAtUnix),
         executionAuthorized: false
