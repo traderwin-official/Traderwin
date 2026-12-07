@@ -77,7 +77,7 @@ export function createStandaloneMarketGateHandler({
         .maybeSingle();
       if (error) throw error;
       if (!license || license.status !== "ACTIVE" ||
-          !["MT5_GOLD_LIFETIME", "MT5_GOLD_MONTHLY"].includes(license.product_code) ||
+          !["MT5_GOLD_LIFETIME", "MT5_GOLD_MONTHLY", "MT5_DEMO_TRIAL"].includes(license.product_code) ||
           (license.expires_at && (!Number.isFinite(Date.parse(license.expires_at)) || Date.parse(license.expires_at) <= now())) ||
           !isLicenseBoundToMt5Account(license, mt5Login, mt5Server)) {
         return res.status(403).json({ allowEntries: false, decision: "BLOCK", reason: "LICENSE_OR_ACCOUNT_BINDING_INVALID" });
