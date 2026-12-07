@@ -35,6 +35,7 @@ export default async function handler(req,res) {
     }
     if(action==="ACTIVATE"&&!license.bound_mt5_login){
       const {data:updated,error:updateError}=await db.from("bot_licenses").update({bound_mt5_login:mt5Login,bound_mt5_server:mt5Server,activated_at:new Date().toISOString(),last_verified_at:new Date().toISOString()}).eq("id",license.id).is("bound_mt5_login",null).select("id").maybeSingle();
+      if(updateError?.code==="23505"&&license.product_code==="MT5_DEMO_TRIAL")return res.status(403).json({valid:false,error:"This MT5 account has already used its DEMO trial."});
       if(updateError)throw updateError;
       if(!updated)return res.status(409).json({valid:false,error:"License activation changed during this request. Please verify again."});
     }else{
