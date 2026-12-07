@@ -12,15 +12,6 @@ set product_name=excluded.product_name,
     active=false,
     price_usd=null;
 
-create table if not exists public.bot_demo_trial_claims (
-  id uuid primary key default gen_random_uuid(),
-  mt5_login text not null,
-  mt5_server text not null,
-  license_id uuid not null unique references public.bot_licenses(id) on delete cascade,
-  issued_at timestamptz not null default now(),
-  unique (mt5_login, mt5_server)
-);
-
-alter table public.bot_demo_trial_claims enable row level security;
-revoke all on public.bot_demo_trial_claims from public, anon, authenticated;
-grant all on public.bot_demo_trial_claims to service_role;
+create unique index if not exists bot_licenses_one_demo_trial_per_mt5_account_uidx
+  on public.bot_licenses(bound_mt5_login, bound_mt5_server)
+  where product_code='MT5_DEMO_TRIAL' and bound_mt5_login is not null and bound_mt5_server is not null;
