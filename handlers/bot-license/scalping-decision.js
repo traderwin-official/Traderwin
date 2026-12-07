@@ -109,7 +109,7 @@ export function createStandaloneScalpingDecisionHandler({
         .maybeSingle();
       if (error) throw error;
       if (!license || license.status !== "ACTIVE" ||
-          !["MT5_GOLD_LIFETIME", "MT5_GOLD_MONTHLY"].includes(license.product_code) ||
+          !["MT5_GOLD_LIFETIME", "MT5_GOLD_MONTHLY", "MT5_DEMO_TRIAL"].includes(license.product_code) ||
           (license.expires_at && (!Number.isFinite(Date.parse(license.expires_at)) || Date.parse(license.expires_at) <= observedNow)) ||
           !isLicenseBoundToMt5Account(license, mt5Login, mt5Server)) {
         return wait(res, "LICENSE_OR_ACCOUNT_BINDING_INVALID", 403);
