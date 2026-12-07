@@ -479,12 +479,12 @@ async function handler(req, res) {
   if (req.method === "GET" && path === "/v1/terminal/commands.txt") {
     if (!COMMAND_QUEUE_ENABLED || !TERMINAL_COMMAND_PROTOCOL_ENABLED || EXPECTED_MODE !== "DEMO" || !commandStore) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ERR1|COMMAND_QUEUE_DISABLED\\n");
+      return res.end("YTMT5ERR1|COMMAND_QUEUE_DISABLED\n");
     }
     if (!heartbeatIsCurrent() || state.heartbeat.terminalConnected !== true ||
         state.heartbeat.brokerConnected !== true) {
       res.writeHead(503, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ERR1|TERMINAL_NOT_READY\\n");
+      return res.end("YTMT5ERR1|TERMINAL_NOT_READY\n");
     }
     try {
       const commands = await commandStore.claimCommands(ACCOUNT_REF, 5);
@@ -501,26 +501,26 @@ async function handler(req, res) {
         return ["YTMT5CMD1", command.id, ACCOUNT_REF, "DEMO",
           command.commandType, command.idempotencyKey, String(expires)].join("|");
       });
-      const body = records.length ? records.join("\\n") + "\\n" :
-        "YTMT5EMPTY1|" + ACCOUNT_REF + "|DEMO\\n";
+      const body = records.length ? records.join("\n") + "\n" :
+        "YTMT5EMPTY1|" + ACCOUNT_REF + "|DEMO\n";
       res.writeHead(200, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
       return res.end(body);
     } catch {
       res.writeHead(503, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ERR1|COMMAND_QUEUE_UNAVAILABLE\\n");
+      return res.end("YTMT5ERR1|COMMAND_QUEUE_UNAVAILABLE\n");
     }
   }
 
-  const textAcknowledgementMatch = path.match(/^\\/v1\\/terminal\\/commands\\/([0-9a-f-]{36})\\/ack\\.txt$/i);
+  const textAcknowledgementMatch = path.match(/^\/v1\/terminal\/commands\/([0-9a-f-]{36})\/ack\.txt$/i);
   if (req.method === "POST" && textAcknowledgementMatch) {
     if (!COMMAND_QUEUE_ENABLED || !TERMINAL_COMMAND_PROTOCOL_ENABLED || EXPECTED_MODE !== "DEMO" || !commandStore) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ERR1|COMMAND_QUEUE_DISABLED\\n");
+      return res.end("YTMT5ERR1|COMMAND_QUEUE_DISABLED\n");
     }
     if (!heartbeatIsCurrent() || state.heartbeat.terminalConnected !== true ||
         state.heartbeat.brokerConnected !== true) {
       res.writeHead(503, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ERR1|TERMINAL_NOT_READY\\n");
+      return res.end("YTMT5ERR1|TERMINAL_NOT_READY\n");
     }
     let body = "";
     try {
@@ -550,10 +550,10 @@ async function handler(req, res) {
         }
       });
       res.writeHead(200, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ACKED1|" + fields[1] + "|" + String(acknowledgement?.state || outcome) + "\\n");
+      return res.end("YTMT5ACKED1|" + fields[1] + "|" + String(acknowledgement?.state || outcome) + "\n");
     } catch {
       res.writeHead(400, { "Content-Type": "text/plain; charset=us-ascii", "Cache-Control": "no-store" });
-      return res.end("YTMT5ERR1|ACK_INVALID_OR_UNAVAILABLE\\n");
+      return res.end("YTMT5ERR1|ACK_INVALID_OR_UNAVAILABLE\n");
     }
   }
 
