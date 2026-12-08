@@ -156,6 +156,9 @@ export function createStandaloneScalpingDecisionHandler({
           gate.expiresAtUnix > Math.floor(observedNow / 1000) + 60) {
         return wait(res, gate?.reasons?.[0] || "MARKET_INTELLIGENCE_CLEARANCE_UNVERIFIED");
       }
+      // Broker execution is a separate, explicit DEMO-only release switch.
+      // The shared market gate never grants broker permission by itself.
+      const executionAuthorized = env.MT5_DEMO_ORDER_EXECUTION_ENABLED === "true";
       return res.status(200).json({
         schemaVersion: 1, status: "DECISION", direction: analysis.direction,
         instrument, entry: analysis.entry, stopLoss: analysis.stopLoss,
@@ -173,7 +176,7 @@ export function createStandaloneScalpingDecisionHandler({
         portfolioGivebackPct: MT5_DEMO_SCALPING_POLICY.portfolioGivebackPct,
         marketGateExpiresAtUnix: gate.expiresAtUnix,
         expiresAtUnix: Math.min(expiresAtUnix, gate.expiresAtUnix),
-        executionAuthorized: false
+        executionAuthorized
       });
     } catch (error) {
       console.error("Standalone shared scalping decision failed:", error?.message || "unknown");
