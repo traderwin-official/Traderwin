@@ -436,7 +436,7 @@ bool GetSharedScalpingDecision(const MqlTick &tick,string &direction,
    if(StringFind(payload,"\"schemaVersion\":1")<0 ||
       StringFind(payload,"\"status\":\"DECISION\"")<0 ||
       StringFind(payload,"\"strategyVersion\":\"SHARED_SCALPING_ENGINE_V1\"")<0 ||
-      StringFind(payload,"\"executionAuthorized\":false")<0 ||
+      StringFind(payload,"\"executionAuthorized\":true")<0 ||
       StringFind(payload,"\"instrument\":\""+symbol+"\"")<0 ||
       !ExtractJsonInteger(payload,"expiresAtUnix",expiry) ||
       !ExtractJsonInteger(payload,"marketGateExpiresAtUnix",marketGateExpiry) ||
