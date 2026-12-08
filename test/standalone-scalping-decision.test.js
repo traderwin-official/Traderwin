@@ -172,7 +172,7 @@ test("DEMO broker execution authorization is opt-in and remains off by default",
   assert.equal(off.payload.status,"DECISION");
   assert.equal(off.payload.executionAuthorized,false);
 
-  const enabled=createHandler({evaluateGate:makeGate,env:{VERCEL_ENV:"preview",MT5_DEMO_ORDER_EXECUTION_ENABLED:"true"}});
+  const enabled=createHandler({evaluateGate:makeGate,env:{VERCEL_ENV:"preview",MT5_DEMO_ORDER_EXECUTION_ENABLED:"true",DEMO_SUPABASE_URL:"https://abcdefghijklmnopqrst.supabase.co",DEMO_SUPABASE_SERVICE_ROLE_KEY:"isolated-demo-service-role",DEMO_SUPABASE_EXPECTED_PROJECT_REF:"abcdefghijklmnopqrst"}});
   const on=response(); await enabled(request(),on);
   assert.equal(on.payload.status,"DECISION");
   assert.equal(on.payload.executionAuthorized,true);
