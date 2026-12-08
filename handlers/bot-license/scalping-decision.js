@@ -158,7 +158,8 @@ export function createStandaloneScalpingDecisionHandler({
       }
       // Broker execution is a separate, explicit DEMO-only release switch.
       // The shared market gate never grants broker permission by itself.
-      const executionAuthorized = env.MT5_DEMO_ORDER_EXECUTION_ENABLED === "true";
+      const executionAuthorized = String(env.VERCEL_ENV || "").toLowerCase() === "preview" &&
+        env.MT5_DEMO_ORDER_EXECUTION_ENABLED === "true";
       return res.status(200).json({
         schemaVersion: 1, status: "DECISION", direction: analysis.direction,
         instrument, entry: analysis.entry, stopLoss: analysis.stopLoss,
