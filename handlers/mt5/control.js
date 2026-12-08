@@ -6,7 +6,7 @@ const noStore = res => {
   res.setHeader("Pragma", "no-cache");
 };
 const validText = value => typeof value === "string" && value.trim().length > 0;
-const COMMANDS = new Set(["START_BOT", "STOP_BOT"]);
+const COMMANDS = new Set(["STOP_BOT"]);
 
 function parseBody(body) {
   if (typeof body === "string") return JSON.parse(body);
@@ -49,10 +49,21 @@ export function createMt5ControlHandler({
     const accountRef = String(body.accountRef || "").trim();
     const commandType = String(body.commandType || "").trim().toUpperCase();
     const idempotencyKey = String(req.headers["idempotency-key"] || body.idempotencyKey || "").trim();
-    if (!validMt5AccountRef(accountRef) || !COMMANDS.has(commandType) ||
+    if (!validMt5AccountRef(accountRef) ||
         idempotencyKey.length < 16 || idempotencyKey.length > 128 ||
         /[^A-Za-z0-9._:-]/.test(idempotencyKey)) {
-      return res.status(400).json({ error: "A valid DEMO account, START_BOT/STOP_BOT command and idempotency key are required." });
+      return res.status(400).json({ error: "A valid DEMO account and idempotency key are required." });
+    }
+    // The bridge EA deliberately has no strategy-driven entry executor yet.
+    // Never queue START and let the UI imply that a non-existent bot started.
+    if (commandType === "START_BOT") {
+      return res.status(409).json({
+        error: "MT5_START_EXECUTOR_NOT_READY",
+        message: "Website Start Bot remains locked until the terminal strategy, broker order executor and DEMO reconciliation tests are complete."
+      });
+    }
+    if (!COMMANDS.has(commandType)) {
+      return res.status(400).json({ error: "Only STOP_BOT is currently supported by the website MT5 bridge." });
     }
 
     try {
