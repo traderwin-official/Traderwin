@@ -172,11 +172,16 @@ test("DEMO broker execution authorization is opt-in and remains off by default",
   assert.equal(off.payload.status,"DECISION");
   assert.equal(off.payload.executionAuthorized,false);
 
-  const enabled=createHandler({evaluateGate:makeGate,env:{MT5_DEMO_ORDER_EXECUTION_ENABLED:"true"}});
+  const enabled=createHandler({evaluateGate:makeGate,env:{VERCEL_ENV:"preview",MT5_DEMO_ORDER_EXECUTION_ENABLED:"true"}});
   const on=response(); await enabled(request(),on);
   assert.equal(on.payload.status,"DECISION");
   assert.equal(on.payload.executionAuthorized,true);
   assert.equal(on.payload.marketGateExpiresAtUnix,Math.floor(NOW/1000)+20);
+
+  const production=createHandler({evaluateGate:makeGate,env:{VERCEL_ENV:"production",MT5_DEMO_ORDER_EXECUTION_ENABLED:"true"}});
+  const prod=response(); await production(request(),prod);
+  assert.equal(prod.payload.status,"DECISION");
+  assert.equal(prod.payload.executionAuthorized,false);
 });
 
 test("standalone rejects a market gate decision for another direction or instrument",async()=>{
