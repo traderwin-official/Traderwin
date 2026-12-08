@@ -161,6 +161,24 @@ test("standalone returns only a short-lived shared-engine decision after the sam
   assert.equal(res.payload.marketGateExpiresAtUnix,Math.floor(NOW/1000)+30);
 });
 
+test("DEMO broker execution authorization is opt-in and remains off by default",async()=>{
+  const makeGate=async input=>({
+    decision:"ALLOW",allowEntries:true,executionAuthorized:false,accountMode:"DEMO",
+    instrument:input.instrument,marketIntelligence:{direction:input.direction},
+    expiresAtUnix:Math.floor(NOW/1000)+20
+  });
+  const disabled=createHandler({evaluateGate:makeGate});
+  const off=response(); await disabled(request(),off);
+  assert.equal(off.payload.status,"DECISION");
+  assert.equal(off.payload.executionAuthorized,false);
+
+  const enabled=createHandler({evaluateGate:makeGate,env:{MT5_DEMO_ORDER_EXECUTION_ENABLED:"true"}});
+  const on=response(); await enabled(request(),on);
+  assert.equal(on.payload.status,"DECISION");
+  assert.equal(on.payload.executionAuthorized,true);
+  assert.equal(on.payload.marketGateExpiresAtUnix,Math.floor(NOW/1000)+20);
+});
+
 test("standalone rejects a market gate decision for another direction or instrument",async()=>{
   for(const gate of [
     {decision:"ALLOW",allowEntries:true,accountMode:"DEMO",instrument:"EURUSD",
