@@ -114,3 +114,9 @@ The source integration is **not yet DEMO-release complete**. The Node.js suite (
 5. Website and standalone produce the same BUY/SELL/WAIT result for identical market snapshots before execution-specific sizing, and both retain the same shared risk limits.
 
 Do not merge to production, distribute this branch as production-ready, or enable either REAL execution path until the remaining release blockers are closed and the user explicitly approves production release.
+
+## DEMO execution permit (disabled by default)
+
+The standalone decision endpoint returns `executionAuthorized: false` unless the server environment variable `MT5_DEMO_ORDER_EXECUTION_ENABLED` is exactly `true`. The market-intelligence gate remains a separate prerequisite and must return a fresh, matching DEMO `ALLOW` decision. The EA accepts only a short-lived response with `executionAuthorized: true`; otherwise it remains in WAIT and sends no entry.
+
+Do not enable this variable until the EA has been compiled in MetaEditor and tested on a verified USD-denominated MT5 DEMO hedging account, with broker symbol specifications, stop distances, fills, duplicate-signal protection, risk limits and close/restart recovery verified. Keep it unset/false on production and for all REAL accounts. This switch does not enable website bridge order routing and does not authorize REAL trading.
