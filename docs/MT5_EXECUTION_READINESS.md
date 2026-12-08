@@ -387,3 +387,10 @@ Both single-account and multi-tenant bridge health responses expose terminal con
 - The input defaults to `true` (stopped). A deliberate DEMO-terminal configuration change is required to report `false`; this signal is separate from `botEnabled` and does not itself start the bot or authorize orders.
 - Missing/malformed state is rejected at heartbeat ingestion, and stale heartbeat state remains unavailable. This closes the previous null-only emergency-state contract without hardcoding an inactive state in the bridge.
 - The setting is terminal-side configuration, not a remote web toggle. Do not describe it as an independently remotely operated kill switch. The continuous runner, market-order executor, restart recovery and broker E2E remain outstanding.
+
+
+## Website Start Bot fail-closed correction — 2026-12-08
+
+The authenticated website MT5 control API now refuses new `START_BOT` requests with `MT5_START_EXECUTOR_NOT_READY` before any database lookup or command insertion. This is intentional: the deployed bridge EA still has no strategy-driven market-entry executor, so accepting Start would create a queued command that the terminal rejects. `STOP_BOT` remains the only command the website API may queue. This guard prevents a UI or configuration mistake from presenting a non-running bot as started.
+
+This correction does not complete website execution. The next implementation phase must add the owner-bound strategy runner, a bounded and idempotent DEMO market-order command payload, terminal-side CTrade execution with broker revalidation, and broker-snapshot-backed APPLIED reconciliation. Start must remain blocked until those components compile and pass connected Exness DEMO acceptance tests.
