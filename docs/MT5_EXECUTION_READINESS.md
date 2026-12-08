@@ -256,7 +256,7 @@ This is storage and database RPC groundwork only. It does not yet provision term
 The MT5 bridge now has an optional Supabase-backed command transport layer, disabled by default:
 
 - When explicitly enabled, the bridge verifies the incoming heartbeat against one pre-provisioned `mt5_terminal_bindings` row (account reference, user-owned binding, account mode, broker login, broker server and optional company) before refreshing its server-side heartbeat.
-- The bridge polls `mt5_claim_execution_commands` only for a fresh, connected DEMO terminal and returns stable, unexpired, account-matched command envelopes. The initial poller returns `START_BOT` / `STOP_BOT` controls only; market-order, close and protection-modification rows remain unclaimable until the broker execution release is separately approved.
+- The bridge polls `mt5_claim_execution_commands` only for a fresh, connected DEMO terminal and returns stable, unexpired, account-matched command envelopes. The poller now returns `STOP_BOT` only. A follow-up migration cancels previously queued/delivered `START_BOT` rows and prevents any new START command from being claimed; market-order, close and protection-modification rows also remain unclaimable until the broker execution release is separately approved.
 - Terminal acknowledgements are passed to `mt5_ack_execution_command` with a unique event ID. Duplicate event IDs are idempotent; cross-account and REAL results are rejected.
 - The Supabase service-role key remains on the bridge host only. It is never returned to the terminal or browser.
 - Queue transport is opt-in via `MT5_COMMAND_QUEUE_ENABLED=true`; this setting is rejected for REAL bridge instances and requires `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY`. The existing telemetry-only deployment remains queue-disabled unless explicitly configured.
@@ -391,6 +391,9 @@ Both single-account and multi-tenant bridge health responses expose terminal con
 
 ## Website Start Bot fail-closed correction — 2026-12-08
 
-The authenticated website MT5 control API now refuses new `START_BOT` requests with `MT5_START_EXECUTOR_NOT_READY` before any database lookup or command insertion. This is intentional: the deployed bridge EA still has no strategy-driven market-entry executor, so accepting Start would create a queued command that the terminal rejects. `STOP_BOT` remains the only command the website API may queue. This guard prevents a UI or configuration mistake from presenting a non-running bot as started.
+The authenticated website MT5 control API refuses new `START_BOT` requests with `MT5_START_EXECUTOR_NOT_READY` before any database lookup or command insertion. A database migration also cancels older queued/delivered START rows and changes the terminal poller to deliver `STOP_BOT` only. The deployed bridge EA still has no strategy-driven market-entry executor, so neither the API nor a stale queue row can start a bot falsely.
 
 This correction does not complete website execution. The next implementation phase must add the owner-bound strategy runner, a bounded and idempotent DEMO market-order command payload, terminal-side CTrade execution with broker revalidation, and broker-snapshot-backed APPLIED reconciliation. Start must remain blocked until those components compile and pass connected Exness DEMO acceptance tests.
+
+
+The STOP-only queue restriction is enforced at both the authenticated API and the Supabase claim function. Integration coverage now asserts that a queued START row is not returned by the terminal poller and remains unexecuted. This is a fail-closed interim safeguard, not a substitute for the planned strategy runner and broker-order executor.
