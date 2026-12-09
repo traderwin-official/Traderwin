@@ -5,7 +5,8 @@ import {readFile} from "node:fs/promises";
 test("website DEMO and broker-connected DEMO remain separate entry points",async()=>{
  const index=await readFile(new URL("../index.html",import.meta.url),"utf8");
  const demo=await readFile(new URL("../demo.html",import.meta.url),"utf8");
- assert.match(index,/href="#demoSimulator">Trade DEMO/);
+ assert.match(index,/href="#demoSimulator"/);
+ assert.match(index,/<strong>Trade DEMO<\/strong>/);
  assert.match(index,/href="\/demo-sandbox\.html"/);
  assert.match(index,/href="\/demo\.html"/);
  assert.match(index,/MT5 DEMO Connection/);
