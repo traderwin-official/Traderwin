@@ -49,3 +49,8 @@ The endpoint must return JSON containing `signedPayload` (the exact serialized U
 A signed CLEAR is accepted only when its source list is non-empty, allowlisted, unique and its completeness is COMPLETE. Built-in GDELT or BiQuote BLACKOUT always wins over signed CLEAR. Missing, partial, stale, mismatched, duplicate, unallowlisted or incorrectly signed responses return UNAVAILABLE and preserve WAIT. The dashboard's research summary exposes provider count and source status.
 
 This is an integration contract, not proof that a provider service or credentials have been provisioned. Until the operator supplies a real aggregator URL, token, HMAC secret and three genuine independent provider identities, the analyst remains fail-closed. Never use placeholder sources or fabricated provider responses. The evidence bundle can improve research readiness only; it never authorizes an order.
+
+
+## External macro, news and positioning factors
+
+See [`ANALYST_EXTERNAL_FACTORS.md`](./ANALYST_EXTERNAL_FACTORS.md) for the XAUUSD external-factor framework, official source candidates, licensing restrictions, event-risk policy, source-independence rules and production acceptance tests. The framework distinguishes event schedules from official published values, macro context from intraday triggers, and weekly COT positioning from live order flow. It does not claim these additional sources are connected; current GDELT/BiQuote behavior and fail-closed WAIT rules remain unchanged until each new adapter is implemented and verified.
