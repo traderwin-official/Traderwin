@@ -829,7 +829,12 @@ smartButton.addEventListener("click",async()=>{
   const externalList=document.getElementById("smartExternalFactorsList");
   if(externalPanel&&externalList){
     const latest=(items)=>Array.isArray(items)&&items.length?items[items.length-1]:null;
-    const blsLatest=latest(unifiedFund.officialMacroObservations);
+    const blsRows=Array.isArray(unifiedFund.officialMacroObservations)?unifiedFund.officialMacroObservations:[];
+    const cpi=blsRows.find(item=>item.seriesId==="CUSR0000SA0");
+    const coreCpi=blsRows.find(item=>item.seriesId==="CUSR0000SA0L1E");
+    const unemployment=blsRows.find(item=>item.seriesId==="LNS14000000");
+    const payroll=blsRows.find(item=>item.seriesId==="CES0000000001");
+    const wages=blsRows.find(item=>item.seriesId==="CES0500000003");
     const beaRows=Array.isArray(unifiedFund.officialBeaObservations)?unifiedFund.officialBeaObservations:[];
     const pce=beaRows.find(item=>item.category==="PCE_MONTHLY_CHANGE");
     const corePce=beaRows.find(item=>item.category==="CORE_PCE_MONTHLY_CHANGE");
@@ -839,7 +844,7 @@ smartButton.addEventListener("click",async()=>{
       ["News risk (GDELT)",unifiedFund.adverseNewsStatus||"UNKNOWN"],
       ["Economic calendar (BiQuote)",unifiedFund.calendarStatus||"UNKNOWN"],
       ["Independent signed evidence",(unifiedFund.independentEvidenceStatus||"UNAVAILABLE")+" · "+(unifiedFund.independentProviderCount||0)+" verified providers"],
-      ["BLS monthly CPI / labour",(unifiedFund.officialMacroStatus||"UNAVAILABLE")+(blsLatest?" · latest "+blsLatest.name+" "+blsLatest.value+" "+blsLatest.unit+" ("+blsLatest.observationPeriod+")":" · no monthly observations returned")],
+      ["BLS monthly CPI / labour",(unifiedFund.officialMacroStatus||"UNAVAILABLE")+(blsRows.length?" · CPI index "+(cpi?cpi.value:"n/a")+"; core CPI index "+(coreCpi?coreCpi.value:"n/a")+"; unemployment "+(unemployment?unemployment.value+"%":"n/a")+"; payroll "+(payroll?payroll.value+"k":"n/a")+"; hourly earnings "+(wages?"$"+wages.value:"n/a")+" · period "+(cpi?cpi.observationPeriod:"unknown"):" · no monthly observations returned")],
       ["BEA PCE / core PCE",(unifiedFund.officialBeaStatus||"UNAVAILABLE")+((pce||corePce)?" · PCE "+(pce?pce.value+"%":"n/a")+"; core PCE "+(corePce?corePce.value+"%":"n/a")+" ("+((pce||corePce).observationPeriod||"period unknown")+")":" · API key required for official monthly table")],
       ["CFTC COMEX Gold positioning",(unifiedFund.cftcGoldCotStatus||"UNAVAILABLE")+(cot!=null?" · managed-money net "+Number(cot).toLocaleString()+" contracts; report "+(unifiedFund.cftcGoldCotReportDate||"unknown"):" · weekly report unavailable")],
       ["Federal Reserve FOMC",(unifiedFund.officialFomcStatus||"UNAVAILABLE")+(meetings?" · next meeting range(s): "+meetings:" · schedule unavailable")],
