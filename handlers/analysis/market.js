@@ -15,7 +15,7 @@ import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-ev
 import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
 import { loadBeaPceMacroObservations } from "../../lib/analyst-bea-macro.js";
 import { loadCftcGoldCotContext } from "../../lib/analyst-cftc-cot.js";
-import { loadOfficialFomcSchedule } from "../../lib/analyst-fomc-schedule.js";
+import { loadOfficialFomcSchedule, getFomcDateRangeRisk } from "../../lib/analyst-fomc-schedule.js";
 import { loadTreasuryYieldContext } from "../../lib/analyst-treasury-yields.js";
 
 export default async function handler(req, res) {
@@ -77,8 +77,10 @@ export default async function handler(req, res) {
       : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
       : newsRisk?.status === "CLEAR" ? newsRisk
       : independentEvidenceBundle.newsRisk?.status === "CLEAR" ? independentEvidenceBundle.newsRisk : newsRisk;
+    const fomcDateRangeRisk = getFomcDateRangeRisk({ schedule: fomcSchedule });
     const effectiveCalendarRisk = calendarRisk?.status === "BLACKOUT" ? calendarRisk
       : independentEvidenceBundle.calendarRisk?.status === "BLACKOUT" ? independentEvidenceBundle.calendarRisk
+      : fomcDateRangeRisk?.status === "BLACKOUT" ? fomcDateRangeRisk
       : calendarRisk?.status === "CLEAR" ? calendarRisk
       : independentEvidenceBundle.calendarRisk?.status === "CLEAR" ? independentEvidenceBundle.calendarRisk : calendarRisk;
     const combinedNewsStatus = effectiveNewsRisk?.status === "CLEAR" && effectiveCalendarRisk?.status === "CLEAR"
