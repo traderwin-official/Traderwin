@@ -38,9 +38,14 @@ test("Treasury adapter rejects future, unmatched, stale and malformed observatio
     now: NOW, fetchImpl: async url => ({ ok: true, headers: { get: () => "application/xml" },
       text: async () => xml("2027-01-01", 4, 2) })
   });
+  const stale = await loadTreasuryYieldContext({
+    now: NOW, fetchImpl: async () => ({ ok: true, headers: { get: () => "application/xml" },
+      text: async () => xml("2026-11-01", 4, 2) })
+  });
   const badType = await loadTreasuryYieldContext({
     now: NOW, fetchImpl: async () => ({ ok: true, headers: { get: () => "text/html" } })
   });
   assert.equal(future.status, "UNAVAILABLE");
+  assert.equal(stale.reason, "TREASURY_YIELD_OBSERVATION_STALE");
   assert.equal(badType.status, "UNAVAILABLE");
 });
