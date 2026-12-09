@@ -50,3 +50,12 @@ The authenticated market analyst now requests three separate context streams in 
 The analyst combines the two risk adapters conservatively: either BLACKOUT makes the combined news status BLACKOUT; all other combinations remain UNKNOWN. The analyst does not promote a quiet or empty provider response to CLEAR. This means the existing market-intelligence gate remains blocked until a separately verified clearance mechanism exists. Calendar events and adverse headlines are returned to the dashboard with provider reasons for transparency.
 
 This change wires existing adapters into the analyst route; it does not establish the completeness, licensing, latency SLA or independent correctness of either external provider. No order execution is added. The runtime-gate regression test asserts both providers are called and the combined status is passed to the gate.
+
+
+## Signed independent provider integration for the website Analyst
+
+The website Analyst now optionally calls a server-side signed aggregator using the `MARKET_ANALYST_INDEPENDENT_EVIDENCE_*` environment variables documented in `docs/AI_MARKET_ANALYST.md`. The aggregator receives instrument and timeframe but not the candidate direction. Its HMAC-SHA256 envelope is checked in constant time; exact instrument/timeframe, completeness, source allowlist, three distinct providers, evidence timestamps, chart timeframe coverage, and complete news/calendar clearance are validated before the server mints trusted evidence attestations.
+
+The signed bundle is passed into the same `evaluateMarketCandidate` gate as the Deriv candidate. A built-in GDELT or BiQuote BLACKOUT always takes precedence; only fresh signed COMPLETE CLEAR can replace UNKNOWN. The research summary records the signed aggregator status and independent provider count. No credentials or provider service are currently provisioned by this code change, so the integration correctly returns UNAVAILABLE and WAIT until genuine configuration is supplied. No placeholder provider identities, sample market signals or fabricated clearances are accepted.
+
+The provider aggregator is an external dependency: source independence, licensing, coverage, and correctness must be validated with the actual provider contracts and a controlled smoke test before the analyst can be considered fully source-connected. The integration remains research-only and cannot authorize website DEMO or REAL execution.
