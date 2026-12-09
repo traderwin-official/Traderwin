@@ -1,6 +1,6 @@
 # Young Tiger FX — external market factors
 
-Status: design and source qualification only. This document does not claim that any new external provider is connected. Runtime remains fail-closed until adapters, credentials (where required), source permissions and live acceptance tests are complete.
+Status: external-factor design and source qualification, plus one optional BLS macro-observation adapter in shadow research code. No new external provider is enabled or live-verified. Runtime remains fail-closed until shared refresh/caching, credentials (where required), source permissions and live acceptance tests are complete.
 
 ## 1. Purpose
 
