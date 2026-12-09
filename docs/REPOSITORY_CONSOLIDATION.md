@@ -48,7 +48,7 @@ Closed/superseded branches are not to be reopened merely to recover duplicate im
 - Restored the independent offline practice sandbox at `/demo-sandbox.html`.
 - Kept the broker-connected MT5 DEMO page at `/demo.html` as a separate route, rather than replacing the website DEMO.
 - Returned website scalping navigation to its existing website DEMO panel.
-- Corrected literal escaped newline sequences in the MT5 DEMO page's inline script so its JavaScript can be parsed normally.
+- Preserved the standalone MT5 DEMO page's minimal Start Bot / Stop Bot interface; account-specific settings remain outside the trading screen.
 - Retained the existing MT5 terminal disconnect guard and risk/identity safeguards.
 
 These are branch changes only. They have not been deployed or applied to production Supabase.
