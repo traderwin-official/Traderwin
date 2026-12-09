@@ -21,7 +21,7 @@ test("website DEMO and broker-connected DEMO remain separate entry points",async
  assert.match(demo,/Pairing verifies identity; it does not activate trading/);
  assert.match(demo,/id="startBot" disabled/);
  assert.match(demo,/id="stopBot" class="secondary" disabled/);
- assert.equal((demo.match(/<button\\b/g)||[]).length,2,"broker DEMO page exposes only Start Bot and Stop Bot");
+ assert.equal(demo.split("<button").length-1,2,"broker DEMO page exposes only Start Bot and Stop Bot");
  assert.match(demo,/Maximum 15 concurrent positions/);
 });
 
@@ -32,7 +32,7 @@ test("website DEMO remains available while broker DEMO is separately gated",asyn
  assert.match(index,/virtual trading terminal/);
  assert.match(sandbox,/Offline DEMO Sandbox/);
  assert.match(sandbox,/This page runs entirely in your browser/);
- assert.doesNotMatch(sandbox,/window\\.location\\.replace\\("\\/demo\\.html"\\)/);
+ assert.equal(sandbox.includes('window.location.replace("/demo.html")'),false);
 });
 
 test("REAL order execution remains explicitly locked on broker DEMO page",async()=>{
