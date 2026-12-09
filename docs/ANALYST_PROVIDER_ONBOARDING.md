@@ -16,7 +16,7 @@ No real aggregator endpoint, provider credentials, or three verified provider id
 |---|---|---|---|
 | Twelve Data | Forex rates/history; broader commodity market data on higher plans | Basic is free but is licensed for personal/internal use, not data displayed to customers or the public. Commodity market data is not included in Basic. Business pricing is separate. | Do not use Basic in the public platform. Request a business quote and written XAUUSD + intraday + display/derived-use rights before selection. |
 | Finnhub | Forex feeds from multiple brokers, forex news, technical analysis; enterprise offering | Listed forex Basic/Standard plans are personal-use. Finnhub separately advertises startup/enterprise commercial licensing with redistribution rights by quote. | Strong candidate for a commercial quote, but do not use a personal plan. Confirm gold symbol coverage, M5/M15/H1/H4 candles, source attribution, derived evidence and redistribution rights in writing. |
-| Trading Economics | Global economic calendar, actual/forecast/previous values, currencies and commodity quotes | Published Standard plan is $199/month and described as single-user; API pricing varies with features, volume and distribution. | Useful calendar/commodity candidate, but obtain a quote explicitly allowing integration into a multi-user public platform before use. |
+| Trading Economics | Global economic calendar with actual/previous/consensus, macro indicators, news, commodity quotes, live streaming; documented intraday market bars | Standard: $49 trial week then $199/month, 500 REST requests/month and single-user. Professional: $99 trial week then $399/month, 5,000 requests/month and paid seats. Enterprise is custom-priced and explicitly lists white-label and client/partner redistribution rights. | Strong calendar/macro candidate; gold and intraday capability are technically promising. Public multi-user use requires Enterprise/custom written licensing. Not yet approved as an independent multi-feed authority. |
 | Alpha Vantage | FX and other financial data endpoints | Terms grant personal, non-commercial use unless otherwise agreed; commercial use requires contacting sales. | Not a free commercial shortcut. Request written commercial terms and confirm XAUUSD/intraday coverage before considering. |
 | GDELT | Broad global news monitoring | Existing project integration; not a market-price feed or an independent economic-calendar replacement. | Retain as a news signal, with its current completeness limitations. |
 
@@ -72,6 +72,60 @@ Official technical references:
 - Finnhub commercial/startup offering: https://finnhub.io/pricing-startups-and-enterprise
 - Finnhub forex pricing: https://api.finnhub.io/pricing-forex-api
 
+
+
+## Provider 2 qualification — Trading Economics (reviewed 9 December 2026)
+
+**Decision: QUALIFIED FOR CALENDAR/MACRO EVALUATION — not connected and not approved for production.**
+
+What official documentation confirms:
+
+- The API provides economic indicators, market quotes, news, an economic calendar, and streaming updates. Calendar records include actual, previous and consensus values for many events.
+- The documented market API includes a gold commodity quote example with symbol `XAUUSD:CUR`. Treat this as Trading Economics' commodity-market symbol, not as proof that it is identical to a broker's executable XAUUSD spot feed.
+- The current API documentation exposes intraday OHLC endpoints with `1m`, `5m`, `10m`, `15m`, `30m`, `1h`, `2h`, and `4h` intervals. This technically aligns with the Analyst's M5/M15/H1/H4 needs. Intraday history is documented as limited to the most recent 30 days.
+- The API supports server-side authentication using an Authorization header. Keep credentials on the server; never expose them in browser code or client-visible URLs.
+- Trading Economics states that financial-market data is aggregated from diverse third-party providers. Its API docs do not, by themselves, establish the exact upstream source identity for every gold observation.
+
+Commercial and operational restrictions:
+
+- The published Standard plan is $49 for a trial week, then $199 monthly; it lists 500 REST requests/month and is explicitly single-user.
+- Professional is $99 for a trial week, then $399 monthly; it lists 5,000 REST requests/month and paid user seats.
+- Enterprise is custom-priced and explicitly lists white-label use and redistribution of data to clients and partners under enterprise licensing. This is the only published plan description that clearly matches a multi-user public platform distribution model.
+- Trial fees are non-refundable. The pricing page says trial subscriptions automatically charge after the trial unless cancelled. No trial has been started.
+- The API terms describe a limited personal, non-transferable licence. Do not infer public redistribution rights from ordinary API access or a Professional seat-based plan.
+
+What remains unverified:
+
+1. Whether Enterprise licensing explicitly permits Young Tiger FX's intended public website, member access, caching, derived indicators/signals, retention and audit records.
+2. The precise upstream origin, timestamp semantics, update cadence, latency and data-quality guarantees for `XAUUSD:CUR`.
+3. Whether the gold commodity quote and intraday endpoint return consistent, sufficiently fresh OHLC bars for all required intervals in the intended entitlement.
+4. Whether the same gold series is appropriate for technical analysis, rather than only macro/reference context; compare it against the existing Deriv feed and other genuinely independent broker feeds.
+5. API request quotas, streaming connection limits, rate limits, historical depth, attribution, SLA, outage handling and all extra costs under the proposed Enterprise contract.
+6. Whether news/calendar fields provide the event impact, forecast, actual, revision, country, timestamp/timezone and coverage needed for a defensible event-risk gate.
+
+### Trading Economics qualification checklist
+
+Before selecting this provider, obtain written Enterprise terms confirming:
+
+- Multi-user access and redistribution/display to Young Tiger FX members.
+- Whether raw quotes and OHLC bars may be displayed, stored, cached or only transformed into derived analysis.
+- Permission to display derived market-analysis outputs, confidence and event-risk assessments.
+- Exact `XAUUSD:CUR` definition, market session, quote source, timestamp/update cadence, latency and whether the quote is spot, futures-derived or another commodity reference series.
+- Availability and quality of M5, M15, H1 and H4 gold bars; confirm the 30-day intraday history limit and any longer-history product.
+- Calendar coverage, impact classifications, actual/previous/consensus/revisions, event timestamps and streaming behaviour.
+- Upstream source identity and whether the gold observations are independent from other feeds being considered.
+- API request limits, streaming limits, pricing, SLA, attribution, caching, retention, and cancellation terms.
+
+**Integration rule:** if commercially approved, use Trading Economics primarily for economic-calendar and macro context. Its gold quote/candles may be used as one supplementary market observation only after symbol semantics, latency, bar quality and upstream provenance are verified. Never count multiple Trading Economics instruments or endpoints as multiple independent sources. Never treat an empty calendar response as proof of CLEAR unless completeness for the relevant window is established. Preserve the current WAIT/BLACKOUT rules and keep execution authorization disabled.
+
+Official technical and licensing references:
+- API getting started and authentication: https://docs.tradingeconomics.com/get_started/
+- API endpoint catalogue: https://api.tradingeconomics.com/swagger/index.html
+- Markets and intraday documentation: https://docs.tradingeconomics.com/markets/
+- Market-data aggregation caveat: https://docs.tradingeconomics.com/markets/snapshot/
+- Developer API overview: https://developer.tradingeconomics.com/
+- API pricing and plan restrictions: https://tradingeconomics.com/api/pricing.aspx
+- Terms and personal/non-transferable licence: https://tradingeconomics.com/terms.aspx
 
 ## Recommended procurement approach
 
