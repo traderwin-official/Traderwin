@@ -11,6 +11,7 @@ import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
+import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-evidence.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -58,11 +59,21 @@ export default async function handler(req, res) {
     const newsRiskPromise = getGdeltNewsRiskStatus({ instrument });
     const calendarRiskPromise = getBiQuoteCalendarRiskStatus({ instrument });
     const goldReferencePromise = instrument === "XAUUSD" ? getXausGoldReference() : Promise.resolve(null);
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise
+    const independentEvidencePromise = loadAnalystIndependentEvidence({ instrument, timeframe });
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise
     ]);
-    const combinedNewsStatus = newsRisk.status === "BLACKOUT" || calendarRisk.status === "BLACKOUT"
-      ? "BLACKOUT" : "UNKNOWN";
+    const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
+      : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
+      : newsRisk?.status === "CLEAR" ? newsRisk
+      : independentEvidenceBundle.newsRisk?.status === "CLEAR" ? independentEvidenceBundle.newsRisk : newsRisk;
+    const effectiveCalendarRisk = calendarRisk?.status === "BLACKOUT" ? calendarRisk
+      : independentEvidenceBundle.calendarRisk?.status === "BLACKOUT" ? independentEvidenceBundle.calendarRisk
+      : calendarRisk?.status === "CLEAR" ? calendarRisk
+      : independentEvidenceBundle.calendarRisk?.status === "CLEAR" ? independentEvidenceBundle.calendarRisk : calendarRisk;
+    const combinedNewsStatus = effectiveNewsRisk?.status === "CLEAR" && effectiveCalendarRisk?.status === "CLEAR"
+      ? "CLEAR" : effectiveNewsRisk?.status === "BLACKOUT" || effectiveCalendarRisk?.status === "BLACKOUT"
+        ? "BLACKOUT" : "UNKNOWN";
     const candidate = analyseStrategy(market.candles, strategy, {
       trendCandles: trendMarket?.candles || market.candles,
       trendTimeframe: higherTimeframe || timeframe,
@@ -123,6 +134,7 @@ export default async function handler(req, res) {
       confidence: result.confidence,
       source: market.source,
       asOf: market.latestCandleAsOf,
+      evidence: independentEvidenceBundle.evidence,
       market: {
         tradable: approval.approved === true,
         quoteFresh,
@@ -174,8 +186,9 @@ export default async function handler(req, res) {
       marketData,
       marketIntelligence,
       newsContext,
-      newsRisk,
-      calendarRisk,
+      newsRisk: effectiveNewsRisk,
+      calendarRisk: effectiveCalendarRisk,
+      independentEvidence: independentEvidenceBundle,
       goldReference,
       goldReferenceComparison,
       analysedAt
