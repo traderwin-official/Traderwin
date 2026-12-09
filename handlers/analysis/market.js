@@ -15,6 +15,7 @@ import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-ev
 import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
 import { loadBeaPceMacroObservations } from "../../lib/analyst-bea-macro.js";
 import { loadCftcGoldCotContext } from "../../lib/analyst-cftc-cot.js";
+import { loadOfficialFomcSchedule } from "../../lib/analyst-fomc-schedule.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -66,8 +67,9 @@ export default async function handler(req, res) {
     const officialMacroPromise = loadBlsMacroObservations();
     const beaMacroPromise = loadBeaPceMacroObservations();
     const cftcCotPromise = instrument === "XAUUSD" ? loadCftcGoldCotContext() : Promise.resolve(null);
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise
+    const fomcSchedulePromise = instrument === "XAUUSD" ? loadOfficialFomcSchedule() : Promise.resolve(null);
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot, fomcSchedule] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise, fomcSchedulePromise
     ]);
     const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
       : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
@@ -198,6 +200,7 @@ export default async function handler(req, res) {
       officialMacro,
       beaMacro,
       cftcCot,
+      fomcSchedule,
       goldReference,
       goldReferenceComparison,
       analysedAt
