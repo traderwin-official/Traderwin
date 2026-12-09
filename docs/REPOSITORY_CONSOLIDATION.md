@@ -77,6 +77,12 @@ Two ACTIVE_HEALTHY Supabase projects are visible. They must not be conflated:
 - The isolated project's recorded migrations currently extend through `20261202152429` for MT5 applied-command evidence. The later MT5 account guard, scalping runner lease, stop/cancel, cumulative-fill and stop-ack repair migrations listed in the current PR have not all been confirmed applied there.
 - No schema was changed during this audit. Do not apply migrations until the correct project, migration order, grants/RLS model, and rollback path are reviewed. The primary/auth project remains separate from isolated DEMO storage.
 
+### Supabase security posture — read-only check
+- The inspected MT5 command, terminal-binding, DEMO preference and worker-lease tables have RLS enabled.
+- The inspected tables have no explicit policies and no SELECT/INSERT grants to `anon` or `authenticated`; the `service_role` has the required server-side privileges. This is consistent with a server-only data-access design, so do not add broad user policies merely to silence the RLS-without-policy advisor notice.
+- Supabase security advisors also report leaked-password protection disabled on both projects. This is an Auth configuration hardening item to review with the owner; it was not changed during this audit.
+- Other advisor notices include RLS-without-policy on server-only tables. Each must be assessed with table grants and application access paths before changing policies.
+
 ### Broker execution readiness
 - The current MT5 code and bridge remain a telemetry/control and PREPARE foundation, not an accepted broker-order executor.
 - The EA does not yet pass full end-to-end broker DEMO acceptance for market entry, per-ticket close, pending cancellation, partial/ambiguous fill recovery, restart reconciliation, and broker-side stop-risk verification.
