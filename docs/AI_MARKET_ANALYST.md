@@ -31,3 +31,21 @@ The market analyst response includes `aiAnalysis`:
 - `UNAVAILABLE`: the AI layer could not generate commentary; deterministic research remains authoritative.
 
 No AI response ever sets `executionAuthorized` to true.
+
+
+## Independent evidence integration
+
+The authenticated Market Analyst now has an optional server-side signed evidence aggregator. It receives only the requested instrument, timeframe and request timestamp; the Deriv candidate direction is deliberately not sent to the provider.
+
+Configure these server-only environment variables on the API deployment:
+
+- `MARKET_ANALYST_INDEPENDENT_EVIDENCE_URL` — HTTPS POST endpoint for the evidence aggregator.
+- `MARKET_ANALYST_INDEPENDENT_EVIDENCE_API_TOKEN` — bearer token for that endpoint.
+- `MARKET_ANALYST_INDEPENDENT_EVIDENCE_HMAC_SECRET` — HMAC-SHA256 secret of at least 32 characters.
+- `MARKET_ANALYST_INDEPENDENT_EVIDENCE_SOURCES` — comma-separated exact provider identities; at least three distinct names.
+
+The endpoint must return JSON containing `signedPayload` (the exact serialized UTF-8 payload string) and `signature` (lowercase hexadecimal HMAC-SHA256 of that exact string). The payload schema is `YT_ANALYST_EVIDENCE_V1`, with `completeness: COMPLETE`, matching instrument/timeframe, a checkedAt timestamp no more than 60 seconds old, at least three distinct allowlisted provider observations, and complete signed news and calendar clearance. Each evidence observation must be no more than five minutes old. Chart evidence must match the requested timeframe; multi-timeframe evidence must include the requested frame and a higher frame.
+
+A signed CLEAR is accepted only when its source list is non-empty, allowlisted, unique and its completeness is COMPLETE. Built-in GDELT or BiQuote BLACKOUT always wins over signed CLEAR. Missing, partial, stale, mismatched, duplicate, unallowlisted or incorrectly signed responses return UNAVAILABLE and preserve WAIT. The dashboard's research summary exposes provider count and source status.
+
+This is an integration contract, not proof that a provider service or credentials have been provisioned. Until the operator supplies a real aggregator URL, token, HMAC secret and three genuine independent provider identities, the analyst remains fail-closed. Never use placeholder sources or fabricated provider responses. The evidence bundle can improve research readiness only; it never authorizes an order.
