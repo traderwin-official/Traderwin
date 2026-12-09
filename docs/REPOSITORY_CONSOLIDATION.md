@@ -48,6 +48,9 @@ Closed/superseded branches are not to be reopened merely to recover duplicate im
 - Returned website scalping navigation to its existing website DEMO panel.
 - Corrected literal escaped newline sequences in the MT5 DEMO page's inline script so its JavaScript can be parsed normally.
 - Retained the existing MT5 terminal disconnect guard and risk/identity safeguards.
+- Added the standalone Tiger Scheme MT5 DEMO EA, account-bound license activation/transfer, signed independent-evidence market gate and separate strategy-decision API.
+- Applied the same fail-closed market gate to website MT5 strategy decisions; automatic entries are sized to 0.25% of equity, combined bot stop-risk is capped at 2%, and all bot-owned positions/pending orders require broker-calculated risk evidence.
+- Restricted the website MT5 bridge to STOP_BOT until a broker order executor is accepted; the standalone EA is compiled separately and remains disabled by default.
 
 These are branch changes only. They have not been deployed or applied to production Supabase.
 

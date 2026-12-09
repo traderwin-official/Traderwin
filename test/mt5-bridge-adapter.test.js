@@ -38,7 +38,7 @@ const portfolio = {
   pendingOrders: [{
     ticket: 98765, source: "BOT", accountRef: "acct-7", accountMode: "DEMO",
     symbol: "XAUUSD", orderType: 2, volumeCurrent: 0.02, priceOpen: 2650,
-    stopLoss: 2640, takeProfit: 2670
+    stopLoss: 2640, takeProfit: 2670, stopRiskAccountCurrency: 2, stopRiskStatus: "VERIFIED"
   }]
 };
 
@@ -76,6 +76,8 @@ test("normalizes verified MT5 account positions and USD P&L", async () => {
   assert.equal(snapshot.pendingOrders[0].brokerOrderId, "98765");
   assert.equal(snapshot.pendingOrders[0].source, "BOT");
   assert.equal(snapshot.pendingOrders[0].volume, 0.02);
+  assert.equal(snapshot.pendingOrders[0].stopRiskUsd, 2);
+  assert.equal(snapshot.pendingOrders[0].stopRiskStatus, "VERIFIED");
   assert.equal(snapshot.balance, 10000);
   assert.equal(snapshot.equity, 10100);
   assert.equal(snapshot.freeMargin, 9000);
@@ -134,7 +136,10 @@ test("blocks mismatched account identity, owner identity and unverified conversi
 
 test("sends idempotent close request to the correct MT5 account and ticket", async () => {
   let captured;
-  const adapter = makeAdapter({ closed: true, status: "DONE", dealId: 88 }, (url, options) => {
+  const adapter = makeAdapter({ closed: true, status: "DONE", dealId: 88, reconciliation: {
+    status: "VERIFIED", accountRef: "acct-7", accountMode: "DEMO",
+    positionTicket: "12345", dealId: "88"
+  } }, (url, options) => {
     captured = { url, options };
   }, { allowDemoClose: true });
   const result = await adapter.closePosition({
@@ -142,10 +147,23 @@ test("sends idempotent close request to the correct MT5 account and ticket", asy
     accountMode: "DEMO", source: "MANUAL"
   }, { idempotencyKey: "protect:demo:mt5:12345", reason: "PORTFOLIO_PROFIT_GIVEBACK" });
   assert.equal(result.closed, true);
+  assert.equal(result.status, "RECONCILED");
+  assert.equal(result.brokerDealId, "88");
   assert.match(captured.url, /acct-7\/positions\/12345\/close$/);
   assert.equal(captured.options.headers["Idempotency-Key"], "protect:demo:mt5:12345");
   assert.equal(captured.options.headers.Authorization, "Bearer server-side-test-token-long-enough");
   assert.equal(JSON.parse(captured.options.body).expectedPositionSource, "MANUAL");
+});
+
+test("does not treat a successful HTTP close acknowledgement as broker-confirmed closure", async () => {
+  const adapter = makeAdapter({ closed: true, status: "DONE", dealId: 88 }, () => {}, { allowDemoClose: true });
+  const result = await adapter.closePosition({
+    broker: "MT5", brokerPositionId: "12345", accountRef: "acct-7",
+    accountMode: "DEMO", source: "MANUAL"
+  }, { idempotencyKey: "close-unreconciled", reason: "TEST" });
+  assert.equal(result.closed, false);
+  assert.equal(result.status, "RECONCILIATION_REQUIRED");
+  assert.equal(result.brokerDealId, null);
 });
 
 test("supports REAL read-only snapshots while rejecting stale or future-dated quotes", async () => {
@@ -559,7 +577,14 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
   assert.ok(intent.rewardRisk >= 1.5 && intent.rewardRisk <= 3);
   assert.equal(intent.executionAuthorized, false);
   assert.equal(intent.accountMode, "DEMO");
-  assert.equal(intent.volume, 0.01, "the user-entered lot size must not be silently resized");
+  assert.equal(intent.volume, 0.01, "the optional explicit volume remains capped by the risk budget");
+  const automatic = await adapter.prepareScalpingMarketOrder(scope, {
+    symbol: "XAUUSD.a", side: "BUY",
+    stopLoss: 2349.5, takeProfit: 2352.01,
+    riskBudgetAccountCurrency: 25, accountCurrency: "USD"
+  });
+  assert.equal(automatic.volume, 0.32, "automatic mode sizes from tick value and the risk budget");
+  assert.ok(automatic.bufferedLossAccountCurrency <= 25);
   await assert.rejects(() => adapter.prepareScalpingMarketOrder(scope, {
     symbol: "XAUUSD.a", side: "BUY",
     stopLoss: 2349.5, takeProfit: 2352.01,
@@ -570,4 +595,113 @@ test("prepares a tick-aligned risk-capped scalping intent from a fresh MT5 DEMO 
     stopLoss: 2349.5, takeProfit: 2352.01,
     requestedVolume: 0.015, riskBudgetAccountCurrency: 25, accountCurrency: "USD"
   }), /exact volume step/);
+});
+
+
+test("rejects non-numeric or out-of-range MT5 broker tickets in portfolio inventory", async () => {
+  for (const ticket of ["abc123", "0", "123456789012345678901"]) {
+    await assert.rejects(() => makeAdapter({
+      ...portfolio,
+      positions: [{ ...portfolio.positions[0], ticket }]
+    }).loadSnapshot(scope));
+    await assert.rejects(() => makeAdapter({
+      ...portfolio,
+      pendingOrders: [{ ...portfolio.pendingOrders[0], ticket }]
+    }).loadSnapshot(scope));
+  }
+});
+
+test("DEMO close adapter refuses a non-numeric broker position ticket", async () => {
+  const adapter = makeAdapter({ closed: true, status: "DONE" }, () => {}, { allowDemoClose: true });
+  await assert.rejects(() => adapter.closePosition({
+    broker: "MT5", brokerPositionId: "db-row-12345", accountRef: "acct-7",
+    accountMode: "DEMO", source: "BOT"
+  }, { idempotencyKey: "close:invalid:ticket", reason: "ACCOUNT_PROTECTION_TRIGGERED" }),
+  /validated MT5 DEMO position/);
+});
+
+
+test("rejects duplicate broker position or pending-order tickets in a snapshot", async () => {
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    positions: [portfolio.positions[0], { ...portfolio.positions[0] }]
+  }).loadSnapshot(scope));
+  await assert.rejects(() => makeAdapter({
+    ...portfolio,
+    pendingOrders: [portfolio.pendingOrders[0], { ...portfolio.pendingOrders[0] }]
+  }).loadSnapshot(scope));
+});
+
+test("normalizes broker-calculated stop risk for bot positions", async () => {
+  const botPosition = {
+    ticket: 12346, source: "BOT", valuationStatus: "VERIFIED",
+    unrealizedProfitUsd: -3, accountRef: "acct-7", accountMode: "DEMO",
+    symbol: "XAUUSD", direction: "BUY", volume: 0.02,
+    entryPrice: 2650, stopLoss: 2640, takeProfit: 2670,
+    stopRiskAccountCurrency: 18.5, stopRiskStatus: "VERIFIED"
+  };
+  const snapshot = await makeAdapter({ ...portfolio, positions: [botPosition] }).loadSnapshot(scope);
+  assert.equal(snapshot.positions[0].stopRiskUsd, 18.5);
+  assert.equal(snapshot.positions[0].stopRiskStatus, "VERIFIED");
+  assert.equal(snapshot.positions[0].entryPrice, 2650);
+  assert.equal(snapshot.positions[0].stopLoss, 2640);
+});
+
+test("unverified bot stop risk is preserved as unavailable for strategy fail-closed handling", async () => {
+  const botPosition = {
+    ticket: 12347, source: "BOT", valuationStatus: "VERIFIED",
+    unrealizedProfitUsd: 0, accountRef: "acct-7", accountMode: "DEMO",
+    symbol: "XAUUSD", direction: "BUY", volume: 0.02,
+    entryPrice: 2650, stopLoss: 0, takeProfit: 2670,
+    stopRiskAccountCurrency: null, stopRiskStatus: "UNAVAILABLE"
+  };
+  const snapshot = await makeAdapter({ ...portfolio, positions: [botPosition] }).loadSnapshot(scope);
+  assert.equal(snapshot.positions[0].stopRiskUsd, null);
+  assert.equal(snapshot.positions[0].stopRiskStatus, "UNAVAILABLE");
+});
+
+test("website MT5 bridge adapter invokes the same DEMO market-risk evaluator with exact candidate and quote", async () => {
+  let received = null;
+  const adapter = makeAdapter(portfolio, () => {}, {
+    marketGateEvaluator: async input => {
+      received = input;
+      return {
+        accountRef: input.accountRef,
+        accountMode: "DEMO",
+        instrument: input.instrument,
+        decision: "BLOCK",
+        allowEntries: false,
+        executionAuthorized: false
+      };
+    }
+  });
+  const candidate = {
+    direction: "BUY",
+    confidence: 88,
+    signalAsOf: new Date(999_000).toISOString(),
+    riskReward: 2
+  };
+  const tick = { bid: 1.1000, ask: 1.1001, quoteAsOf: new Date(999_500).toISOString() };
+  const result = await adapter.loadMarketRiskGate(scope, "EURUSD.a", {
+    tick, analysis: candidate, now: 1_000_000
+  });
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(received.accountRef, "acct-7");
+  assert.equal(received.accountMode, "DEMO");
+  assert.equal(received.instrument, "EURUSD.a");
+  assert.equal(received.direction, "BUY");
+  assert.equal(received.confidence, 88);
+  assert.equal(received.riskReward, 2);
+  assert.equal(received.bid, 1.1);
+  assert.equal(received.ask, 1.1001);
+  assert.equal(received.quoteAsOf, tick.quoteAsOf);
+  assert.equal(received.now, 1_000_000);
+});
+
+test("website MT5 bridge adapter fails closed for REAL market-risk requests", async () => {
+  const adapter = makeAdapter();
+  const result = await adapter.loadMarketRiskGate({ ...scope, accountMode: "REAL" }, "EURUSD", {});
+  assert.equal(result.decision, "BLOCK");
+  assert.equal(result.allowEntries, false);
+  assert.equal(result.executionAuthorized, false);
 });

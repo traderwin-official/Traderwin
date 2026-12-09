@@ -22,7 +22,7 @@ const signal = {
   reason: "TEST_CONFIRMED_SETUP", indicators: {}
 };
 
-function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders = true, feed = market, storedGuardState = guardState } = {}) {
+function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders = true, feed = market, storedGuardState = guardState, gateResult = null } = {}) {
   const calls = [];
   return {
     calls,
@@ -35,17 +35,43 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
     async loadSnapshot(receivedScope) {
       calls.push("portfolio");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      return { userId: scope.userId, accountMode: "DEMO", accountRef: scope.accountRef, positions,
-        ...(includePendingOrders ? { pendingOrders } : {}),
+      return { userId: scope.userId, accountMode: "DEMO", accountRef: scope.accountRef, positions: positions.map(position => ({
+        ...position,
+        stopRiskUsd: position.stopRiskUsd ?? 0,
+        stopRiskStatus: position.stopRiskStatus ?? "VERIFIED"
+      })),
+        ...(includePendingOrders ? { pendingOrders: pendingOrders.map(order => ({
+          ...order,
+          stopRiskUsd: order.stopRiskUsd ?? 0,
+          stopRiskStatus: order.stopRiskStatus ?? "VERIFIED"
+        })) } : {}),
         accountCurrency: "USD", balance: 10000, equity: 10000, freeMargin: 9000,
         emergency: { marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: false },
         accountGuardState: storedGuardState };
+    },
+    async loadMarketRiskGate(receivedScope, symbol, context) {
+      calls.push("gate");
+      assert.equal(receivedScope.accountRef, scope.accountRef);
+      assert.equal(symbol, "XAUUSD.a");
+      const checkedAt = new Date(context.now).toISOString();
+      return gateResult || {
+        decision: "ALLOW", allowEntries: true, executionAuthorized: false,
+        accountMode: "DEMO", accountRef: scope.accountRef, instrument: symbol,
+        marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "BUY" },
+        checkedAt, expiresAtUnix: Math.floor(context.now / 1000) + 30,
+        sources: {
+          news: { status: "CLEAR", checkedAt },
+          calendar: { status: "CLEAR", checkedAt },
+          independentGold: { status: "PASS" }
+        },
+        reasons: []
+      };
     },
     async prepareScalpingMarketOrder(receivedScope, order) {
       calls.push("prepare");
       assert.equal(receivedScope.accountRef, scope.accountRef);
       assert.equal(order.riskBudgetAccountCurrency, 25);
-      assert.equal(order.requestedVolume, 0.01, "manual lot size must flow unchanged into broker intent preparation");
+      assert.equal(order.requestedVolume, undefined, "automated scalping must use broker-derived risk sizing, not a manual lot input");
       return { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
         symbol: order.symbol, side: order.side, volume: 0.01, requestedPrice: 2300,
         stopLoss: 2298, takeProfit: 2304, rewardRisk: 2,
@@ -82,7 +108,7 @@ test("WAIT decisions do not request portfolio or prepare any order", async () =>
 
 test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable", async () => {
   const adapter = makeAdapter({
-    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef, profitUsd: 0 }]
+    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO", accountRef: scope.accountRef, profitUsd: 0, stopRiskUsd: 0, stopRiskStatus: "VERIFIED" }]
   });
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState, now: () => 1_800_000_000_000,
@@ -98,19 +124,20 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
   assert.equal(result.executionAuthorized, false);
   assert.equal(result.intent.executionAuthorized, false);
   assert.equal(result.riskBudgetAccountCurrency, 25);
-  assert.deepEqual(adapter.calls, ["portfolio", "market", "prepare"]);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
 });
 
 
-test("qualified signal waits until the user enters a lot size", async () => {
+test("qualified signal is automatically risk-sized without a user-entered lot size", async () => {
   const adapter = makeAdapter();
   const result = await evaluateMt5DemoScalpingCycle({
     adapter, scope, symbol: "XAUUSD.a", accountGuardState: guardState,
     now: () => 1_800_000_000_000, analyse: () => signal
   });
-  assert.equal(result.status, "WAIT");
-  assert.equal(result.reason, "MANUAL_LOT_SIZE_REQUIRED");
-  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
+  assert.equal(result.status, "ORDER_INTENT_READY_FOR_EXECUTOR");
+  assert.equal(result.intent.volume, 0.01);
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
 });
 
 test("14 open bot positions plus one pending bot order block another signal", async () => {
@@ -336,6 +363,36 @@ test("zero equity and zero free margin do not bypass account protection", async 
   assert.deepEqual(adapter.calls, ["portfolio"]);
 });
 
+test("account guard emits cancellation intents for bot pending orders before any position closes", async () => {
+  const pendingOrders = [{
+    id: "pending-501", brokerOrderId: "501", source: "BOT", status: "PENDING",
+    accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a"
+  }];
+  const adapter = makeAdapter({
+    positions: [{
+      id: "bot-101", brokerPositionId: "101", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+      direction: "BUY", volume: 0.01, profitUsd: -100
+    }],
+    pendingOrders,
+    storedGuardState: { ...guardState, dayStartBalance: 13000 }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => { throw new Error("guard must halt before analysis"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.cancelBotPendingOrdersRequired, true);
+  assert.deepEqual(result.cancelPendingOrderIntents, [{
+    broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
+    orderTicket: "501", symbol: "XAUUSD.a",
+    reason: "ACCOUNT_PROTECTION_TRIGGERED", executionAuthorized: false
+  }]);
+  assert.equal(result.closePositionIntents[0].positionTicket, "101");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
 test("daily loss guard halts signal admission and requires protective close workflow", async () => {
   const adapter = makeAdapter({
     positions: [
@@ -368,8 +425,8 @@ test("daily loss guard halts signal admission and requires protective close work
 
 test("portfolio profit retention breach halts new scalping entries", async () => {
   const adapter = makeAdapter({
-    positions: [{ source: "BOT", status: "OPEN", accountMode: "DEMO",
-      accountRef: scope.accountRef, profitUsd: 19 }],
+    positions: [{ id: "bot-303", brokerPositionId: "303", source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, symbol: "XAUUSD.a", direction: "BUY", volume: 0.01, profitUsd: 19 }],
     storedGuardState: { ...guardState, peakBotFloatingProfitUsd: 25 }
   });
   const result = await evaluateMt5DemoScalpingCycle({
@@ -405,4 +462,157 @@ test("unknown kill-switch runtime state blocks intent preparation", async () => 
   assert.equal(result.status, "WAIT");
   assert.equal(result.reason, "BROKER_EMERGENCY_STATE_UNAVAILABLE");
   assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+
+test("account guard blocks all closes when a pending bot order has no broker ticket", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      id: "bot-102", brokerPositionId: "102", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a",
+      direction: "BUY", volume: 0.01, profitUsd: -100
+    }],
+    pendingOrders: [{
+      id: "database-row-503", source: "BOT", status: "PENDING",
+      accountMode: "DEMO", accountRef: scope.accountRef, symbol: "XAUUSD.a"
+    }],
+    storedGuardState: { ...guardState, dayStartBalance: 13000 }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    now: () => 1_800_000_000_000,
+    analyse: () => { throw new Error("guard must halt before analysis"); }
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.pendingOrderCancellationBlocked, true);
+  assert.equal(result.unresolvedPendingOrderIdentityCount, 1);
+  assert.deepEqual(result.cancelPendingOrderIntents, []);
+  assert.equal(result.closePositionIntents[0].positionTicket, "102");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+
+test("account guard never substitutes a database position ID for a missing MT5 broker ticket", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      id: "123456789", source: "BOT", status: "OPEN",
+      accountMode: "DEMO", accountRef: scope.accountRef,
+      symbol: "XAUUSD.a", direction: "BUY", volume: 0.01, profitUsd: -25
+    }]
+  });
+  const original = adapter.loadSnapshot;
+  adapter.loadSnapshot = async receivedScope => ({
+    ...(await original(receivedScope)),
+    equity: 7900
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a",
+    now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "HALT_REQUIRED");
+  assert.equal(result.unresolvedBotPositionIdentityCount, 1);
+  assert.equal(result.positionClosureBlocked, true);
+  assert.deepEqual(result.closePositionIntents, []);
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+test("qualified website MT5 scalping signal is blocked when market intelligence is UNKNOWN", async () => {
+  const adapter = makeAdapter({
+    gateResult: {
+      decision: "BLOCK", allowEntries: false, executionAuthorized: false,
+      accountMode: "DEMO", accountRef: scope.accountRef, instrument: "XAUUSD.a",
+      checkedAt: new Date(1_800_000_000_000).toISOString(),
+      expiresAtUnix: Math.floor(1_800_000_000_000 / 1000) + 30,
+      sources: {
+        news: { status: "UNKNOWN", checkedAt: new Date(1_800_000_000_000).toISOString() },
+        calendar: { status: "CLEAR", checkedAt: new Date(1_800_000_000_000).toISOString() },
+        independentGold: { status: "PASS" }
+      },
+      reasons: ["NEWS_CLEARANCE_UNVERIFIED"]
+    }
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "NEWS_CLEARANCE_UNVERIFIED");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate"]);
+});
+
+test("website MT5 scalper fails closed if the market-risk gate adapter is missing", async () => {
+  const adapter = makeAdapter();
+  delete adapter.loadMarketRiskGate;
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "MARKET_INTELLIGENCE_GATE_UNAVAILABLE");
+  assert.equal(result.executionAuthorized, false);
+  assert.deepEqual(adapter.calls, ["portfolio", "market"]);
+});
+
+test("website MT5 scalper enforces the 2 percent total open-risk cap across positions and pending orders", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, profitUsd: 0, stopRiskUsd: 150, stopRiskStatus: "VERIFIED"
+    }],
+    pendingOrders: [{
+      source: "BOT", status: "PENDING", accountMode: "DEMO",
+      accountRef: scope.accountRef, stopRiskUsd: 40, stopRiskStatus: "VERIFIED"
+    }]
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "MAX_TOTAL_OPEN_RISK_REACHED");
+  assert.equal(result.botOpenStopRiskUsd, 190);
+  assert.equal(result.maxTotalOpenRiskUsd, 200);
+  assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
+});
+
+test("website MT5 scalper blocks new entries when any bot position lacks broker-verified stop risk", async () => {
+  const adapter = makeAdapter({
+    positions: [{
+      source: "BOT", status: "OPEN", accountMode: "DEMO",
+      accountRef: scope.accountRef, profitUsd: 0,
+      stopRiskUsd: null, stopRiskStatus: "UNAVAILABLE"
+    }]
+  });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000,
+    analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.reason, "BOT_OPEN_STOP_RISK_UNVERIFIED");
+  assert.deepEqual(adapter.calls, ["portfolio"]);
+});
+
+test("website MT5 scalper blocks a market gate whose consensus direction differs from its candidate", async () => {
+  const adapter = makeAdapter({ gateResult: {
+    decision: "ALLOW", allowEntries: true, executionAuthorized: false,
+    accountMode: "DEMO", accountRef: scope.accountRef, instrument: "XAUUSD.a",
+    marketIntelligence: { decision: "SIGNAL_READY_FOR_RISK_GATE", direction: "SELL" },
+    checkedAt: new Date(1_800_000_000_000).toISOString(),
+    expiresAtUnix: Math.floor(1_800_000_000_000 / 1000) + 30,
+    sources: {
+      news: { status: "CLEAR", checkedAt: new Date(1_800_000_000_000).toISOString() },
+      calendar: { status: "CLEAR", checkedAt: new Date(1_800_000_000_000).toISOString() },
+      independentGold: { status: "PASS" }
+    },
+    reasons: []
+  } });
+  const result = await evaluateMt5DemoScalpingCycle({
+    adapter, scope, symbol: "XAUUSD.a", now: () => 1_800_000_000_000, analyse: () => signal
+  });
+  assert.equal(result.status, "WAIT");
+  assert.equal(result.executionAuthorized, false);
 });

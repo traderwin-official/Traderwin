@@ -5,7 +5,8 @@
 **Implemented and covered by automated checks**
 - Authenticated, account-bound MT5 DEMO telemetry, including complete positions and pending-order inventories, broker-native completed candles, and bounded broker-day deal history.
 - Multi-tenant broker-day evidence validation and durable day-start balance / monotonic bot-floating-profit guard state. Missing, stale, incomplete or invalid evidence blocks strategy admission.
-- Read-only MT5 scalping decision cycle with strict liquidity-sweep continuation, multi-timeframe context, fresh quote checks, broker tick/stop/freeze validation, exact user lot-size validation, 0.25% per-trade risk budget, and a shared 15 bot-position-plus-pending-order cap.
+- Read-only MT5 scalping decision cycle with strict liquidity-sweep continuation, multi-timeframe context (including bounded weekend-session handling), fresh quote checks, broker tick/stop/freeze validation, automatic 0.25% equity-based risk sizing, a 2% portfolio-wide broker-calculated stop-risk ceiling, and a shared 15 bot-position-plus-pending-order cap.
+- Fail-closed signed independent-evidence market gate shared by the website MT5 DEMO strategy and standalone Tiger Scheme EA; missing, stale or invalid evidence returns WAIT.
 - Strategy admission now also requires authenticated emergency-state evidence from the same fresh portfolio snapshot; an active kill switch, broker disconnect, market-data disconnect, or missing emergency state blocks new intents before broker preparation.
 - The EA heartbeat separately reports desired bot state (`botEnabled`), emergency-stop state (`killSwitchActive`), and protocol capability (`killSwitchSupported`). They are not interchangeable. `InpEmergencyStopActive` is an explicit terminal-side input that defaults to `true` (stopped); the heartbeat reports its current configured value and the bridge exposes that exact value only while the heartbeat is fresh. Setting it to `false` does not start the bot or authorize orders. It is not a remote web toggle. Strategy admission requires `botEnabled: true` and `killSwitchActive: false`; missing, malformed or stale state blocks new intents.
 - Durable server execution-request ledger with immutable request payload/hash, idempotency protection, UNKNOWN-on-timeout behavior, and broker-evidence reconciliation.
@@ -16,7 +17,7 @@
 - The strategy cycle is not orchestrated as a continuously running owner/account-scoped runner.
 - The execution ledger is not connected to the terminal command queue; the queue and EA protocol intentionally accept only START_BOT / STOP_BOT.
 - START_BOT is deliberately rejected. No terminal market-order submission, full partial-fill/unknown recovery, or broker-confirmed close/cancel workflow for account-guard liquidation is enabled.
-- The multi-tenant broker-day guard path has automated coverage, but the legacy single-account bridge does not persist/serve the same guard state.
+- The multi-tenant bridge requires verified broker-calculated stop-risk evidence for every bot-owned open position and pending order. Missing evidence blocks new strategy intents.
 - No end-to-end test has yet been completed against the user's paired MT5 DEMO terminal. Automated tests and MetaEditor compilation do not prove broker execution.
 
 The current EA therefore remains a telemetry/control/protection build, not an operating scalping bot. Website Start/Stop controls and order commands remain gated. This contract does not authorize orders, production deployment, or REAL execution.

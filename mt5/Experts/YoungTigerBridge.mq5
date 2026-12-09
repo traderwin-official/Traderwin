@@ -1,6 +1,6 @@
 #property strict
-#property version   "1.08"
-#property description "Young Tiger FX MT5 DEMO telemetry bridge with broker-day history evidence, bot-position protection and explicit emergency-stop telemetry. Never places market entries."
+#property version   "1.09"
+#property description "Young Tiger FX MT5 DEMO telemetry bridge with broker-day history, broker-calculated bot stop-risk evidence, position protection and emergency-stop telemetry. Never places market entries."
 
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
@@ -366,6 +366,8 @@ bool IsHexCharacter(const ushort ch)
 
 bool IsValidAccountRef(const string value)
 {
+   // Match the server's strict RFC 4122 UUID contract, including version and
+   // variant bits. Shape-only validation could admit values the API rejects.
    if(StringLen(value) != 36) return false;
    for(int i = 0; i < 36; i++)
    {
@@ -375,6 +377,9 @@ bool IsValidAccountRef(const string value)
          if(ch != '-') return false;
       }
       else if(!IsHexCharacter(ch)) return false;
+      if(i == 14 && !(ch >= '1' && ch <= '8')) return false;
+      if(i == 19 && !(ch == '8' || ch == '9' || ch == 'a' || ch == 'b' ||
+                      ch == 'A' || ch == 'B')) return false;
    }
    return true;
 }
@@ -693,21 +698,40 @@ string BuildPositionSnapshots()
          Print("Young Tiger snapshot incomplete: net floating valuation overflowed. Ticket=",ticket);
          continue;
       }
+      double entryPrice=PositionGetDouble(POSITION_PRICE_OPEN);
+      double stopLoss=PositionGetDouble(POSITION_SL);
+      double positionVolume=PositionGetDouble(POSITION_VOLUME);
+      double stopRiskAccountCurrency=0.0;
+      string stopRiskStatus=(source=="BOT" ? "UNAVAILABLE" : "NOT_APPLICABLE");
+      if(source=="BOT" && stopLoss>0 && AccountInfoString(ACCOUNT_CURRENCY)=="USD")
+      {
+         double pnlAtStop=0.0;
+         ENUM_ORDER_TYPE riskOrderType=(type==POSITION_TYPE_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+         if(OrderCalcProfit(riskOrderType,symbol,positionVolume,entryPrice,stopLoss,pnlAtStop) &&
+            MathIsValidNumber(pnlAtStop))
+         {
+            stopRiskAccountCurrency=MathCeil(MathMax(0.0,-pnlAtStop)*100000000.0)/100000000.0;
+            stopRiskStatus="VERIFIED";
+         }
+      }
+      if(source=="BOT" && stopRiskStatus!="VERIFIED")
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: bot position stop risk cannot be verified. Ticket=",ticket);
+      }
       if(!first) json += ",";
       first = false;
       json += StringFormat(
          "{\"ticket\":\"%I64u\",\"positionIdentifier\":\"%I64u\",\"symbol\":\"%s\","
          "\"direction\":\"%s\",\"volume\":%.8f,"
          "\"entryPrice\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
+         "\"stopRiskAccountCurrency\":%.8f,\"stopRiskStatus\":\"%s\","
          "\"profitAccountCurrency\":%.2f,\"profitCurrency\":\"%s\","
          "\"magic\":%I64d,\"sourceHint\":\"%s\","
          "\"accountRef\":\"%s\",\"accountMode\":\"%s\"}",
          ticket, PositionGetInteger(POSITION_IDENTIFIER), JsonEscape(symbol), direction,
-         PositionGetDouble(POSITION_VOLUME),
-         PositionGetDouble(POSITION_PRICE_OPEN),
-         PositionGetDouble(POSITION_SL),
-         PositionGetDouble(POSITION_TP),
-         netFloatingProfit,
+         positionVolume, entryPrice, stopLoss, PositionGetDouble(POSITION_TP),
+         stopRiskAccountCurrency, stopRiskStatus, netFloatingProfit,
          JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),
          magic, source, JsonEscape(InpAccountRef), CurrentAccountMode()
       );
@@ -715,7 +739,6 @@ string BuildPositionSnapshots()
    json += "]";
    return json;
 }
-
 string BuildPendingOrderSnapshots()
 {
    string json = "[";
@@ -740,10 +763,12 @@ string BuildPendingOrderSnapshots()
       double initialVolume = OrderGetDouble(ORDER_VOLUME_INITIAL);
       double currentVolume = OrderGetDouble(ORDER_VOLUME_CURRENT);
       double priceOpen = OrderGetDouble(ORDER_PRICE_OPEN);
+      double riskEntryPrice = priceOpen;
       double stopLoss = OrderGetDouble(ORDER_SL);
       double takeProfit = OrderGetDouble(ORDER_TP);
       long magic = OrderGetInteger(ORDER_MAGIC);
       long setupTimeMsc = OrderGetInteger(ORDER_TIME_SETUP_MSC);
+      ENUM_ORDER_TYPE orderType=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
       if(symbol == "" ||
          !MathIsValidNumber(initialVolume) || initialVolume <= 0 ||
          !MathIsValidNumber(currentVolume) || currentVolume <= 0 ||
@@ -757,22 +782,46 @@ string BuildPendingOrderSnapshots()
          Print("Young Tiger snapshot incomplete: pending-order row has unreadable broker fields. Ticket=",ticket);
          continue;
       }
+      string stopRiskStatus=(magic==InpBotMagicNumber ? "UNAVAILABLE" : "NOT_APPLICABLE");
+      double stopRiskAccountCurrency=0.0;
+      bool isBuy=(orderType==ORDER_TYPE_BUY_LIMIT || orderType==ORDER_TYPE_BUY_STOP || orderType==ORDER_TYPE_BUY_STOP_LIMIT);
+      bool isSell=(orderType==ORDER_TYPE_SELL_LIMIT || orderType==ORDER_TYPE_SELL_STOP || orderType==ORDER_TYPE_SELL_STOP_LIMIT);
+      if(orderType==ORDER_TYPE_BUY_STOP_LIMIT || orderType==ORDER_TYPE_SELL_STOP_LIMIT)
+      {
+         riskEntryPrice=OrderGetDouble(ORDER_PRICE_STOPLIMIT);
+         if(!MathIsValidNumber(riskEntryPrice) || riskEntryPrice<=0) riskEntryPrice=0.0;
+      }
+      if(magic==InpBotMagicNumber && stopLoss>0 && riskEntryPrice>0 &&
+         AccountInfoString(ACCOUNT_CURRENCY)=="USD" && (isBuy || isSell))
+      {
+         double pnlAtStop=0.0;
+         ENUM_ORDER_TYPE riskOrderType=(isBuy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+         if(OrderCalcProfit(riskOrderType,symbol,currentVolume,riskEntryPrice,stopLoss,pnlAtStop) && MathIsValidNumber(pnlAtStop))
+         {
+            stopRiskAccountCurrency=MathCeil(MathMax(0.0,-pnlAtStop)*100000000.0)/100000000.0;
+            stopRiskStatus="VERIFIED";
+         }
+      }
+      if(magic==InpBotMagicNumber && stopRiskStatus!="VERIFIED")
+      {
+         g_snapshot_inventory_complete=false;
+         Print("Young Tiger snapshot incomplete: bot pending-order stop risk cannot be verified. Ticket=",ticket);
+      }
       if(!first) json += ",";
       first = false;
       json += StringFormat(
          "{\"ticket\":\"%I64u\",\"symbol\":\"%s\","
          "\"orderType\":%d,\"volumeInitial\":%.8f,\"volumeCurrent\":%.8f,"
          "\"priceOpen\":%.10f,\"stopLoss\":%.10f,\"takeProfit\":%.10f,"
+         "\"stopRiskAccountCurrency\":%.8f,\"stopRiskStatus\":\"%s\","
          "\"magic\":%I64d,\"setupTimeMsc\":%I64d}",
-         ticket, JsonEscape(symbol), (int)OrderGetInteger(ORDER_TYPE),
-         initialVolume, currentVolume, priceOpen,
-         stopLoss, takeProfit, magic, setupTimeMsc
+         ticket, JsonEscape(symbol), (int)orderType, initialVolume, currentVolume,
+         priceOpen, stopLoss, takeProfit, stopRiskAccountCurrency, stopRiskStatus, magic, setupTimeMsc
       );
    }
    json += "]";
    return json;
 }
-
 string BuildRecentDealSnapshots()
 {
    string json = "[";

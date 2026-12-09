@@ -8,6 +8,8 @@ test("MT5 telemetry EA validates account references as UUID-shaped values", () =
   assert.match(ea, /bool IsValidAccountRef\(const string value\)/);
   assert.match(ea, /!IsValidAccountRef\(InpAccountRef\)/);
   assert.match(ea, /if\(i == 8 \|\| i == 13 \|\| i == 18 \|\| i == 23\)/);
+  assert.ok(ea.includes("if(i == 14 && !(ch >= '1' && ch <= '8')) return false;"));
+  assert.ok(ea.includes("if(i == 19 && !(ch == '8' || ch == '9' || ch == 'a' || ch == 'b'"));
 });
 
 test("MT5 telemetry EA rejects unsafe HTTP header values before WebRequest", () => {
@@ -182,4 +184,16 @@ test("MT5 EA publishes broker inventory during candle warm-up and attaches only 
   assert.doesNotMatch(candleBuilder, /g_snapshot_inventory_complete/);
   assert.match(candleBuilder, /return "";/);
   assert.match(ea, /json\+=symbolJson;/);
+});
+
+test("MT5 bridge publishes broker-calculated stop risk for bot positions and pending orders", () => {
+  assert.match(ea, /stopRiskAccountCurrency/);
+  assert.match(ea, /stopRiskStatus/);
+  assert.match(ea, /OrderCalcProfit\(riskOrderType,symbol,positionVolume,entryPrice,stopLoss,pnlAtStop\)/);
+  assert.match(ea, /OrderCalcProfit\(riskOrderType,symbol,currentVolume,riskEntryPrice,stopLoss,pnlAtStop\)/);
+  assert.match(ea, /riskEntryPrice=OrderGetDouble\(ORDER_PRICE_STOPLIMIT\)/);
+  assert.match(ea, /stopRiskStatus=\"VERIFIED\"/);
+  assert.match(ea, /MathCeil\(MathMax\(0\.0,-pnlAtStop\)\*100000000\.0\)\/100000000\.0/);
+  assert.match(ea, /bot position stop risk cannot be verified/);
+  assert.match(ea, /bot pending-order stop risk cannot be verified/);
 });

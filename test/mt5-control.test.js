@@ -61,7 +61,7 @@ function request(overrides = {}) {
   return {
     method: "POST",
     headers: { authorization: "Bearer user-session-token", "idempotency-key": "ytfx-control-request-0001" },
-    body: { accountRef, commandType: "START_BOT" },
+    body: { accountRef, commandType: "STOP_BOT" },
     ...overrides
   };
 }
@@ -86,7 +86,7 @@ test("MT5 control API requires authenticated user session", async () => {
   assert.equal(res.statusCode, 401);
 });
 
-test("MT5 control API queues only user-owned fresh DEMO Start/Stop commands", async () => {
+test("MT5 control API queues only user-owned fresh DEMO STOP commands", async () => {
   const mock = makeDb();
   const handler = createMt5ControlHandler({
     env, now: () => now,
@@ -101,8 +101,19 @@ test("MT5 control API queues only user-owned fresh DEMO Start/Stop commands", as
   assert.equal(mock.inserted[0].account_ref, accountRef);
   assert.equal(mock.inserted[0].user_id, userId);
   assert.equal(mock.inserted[0].account_mode, "DEMO");
-  assert.equal(mock.inserted[0].command_type, "START_BOT");
+  assert.equal(mock.inserted[0].command_type, "STOP_BOT");
   assert.equal(Date.parse(mock.inserted[0].expires_at) - now.getTime(), 30_000);
+});
+
+test("MT5 control API refuses website START until a real broker order executor is available", async () => {
+  const mock = makeDb();
+  const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
+  const res = response();
+  await handler(request({ body: { accountRef, commandType: "START_BOT" } }), res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.error, "MT5_START_EXECUTOR_NOT_READY");
+  assert.equal(mock.inserted.length, 0);
+  assert.equal(mock.calls.length, 0, "START must be blocked before creating or looking up a command");
 });
 
 test("MT5 control API rejects disconnected terminals and invalid command types", async () => {
@@ -173,7 +184,7 @@ test("MT5 control API resolves a concurrent idempotency insert race without dupl
     insertError: { code: "23505" },
     raceExisting: {
       id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-      command_type: "START_BOT", state: "QUEUED"
+      command_type: "STOP_BOT", state: "QUEUED"
     }
   });
   const handler = createMt5ControlHandler({ env, now: () => now, createClientImpl: () => mock.db });
@@ -181,7 +192,7 @@ test("MT5 control API resolves a concurrent idempotency insert race without dupl
   await handler(request(), res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.duplicate, true);
-  assert.equal(res.body.commandType, "START_BOT");
+  assert.equal(res.body.commandType, "STOP_BOT");
   assert.equal(mock.inserted.length, 1);
 });
 
