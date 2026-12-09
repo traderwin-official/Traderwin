@@ -43,6 +43,12 @@ import h39 from "../handlers/mt5/scalping-settings.js";
 import h40 from "../handlers/bot-license/market-gate.js";
 import h41 from "../handlers/bot-license/scalping-decision.js";
 import h42 from "../handlers/admin/bot-license-transfer.js";
+import h43 from "../handlers/brokers/capabilities.js";
+import h44 from "../handlers/brokers/discover-accounts.js";
+import h45 from "../handlers/brokers/request-connection.js";
+import h46 from "../handlers/brokers/review-connection-request.js";
+import h47 from "../handlers/prop-firm/submit-profile.js";
+import h48 from "../handlers/prop-firm/review-profile.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -53,6 +59,12 @@ const ROUTES = {
   "/api/bot-license/activate": h4,
   "/api/bot-license/market-gate": h40,
   "/api/bot-license/scalping-decision": h41,
+  "/api/brokers/capabilities": h43,
+  "/api/brokers/discover-accounts": h44,
+  "/api/brokers/request-connection": h45,
+  "/api/brokers/review-connection-request": h46,
+  "/api/prop-firm/submit-profile": h47,
+  "/api/prop-firm/review-profile": h48,
   "/api/bot-shop-status": h5,
   "/api/bot-shop": h6,
   "/api/bots/demo/close": h7,
