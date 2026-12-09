@@ -123,3 +123,38 @@ Use [LAPTOP_PREVIEW_RUNBOOK.md](LAPTOP_PREVIEW_RUNBOOK.md) only after a fresh pr
 6. Obtain explicit approval before production merge/deployment. REAL stays locked.
 
 **Current decision:** source validation is strong on previously tested commits; the exact PR head still needs a fresh preview and current-head CI confirmation. Website DEMO/Analyst can proceed to controlled preview review after that. MT5 broker execution and REAL trading are not approved.
+
+## Ordered six-step completion audit — 9 December 2026
+
+This section supersedes older head-SHA and preview references elsewhere in this document. The live PR metadata confirms current PR #90 head `a4e0d7bfa0240630dab2f570fa753de27b4fb077`; the tested application-code checkpoint is `a9d6872ebec3d0fb33af2e3a9ef0ee65eaf76173`. The current head is four documentation-only commits after that tested code checkpoint. The older READY preview is eight commits behind the current PR head and is not acceptance evidence. Exact-head Vercel preview remains blocked by the account deployment quota.
+
+### 1. Integrate existing work carefully — COMPLETE AS A REVIEW CANDIDATE
+- Existing platform, website paper DEMO, standalone MT5, broker bridge, portfolio/risk controls and Analyst external-factor work are consolidated in PR #90; duplicate predecessor PRs are superseded.
+- The tested application-code checkpoint passed 1,146 Node.js tests, Traderwin checks, MT5 telemetry validation, and both MetaEditor EA compiles with zero errors and zero warnings.
+- The exact current PR head adds documentation only after that tested code checkpoint. The candidate remains OPEN and DRAFT; this is integration completion for review, not a merge or release.
+
+### 2. Improve analysis quality — IMPLEMENTED WITH EXTERNAL-EVIDENCE BLOCKERS
+- Completed-candle validation, higher-timeframe context, support/resistance, market structure, liquidity sweep/continuation, Fibonacci context, spread/RR checks, gold reference comparison, source attestation and fail-closed UNKNOWN/WAIT gates are present.
+- Existing tests cover stale/future evidence, source identity, instrument/timeframe mismatch, insufficient independent sources, conflicting direction, missing liquidity, spread, news blackout and unverified gold reference.
+- Full independent corroboration is not yet available: the signed aggregator endpoint/token/HMAC and three verified provider identities, BEA API key, complete licensed calendar, and commercial feed credentials/rights are absent. No data source is fabricated or silently promoted to CLEAR.
+
+### 3. Test BUY / SELL / WAIT decisions — CODE-LEVEL TESTS PRESENT
+- Shared scalping and standalone decision tests cover valid BUY candidates, WAIT when corroboration is absent, stale quotes, wrong account binding, invalid payloads, direction/instrument mismatch and market-gate vetoes.
+- The standalone decision endpoint remains short-lived, account-scoped and non-authorizing by default. These are automated tests, not evidence of profitable live signals.
+
+### 4. Test the trading lifecycle — STATE-MACHINE TESTS PASS; BROKER EXECUTION NOT ACCEPTED
+- Lifecycle tests cover PREPARED, one-time submission intent, UNKNOWN timeout, reconciliation, acceptance, cumulative partial fills, unique deal IDs, rejection/cancellation and account/order identity mismatch.
+- The EA currently remains a telemetry/control bridge and explicitly does not place market entries. Full market submission, per-ticket close, pending cancellation, ambiguous/partial-fill recovery, restart reconciliation and broker-side protective-stop verification still require an executor and testing on the owner's paired MT5 DEMO terminal.
+- Keep Start Bot disabled. Website DEMO remains paper-only; REAL remains locked.
+
+### 5. Test payments and broker connections — CONTRACT TESTS PRESENT; PROVIDER SETTLEMENT/PARITY PENDING
+- Automated tests cover M-Pesa schema compatibility, callback fulfilment, duplicate receipt protection, standalone-bot payment verification, broker adapter contracts and DEMO-vs-REAL separation.
+- These tests do not verify live merchant settlement credentials, actual provider webhook signatures/settlement, a complete member purchase journey, or a real MT5 terminal/broker session. Those external acceptance steps remain open; do not claim a successful payment or broker connection without provider evidence.
+
+### 6. Measure performance — BACKTEST/WALK-FORWARD TOOLING TESTS PRESENT; NO VERIFIED STRATEGY RESULT YET
+- Backtest tests cover malformed history, session gaps, cost assumptions, honest no-signal output, win rate, expectancy, profit factor, drawdown, 15-position cap, bid/ask spread, adverse slippage, stop gaps, profit lock and separated walk-forward holdout.
+- The repository includes CSV-driven backtest and walk-forward runners. No owner-supplied, broker-verified historical M1 dataset and matching commission/swap/spread assumptions were available in this audit, so no win rate, expectancy or profitability claim is made.
+- Next valid measurement requires a timestamped broker-history dataset and realistic per-symbol trading costs; forward DEMO must then be observed before any REAL consideration.
+
+### Current ordered result
+Step 1 is complete as a consolidated, tested review candidate. Steps 2 and 3 have substantial implementation and automated coverage but still depend on missing independent data/provider evidence for full acceptance. Steps 4 and 5 have contract/state-machine coverage but lack real terminal execution and merchant settlement acceptance. Step 6 has tested tooling but lacks verified input history and measured strategy results. No production merge/deployment, migration, paid provider activation or REAL trading is authorized.
