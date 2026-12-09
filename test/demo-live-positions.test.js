@@ -27,6 +27,6 @@ test("DEMO live positions UI filters MANUAL and AUTOMATIC and never implies REAL
 
 test("DEMO live positions endpoint is registered as an explicit Vercel route", async () => {
   const dispatcher = await readFile(new URL("../api/router.js", import.meta.url), "utf8");
-  assert.match(dispatcher, /const retiredDemoPaper/);
-  assert.ok(dispatcher.includes('"/api/bots/demo/positions": retiredDemoPaper'));
+  assert.match(dispatcher, /handlers\/bots\/demo\/positions\.js/);
+  assert.match(dispatcher, /\/api\/bots\/demo\/positions/);
 });
