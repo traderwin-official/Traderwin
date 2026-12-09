@@ -19,11 +19,7 @@ REAL account support remains structurally isolated and locked. A subscription, E
 
 The final consolidated review candidate is `feature/young-tiger-fx-final-consolidation-20261209`, built from the standalone MT5 parity branch and then corrected to preserve the website DEMO. It contains the execution pipeline and standalone EA changes, plus the root integration's route restoration and regression coverage.
 
-The intended review stack before consolidation was:
-
-1. **Root integration:** `feature/mt5-demo-runner-leases-20261204` → `main` (this branch contains the MT5 bridge, account guards, broker execution ledger, terminal pairing, worker lease, migrations and tests accumulated for the MT5 DEMO path).
-2. **Execution pipeline:** PR #85, `feature/mt5-demo-scalping-execution-pipeline-20261205` → root integration branch.
-3. **Standalone parity and evidence gate:** PR #86, `feature/tiger-scheme-standalone-mt5-demo-parity-20261206` → PR #85.
+The earlier stacked PRs #85 and #86 and root integration PR #87 have been closed as superseded. PR #88 is the single consolidated review candidate targeting `main`.
 
 Do not merge #85 or #86 directly to `main` while their root integration branch has not been reviewed and tested. The root integration PR is intentionally a draft until CI, code review and the preserved website DEMO journeys are verified.
 
@@ -31,9 +27,9 @@ Do not merge #85 or #86 directly to `main` while their root integration branch h
 
 | PR / branch | Disposition | Reason |
 |---|---|---|
-| Root integration branch `feature/mt5-demo-runner-leases-20261204` | Review as the single parent integration | Consolidates the MT5 bridge and supporting broker/risk work before the stacked execution PRs. |
-| #85 | Keep stacked and draft | Adds broker execution ledger/recovery and MT5 DEMO runner work; it is not the root integration. |
-| #86 | Keep stacked and draft | Adds shared scalping parity and independent market-evidence gating; it is not execution-ready. |
+| Root integration branch / PR #87 | Closed as superseded | Its website DEMO restoration, router fixes and regression tests were carried into PR #88. |
+| #85 | Closed as superseded | Broker execution ledger/recovery and MT5 DEMO runner work are included in PR #88. |
+| #86 | Closed as superseded | Standalone Tiger Scheme EA, shared scalping parity and independent market-evidence gate are included in PR #88. |
 | #84 `feature/broker-demo-page-cutover-20261202` | Superseded; do not merge separately | Its direct website-paper-DEMO retirement conflicts with the product requirement. Its useful broker-connected page work is retained separately, while website DEMO is restored on the root integration branch. |
 | #83 `feature/mt5-disconnect-ack-guard-final-20261202` | Closed as superseded | The disconnected-terminal acknowledgement guard is already present in `main`; both regression tests have been copied into the root integration branch and are covered by its CI. |
 | #67 `feature/extensible-forex-broker-adapters` | Do not merge as-is | Diverged from main and is not mergeable. Reconcile its broker/prop-firm features selectively after the root stack. |
