@@ -11,7 +11,7 @@ const xml = (date, nominal, real) => {
 <d:BC_5YEAR m:type="Edm.Double">${real}</d:BC_5YEAR>
 </m:properties></content></entry>
 <entry><content><m:properties>
-<d:NEW_DATE m:type="Edm.DateTime">2026-12-08T00:00:00</d:NEW_DATE>
+<d:NEW_DATE m:type="Edm.DateTime">${previousDate}T00:00:00</d:NEW_DATE>
 <d:BC_10YEAR m:type="Edm.Double">${nominal - 0.02}</d:BC_10YEAR>
 </m:properties></content></entry></feed>`;
 };
