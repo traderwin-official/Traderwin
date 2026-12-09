@@ -156,3 +156,24 @@ test("CFTC gold positioning is shown as weekly context-only and never as live or
   assert.equal(summary.fundamental.cftcGoldManagedMoneyNet, 60000);
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("official FOMC schedule appears as date-only context and cannot certify calendar clearance", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    fomcSchedule: {
+      status: "AVAILABLE", provider: "FEDERAL_RESERVE_FOMC", checkedAt: "2026-12-09T12:00:00.000Z",
+      meetings: [{ id: "FOMC-2027-01-26", name: "Federal Open Market Committee meeting",
+        startDate: "2027-01-26", endDate: "2027-01-27", timeMode: "DATE_RANGE",
+        tentative: true, currency: "USD", source: "Federal Reserve Board",
+        sourceUrl: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }]
+    }
+  });
+  assert.equal(summary.fundamental.officialFomcStatus, "AVAILABLE");
+  assert.equal(summary.fundamental.officialFomcMeetings[0].timeMode, "DATE_RANGE");
+  assert.ok(summary.fundamental.upcomingAndBlackoutEvents.some(item => item.category === "FOMC_MEETING"));
+  const source = summary.sourceAudit.find(item => item.id === "official_fomc_schedule");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.equal(summary.fundamental.calendarStatus, "UNKNOWN");
+  assert.equal(summary.execution.authorized, false);
+});
