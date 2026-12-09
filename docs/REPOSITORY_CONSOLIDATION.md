@@ -89,6 +89,12 @@ Two ACTIVE_HEALTHY Supabase projects are visible. They must not be conflated:
 - Keep MT5 Start Bot disabled until the server/SQL/EA lifecycle is implemented and tested against the user's own DEMO terminal.
 - REAL execution remains locked.
 
+### Railway bridge — live environment check
+- The `Young Tiger FX DEMO Scalping Lab` `demo-test` environment currently reports `mt5-multi-tenant-bridge` ONLINE, one running replica, zero recent failures, zero warnings/criticals, and no pending staged changes.
+- The latest deployment reports SUCCESS. The configured healthcheck is `/healthz`; service domain is `mt5-multi-tenant-bridge-demo-test.up.railway.app`.
+- The last 24-hour runtime/HTTP log query returned no entries. CPU and memory usage were very low (memory average approximately 22 MB), consistent with an idle bridge. This is not evidence of a paired MT5 terminal or active broker traffic.
+- No Railway configuration, variables, deployment or restart was changed during this check.
+
 ### External intelligence readiness
 - BLS, BEA, CFTC, FOMC and Treasury adapters are contextual source integrations; they do not independently authorize a direction or clear event risk.
 - BEA monthly PCE requires an owner-configured BEA API key.
