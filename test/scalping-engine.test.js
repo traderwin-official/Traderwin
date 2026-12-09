@@ -331,3 +331,52 @@ test("scalping engine rejects stale or still-forming M1 candles",()=>{
  forming[forming.length-1]={...forming.at(-1),epoch:forming.at(-1).epoch+60};
  assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}));
 });
+
+test("higher-timeframe MT5 context accepts broker-anchored H4 bars while enforcing contiguous intervals",()=>{
+ const nowSec=Math.floor(now/1000);
+ const make=(interval,offset=0)=>{
+  const latest=Math.floor((nowSec-offset)/interval)*interval+offset-interval;
+  return Array.from({length:25},(_,i)=>{
+   const close=1900+i*0.5;
+   return {epoch:latest-(24-i)*interval,open:close-0.2,high:close+0.5,low:close-0.5,close};
+  });
+ };
+ const context={
+  M15:make(900),
+  H1:make(3600),
+  H4:make(14400,7200)
+ };
+ assert.equal(context.H4.at(-1).epoch%14400,7200);
+ assert.ok(higherTimeframeTrendContext(context,now));
+ context.H4[12]={...context.H4[12],epoch:context.H4[12].epoch+14400};
+ assert.equal(higherTimeframeTrendContext(context,now),null);
+});
+
+test("higher-timeframe context tolerates a bounded Friday-to-Sunday market closure but rejects weekday data gaps",()=>{
+ const testNow=Date.parse("2026-12-08T20:00:00.000Z");
+ const make=(interval)=>{
+  const latest=Math.floor(testNow/1000/interval)*interval-interval;
+  return Array.from({length:25},(_,i)=>{
+   const close=1900+i*0.5;
+   return {epoch:latest-(24-i)*interval,open:close-0.2,high:close+0.5,low:close-0.5,close};
+  });
+ };
+ const close=1900;
+ const h4=[];
+ const friday=Date.parse("2026-12-04T20:00:00.000Z")/1000;
+ const sunday=Date.parse("2026-12-06T20:00:00.000Z")/1000;
+ for(let i=0;i<13;i++){
+  const value=close+i*0.5;
+  h4.push({epoch:friday-(12-i)*14400,open:value-0.2,high:value+0.5,low:value-0.5,close:value});
+ }
+ for(let i=0;i<12;i++){
+  const value=close+(13+i)*0.5;
+  h4.push({epoch:sunday+i*14400,open:value-0.2,high:value+0.5,low:value-0.5,close:value});
+ }
+ const context={M15:make(900),H1:make(3600),H4:h4};
+ assert.equal(h4[13].epoch-h4[12].epoch,48*3600);
+ assert.ok(higherTimeframeTrendContext(context,testNow));
+ const broken={...context,H1:context.H1.map(c=>({...c}))};
+ broken.H1[12].epoch+=3600;
+ assert.equal(higherTimeframeTrendContext(broken,testNow),null);
+});
