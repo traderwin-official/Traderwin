@@ -21,18 +21,30 @@ function response(series = IDS.map((seriesID, index) => ({
   };
 }
 
-test("BLS adapter is inert until a server-side registration key is configured", async () => {
+test("BLS adapter uses public v1 without a key and never requires manual registration", async () => {
   let calls = 0;
-  const result = await loadBlsMacroObservations({ now: NOW, env: {}, fetchImpl: async () => { calls++; } });
-  assert.equal(result.status, "UNAVAILABLE");
+  const result = await loadBlsMacroObservations({
+    now: NOW, env: {}, cache: false,
+    fetchImpl: async (url, options) => {
+      calls++;
+      assert.equal(url, "https://api.bls.gov/publicAPI/v1/timeseries/data/");
+      const body = JSON.parse(options.body);
+      assert.equal(body.registrationkey, undefined);
+      assert.deepEqual(body.seriesid, IDS);
+      return response();
+    }
+  });
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(result.apiVersion, "1.0_PUBLIC_UNREGISTERED");
+  assert.equal(result.observations.length, 5);
   assert.equal(result.executionAuthorized, false);
-  assert.equal(calls, 0);
+  assert.equal(calls, 1);
 });
 
 test("BLS adapter requests only the fixed official macro series and normalizes latest monthly observations", async () => {
   let request;
   const result = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY }, cache: false,
     fetchImpl: async (url, options) => {
       request = { url, options };
       return response();
@@ -46,6 +58,7 @@ test("BLS adapter requests only the fixed official macro series and normalizes l
   assert.equal(body.startyear, "2025");
   assert.equal(body.endyear, "2026");
   assert.equal(result.status, "AVAILABLE");
+  assert.equal(result.apiVersion, "2.0_REGISTERED");
   assert.equal(result.observations.length, 5);
   assert.ok(result.observations.every(item => item.observationPeriod === "2026-M10"));
   assert.equal(result.observations[0].value, 300);
@@ -56,7 +69,7 @@ test("BLS adapter requests only the fixed official macro series and normalizes l
 
 test("partial BLS series response stays PARTIAL and does not manufacture missing values", async () => {
   const result = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY }, cache: false,
     fetchImpl: async () => response(IDS.slice(0, 2).map(seriesID => ({
       seriesID, data: [{ year: "2026", period: "M10", value: "123" }]
     })))
@@ -68,11 +81,11 @@ test("partial BLS series response stays PARTIAL and does not manufacture missing
 
 test("malformed and failed provider responses remain unavailable", async () => {
   const invalid = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY }, cache: false,
     fetchImpl: async () => ({ ok: true, headers: { get: () => "application/json" }, json: async () => ({ status: "REQUEST_FAILED" }) })
   });
   const badHttp = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY }, cache: false,
     fetchImpl: async () => ({ ok: false, headers: { get: () => "text/html" } })
   });
   assert.equal(invalid.status, "UNAVAILABLE");
@@ -95,7 +108,7 @@ test("analyst route keeps BLS observations outside the trade gate and exposes th
 
 test("future-dated BLS observations are ignored rather than selected as the latest macro value", async () => {
   const result = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY }, cache: false,
     fetchImpl: async () => response(IDS.map(seriesID => ({
       seriesID,
       data: [
