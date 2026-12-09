@@ -13,6 +13,7 @@ import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
 import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-evidence.js";
 import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
+import { loadBeaPceMacroObservations } from "../../lib/analyst-bea-macro.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -62,8 +63,9 @@ export default async function handler(req, res) {
     const goldReferencePromise = instrument === "XAUUSD" ? getXausGoldReference() : Promise.resolve(null);
     const independentEvidencePromise = loadAnalystIndependentEvidence({ instrument, timeframe });
     const officialMacroPromise = loadBlsMacroObservations();
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise
+    const beaMacroPromise = loadBeaPceMacroObservations();
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise
     ]);
     const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
       : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
