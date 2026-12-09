@@ -23,12 +23,55 @@ No real aggregator endpoint, provider credentials, or three verified provider id
 Official references:
 - Twelve Data pricing and licence distinctions: https://twelvedata.com/pricing
 - Finnhub forex pricing: https://api.finnhub.io/pricing-forex-api
-- Finnhub startup/enterprise commercial offering: https://api.finnhub.io/pricing-startups-and-enterprise
+- Finnhub startup/enterprise commercial offering: https://finnhub.io/pricing-startups-and-enterprise
 - Finnhub API documentation: https://finnhub.io/docs/api
 - Trading Economics API pricing: https://tradingeconomics.com/api/pricing.aspx?category=index
 - Trading Economics API distribution/pricing explanation: https://tradingeconomics.com/analytics/api.aspx?source=api
 - Alpha Vantage terms: https://www.alphavantage.co/terms_of_service/
 - Alpha Vantage commercial data policy: https://www.alphavantage.co/realtime_data_policy/
+
+
+## Provider 1 qualification — Finnhub (reviewed 9 December 2026)
+
+**Decision: CONDITIONAL CANDIDATE — not connected and not approved for production use.**
+
+What the public API documentation confirms:
+
+- Finnhub advertises direct connections to more than ten forex brokers. Its documented forex-exchange endpoint includes examples such as OANDA, FXCM, Forex.com, IC Markets and FxPro. The actual exchange list and symbol list must be retrieved with an entitled account; examples are not proof that every instrument is available from every broker.
+- Forex symbols are discovered through the forex-symbol endpoint for a selected exchange. The provider's own returned symbol identifier must be used; the platform must not assume that the Deriv symbol `frxXAUUSD` maps to a Finnhub symbol.
+- Forex OHLC candles are marked Premium in the API documentation. Supported resolutions are 1, 5, 15, 30, 60 minutes, daily, weekly and monthly, subject to instrument/exchange availability. This potentially covers M5/M15/H1 but does not prove XAUUSD coverage.
+- Forex market news is documented. The economic-calendar endpoint is marked Premium.
+- API authentication supports the `X-Finnhub-Token` request header. Keep this token server-side; do not put it in a browser URL or client bundle.
+
+What remains unverified:
+
+1. Whether Finnhub currently exposes XAUUSD (gold spot) for one or more broker exchanges under the proposed commercial entitlement.
+2. Whether the chosen commercial agreement permits the platform to consume, transform and show derived analysis to multiple Young Tiger FX members.
+3. Which upstream broker/feed identities are actually attached to each returned observation, and whether they are genuinely independent.
+4. Commercial price, request limits, latency/service-level commitments, historical depth, attribution and caching terms.
+5. Whether the commercial entitlement includes forex candles, forex news and economic calendar together or requires separate data packs.
+
+### Finnhub qualification checklist
+
+Do not request a personal-use API key for production. The next Finnhub-specific step is a written commercial/enterprise enquiry. Ask Finnhub to confirm in writing:
+
+- Commercial use by a multi-user forex analysis website.
+- Permission to display derived signals, confidence, support/resistance and other analytical outputs to authenticated members; clarify whether raw quotes/candles may be displayed or stored.
+- XAUUSD spot coverage and exact symbol identifiers for each available broker/exchange.
+- Availability and entitlement for M5, M15, H1 and H4 candles, plus live quote/trade updates.
+- Forex news and economic-calendar entitlements, timestamps, event impact/importance fields and coverage windows.
+- The upstream source identity attached to each observation and whether the feeds represent distinct independent broker prices.
+- Price, billing term, API request limits, rate limits, latency, SLA, attribution, caching and retention rules.
+- Whether Finnhub permits the signed evidence aggregator to process the data and return only derived evidence/status to the website.
+
+**Technical integration rule:** if approved, implement Finnhub as one provider connector behind the server-side aggregator. Discover and verify the broker symbol list at runtime, map XAUUSD only from a confirmed provider response, normalize candle timestamps/intervals, and record the actual upstream broker identity. A Finnhub response is one provider observation; it must never be counted as several independent sources merely because Finnhub offers several exchange connections. If gold coverage or licence rights cannot be confirmed, disable this connector and move to the next provider candidate without affecting the existing Analyst.
+
+Official technical references:
+- Finnhub API overview: https://api.finnhub.io/
+- Finnhub API documentation (forex exchanges, forex symbols, premium forex candles, forex news and premium economic calendar): https://finnhub.io/docs/api
+- Finnhub commercial/startup offering: https://finnhub.io/pricing-startups-and-enterprise
+- Finnhub forex pricing: https://api.finnhub.io/pricing-forex-api
+
 
 ## Recommended procurement approach
 
