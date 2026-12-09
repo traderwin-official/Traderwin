@@ -180,6 +180,48 @@ Official references:
 - Supported intraday intervals and historical range: https://support.twelvedata.com/en/articles/5656039-how-to-get-historical-prices
 - Terms and separate redistribution agreement: https://twelvedata.com/terms
 
+
+## Provider 4 qualification — Alpha Vantage (reviewed 9 December 2026)
+
+**Decision: COMMERCIAL ENQUIRY CANDIDATE FOR MACRO/NEWS AND POSSIBLE GOLD REFERENCE DATA — NOT QUALIFIED AS THE PRIMARY INTRADAY XAUUSD FEED.**
+
+What public documentation confirms:
+
+- Alpha Vantage documents FX intraday endpoints and a commodity endpoint family that includes `GOLD_SILVER_SPOT` and `GOLD_SILVER_HISTORY`. The gold spot endpoint is a precious-metal reference series; it is not documented as a broker-specific executable XAUUSD order-book or bid/ask feed.
+- The public API catalogue lists FX intraday, FX daily/weekly/monthly, gold/silver spot and history, news sentiment, and several macroeconomic indicator endpoints.
+- The public API documentation does not establish that the gold spot series can be requested at M5/M15/H1/H4 intervals in a way equivalent to broker XAUUSD candles. Nor does it establish independent upstream broker identities for gold observations.
+- Alpha Vantage's terms grant personal, non-commercial use unless otherwise agreed in writing. The market-data policy directs business/commercial users to contact Alpha Vantage for data onboarding. A free API key or ordinary personal subscription is therefore not appropriate for the public Young Tiger FX member service.
+- No current public commercial price, XAUUSD broker-feed provenance, multi-user redistribution grant, or live gold candle entitlement has been verified.
+
+What remains unverified:
+
+1. Whether Alpha Vantage offers a commercial package allowing Young Tiger FX to use gold/FX data for member-facing analysis and derived signals.
+2. Whether the gold spot/history endpoints support the required M5/M15/H1/H4 candle intervals or only reference/periodic observations.
+3. The upstream contributors, update cadence, timestamp precision, quote type, latency and gold-series methodology.
+4. Whether the data is independent of the other candidate providers and the existing Deriv feed.
+5. Request limits, pricing, history depth, attribution, caching, retention, SLA and permitted use of AI-generated derived analysis.
+
+### Alpha Vantage qualification checklist
+
+Ask Alpha Vantage commercial onboarding to confirm in writing:
+
+- Multi-user commercial use by a forex analysis website, including authenticated members.
+- Permission to compute and display derived analysis, scores, confidence, support/resistance and event-risk assessments.
+- Whether raw gold prices, FX observations or OHLC bars can be displayed, stored or cached; identify any separate redistribution licence.
+- Exact definition and source methodology for `GOLD_SILVER_SPOT` and `GOLD_SILVER_HISTORY`, including update cadence and timestamps.
+- Whether XAUUSD broker-specific data and M5/M15/H1/H4 OHLC bars are available; if not, explicitly classify Alpha Vantage as macro/reference-only.
+- News sentiment and macroeconomic endpoint coverage, update frequency, historical depth and commercial use rights.
+- Upstream source identity, whether data is aggregated, and overlap with Finnhub, Trading Economics, Twelve Data and Deriv.
+- Price, quotas, latency/SLA, attribution, caching, retention and contract terms.
+
+**Integration rule:** do not build a dedicated live gold-candle connector from the public endpoint catalogue alone. If a commercial agreement is approved, Alpha Vantage may be evaluated first for macroeconomic indicators, news sentiment and gold reference context. Promote it to an intraday XAUUSD feed only after actual endpoint responses prove the exact instrument, intervals, freshness, provenance and licence. One Alpha Vantage account or several Alpha Vantage endpoints count as one provider identity, never multiple independent sources.
+
+Official references:
+- API documentation and endpoint catalogue: https://www.alphavantage.co/documentation/
+- Terms of Service (personal/non-commercial grant and commercial-use definition): https://www.alphavantage.co/terms_of_service/
+- Market Data Policies (business/commercial onboarding): https://www.alphavantage.co/realtime_data_policy/
+- Alpha Vantage API homepage: https://www.alphavantage.co/
+
 ## Recommended procurement approach
 
 1. Keep the current Deriv market feed and existing GDELT/BiQuote risk checks. They remain separate from the new independent evidence service.
