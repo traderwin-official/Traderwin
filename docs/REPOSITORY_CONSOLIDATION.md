@@ -50,7 +50,10 @@ Closed/superseded branches are not to be reopened merely to recover duplicate im
 - Retained the existing MT5 terminal disconnect guard and risk/identity safeguards.
 - Added the standalone Tiger Scheme MT5 DEMO EA, account-bound license activation/transfer, signed independent-evidence market gate and separate strategy-decision API.
 - Applied the same fail-closed market gate to website MT5 strategy decisions; automatic entries are sized to 0.25% of equity, combined bot stop-risk is capped at 2%, and all bot-owned positions/pending orders require broker-calculated risk evidence.
-- Added a single broker-neutral registry for explicitly provisioned MT4, MT5 and trusted API/FIX adapters, account discovery, instrument mapping and non-secret connection requests. Example broker codes include EXNESS_MT5, FXPRO_MT4/MT5, JUSTMARKETS_MT5 and FXPESA_MT5; names alone do not mean a connection is provisioned.
+- Added a single broker-neutral registry for explicitly provisioned MT4, MT5 and trusted API/FIX adapters, account discovery, instrument mapping and non-secret connection requests.
+- Upgraded Smart Analyst with deterministic WAIT explanations, evidence-rejection/freshness audits, real entry-trigger confirmation (completed breakout or structure break plus sweep/rejection), combined news/calendar status and H4→D1 internal confirmation.
+- Added a focused website DEMO workspace: Trade DEMO opens the scalping screen directly, where only Start Bot and Stop Bot are visible; the manual terminal and legacy controls remain outside that focused view.
+- Routed account-mode changes through a server-side identity-sync endpoint, preserving the isolated DEMO worker state and forcing `real_trading_enabled=false` even when a user selects REAL. Example broker codes include EXNESS_MT5, FXPRO_MT4/MT5, JUSTMARKETS_MT5 and FXPESA_MT5; names alone do not mean a connection is provisioned.
 - Added prop-firm rule profiles and preflight inside this same Young Tiger FX project (not a separate product). Profiles remain pending until reviewer verification; no prop-firm order executor or REAL order capability is enabled.
 - Restricted the website MT5 bridge to STOP_BOT until a broker order executor is accepted; the standalone EA is compiled separately and remains disabled by default.
 

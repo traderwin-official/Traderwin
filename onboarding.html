@@ -55,12 +55,19 @@ form.addEventListener("submit",async event=>{
  if(!Number.isFinite(risk)||risk<0.1||risk>2||!Number.isFinite(daily)||daily<0.5||daily>10){message.textContent="Risk per trade must be 0.1–2%. Daily loss must be 0.5–10%.";return}
  if(mode==="REAL"&&!document.getElementById("ack").checked){message.textContent="Please acknowledge the real-trading risk before selecting REAL mode.";return}
  save.disabled=true;save.textContent="Saving...";
- const values={account_mode:mode,real_risk_acknowledged_at:mode==="REAL"?new Date().toISOString():null,max_risk_per_trade_pct:risk,max_daily_loss_pct:daily};
- const result=existingProfile?await client.from("trader_profiles").update(values).eq("user_id",currentUser.id):await client.from("trader_profiles").insert({user_id:currentUser.id,...values});
+ const {data:sessionData,error:sessionError}=await client.auth.getSession();
+ if(sessionError||!sessionData.session?.access_token){save.disabled=false;save.textContent="Save account preference";message.textContent="Your login session expired. Sign in again.";return}
+ let response,payload;
+ try{
+  response=await fetch("/api/demo/identity-sync",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+sessionData.session.access_token},body:JSON.stringify({accountMode:mode,maxRiskPerTradePct:risk,maxDailyLossPct:daily,realRiskAcknowledged:mode==="REAL"&&document.getElementById("ack").checked})});
+  payload=await response.json().catch(()=>({}));
+ }catch(error){
+  save.disabled=false;save.textContent="Save account preference";message.textContent="Could not reach the secure account-mode service. Your previous preference remains unchanged.";return;
+ }
  save.disabled=false;save.textContent="Save account preference";
- if(result.error){message.textContent="Could not save your preference: "+result.error.message;return}
+ if(!response.ok||payload.ok!==true){message.textContent=payload.error||"Could not safely save and synchronize your account preference.";return}
  existingProfile=true;
- message.textContent=mode==="REAL"?"REAL mode selected and saved. Live trading is STILL LOCKED. No broker was connected and no order can be placed from this selection.":"DEMO mode selected and saved. Bot automation remains OFF until separately configured.";
+ message.textContent=payload.message||"Account preference saved.";
  setTimeout(()=>location.replace("/"),1200);
 });
 init();

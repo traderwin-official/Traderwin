@@ -149,7 +149,10 @@ test("missing news status fails closed", () => {
 
 test("invalid time or timeframe configuration fails closed", () => {
   assert.equal(evaluateMarketConfluence({instrument:"XAUUSD",timeframe:"M5",evidence,market,risk,now:NaN}).direction,"WAIT");
-  assert.ok(evaluateMarketConfluence({instrument:"XAUUSD",timeframe:"TICK",evidence,market,risk,now}).reasons.includes("INVALID_TIMEFRAME"));
+  const invalidTimeframe = evaluateMarketConfluence({instrument:"XAUUSD",timeframe:"TICK",evidence,market,risk,now});
+  assert.ok(invalidTimeframe.reasons.includes("INVALID_TIMEFRAME"));
+  assert.equal(invalidTimeframe.waitExplanation.status, "WAIT");
+  assert.equal(invalidTimeframe.executionAuthorized, false);
 });
 
 
@@ -186,4 +189,50 @@ test("independent gold reference is not required for non-gold instruments", () =
   });
   assert.equal(result.direction, "BUY");
   assert.ok(!result.reasons.includes("INDEPENDENT_REFERENCE_NOT_VERIFIED"));
+});
+
+test("evidence audit reports missing categories, rejected sources and freshness", () => {
+  const stale = attestMarketEvidence({
+    category:"sentiment",direction:"BUY",source:"stale-sentiment",confidence:80,
+    instrument:"XAUUSD",timeframe:"M5",asOf:new Date(now-600000).toISOString()
+  });
+  const duplicate = attestMarketEvidence({...evidence[0],source:"TA-ENGINE"});
+  const untrusted = {...evidence[1],source:"untrusted-mtf"};
+  const result = evaluateMarketConfluence({
+    instrument:"XAUUSD",timeframe:"M5",
+    evidence:[...evidence.filter(item=>item.category!=="liquidity"),stale,duplicate,untrusted],
+    market,risk,now
+  });
+  assert.equal(result.direction,"WAIT");
+  assert.equal(result.audit.independentSourceCount,5);
+  assert.deepEqual(result.audit.missingCategories,["liquidity"]);
+  assert.equal(result.audit.rejectedEvidence.duplicate,1);
+  assert.equal(result.audit.rejectedEvidence.staleOrInvalidTimestamp,1);
+  assert.equal(result.audit.rejectedEvidence.untrusted,1);
+  assert.equal(result.audit.freshness.maxAgeMs,120000);
+  assert.ok(result.audit.freshness.oldestAgeMs >= result.audit.freshness.newestAgeMs);
+  assert.ok(result.reasons.includes("UNVERIFIED_EVIDENCE_SOURCE"));
+  assert.ok(result.reasons.includes("STALE_OR_INVALID_EVIDENCE"));
+  assert.equal(result.waitExplanation.evidenceAudit.rejectedEvidence.staleOrInvalidTimestamp, 1);
+  assert.equal(result.waitExplanation.evidenceAudit.rejectedEvidence.untrusted, 1);
+  assert.equal(result.waitExplanation.evidenceAudit.missingCategories[0], "liquidity");
+});
+
+
+test("higher-timeframe conflict and missing higher-timeframe data have distinct WAIT explanations", () => {
+  const conflict = evaluateMarketConfluence({
+    instrument:"XAUUSD",timeframe:"M5",evidence,market,
+    risk:{...risk,multiTimeframeStatus:"CONFLICT"},now
+  });
+  assert.equal(conflict.direction,"WAIT");
+  assert.ok(conflict.reasons.includes("HIGHER_TIMEFRAME_TREND_CONFLICT"));
+  assert.equal(conflict.waitExplanation.primaryCategory,"CONFLICTING_DIRECTION");
+
+  const unavailable = evaluateMarketConfluence({
+    instrument:"XAUUSD",timeframe:"M5",evidence,market,
+    risk:{...risk,multiTimeframeStatus:"HIGHER_TIMEFRAME_UNAVAILABLE"},now
+  });
+  assert.equal(unavailable.direction,"WAIT");
+  assert.ok(unavailable.reasons.includes("MULTI_TIMEFRAME_CONFIRMATION_UNAVAILABLE"));
+  assert.equal(unavailable.waitExplanation.primaryCategory,"MISSING_EVIDENCE");
 });

@@ -67,6 +67,7 @@ export default async function handler(req, res) {
     const { error: saveError } = await sourceDb.from("trader_profiles").upsert({
       user_id: userId,
       account_mode: accountMode,
+      real_trading_enabled: false,
       real_risk_acknowledged_at: accountMode === "REAL" ? now : null,
       max_risk_per_trade_pct: risk,
       max_daily_loss_pct: daily,

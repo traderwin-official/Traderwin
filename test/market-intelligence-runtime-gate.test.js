@@ -35,6 +35,9 @@ test("one verified Deriv candidate remains WAIT without independent evidence and
   assert.ok(result.reasons.includes("MISSING_LIQUIDITY_CONFIRMATION"));
   assert.ok(result.reasons.includes("NEWS_STATUS_NOT_VERIFIED"));
   assert.equal(result.executionAuthorized, false);
+  assert.equal(result.waitExplanation.status, "WAIT");
+  assert.equal(result.waitExplanation.primaryCategory, "MISSING_EVIDENCE");
+  assert.match(result.waitExplanation.summary, /^WAIT —/);
 });
 
 test("trusted independent evidence may pass analysis but never authorizes execution", () => {
@@ -93,13 +96,16 @@ test("stale and unverified additional evidence cannot clear the gate", () => {
 });
 
 test("the analyst route and DEMO scalping worker both invoke the runtime gate", async () => {
-  const [analyst, worker, docker] = await Promise.all([
+  const [analyst, worker, docker, dashboard] = await Promise.all([
     readFile(new URL("../handlers/analysis/market.js", import.meta.url), "utf8"),
     readFile(new URL("../services/scalping-worker/index.js", import.meta.url), "utf8"),
-    readFile(new URL("../services/scalping-worker/Dockerfile", import.meta.url), "utf8")
+    readFile(new URL("../services/scalping-worker/Dockerfile", import.meta.url), "utf8"),
+    readFile(new URL("../index.html", import.meta.url), "utf8")
   ]);
   assert.match(analyst, /evaluateMarketCandidate/);
   assert.match(analyst, /marketIntelligence/);
+  assert.match(analyst, /decisionExplanation: marketIntelligence\.waitExplanation/);
+  assert.match(analyst, /waitExplanation\?\.summary/);
   assert.match(analyst, /getGdeltNewsRiskStatus\(\{ instrument \}\)/);
   assert.match(analyst, /getBiQuoteCalendarRiskStatus/);
   assert.match(analyst, /combinedNewsStatus/);
@@ -109,6 +115,10 @@ test("the analyst route and DEMO scalping worker both invoke the runtime gate", 
   assert.match(analyst, /compareGoldReference/);
   assert.match(analyst, /goldReferenceComparison/);
   assert.match(analyst, /buildAnalystResearchSummary/);
+  assert.match(analyst, /buildAnalystWaitDiagnostics/);
+  assert.match(analyst, /assessAnalystEntryTrigger\(candidate\)/);
+  assert.match(analyst, /entryTriggerConfirmed: mtfAgrees && entryTrigger\.confirmed/);
+  assert.match(analyst, /waitDiagnostics/);
   assert.match(analyst, /researchSummary/);
   assert.match(worker, /evaluateMarketCandidate/);
   assert.match(worker, /MARKET_INTELLIGENCE_WAIT/);

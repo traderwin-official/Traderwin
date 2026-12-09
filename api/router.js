@@ -49,6 +49,7 @@ import h45 from "../handlers/brokers/request-connection.js";
 import h46 from "../handlers/brokers/review-connection-request.js";
 import h47 from "../handlers/prop-firm/submit-profile.js";
 import h48 from "../handlers/prop-firm/review-profile.js";
+import h49 from "../handlers/demo/identity-sync.js";
 
 const ROUTES = {
   "/api/admin/bot-license-fulfill": h0,
@@ -65,6 +66,7 @@ const ROUTES = {
   "/api/brokers/review-connection-request": h46,
   "/api/prop-firm/submit-profile": h47,
   "/api/prop-firm/review-profile": h48,
+  "/api/demo/identity-sync": h49,
   "/api/bot-shop-status": h5,
   "/api/bot-shop": h6,
   "/api/bots/demo/close": h7,

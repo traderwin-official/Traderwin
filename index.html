@@ -120,6 +120,25 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 .dashboard-panel>:not(.dashboard-neural-canvas){position:relative;z-index:1}
 .dashboard-action{background:linear-gradient(145deg,rgba(17,34,55,.91),rgba(8,18,33,.94))}
 @media(prefers-reduced-motion:reduce){.dashboard-neural-canvas{opacity:.35}}
+
+
+/* Focused DEMO terminal: Trade DEMO opens one workspace instead of repeating dashboard content. */
+body.demo-focus-mode>.ytx-ticker,body.demo-focus-mode>.hero,body.demo-focus-mode>#dashboardHub{display:none!important}
+body.demo-focus-mode main>section:not(#bots){display:none!important}
+body.demo-focus-mode #bots> :not(#demoSimulator){display:none!important}
+body.demo-focus-mode #demoSimulator{margin-top:0!important;border-color:rgba(245,189,69,.55);box-shadow:0 18px 48px #0008}
+.demo-focus-back{display:none;margin:0 0 14px}
+body.demo-focus-mode .demo-focus-back{display:inline-flex}
+#demoScalpingPanel{border:1px solid rgba(245,189,69,.38);background:linear-gradient(145deg,#101e31,#0b1422);padding:18px}
+.scalping-bot-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.scalping-bot-actions button{min-width:142px;min-height:48px;font-size:15px}
+#startScalpingBot{background:linear-gradient(110deg,#f5bd45,#ffe39a);color:#17130a}
+#stopScalpingBot{background:#26364b;color:#fff;border:1px solid #52647d}
+#demoScalpingPanel .live-feed{margin-top:14px}
+@media(max-width:600px){#demoScalpingPanel{padding:14px}.scalping-bot-actions{display:grid;grid-template-columns:1fr 1fr}.scalping-bot-actions button{min-width:0;width:100%}}
+
+/* The Trade DEMO shortcut is a focused bot workspace; manual terminal controls stay outside this view. */
+body.demo-focus-mode #demoSimulator> :not(.demo-focus-back):not(#demoScalpingPanel){display:none!important}
 </style>
 </head>
 
@@ -144,7 +163,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div class="hero">
  <div class="tag">YOUR TRADING JOURNEY STARTS HERE</div>
  <h1>TRADE SMARTER.<br><span>WIN WITH STRATEGY.</span></h1>
- <p>Explore financial markets, study price movements, manage risk and connect your broker DEMO terminal with Young Tiger FX.</p>
+ <p>Explore financial markets, study price movements, manage risk and practise your trading strategies with Young Tiger FX.</p>
  <a href="#markets"><button>Explore Markets</button></a>
  <a href="#analysis"><button class="secondary">Open Dashboard</button></a>
 </div>
@@ -157,19 +176,22 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <span class="dashboard-mode">DEMO PRACTICE · REAL LOCKED</span>
   </div>
   <div class="dashboard-actions">
-   <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open your website virtual trading terminal</small></a>
+   <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open the virtual trading terminal</small></a>
    <a class="dashboard-action" href="/demo-sandbox.html" target="_blank" rel="noopener"><span class="dashboard-icon">🧪</span><strong>Practice Sandbox</strong><small>Standalone virtual practice · illustrative prices</small></a>
-   <a class="dashboard-action" href="#demoScalpingPanel"><span class="dashboard-icon">⚡</span><strong>Automated Scalping</strong><small>Open MT5 DEMO bot controls</small></a>
+   <a class="dashboard-action" href="#strategyCentre"><span class="dashboard-icon">🧭</span><strong>Strategy Centre</strong><small>Explore independent trading approaches</small></a>
+   <a class="dashboard-action" href="#livePositionsMonitor"><span class="dashboard-icon">🗂️</span><strong>Portfolio</strong><small>Review open positions and exposure</small></a>
    <a class="dashboard-action" href="#analysis"><span class="dashboard-icon">📈</span><strong>Market Analysis</strong><small>Charts, live prices and analysis tools</small></a>
    <a class="dashboard-action" href="#signals"><span class="dashboard-icon">🔔</span><strong>Signals</strong><small>View signal-centre availability</small></a>
    <a class="dashboard-action" href="#academy"><span class="dashboard-icon">🎓</span><strong>Academy</strong><small>Trading education and learning</small></a>
    <a class="dashboard-action" href="#membership"><span class="dashboard-icon">👤</span><strong>Membership</strong><small>Plans and account eligibility</small></a>
    <a class="dashboard-action" href="#payments"><span class="dashboard-icon">💳</span><strong>Payments</strong><small>Secure service checkout</small></a>
    <a class="dashboard-action" href="/bot-shop.html"><span class="dashboard-icon">⚡</span><strong>Standalone Bot</strong><small>Explore separate bot products</small></a>
-   <a class="dashboard-action" href="/demo.html"><span class="dashboard-icon">🔗</span><strong>MT5 DEMO Connection</strong><small>Connect your broker DEMO terminal</small></a>
+   <a class="dashboard-action" href="#derivCard"><span class="dashboard-icon">🔗</span><strong>Broker Connections</strong><small>Manage supported account links</small></a>
+    <a class="dashboard-action" href="#demoScalpingPanel"><span class="dashboard-icon">⚡</span><strong>Automated Scalping</strong><small>Open focused Start/Stop bot workspace</small></a>
+    <a class="dashboard-action" href="/demo.html"><span class="dashboard-icon">🔌</span><strong>MT5 DEMO Connection</strong><small>Pair a separate broker DEMO terminal</small></a>
    <a class="dashboard-action" href="/onboarding.html"><span class="dashboard-icon">🛡️</span><strong>Account &amp; Risk</strong><small>Review account mode and risk limits</small></a>
   </div>
-  <p class="dashboard-foot">MT5 EXECUTION GATED · Your key trading tools are gathered here. DEMO will use your connected broker account after secure pairing and testing; REAL execution remains locked.</p>
+  <p class="dashboard-foot">Website DEMO uses virtual funds; broker-connected MT5 DEMO is a separate workspace. REAL order execution remains locked.</p>
  </div>
 </section>
 
@@ -288,6 +310,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
  </div>
 
  <div class="card" id="demoSimulator" style="margin-top:15px">
+  <a class="demo-focus-back gold" href="#dashboardHub">← Back to dashboard</a>
   <h3>Website DEMO Trading</h3>
   <p class="muted">Practise directly on Young Tiger Forex Platform. The chart uses verified live Deriv market data where available; your DEMO balance, entries and profit/loss are virtual. Choose an approved instrument, set your stop-loss and three take-profit levels with allocations for your manual DEMO setup, then open or close positions here. No external bot, broker order or real money is involved. DEMO trading is free.</p>
   <p class="status" id="demoSessionStatus">Session: Not started</p>
@@ -295,23 +318,28 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <p class="muted" id="demoWorkerHealth">Choose Manual or Automated DEMO. Automated mode needs saved Deriv strategy settings and a healthy scheduled worker.</p>
   <button type="button" id="refreshDemoWorkerStatus" class="secondary">Refresh DEMO status</button>
   <div class="card" id="demoScalpingPanel" style="margin-top:14px">
-   <h4>Quantum Scalping — Optional DEMO Strategy</h4>
-   <p class="muted">An optional fast M1 strategy using a continuous Deriv tick stream, M5 trend confirmation and verified bid/ask spread. It is one strategy inside Young Tiger FX, not a replacement for manual trading or other strategies. Enabling this feed only displays signals; automatic DEMO paper entries require a separate confirmation below.</p>
-   <p class="status" id="demoScalpingStatus">Scalping is OFF. Start a verified Deriv DEMO session before enabling it.</p>
-   <button type="button" id="enableDemoScalping">Enable DEMO Scalping Feed</button>
-   <button type="button" id="disableDemoScalping" class="secondary" disabled>Disable Scalping</button>
-   <button type="button" id="refreshDemoScalping" class="secondary">Refresh Scalping Status</button>
-   <p class="status" id="demoScalpingPaperStatus">Automatic DEMO paper trading: OFF</p>
-   <button type="button" id="enableDemoScalpingPaper" disabled>Enable Automatic DEMO Paper Trading</button>
-   <button type="button" id="disableDemoScalpingPaper" class="secondary" disabled>Pause Automatic Paper Trading</button>
-   <p class="muted" id="demoScalpingMessage" role="status" aria-live="polite">Feed access is read-only. Automatic paper trading is a separate opt-in, uses virtual DEMO balances only, and is capped at 0.25% risk per trade, 1% daily loss and a maximum of 15 open DEMO paper positions shared with the portfolio cap. No Deriv broker orders or REAL trades are sent.</p>
+   <div class="dashboard-head"><h3>Quantum <span class="gold">Scalping Bot</span></h3><span class="dashboard-mode">AUTOMATED · DEMO ONLY</span></div>
+   <p class="muted">Start a verified website DEMO session using public Deriv market data, then start the bot. It scans for entries and manages each virtual position automatically. No manual entries, strategy switches, or partial exits are required.</p>
+   <p class="status" id="demoScalpingStatus" role="status" aria-live="polite">Bot is stopped. Start a verified Deriv DEMO session first.</p>
+   <div class="scalping-bot-actions">
+    <button type="button" id="startScalpingBot" disabled>Start Bot</button>
+    <button type="button" id="stopScalpingBot" disabled>Stop Bot</button>
+   </div>
+   <p class="status" id="demoScalpingPaperStatus">Automatic paper trading: OFF</p>
+   <p class="muted" id="demoScalpingMessage" role="status" aria-live="polite">Website DEMO paper execution only · maximum 15 concurrent positions · each position is managed independently and closes fully at its final target or stop-loss. No Deriv broker orders or REAL trades are sent.</p>
    <div class="live-feed" id="demoScalpingFeed" aria-live="polite">
-    <div class="live-feed-head"><h4>Scalping Live Feed</h4><span class="live-feed-status" id="demoScalpingFeedStatus">Feed is off</span></div>
+    <div class="live-feed-head"><h4>Bot Market Monitor</h4><span class="live-feed-status" id="demoScalpingFeedStatus">Bot is stopped</span></div>
     <div class="live-feed-price" id="demoScalpingFeedPrice">Waiting for verified quote</div>
-    <p class="muted" id="demoScalpingFeedDetails">Enable the DEMO scalping feed to view Deriv bid/ask data and signal candidates.</p>
-    <h4>Latest M1 signal candidates</h4>
+    <p class="muted" id="demoScalpingFeedDetails">Live verified market data and the bot's latest signal decisions will appear here.</p>
+    <h4>Recent automated signals</h4>
     <ol id="demoScalpingSignals"><li class="muted">No signals received.</li></ol>
-    <p class="muted">Signals are research candidates only. They are not orders or guaranteed trade recommendations.</p>
+   </div>
+   <div hidden aria-hidden="true">
+    <button type="button" id="enableDemoScalping">Enable DEMO Scalping Feed</button>
+    <button type="button" id="disableDemoScalping">Disable Scalping</button>
+    <button type="button" id="refreshDemoScalping">Refresh Scalping Status</button>
+    <button type="button" id="enableDemoScalpingPaper">Enable Automatic DEMO Paper Trading</button>
+    <button type="button" id="disableDemoScalpingPaper">Pause Automatic Paper Trading</button>
    </div>
   </div>
   <p class="result" id="demoVirtualBalance">Virtual balance: Loading saved account…</p>
@@ -799,7 +827,13 @@ smartButton.addEventListener("click",async()=>{
    ?" · Higher-timeframe trend "+(ind.higherTimeframeTrend||ind.h1Trend||"n/a")+" · Psychological level "+fmt(ind.psychologicalLevel)+" · Liquidity "+(ind.liquiditySweep||"none")+" · Rejection "+(ind.rejection||"none")+" · Structure "+(ind.structureConfirmation||"none")+fib
    :"";
   const gate=result.marketIntelligence||{};
-  const gateText=" · Higher timeframe "+(mtf.higherTimeframe||"unavailable")+" "+(mtf.higherTimeframeDirection||"n/a")+" ("+(mtf.status||"unknown")+") · Quality gate "+(gate.decision||"unknown")+" · Reasons "+((gate.reasons||[]).join(", ")||"none");
+  const waitExplanation=gate.waitExplanation||result.decisionExplanation||{};
+  const waitText=waitExplanation.status==="WAIT"?" · Decision explanation: "+(waitExplanation.summary||"WAIT; reason unavailable")+" · Why: "+(waitExplanation.blockers||[]).slice(0,5).map(item=>(item.explanation||item.code)+(item.nextAction?" Next: "+item.nextAction:"")).join(" | "):"";
+  const trigger=result.entryTrigger||{};
+  const triggerText=" · Entry trigger "+(trigger.confirmed?"CONFIRMED":"NOT CONFIRMED")+(trigger.type&&trigger.type!=="NONE"?" ("+trigger.type+")":"")+(trigger.reason?": "+trigger.reason:"");
+  const diagnostics=result.waitDiagnostics||{};
+  const diagnosticText=diagnostics.status?" · Evidence audit: "+(diagnostics.evidence?.acceptedCount??0)+" accepted items from "+(diagnostics.evidence?.independentSourceCount??0)+" independent sources · Stale/rejected: "+(diagnostics.evidence?.rejectedEvidence?.staleOrInvalidTimestamp??0)+" stale, "+(diagnostics.evidence?.rejectedEvidence?.untrusted??0)+" unverified · Missing categories: "+((diagnostics.evidence?.missingCategories||[]).join(", ")||"none"):"";
+  const gateText=" · Higher timeframe "+(mtf.higherTimeframe||"unavailable")+" "+(mtf.higherTimeframeDirection||"n/a")+" ("+(mtf.status||"unknown")+") · Quality gate "+(gate.decision||"unknown")+" · Reasons "+((gate.reasons||[]).join(", ")||"none")+triggerText+waitText+diagnosticText;
   const news=result.newsContext||{};
   const newsRisk=result.newsRisk||{};
   const calendar=result.calendarRisk||{};
@@ -1591,6 +1625,8 @@ calculateRisk();
     }catch(error){demoWorkerHealth.textContent="Worker status unavailable: "+error.message;}
     finally{refresh.disabled=false;}
    });
+   const scalpStartBot=document.getElementById("startScalpingBot");
+   const scalpStopBot=document.getElementById("stopScalpingBot");
    const scalpStatus=document.getElementById("demoScalpingStatus");
    const scalpMessage=document.getElementById("demoScalpingMessage");
    const scalpEnable=document.getElementById("enableDemoScalping");
@@ -1661,9 +1697,12 @@ calculateRisk();
       scalpDisable.disabled=!state.enabled;
       scalpPaperEnable.disabled=selectedAccountMode!=="DEMO"||state.entryModeEligible!==true||state.sessionStatus!=="RUNNING"||!state.enabled||state.paperExecutionEnabled;
       scalpPaperDisable.disabled=!state.paperExecutionEnabled;
+      scalpStartBot.disabled=selectedAccountMode!=="DEMO"||state.accountMode!=="DEMO"||state.sessionStatus!=="RUNNING"||state.paperExecutionEnabled;
+      scalpStopBot.disabled=!state.paperExecutionEnabled;
+      scalpStatus.textContent=state.paperExecutionEnabled?"Bot RUNNING · "+state.instrument+" · DEMO paper only":state.sessionStatus==="RUNNING"?"Bot STOPPED · Ready for DEMO":"Bot STOPPED · Start a verified Deriv DEMO session first";
       if(state.limits)scalpMessage.textContent="Risk ceiling: "+state.limits.riskPerTradePct+"% per trade · "+state.limits.dailyLossPct+"% daily loss · "+state.limits.maxOpenPositions+" open position. Feed and automatic paper execution are controlled separately.";
       if(state.enabled&&state.entryModeEligible===true&&state.sessionStatus==="RUNNING")startScalpingFeedPolling();else stopScalpingFeedPolling();
-     }catch(e){scalpStatus.textContent="Scalping status unavailable: "+e.message;scalpPaperStatus.textContent="Automatic DEMO paper trading: status unavailable";scalpEnable.disabled=selectedAccountMode!=="DEMO";scalpDisable.disabled=true;scalpPaperEnable.disabled=true;scalpPaperDisable.disabled=true;stopScalpingFeedPolling();}
+     }catch(e){scalpStatus.textContent="Bot status unavailable: "+e.message;scalpPaperStatus.textContent="Automatic DEMO paper trading: status unavailable";scalpEnable.disabled=selectedAccountMode!=="DEMO";scalpDisable.disabled=true;scalpPaperEnable.disabled=true;scalpPaperDisable.disabled=true;scalpStartBot.disabled=selectedAccountMode!=="DEMO";scalpStopBot.disabled=true;stopScalpingFeedPolling();}
     }
     scalpEnable.addEventListener("click",async()=>{
      if(!window.confirm("Enable the live Deriv scalping signal feed for this DEMO session? This does not place any order."))return;
@@ -1686,6 +1725,35 @@ calculateRisk();
      scalpPaperDisable.disabled=true;
      try{await callDemoApi("/api/bots/demo/scalping-preferences",{action:"DISABLE_PAPER_EXECUTION"});await loadScalpingPreference();scalpMessage.textContent="Automatic paper entries are paused. Any already-open DEMO paper position remains managed to its exit.";}
      catch(e){scalpMessage.textContent=e.message;scalpPaperDisable.disabled=false;}
+    });
+    scalpStartBot.addEventListener("click",async()=>{
+     scalpStartBot.disabled=true;scalpMessage.textContent="Checking your verified Deriv DEMO session and enabling automatic paper trading...";
+     try{
+      const sessionState=await callDemoApi("/api/bots/demo/control",{action:"STATUS"});
+      const currentSession=sessionState.session;
+      if(!currentSession||!["RUNNING","PAUSED"].includes(currentSession.status)){
+       await callDemoApi("/api/bots/demo/control",{action:"START",instrument:currentSession?.instrument||"XAUUSD",timeframe:currentSession?.timeframe||"M15",executionMode:"MANUAL"});
+      }else if(currentSession.status==="PAUSED"){
+       const resumeMode=currentSession.strategy==="MANUAL"?"MANUAL":"AUTO";
+       await callDemoApi("/api/bots/demo/control",{action:"START",instrument:currentSession.instrument,timeframe:currentSession.timeframe,executionMode:resumeMode});
+      }
+      await callDemoApi("/api/bots/demo/scalping-preferences",{action:"ENABLE"});
+      const result=await callDemoApi("/api/bots/demo/scalping-preferences",{action:"ENABLE_PAPER_EXECUTION"});
+      scalpMessage.textContent=result.message||"Bot started. All entries and exits are managed automatically in the DEMO paper ledger.";
+      await loadScalpingPreference();
+     }catch(error){
+      try{await callDemoApi("/api/bots/demo/scalping-preferences",{action:"DISABLE"});}catch(_){}
+      scalpMessage.textContent=error.message||"The bot could not start. Check your verified DEMO session.";
+      await loadScalpingPreference();
+     }
+    });
+    scalpStopBot.addEventListener("click",async()=>{
+     scalpStopBot.disabled=true;scalpMessage.textContent="Stopping new automated entries. Existing paper positions will remain managed to their exits...";
+     try{
+      const result=await callDemoApi("/api/bots/demo/scalping-preferences",{action:"DISABLE"});
+      scalpMessage.textContent=result.message||"Bot stopped. Existing DEMO paper positions remain managed to their exits.";
+      await loadScalpingPreference();
+     }catch(error){scalpMessage.textContent=error.message||"Could not stop the bot safely.";await loadScalpingPreference();}
     });
     scalpRefresh.addEventListener("click",loadScalpingPreference);
    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&scalpFeedTimer)refreshScalpingFeed();});
@@ -1999,5 +2067,17 @@ calculateRisk();
 })();
 </script>
 
+<script>
+(function(){
+ function syncDemoFocus(){
+  const focus=location.hash==="#demoSimulator"||location.hash==="#demoScalpingPanel";
+  document.body.classList.toggle("demo-focus-mode",focus);
+  if(focus){requestAnimationFrame(()=>{const target=document.getElementById("demoSimulator");if(target)target.scrollIntoView({block:"start"});});}
+ }
+ window.addEventListener("hashchange",syncDemoFocus);
+ window.addEventListener("DOMContentLoaded",syncDemoFocus);
+ syncDemoFocus();
+})();
+</script>
 </body>
 </html>

@@ -31,3 +31,28 @@ The market analyst response includes `aiAnalysis`:
 - `UNAVAILABLE`: the AI layer could not generate commentary; deterministic research remains authoritative.
 
 No AI response ever sets `executionAuthorized` to true.
+
+
+## Deterministic WAIT explanations
+
+The market-intelligence gate now returns a structured `waitExplanation` and the analyst endpoint exposes it as `decisionExplanation`. It classifies every blocking reason into distinct categories:
+
+- `STALE_DATA`: stale, future-dated or invalidly timestamped quotes/evidence.
+- `MISSING_EVIDENCE`: missing categories, too few independent providers, unverified or mismatched sources, unknown news clearance, or unavailable required inputs.
+- `CONFLICTING_DIRECTION`: directional disagreement, weak agreement or independent-reference divergence.
+- `ENTRY_NOT_CONFIRMED`: an unconfirmed trigger or unclosed candle.
+- `RISK_OR_MARKET_BLOCK`: excessive spread, insufficient reward/risk, news blackout or unverified tradability.
+
+Each reason includes a plain-language explanation and a concrete next action. A passing candidate is labelled `READY_FOR_RISK_REVIEW` / `ENTRY_CONFIRMED`, never as an executed trade or execution authorization. This explanation is deterministic and remains available when optional generative commentary is disabled or unavailable.
+
+## Genuine entry-trigger confirmation
+
+A matching higher-timeframe direction is not itself an entry trigger. The analyst now reports an entry as confirmed only when the server-generated strategy candidate contains either (a) a completed-candle breakout in the candidate direction beyond the prior 20-candle range, or (b) a matching directional structure break together with a same-direction liquidity sweep or rejection. If neither is present, `ENTRY_TRIGGER_NOT_CONFIRMED` remains a WAIT blocker. The response includes trigger type and reason; the result remains research-only and cannot authorize a broker order.
+
+
+## Multi-timeframe coverage
+
+- User-selected analysis timeframes remain M5, M15, H1 and H4.
+- The analyst requests the next higher completed timeframe for confirmation: M5→M15, M15→H1, H1→H4 and H4→D1.
+- D1 is an internal confirmation timeframe, not an additional user-selected trading timeframe.
+- If the higher-timeframe candle feed is missing, stale, incomplete or directionally conflicting, the decision remains WAIT. A directional bias alone is not an entry trigger.
