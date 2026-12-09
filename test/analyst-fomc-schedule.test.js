@@ -54,3 +54,19 @@ test("FOMC parser fails closed on incomplete pages and invalid response types", 
   assert.equal(incomplete.status, "UNAVAILABLE");
   assert.equal(badType.status, "UNAVAILABLE");
 });
+
+
+test("FOMC date-range policy blacks out both active U.S. Eastern meeting dates only", async () => {
+  const { getFomcDateRangeRisk } = await import("../lib/analyst-fomc-schedule.js");
+  const schedule = {
+    status: "AVAILABLE", checkedAt: "2027-01-20T12:00:00.000Z",
+    meetings: [{ startDate: "2027-01-26", endDate: "2027-01-27" }]
+  };
+  const firstDay = getFomcDateRangeRisk({ schedule, now: Date.parse("2027-01-26T12:00:00-05:00") });
+  const secondDay = getFomcDateRangeRisk({ schedule, now: Date.parse("2027-01-27T12:00:00-05:00") });
+  const before = getFomcDateRangeRisk({ schedule, now: Date.parse("2027-01-25T12:00:00-05:00") });
+  assert.equal(firstDay.status, "BLACKOUT");
+  assert.equal(secondDay.status, "BLACKOUT");
+  assert.equal(firstDay.events[0].timeMode, "DATE_RANGE");
+  assert.equal(before, null);
+});
