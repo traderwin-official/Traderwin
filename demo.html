@@ -127,7 +127,14 @@ footer{padding:25px 0;color:var(--muted);font-size:13px}
      botMessage.textContent="Pair your MT5 DEMO terminal first. Start Bot and Stop Bot remain disabled until the terminal execution lifecycle is tested.";
      return;
     }
-    activeAccountRef=active.accountRef;\n    if(loadedSettingsAccount!==activeAccountRef){\n     const settingsResponse=await fetch("/api/mt5/scalping-settings?accountRef="+encodeURIComponent(activeAccountRef),{headers:{Authorization:"Bearer "+session.session.access_token},credentials:"same-origin",cache:"no-store"});\n     const settingsResult=await settingsResponse.json().catch(()=>({}));\n     if(settingsResponse.ok&&settingsResult.settings){lotSizeInput.value=String(settingsResult.settings.lotSize);}\n     loadedSettingsAccount=activeAccountRef;\n    }\n    const connected=active.connected===true&&result.connected===true;
+    activeAccountRef=active.accountRef;
+    if(loadedSettingsAccount!==activeAccountRef){
+     const settingsResponse=await fetch("/api/mt5/scalping-settings?accountRef="+encodeURIComponent(activeAccountRef),{headers:{Authorization:"Bearer "+session.session.access_token},credentials:"same-origin",cache:"no-store"});
+     const settingsResult=await settingsResponse.json().catch(()=>({}));
+     if(settingsResponse.ok&&settingsResult.settings){lotSizeInput.value=String(settingsResult.settings.lotSize);}
+     loadedSettingsAccount=activeAccountRef;
+    }
+    const connected=active.connected===true&&result.connected===true;
     connection.classList.toggle("connected",connected);
     connection.textContent=connected
      ?"MT5 DEMO terminal connected · heartbeat verified"
