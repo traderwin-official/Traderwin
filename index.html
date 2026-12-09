@@ -120,10 +120,6 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 .dashboard-panel>:not(.dashboard-neural-canvas){position:relative;z-index:1}
 .dashboard-action{background:linear-gradient(145deg,rgba(17,34,55,.91),rgba(8,18,33,.94))}
 @media(prefers-reduced-motion:reduce){.dashboard-neural-canvas{opacity:.35}}
-
-
-/* Retire the legacy website-paper DEMO surface during broker-connected cutover. */
-#bots{display:none!important}
 </style>
 </head>
 
@@ -135,14 +131,14 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <a href="#markets">Markets</a>
   <a href="#analysis">Analysis</a>
   <a href="#smart-analyst">Smart Analyst</a>
-  <a href="/demo.html">Trade DEMO</a>
+  <a href="#demoSimulator">Trade DEMO</a>
   <a href="/bot-shop.html">Standalone Bot</a>
   <a href="#payments">Payments</a>
   <a href="#risk">Risk</a>
   <a href="#academy">Academy</a>
  </nav>
 </header>
-<div class="ytx-ticker" aria-label="Young Tiger FX platform highlights"><div class="ytx-ticker-track" aria-hidden="true"><span><b>YOUNG TIGER FX</b> · TRADE WITH DISCIPLINE</span><span class="ytx-dot">◆</span><span>MARKET ANALYSIS <b>●</b> RISK FIRST</span><span class="ytx-dot">◆</span><span>BROKER DEMO <b>●</b> MT5 ACCOUNT</span><span class="ytx-dot">◆</span><span>DERIV MARKET DATA WHEN AVAILABLE</span><span class="ytx-dot">◆</span><span><b>REAL TRADING LOCKED</b> · SAFETY BEFORE EXECUTION</span><span class="ytx-dot">◆</span></div></div>
+<div class="ytx-ticker" aria-label="Young Tiger FX platform highlights"><div class="ytx-ticker-track" aria-hidden="true"><span><b>YOUNG TIGER FX</b> · TRADE WITH DISCIPLINE</span><span class="ytx-dot">◆</span><span>MARKET ANALYSIS <b>●</b> RISK FIRST</span><span class="ytx-dot">◆</span><span>DEMO PRACTICE <b>●</b> VIRTUAL FUNDS</span><span class="ytx-dot">◆</span><span>DERIV MARKET DATA WHEN AVAILABLE</span><span class="ytx-dot">◆</span><span><b>REAL TRADING LOCKED</b> · SAFETY BEFORE EXECUTION</span><span class="ytx-dot">◆</span></div></div>
 
 
 <div class="hero">
@@ -158,10 +154,10 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <canvas class="dashboard-neural-canvas" aria-hidden="true"></canvas>
   <div class="dashboard-head">
    <h2>Young Tiger <span>Trading Dashboard</span></h2>
-   <span class="dashboard-mode">BROKER DEMO · REAL LOCKED</span>
+   <span class="dashboard-mode">DEMO PRACTICE · REAL LOCKED</span>
   </div>
   <div class="dashboard-actions">
-   <a class="dashboard-action" href="/demo.html"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Connect your broker DEMO terminal</small></a>
+   <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open your website virtual trading terminal</small></a>
    <a class="dashboard-action" href="/demo.html#scalping"><span class="dashboard-icon">⚡</span><strong>Automated Scalping</strong><small>Open MT5 DEMO bot controls</small></a>
    <a class="dashboard-action" href="#analysis"><span class="dashboard-icon">📈</span><strong>Market Analysis</strong><small>Charts, live prices and analysis tools</small></a>
    <a class="dashboard-action" href="#signals"><span class="dashboard-icon">🔔</span><strong>Signals</strong><small>View signal-centre availability</small></a>
@@ -280,7 +276,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <div class="dashboard-head"><h3>Young Tiger FX <span class="gold">Strategy Centre</span></h3><span class="dashboard-mode">STRATEGIES ARE OPTIONAL</span></div>
   <p class="muted">Choose how you want to trade. Young Tiger FX remains the main platform: each strategy is an independent tool, and you can keep using manual trading, portfolio controls, charts, education and other services without enabling any bot.</p>
   <div class="grid">
-   <div class="card"><h4>Manual Trading</h4><p class="muted">You choose entries and manage your own positions in the DEMO terminal. Automated strategy permissions do not apply to your manual positions unless you separately authorize a specific portfolio permission.</p><a href="/demo.html" class="gold">Open DEMO terminal →</a></div>
+   <div class="card"><h4>Manual Trading</h4><p class="muted">You choose entries and manage your own positions in the DEMO terminal. Automated strategy permissions do not apply to your manual positions unless you separately authorize a specific portfolio permission.</p><a href="#demoSimulator" class="gold">Open DEMO terminal →</a></div>
    <div class="card"><h4>Smart Multi-Confirmation</h4><p class="muted">A configurable strategy preference using EMA, RSI, ATR and breakout confirmation. Automated execution depends on a compatible, healthy and authorized DEMO worker.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
    <div class="card"><h4>Auto-select</h4><p class="muted">Compares the supported strategy choices and should wait when evidence conflicts or confirmation is insufficient. It is not a guarantee of profitable signals.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
    <div class="card"><h4>Tiger Fibonacci Psychology</h4><p class="muted">A separate strategy preference based on higher-timeframe trend, Fibonacci levels, support/resistance and liquidity context. Availability depends on worker validation.</p><a href="#botSetupForm" class="gold">Configure strategy →</a></div>
