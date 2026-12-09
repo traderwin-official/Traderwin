@@ -62,8 +62,8 @@ export default async function handler(req, res) {
     const goldReferencePromise = instrument === "XAUUSD" ? getXausGoldReference() : Promise.resolve(null);
     const independentEvidencePromise = loadAnalystIndependentEvidence({ instrument, timeframe });
     const officialMacroPromise = loadBlsMacroObservations();
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise
     ]);
     const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
       : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
@@ -191,6 +191,7 @@ export default async function handler(req, res) {
       newsRisk: effectiveNewsRisk,
       calendarRisk: effectiveCalendarRisk,
       independentEvidence: independentEvidenceBundle,
+      officialMacro,
       goldReference,
       goldReferenceComparison,
       analysedAt
