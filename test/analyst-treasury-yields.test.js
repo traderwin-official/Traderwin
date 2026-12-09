@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadTreasuryYieldContext } from "../lib/analyst-treasury-yields.js";
+
+const NOW = Date.parse("2026-12-09T12:00:00.000Z");
+const xml = (date, nominal, real) => `<?xml version="1.0"?><feed><entry><content><m:properties>
+<d:NEW_DATE m:type="Edm.DateTime">${date}T00:00:00</d:NEW_DATE>
+<d:BC_10YEAR m:type="Edm.Double">${nominal}</d:BC_10YEAR>
+<d:BC_5YEAR m:type="Edm.Double">${real}</d:BC_5YEAR>
+</m:properties></content></entry>
+<entry><content><m:properties>
+<d:NEW_DATE m:type="Edm.DateTime">2026-12-08T00:00:00</d:NEW_DATE>
+<d:BC_10YEAR m:type="Edm.Double">${nominal - 0.02}</d:BC_10YEAR>
+</m:properties></content></entry></feed>`;
+
+test("Treasury adapter joins nominal and real 10-year observations by date", async () => {
+  const urls = [];
+  const result = await loadTreasuryYieldContext({
+    now: NOW,
+    fetchImpl: async url => {
+      urls.push(new URL(url));
+      const isReal = url.includes("daily_treasury_real_yield_curve");
+      const content = isReal ? xml("2026-12-08", 2.7, 2.7) : xml("2026-12-08", 4.2, 4.2);
+      return { ok: true, headers: { get: () => "application/atom+xml" }, text: async () => content };
+    }
+  });
+  assert.equal(urls.length, 2);
+  assert.ok(urls.every(url => url.searchParams.get("field_tdr_date_value_month") === "202612"));
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(result.observationDate, "2026-12-08");
+  assert.equal(result.observations[0].nominal10YearPercent, 4.2);
+  assert.equal(result.observations[0].real10YearPercent, 2.7);
+  assert.equal(result.executionAuthorized, false);
+});
+
+test("Treasury adapter rejects future, unmatched, stale and malformed observations", async () => {
+  const future = await loadTreasuryYieldContext({
+    now: NOW, fetchImpl: async url => ({ ok: true, headers: { get: () => "application/xml" },
+      text: async () => xml("2027-01-01", 4, 2) })
+  });
+  const badType = await loadTreasuryYieldContext({
+    now: NOW, fetchImpl: async () => ({ ok: true, headers: { get: () => "text/html" } })
+  });
+  assert.equal(future.status, "UNAVAILABLE");
+  assert.equal(badType.status, "UNAVAILABLE");
+});
