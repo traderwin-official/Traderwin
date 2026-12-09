@@ -183,48 +183,6 @@ Official references:
 
 ## Provider 4 qualification — Alpha Vantage (reviewed 9 December 2026)
 
-**Decision: COMMERCIAL ENQUIRY CANDIDATE FOR MACRO/NEWS AND POSSIBLE GOLD REFERENCE DATA — NOT QUALIFIED AS THE PRIMARY INTRADAY XAUUSD FEED.**
-
-What public documentation confirms:
-
-- Alpha Vantage documents FX intraday endpoints and a commodity endpoint family that includes `GOLD_SILVER_SPOT` and `GOLD_SILVER_HISTORY`. The gold spot endpoint is a precious-metal reference series; it is not documented as a broker-specific executable XAUUSD order-book or bid/ask feed.
-- The public API catalogue lists FX intraday, FX daily/weekly/monthly, gold/silver spot and history, news sentiment, and several macroeconomic indicator endpoints.
-- The public API documentation does not establish that the gold spot series can be requested at M5/M15/H1/H4 intervals in a way equivalent to broker XAUUSD candles. Nor does it establish independent upstream broker identities for gold observations.
-- Alpha Vantage's terms grant personal, non-commercial use unless otherwise agreed in writing. The market-data policy directs business/commercial users to contact Alpha Vantage for data onboarding. A free API key or ordinary personal subscription is therefore not appropriate for the public Young Tiger FX member service.
-- No current public commercial price, XAUUSD broker-feed provenance, multi-user redistribution grant, or live gold candle entitlement has been verified.
-
-What remains unverified:
-
-1. Whether Alpha Vantage offers a commercial package allowing Young Tiger FX to use gold/FX data for member-facing analysis and derived signals.
-2. Whether the gold spot/history endpoints support the required M5/M15/H1/H4 candle intervals or only reference/periodic observations.
-3. The upstream contributors, update cadence, timestamp precision, quote type, latency and gold-series methodology.
-4. Whether the data is independent of the other candidate providers and the existing Deriv feed.
-5. Request limits, pricing, history depth, attribution, caching, retention, SLA and permitted use of AI-generated derived analysis.
-
-### Alpha Vantage qualification checklist
-
-Ask Alpha Vantage commercial onboarding to confirm in writing:
-
-- Multi-user commercial use by a forex analysis website, including authenticated members.
-- Permission to compute and display derived analysis, scores, confidence, support/resistance and event-risk assessments.
-- Whether raw gold prices, FX observations or OHLC bars can be displayed, stored or cached; identify any separate redistribution licence.
-- Exact definition and source methodology for `GOLD_SILVER_SPOT` and `GOLD_SILVER_HISTORY`, including update cadence and timestamps.
-- Whether XAUUSD broker-specific data and M5/M15/H1/H4 OHLC bars are available; if not, explicitly classify Alpha Vantage as macro/reference-only.
-- News sentiment and macroeconomic endpoint coverage, update frequency, historical depth and commercial use rights.
-- Upstream source identity, whether data is aggregated, and overlap with Finnhub, Trading Economics, Twelve Data and Deriv.
-- Price, quotas, latency/SLA, attribution, caching, retention and contract terms.
-
-**Integration rule:** do not build a dedicated live gold-candle connector from the public endpoint catalogue alone. If a commercial agreement is approved, Alpha Vantage may be evaluated first for macroeconomic indicators, news sentiment and gold reference context. Promote it to an intraday XAUUSD feed only after actual endpoint responses prove the exact instrument, intervals, freshness, provenance and licence. One Alpha Vantage account or several Alpha Vantage endpoints count as one provider identity, never multiple independent sources.
-
-Official references:
-- API documentation and endpoint catalogue: https://www.alphavantage.co/documentation/
-- Terms of Service (personal/non-commercial grant and commercial-use definition): https://www.alphavantage.co/terms_of_service/
-- Market Data Policies (business/commercial onboarding): https://www.alphavantage.co/realtime_data_policy/
-- Alpha Vantage API homepage: https://www.alphavantage.co/
-
-
-## Provider 4 qualification — Alpha Vantage (reviewed 9 December 2026)
-
 **Decision: NOT SELECTED FOR THE CORE INDEPENDENT XAUUSD PRICE-FEED SET — retain as a possible macro/reference-data candidate only.**
 
 What official documentation confirms:
@@ -250,6 +208,39 @@ Official references:
 - Commercial market-data onboarding: https://www.alphavantage.co/realtime_data_policy/
 - Premium API plan information: https://www.alphavantage.co/premium/
 
+## Consolidated provider decision — 9 December 2026
+
+**No provider is currently approved or connected. No vendor has yet demonstrated three distinct, traceable upstream price origins with redistribution rights for Young Tiger FX.** The application adapter is ready to consume a signed evidence bundle, but the provider service and live data connections are not operational.
+
+| Role | Current preferred evaluation | Why | Gate before use |
+|---|---|---|---|
+| Primary XAU/USD technical reference | Twelve Data | Public catalogue explicitly identifies a real-time XAU/USD commodity aggregate and required intraday intervals. | Written live-derived/member display rights, exact feed provenance, entitlement and latency test. |
+| Independent broker price comparisons | Finnhub (conditional) | Forex exchange/broker connections and intraday candles are documented. | Confirm actual XAUUSD symbols, commercial rights and source identities for each observation. |
+| Macro and economic calendar | Trading Economics | Global calendar, actual/previous/consensus, news and macro series are documented. | Enterprise redistribution terms, calendar completeness, event-impact mapping and gold series provenance. |
+| Secondary macro/reference context | Alpha Vantage | Gold/silver reference and macro/news endpoints exist. | Commercial contract and sufficient freshness; do not count as intraday XAUUSD source without proof. |
+| Existing news-risk input | GDELT / BiQuote | Existing project risk checks remain independent of the new provider aggregator. | Preserve BLACKOUT precedence; verify completeness before any CLEAR. |
+
+### Architecture decision
+
+1. Keep the current Deriv quote path as the website DEMO market source; it is not automatically one of the three independent external evidence origins.
+2. Use the provider aggregator as the sole adapter-facing boundary. It should have separate connectors for each approved vendor and preserve each upstream feed identity, rather than returning one opaque vendor score.
+3. Treat Trading Economics primarily as macro/calendar evidence, Twelve Data as a candidate gold aggregate, and Finnhub only as a candidate source of broker-specific forex/metal observations after symbol discovery.
+4. Do not manufacture independence by counting multiple symbols, intervals, endpoints, indicators or exchange aliases from the same vendor as separate sources.
+5. If three genuinely independent upstream gold origins cannot be licensed and verified, do not weaken the adapter's three-source requirement. Keep the Analyst in limited mode and explain that independent confirmation is unavailable.
+6. Keep all vendor keys, aggregator token and HMAC secret server-side. Do not add client-side secrets, demo credentials, guessed symbols or fabricated provider identities.
+
+### Remaining operational blockers
+
+- No aggregator service URL, bearer token, HMAC secret or verified source allowlist is provisioned.
+- No provider commercial agreement or approved paid subscription is in place.
+- No authenticated provider responses have been tested for XAUUSD on M5/M15/H1/H4.
+- No live-data smoke test or end-to-end signed bundle has passed.
+- PR #89 is still a draft stacked on PR #88; Vercel build-rate limits previously blocked deployment checks. The provider documentation commit does not itself establish a new deployment.
+- No production enablement, merge, deployment or execution authorization is implied by this research.
+
+### Explicit completion boundary
+
+The **provider research and application-side adapter work are complete for this phase**. Operational full mode is **not complete** because licensing, credentials, genuine source identities, the aggregator service and live-data acceptance tests require external provider access and explicit spending approval. The safe finished state is fail-closed limited mode, with WAIT preserved whenever evidence is missing, stale, incomplete or conflicting; execution authorization remains false.
 ## Recommended procurement approach
 
 1. Keep the current Deriv market feed and existing GDELT/BiQuote risk checks. They remain separate from the new independent evidence service.
