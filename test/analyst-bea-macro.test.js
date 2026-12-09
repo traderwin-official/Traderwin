@@ -32,7 +32,7 @@ test("BEA adapter requests bounded official monthly NIPA price-index data", asyn
   assert.equal(requested.origin, "https://apps.bea.gov");
   assert.equal(requested.searchParams.get("method"), "GetData");
   assert.equal(requested.searchParams.get("DatasetName"), "NIPA");
-  assert.equal(requested.searchParams.get("TableName"), "T20304");
+  assert.equal(requested.searchParams.get("TableName"), "T20807");
   assert.equal(requested.searchParams.get("Frequency"), "M");
   assert.equal(requested.searchParams.get("Year"), "2025,2026");
   assert.equal(result.status, "AVAILABLE");
