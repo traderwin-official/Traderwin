@@ -197,3 +197,20 @@ test("Treasury nominal and real yields are exposed only as daily context", () =>
   assert.equal(summary.fundamental.treasuryReal10YearPercent, 2.7);
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("effective FOMC blackout does not overwrite original BiQuote source audit", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    calendarRisk: { status: "BLACKOUT", provider: "FEDERAL_RESERVE_FOMC", checkedAt: "2026-12-09T12:00:00.000Z",
+      events: [{ name: "Federal Open Market Committee meeting", currency: "USD", time: "2026-12-08/2026-12-09", timeMode: "DATE_RANGE" }] },
+    calendarSourceRisk: { status: "CLEAR", provider: "BIQUOTE", checkedAt: "2026-12-09T11:59:00.000Z" },
+    newsRisk: { status: "BLACKOUT", provider: "SIGNED_EVIDENCE" },
+    newsSourceRisk: { status: "UNKNOWN", provider: "GDELT_DOC_2_0", checkedAt: "2026-12-09T11:58:00.000Z" }
+  });
+  assert.equal(summary.fundamental.calendarStatus, "BLACKOUT");
+  assert.equal(summary.sourceAudit.find(item => item.id === "biquote_calendar").provider, "BIQUOTE");
+  assert.equal(summary.sourceAudit.find(item => item.id === "biquote_calendar").status, "CLEAR");
+  assert.equal(summary.sourceAudit.find(item => item.id === "gdelt_risk").provider, "GDELT_DOC_2_0");
+  assert.equal(summary.sourceAudit.find(item => item.id === "gdelt_risk").status, "UNKNOWN");
+});
