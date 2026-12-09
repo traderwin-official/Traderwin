@@ -44,6 +44,7 @@ begin
        and b.account_mode = 'DEMO'
        and b.connection_status = 'CONNECTED'
        and b.last_heartbeat_at >= v_now - interval '5 seconds'
+       and b.last_heartbeat_at <= v_now
        and c.command_type = 'STOP_BOT'
        and c.state = 'QUEUED'
        and c.expires_at > v_now
@@ -67,6 +68,7 @@ begin
      and b.account_mode = 'DEMO'
      and b.connection_status = 'CONNECTED'
      and b.last_heartbeat_at >= v_now - interval '5 seconds'
+       and b.last_heartbeat_at <= v_now
      and c.command_type = 'STOP_BOT'
      and c.state = 'DELIVERED'
      and c.expires_at > v_now
