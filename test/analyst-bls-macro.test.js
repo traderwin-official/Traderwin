@@ -27,6 +27,10 @@ test("BLS adapter is inert until a server-side registration key is configured", 
   assert.equal(result.status, "UNAVAILABLE");
   assert.equal(result.executionAuthorized, false);
   assert.equal(calls, 0);
+  const keyOnly = await loadBlsMacroObservations({ now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY }, fetchImpl: async () => { calls++; } });
+  assert.equal(keyOnly.status, "UNAVAILABLE");
+  assert.equal(keyOnly.reason, "BLS_ADAPTER_NOT_EXPLICITLY_ENABLED");
+  assert.equal(calls, 0);
 });
 
 test("BLS adapter requests only the fixed official macro series and normalizes latest monthly observations", async () => {
