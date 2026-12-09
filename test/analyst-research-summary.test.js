@@ -134,3 +134,25 @@ test("official monthly BLS macro is shown as context-only, never falsely marked 
   assert.deepEqual(source.dataPeriods, ["2026-M10"]);
   assert.equal(summary.fundamental.officialMacroObservations[0].observationPeriod, "2026-M10");
 });
+
+
+test("CFTC gold positioning is shown as weekly context-only and never as live order flow", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD", analysedAt: "2026-12-09T12:00:00.000Z",
+    cftcCot: {
+      status: "AVAILABLE", provider: "US_COMMODITY_FUTURES_TRADING_COMMISSION",
+      retrievedAt: "2026-12-09T11:59:00.000Z", reportDate: "2026-12-01",
+      ageDays: 8.5, weeklyNetChange: -3000,
+      observations: [{ reportDate: "2026-12-01", openInterest: 400000,
+        managedMoneyLong: 90000, managedMoneyShort: 30000, managedMoneyNet: 60000 }],
+      limitation: "Weekly positioning only."
+    }
+  });
+  const source = summary.sourceAudit.find(item => item.id === "cftc_gold_cot");
+  assert.equal(source.status, "AVAILABLE");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.equal(source.ageMs, null);
+  assert.deepEqual(source.dataPeriods, ["2026-12-01"]);
+  assert.equal(summary.fundamental.cftcGoldManagedMoneyNet, 60000);
+  assert.equal(summary.execution.authorized, false);
+});
