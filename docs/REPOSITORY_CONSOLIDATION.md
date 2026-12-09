@@ -142,10 +142,12 @@ This section supersedes older head-SHA and preview references elsewhere in this 
 - Shared scalping and standalone decision tests cover valid BUY candidates, WAIT when corroboration is absent, stale quotes, wrong account binding, invalid payloads, direction/instrument mismatch and market-gate vetoes.
 - The standalone decision endpoint remains short-lived, account-scoped and non-authorizing by default. These are automated tests, not evidence of profitable live signals.
 
-### 4. Test the trading lifecycle — STATE-MACHINE TESTS PASS; BROKER EXECUTION NOT ACCEPTED
+### 4. Test the trading lifecycle — SERVER STATE MACHINE TESTED; WEBSITE MT5 BRIDGE NOT ACCEPTED
 - Lifecycle tests cover PREPARED, one-time submission intent, UNKNOWN timeout, reconciliation, acceptance, cumulative partial fills, unique deal IDs, rejection/cancellation and account/order identity mismatch.
-- The EA currently remains a telemetry/control bridge and explicitly does not place market entries. Full market submission, per-ticket close, pending cancellation, ambiguous/partial-fill recovery, restart reconciliation and broker-side protective-stop verification still require an executor and testing on the owner's paired MT5 DEMO terminal.
-- Keep Start Bot disabled. Website DEMO remains paper-only; REAL remains locked.
+- Important implementation distinction confirmed by source inspection: the standalone `TigerSchemeAI.mq5` contains market-entry, per-ticket full-close and protective-stop routines with broker-history verification. It is a separate licensed EA product path; it is not the website-connected multi-tenant bridge. Its current entry routine treats a partial fill as unresolved and requires reconciliation rather than completing a cumulative-fill recovery.
+- The website `YoungTigerBridge.mq5` confirms bot-owned pending-order cancellation and broker-side protective-stop modification, but it does not yet implement the website bridge's broker market-entry and per-ticket close command handlers. The server execution coordinator also intentionally does not advertise/enable those mutation capabilities.
+- Therefore the standalone EA's order routines must not be represented as proof that website MT5 DEMO execution is complete. Reuse/adapt the proven routines only through the versioned account-bound bridge protocol, with idempotent commands, durable deal reconciliation, restart recovery, and broker-side proof.
+- Keep website MT5 Start Bot disabled until the bridge protocol, SQL ledger, server executor and EA handlers pass an end-to-end test on the owner's paired MT5 DEMO terminal. Website DEMO remains paper-only; REAL remains locked.
 
 ### 5. Test payments and broker connections — CONTRACT TESTS PRESENT; PROVIDER SETTLEMENT/PARITY PENDING
 - Automated tests cover M-Pesa schema compatibility, callback fulfilment, duplicate receipt protection, standalone-bot payment verification, broker adapter contracts and DEMO-vs-REAL separation.
