@@ -14,7 +14,7 @@ No real aggregator endpoint, provider credentials, or three verified provider id
 
 | Provider | Useful capabilities | Published plan / restriction | Decision |
 |---|---|---|---|
-| Twelve Data | Forex rates/history; broader commodity market data on higher plans | Basic is free but is licensed for personal/internal use, not data displayed to customers or the public. Commodity market data is not included in Basic. Business pricing is separate. | Do not use Basic in the public platform. Request a business quote and written XAUUSD + intraday + display/derived-use rights before selection. |
+| Twelve Data | Forex market data, real-time Gold Spot / US Dollar XAU/USD commodity aggregate, M1-M5-M15-H1-H4 intraday time series and WebSocket | Individual plans are personal/internal only. Business Venture is advertised from $149/month with external-display access; Enterprise from $1,099/month includes external distribution market data. Support terms distinguish derived public display from raw-data redistribution and require separate redistribution agreement. | Strong technical XAU/USD candidate; not approved until written rights for Young Tiger's exact member-facing use and source provenance are confirmed. |
 | Finnhub | Forex feeds from multiple brokers, forex news, technical analysis; enterprise offering | Listed forex Basic/Standard plans are personal-use. Finnhub separately advertises startup/enterprise commercial licensing with redistribution rights by quote. | Strong candidate for a commercial quote, but do not use a personal plan. Confirm gold symbol coverage, M5/M15/H1/H4 candles, source attribution, derived evidence and redistribution rights in writing. |
 | Trading Economics | Global economic calendar with actual/previous/consensus, macro indicators, news, commodity quotes, live streaming; documented intraday market bars | Standard: $49 trial week then $199/month, 500 REST requests/month and single-user. Professional: $99 trial week then $399/month, 5,000 requests/month and paid seats. Enterprise is custom-priced and explicitly lists white-label and client/partner redistribution rights. | Strong calendar/macro candidate; gold and intraday capability are technically promising. Public multi-user use requires Enterprise/custom written licensing. Not yet approved as an independent multi-feed authority. |
 | Alpha Vantage | FX and other financial data endpoints | Terms grant personal, non-commercial use unless otherwise agreed; commercial use requires contacting sales. | Not a free commercial shortcut. Request written commercial terms and confirm XAUUSD/intraday coverage before considering. |
@@ -126,6 +126,59 @@ Official technical and licensing references:
 - Developer API overview: https://developer.tradingeconomics.com/
 - API pricing and plan restrictions: https://tradingeconomics.com/api/pricing.aspx
 - Terms and personal/non-transferable licence: https://tradingeconomics.com/terms.aspx
+
+
+## Provider 3 qualification — Twelve Data (reviewed 9 December 2026)
+
+**Decision: TECHNICALLY QUALIFIED FOR A CONTROLLED XAU/USD DATA TEST — NOT LICENSE-CLEARED OR CONNECTED.**
+
+What official documentation confirms:
+
+- Twelve Data's Commodity exchange page lists a trial symbol named **Gold Spot / US Dollar — XAU/USD Commodity Aggregate** and describes the commodity market as real-time and active 24/7.
+- The same instrument page documents intraday history beginning January 9, 2020, with intervals from 1 minute through 8 hours. The historical-prices support page explicitly lists `5min`, `15min`, `1h` and `4h`, matching the Analyst's M5/M15/H1/H4 requirements.
+- The commodity endpoint catalogue includes `/commodities`, `/quote`, `/price`, `/time_series` and `/technical_indicators`. A symbol catalogue lookup must still be performed under the actual entitlement before hardcoding a production symbol.
+- The API supports REST and WebSocket market-data access. Real-time availability, subscription weight and actual XAU/USD WebSocket entitlement must be verified on the selected business plan.
+- The listed symbol is a **commodity aggregate**, not proof of an independent broker quote or an executable broker price. Do not silently map it to Deriv's `frxXAUUSD`.
+
+Licensing findings:
+
+- The individual Basic/Grow/Pro/Ultra plans are expressly for personal or internal use. They must not be used to show data to Young Tiger FX members or the public.
+- The business pricing page advertises Venture from $149/month and describes external-display access for client-facing apps/websites; Enterprise from $1,099/month lists external-distribution market data. Enterprise+ offers white-label options subject to custom agreement.
+- Twelve Data's commercial-use support article adds an important restriction: business-plan derived analytics may be publicly displayed only within its stated limits (including non-real-time dashboards and attribution), while raw-data redistribution and commercial display of raw data to third parties are not permitted under the ordinary business-plan grant. Redistribution requires a separate agreement. The terms likewise describe redistribution rights as subject to separate agreement.
+- Therefore, a Venture plan is not assumed to permit live raw XAU/USD quotes/candles on a public member dashboard. Even derived real-time signals are not assumed permitted. Obtain written confirmation for the exact use case before buying or connecting.
+
+What remains unverified:
+
+1. Whether Twelve Data's XAU/USD Commodity Aggregate is sufficiently independent from the existing Deriv feed and from the other candidate vendors' underlying contributors.
+2. The actual upstream contributors, weighting/aggregation method, timestamp semantics, bid/ask availability, spread, update cadence and end-to-end latency.
+3. Whether the symbol is accessible on the proposed Venture/Enterprise entitlement, with real-time data, M5/M15/H1/H4 bars and WebSocket streaming.
+4. Whether Twelve Data will grant Young Tiger FX written permission for live derived analysis and any member-visible price/candle display, caching, retention and audit storage.
+5. API and WebSocket quotas at the chosen plan size, symbol weights, rate limits, SLA, attribution and total recurring cost.
+6. Whether the exact symbol metadata and session behaviour are stable enough for gold technical analysis and cross-feed comparison.
+
+### Twelve Data qualification checklist
+
+Before selecting the provider, obtain written confirmation of:
+
+- The exact legal plan and rights for Young Tiger FX, a multi-user commercial website.
+- Permission for authenticated member display of live derived analysis, entry/SL/TP levels, confidence, support/resistance and event-risk outputs.
+- Whether raw prices, OHLC candles, quotes or chart data may be displayed, stored or cached; if not, define a strict derived-only boundary.
+- Whether the derived-data permission covers real-time signals or only delayed/non-real-time dashboards.
+- Exact XAU/USD Commodity Aggregate source methodology, upstream data contributors and whether contributors overlap with Finnhub, Trading Economics or Deriv.
+- Live XAU/USD availability and M5/M15/H1/H4 history and WebSocket support on the quoted plan.
+- Timestamp precision, update cadence, latency, bid/ask/spread fields, trading sessions, historical depth and outage handling.
+- API/WS credit weights, quotas, SLA, attribution, retention, price and cancellation terms.
+
+**Integration rule:** if approved, integrate Twelve Data as one distinct provider observation behind the existing server-side signed aggregator. Treat the commodity aggregate as a separate market-data series, not a broker execution price. Compare its timestamped XAU/USD observations with Deriv and any other approved feeds; preserve source identity and disagreement. Do not count multiple intervals, endpoints or derived indicators from Twelve Data as multiple independent sources. Keep it disabled until legal scope and live-data smoke tests pass.
+
+Official references:
+- Individual plan pricing and internal-use restriction: https://twelvedata.com/pricing
+- Business pricing and Venture/Enterprise feature descriptions: https://twelvedata.com/pricing-business
+- Commercial vs personal use and derived-data restrictions: https://support.twelvedata.com/en/articles/5332349-commercial-and-personal-usage
+- Gold Spot / US Dollar Commodity Aggregate and intraday range: https://twelvedata.com/exchanges/commodity
+- API documentation and endpoint catalogue: https://twelvedata.com/docs/
+- Supported intraday intervals and historical range: https://support.twelvedata.com/en/articles/5656039-how-to-get-historical-prices
+- Terms and separate redistribution agreement: https://twelvedata.com/terms
 
 ## Recommended procurement approach
 
