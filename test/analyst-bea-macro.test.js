@@ -6,10 +6,10 @@ const NOW = Date.parse("2026-12-09T12:00:00.000Z");
 const KEY = "12345678-1234-1234-1234-123456789012";
 
 function response(data = [
-  { LineNumber: "1", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M10", DataValue: "123.4", UNIT: "Index" },
-  { LineNumber: "2", LineDescription: "Personal consumption expenditures excluding food and energy (PCE price index)", TimePeriod: "2026M10", DataValue: "120.1", UNIT: "Index" },
+  { LineNumber: "1", LineDescription: "Personal consumption expenditures (PCE)", TimePeriod: "2026M10", DataValue: "0.3", UNIT: "Percent" },
+  { LineNumber: "2", LineDescription: "Personal consumption expenditures excluding food and energy", TimePeriod: "2026M10", DataValue: "0.2", UNIT: "Percent" },
   { LineNumber: "3", LineDescription: "Personal consumption expenditures, current dollars", TimePeriod: "2026M10", DataValue: "1000.0", UNIT: "Billions" },
-  { LineNumber: "4", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2027M01", DataValue: "999.9", UNIT: "Index" }
+  { LineNumber: "4", LineDescription: "Personal consumption expenditures (PCE)", TimePeriod: "2027M01", DataValue: "9.9", UNIT: "Percent" }
 ]) {
   return { ok: true, headers: { get: () => "application/json" },
     json: async () => ({ BEAAPI: { Results: { Data: data } } }) };
@@ -37,8 +37,8 @@ test("BEA adapter requests bounded official monthly NIPA price-index data", asyn
   assert.equal(requested.searchParams.get("Year"), "2025,2026");
   assert.equal(result.status, "AVAILABLE");
   assert.equal(result.observations.length, 2);
-  assert.equal(result.observations[0].category, "PCE_INFLATION");
-  assert.equal(result.observations[1].category, "CORE_PCE_INFLATION");
+  assert.equal(result.observations[0].category, "PCE_MONTHLY_CHANGE");
+  assert.equal(result.observations[1].category, "CORE_PCE_MONTHLY_CHANGE");
   assert.ok(result.observations.every(item => item.observationPeriod === "2026-M10"));
   assert.equal(result.executionAuthorized, false);
 });
@@ -66,7 +66,7 @@ test("BEA adapter ignores missing-value sentinels and malformed periods", async 
   const result = await loadBeaPceMacroObservations({
     now: NOW, env: { MARKET_ANALYST_BEA_API_KEY: KEY },
     fetchImpl: async () => response([
-      { LineNumber: "1", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M10", DataValue: "", UNIT: "Index" },
+      { LineNumber: "1", LineDescription: "Personal consumption expenditures (PCE)", TimePeriod: "2026M10", DataValue: "", UNIT: "Percent" },
       { LineNumber: "2", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M09", DataValue: "(NA)", UNIT: "Index" },
       { LineNumber: "3", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M08", DataValue: "123.0", UNIT: "Index" },
       { LineNumber: "4", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M13", DataValue: "456.0", UNIT: "Index" }
