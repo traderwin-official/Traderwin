@@ -33,8 +33,10 @@ test("dashboard shortcuts resolve to the existing DEMO, Analyst and portfolio se
     "#demoSimulator",
     "#demoScalpingPanel",
     "#analysis",
-    "#smart-analyst",
-    "#livePositionsMonitor"
+    "#signals",
+    "#academy",
+    "#membership",
+    "#payments"
   ]) {
     assert.ok(hub.includes(`href="${target}"`), `dashboard should retain shortcut ${target}`);
     assert.ok(ids.has(target.slice(1)), `dashboard shortcut ${target} must resolve to a real section`);
