@@ -222,6 +222,34 @@ Official references:
 - Market Data Policies (business/commercial onboarding): https://www.alphavantage.co/realtime_data_policy/
 - Alpha Vantage API homepage: https://www.alphavantage.co/
 
+
+## Provider 4 qualification — Alpha Vantage (reviewed 9 December 2026)
+
+**Decision: NOT SELECTED FOR THE CORE INDEPENDENT XAUUSD PRICE-FEED SET — retain as a possible macro/reference-data candidate only.**
+
+What official documentation confirms:
+
+- Alpha Vantage offers FX intraday, daily, weekly and monthly functions, plus gold/silver spot and historical commodity functions, news sentiment and economic indicators.
+- Its documented FX intraday function takes currency `from_symbol` and `to_symbol` inputs. That is suitable for currency pairs, but it is not evidence that the function supports spot gold as an instrument.
+- The commodity gold/silver endpoints provide a separate commodity reference series. The public API catalogue does not establish that this is a broker-level XAUUSD spot feed with M5/M15/H1/H4 candles.
+- API terms grant personal, non-commercial use unless a different agreement is made in writing. The terms explicitly define commercial use to include use on behalf of an organization and any commercial activity that lets other people/entities access the information directly or indirectly. Alpha Vantage directs commercial users to contact its sales team.
+- The realtime data policy separately requires business onboarding for commercial use of realtime or 15-minute delayed US market data. This US-market policy should not be mistaken for permission to redistribute forex or gold data.
+
+What remains unverified:
+
+1. Written commercial rights for a multi-user forex analysis website, including derived signals, member access, display, storage and caching.
+2. Whether the gold/silver endpoint has sufficient freshness and granularity for intraday gold analysis, and whether it offers a true XAUUSD spot instrument.
+3. Whether any gold observation has an identifiable upstream source and is independent from Deriv and the other vendors.
+4. Actual API quotas, premium function access, historical depth, timestamps, latency, attribution and service levels for the proposed business agreement.
+
+**Integration rule:** do not use a personal/free key in Young Tiger FX. Do not use the currency-pair FX_INTRADAY endpoint for XAUUSD. Consider the gold/silver endpoint only for slow macro/reference comparison if a commercial agreement permits it; do not count it as an independent intraday price feed without verified symbol, bar, source and latency evidence.
+
+Official references:
+- API documentation: https://www.alphavantage.co/documentation/
+- Terms of service, including commercial-use definition: https://www.alphavantage.co/terms_of_service/
+- Commercial market-data onboarding: https://www.alphavantage.co/realtime_data_policy/
+- Premium API plan information: https://www.alphavantage.co/premium/
+
 ## Recommended procurement approach
 
 1. Keep the current Deriv market feed and existing GDELT/BiQuote risk checks. They remain separate from the new independent evidence service.
