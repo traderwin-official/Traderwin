@@ -113,3 +113,24 @@ test("source audit preserves provider status, timestamps, age and incomplete-fee
   assert.ok(calendar.limitations[0].includes("completeness watermark"));
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("official monthly BLS macro is shown as context-only, never falsely marked fresh by retrieval time", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD", analysedAt: "2026-12-09T12:00:00.000Z",
+    officialMacro: {
+      provider: "US_BUREAU_OF_LABOR_STATISTICS", status: "AVAILABLE",
+      retrievedAt: "2026-12-09T11:59:59.000Z",
+      observations: [
+        { seriesId: "CUSR0000SA0", name: "US CPI", value: 325, unit: "index", observationPeriod: "2026-M10" }
+      ],
+      limitation: "Monthly observations are context only."
+    }
+  });
+  const source = summary.sourceAudit.find(item => item.id === "official_bls_macro");
+  assert.equal(source.status, "AVAILABLE");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.equal(source.ageMs, null);
+  assert.deepEqual(source.dataPeriods, ["2026-M10"]);
+  assert.equal(summary.fundamental.officialMacroObservations[0].observationPeriod, "2026-M10");
+});
