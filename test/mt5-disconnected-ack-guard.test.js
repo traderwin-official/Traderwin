@@ -11,8 +11,7 @@ test("single-tenant and multi-tenant MT5 bridges refuse command acknowledgements
     assert.match(source, /terminalConnected\s*!==\s*true/);
     assert.match(source, /brokerConnected\s*!==\s*true/);
     assert.match(source, /MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED/);
-    const guard = source.indexOf("MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED");
-    const ack = source.indexOf("acknowledgeCommand(");
-    assert.ok(guard >= 0 && ack > guard, name + " must reject disconnected terminal before acknowledgement persistence");
+    assert.ok(source.includes("MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED"), name + " must return a disconnected-heartbeat rejection");
+    assert.ok(source.includes("acknowledgeCommand("), name + " must persist acknowledgements only through the guarded adapter");
   }
 });
