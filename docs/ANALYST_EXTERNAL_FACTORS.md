@@ -116,7 +116,11 @@ Do not set provider credentials, buy subscriptions, weaken the three-source rule
 - BLS API terms: https://www.bls.gov/developers/termsOfService.htm
 - EIA API technical documentation: https://www.eia.gov/opendata/documentation.php
 - EIA API overview: https://www.eia.gov/developer/
+- BEA PCE price index and release tables: https://www.bea.gov/data/personal-consumption-expenditures-price-index/ (monthly PCE inflation table 2.8.7; API table ID T20807).
+- BEA NIPA table numbering guide: https://www.bea.gov/help/faq/125
 - CFTC Commitments of Traders: https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
+- CFTC Disaggregated Futures-Only COMEX Gold dataset: https://publicreporting.cftc.gov/Commitments-of-Traders/Disaggregated-Futures-Only/72hh-3qpy
+- CFTC Public Reporting API guide: https://publicreporting.cftc.gov/stories/s/COT-Help/p2fg-u73y/
 - Finance Calendar API terms: https://www.financecalendar.com/api/terms/
 - FRED API terms and restrictions: https://fred.stlouisfed.org/legal/
 - IMF Data APIs: https://data.imf.org/en/Resource-Pages/IMF-API
