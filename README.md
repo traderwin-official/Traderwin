@@ -4,11 +4,11 @@ Young Tiger FX is the rebranded continuation of the existing Traderwin project. 
 
 ## Current integration checkpoint
 
-The latest combined development status, capabilities, limitations, validation and next steps are documented in [Platform Integration Status](docs/PLATFORM_INTEGRATION_STATUS.md).
+The current branch/PR stack, product boundaries, duplicate-branch disposition, verified CI evidence and release blockers are maintained in [Repository Consolidation](docs/REPOSITORY_CONSOLIDATION.md).
 
-The active development work is in draft PR #57. It is not production deployment. DEMO automation, portfolio safeguards, market analysis, subscription reliability and broker foundations are under integration testing; actual provider, Supabase and browser verification remain release gates.
+The active MT5 development stack is a draft integration sequence: the root MT5 bridge/runner branch, followed by PR #85 and PR #86. The website paper DEMO remains a separate member experience; broker-connected MT5 DEMO does not replace it. No production release is implied by branch or CI status.
 
-See [Production Readiness](docs/PRODUCTION_READINESS.md) for deployment safeguards and [Strategy Architecture](docs/STRATEGY_ARCHITECTURE.md) for platform-wide product boundaries.
+See [Platform Integration Status](docs/PLATFORM_INTEGRATION_STATUS.md) for historical checkpoints and [Production Readiness](docs/PRODUCTION_READINESS.md) for release safeguards.
 
 ## Platform architecture
 
