@@ -91,3 +91,20 @@ test("analyst route keeps BLS observations outside the trade gate and exposes th
   assert.match(summary, /official_bls_macro/);
   assert.match(summary, /authorized: false/);
 });
+
+
+test("future-dated BLS observations are ignored rather than selected as the latest macro value", async () => {
+  const result = await loadBlsMacroObservations({
+    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    fetchImpl: async () => response(IDS.map(seriesID => ({
+      seriesID,
+      data: [
+        { year: "2027", period: "M01", value: "9999" },
+        { year: "2026", period: "M10", value: "300" }
+      ]
+    })))
+  });
+  assert.equal(result.status, "AVAILABLE");
+  assert.ok(result.observations.every(item => item.observationPeriod === "2026-M10"));
+  assert.ok(result.observations.every(item => item.value === 300));
+});
