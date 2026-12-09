@@ -1,75 +1,78 @@
-# Young Tiger FX — repository consolidation and release gate
+# Young Tiger FX — consolidated delivery and preview gate
 
 **Audit date:** 9 December 2026  
 **Repository:** `traderwin-official/Traderwin`  
 **Production:** https://traderwin-naq2.vercel.app/  
-**Policy:** development consolidation only; production release requires separate explicit approval.
+**Single review candidate:** [PR #90](https://github.com/traderwin-official/Traderwin/pull/90)  
+**Release policy:** preview and verification only; production requires separate explicit approval.
 
-## Product boundaries that must remain intact
+## One project, two DEMO experiences
 
-Young Tiger FX is one platform in the existing Traderwin repository and Supabase/Vercel projects. Do not create a second platform or database.
+Young Tiger FX remains the existing Traderwin project, repository, main Supabase database and Vercel production project. Do not create a replacement platform or replace the user's existing database.
 
-The platform must retain two separate DEMO experiences:
-- **Website DEMO:** virtual/paper trading for members, including manual trading, existing partial exits, position history, portfolio controls and the existing paper scalping workflow.
-- **Broker-connected DEMO:** a separately paired MT5 terminal path. It must not replace the website DEMO until a separately approved migration plan exists.
+- **Website DEMO:** the existing member-facing virtual/paper trading terminal inside `index.html#demoSimulator`. Manual trades, paper scalping, positions, history and portfolio controls remain website-only. No broker orders or real money.
+- **Broker-connected MT5 DEMO:** separate `/demo.html` and `/mt5-connect.html` routes. These pair a user's own MT5 terminal; they do not replace website DEMO.
+- **REAL:** remains isolated and locked. Neither a subscription, license, DEMO pairing nor a bot toggle authorizes live execution.
 
-REAL account support remains structurally isolated and locked. A subscription, EA licence, broker connection or DEMO test never authorizes REAL execution. Manual positions must not be enrolled in bot management or closed without explicit permission.
+## Consolidated branch and PR disposition
 
-## Current development branch stack
+- PR #90, branch `feature/young-tiger-analyst-macro-quality-20261209`, is now the single draft review candidate targeting `main`. It includes the full PR #88 platform/MT5 source tree plus the Analyst external-factor work.
+- PR #88 was closed as superseded by PR #90 after confirming that PR #90's head contains PR #88's head as an ancestor. No source changes were discarded.
+- Earlier MT5 stack PRs #85/#86 and prior root integration branches remain superseded; do not reopen duplicate implementations.
+- PR #90 remains a draft. It has not been merged.
 
-The final consolidated review candidate is `feature/young-tiger-fx-final-consolidation-20261209`, built from the standalone MT5 parity branch and then corrected to preserve the website DEMO. It contains the execution pipeline and standalone EA changes, plus the root integration's route restoration and regression coverage.
+## Current implementation in the combined candidate
 
-The earlier stacked PRs #85 and #86 and root integration PR #87 have been closed as superseded. PR #88 is the single consolidated review candidate targeting `main`.
+### Platform and DEMO
+- Dashboard and existing member journeys are preserved.
+- Website paper DEMO remains distinct from broker-connected MT5 DEMO.
+- Manual and automated paper trading, position management, portfolio risk controls and the existing website scalping workflow remain in the platform.
+- Standalone Tiger Scheme MT5 EA remains a separate product path.
+- Website MT5 Start Bot remains disabled until the complete terminal order lifecycle passes broker-side DEMO acceptance.
 
-Do not merge #85 or #86 directly to `main` while their root integration branch has not been reviewed and tested. The root integration PR is intentionally a draft until CI, code review and the preserved website DEMO journeys are verified.
+### Market Analyst and external factors
+- Deterministic completed-candle analysis and higher-timeframe confirmation remain authoritative.
+- BLS monthly CPI/core CPI, unemployment, payroll and wages use public API v1 without a key, or registered API v2 when configured. Public v1 has lower request limits; results are cached for up to 12 hours per warm function instance.
+- BEA NIPA Table T20807 supplies monthly PCE/core-PCE context but still requires a BEA API key.
+- CFTC COMEX Gold positioning is weekly, delayed context only.
+- Federal Reserve FOMC meeting dates are date-range context; active meeting dates receive a conservative whole-date blackout in US Eastern time.
+- US Treasury nominal and TIPS real 10-year yields are daily end-of-day context only.
+- The Analyst screen now displays each external-factor status, selected observations and source audit.
+- Signed independent evidence is validated but remains UNAVAILABLE until a genuine aggregator endpoint, token, HMAC secret and at least three independently verified provider identities are provisioned.
+- GDELT/BiQuote missing or incomplete data remains UNKNOWN; no empty feed is promoted to CLEAR.
+- Optional Vercel AI Gateway commentary remains disabled by default to avoid unapproved billable calls.
 
-## Branch and PR disposition
+## Live infrastructure audit
 
-| PR / branch | Disposition | Reason |
-|---|---|---|
-| Root integration branch / PR #87 | Closed as superseded | Its website DEMO restoration, router fixes and regression tests were carried into PR #88. |
-| #85 | Closed as superseded | Broker execution ledger/recovery and MT5 DEMO runner work are included in PR #88. |
-| #86 | Closed as superseded | Standalone Tiger Scheme EA, shared scalping parity and independent market-evidence gate are included in PR #88. |
-| #84 `feature/broker-demo-page-cutover-20261202` | Superseded; do not merge separately | Its direct website-paper-DEMO retirement conflicts with the product requirement. Its useful broker-connected page work is retained separately, while website DEMO is restored on the root integration branch. |
-| #83 `feature/mt5-disconnect-ack-guard-final-20261202` | Closed as superseded | The disconnected-terminal acknowledgement guard is already present in `main`; both regression tests have been copied into the root integration branch and are covered by its CI. |
-| #67 `feature/extensible-forex-broker-adapters` | Do not merge as-is | Diverged from main and is not mergeable. Reconcile its broker/prop-firm features selectively after the root stack. |
-| #66 `fix/scalping-readiness-rpcs-20261129` | Do not merge as-is | Diverged from main and is not mergeable. Compare its isolated-demo/RPC changes with current main and retain only non-duplicated, verified changes. |
-| #57 `integration/portfolio-scalping-stack-20261126` | Historical checkpoint | Its integration status is dated 26 November and is not the active root for the current MT5 stack. |
+### Vercel
+- The only recent ready preview found on the Analyst branch was built from an older commit (`9f223a...`), 21 commits behind the combined candidate. It is not the final acceptance preview.
+- Vercel checks on the current candidate report the account deployment build-rate limit. Do not treat the old preview as proof of the latest code.
+- Retry one preview build after the account limit clears, using the existing `traderwin-naq2` project and its existing preview environment. Do not deploy to production.
 
-Closed/superseded branches are not to be reopened merely to recover duplicate implementations. Reuse tested code where the current main or integration branch already contains the stronger implementation.
+### Supabase
+- The existing main project has the website DEMO tables required for the laptop preview.
+- The MT5 terminal binding, command, account-guard and runner-lease tables are not present in the main project. The new MT5 migrations are included in the PR but have not been applied.
+- No migration or schema mutation is authorized as part of this preview preparation.
+- Current advisor findings include leaked-password protection disabled, RLS init-plan performance notices, multiple permissive policy notices and a duplicate index. Review these separately before production release; do not change access policies automatically.
 
-## Consolidation corrections applied to the final candidate
+### Railway
+- The existing `Young Tiger FX DEMO Scalping Lab` `demo-test` environment contains the `mt5-multi-tenant-bridge` service.
+- Its latest deployment succeeded and Railway's `/healthz` healthcheck passed. Its demo-test domain is `mt5-multi-tenant-bridge-demo-test.up.railway.app`.
+- This proves bridge process health only. It does not prove a user's terminal is paired, fresh terminal telemetry is flowing, or broker orders are accepted. No REAL execution is enabled.
 
-- Restored the website DEMO entry point and kept the website paper-trading section visible.
-- Restored the independent offline practice sandbox at `/demo-sandbox.html`.
-- Kept the broker-connected MT5 DEMO page at `/demo.html` as a separate route, rather than replacing the website DEMO.
-- Returned website scalping navigation to its existing website DEMO panel.
-- Preserved the standalone MT5 DEMO page's minimal Start Bot / Stop Bot interface; account-specific settings remain outside the trading screen.
-- Retained the existing MT5 terminal disconnect guard and risk/identity safeguards.
+## Laptop preview acceptance sequence
 
-These are branch changes only. They have not been deployed or applied to production Supabase.
+Use the runbook at [LAPTOP_PREVIEW_RUNBOOK.md](LAPTOP_PREVIEW_RUNBOOK.md). The final preview URL must be taken from the successful deployment of the current PR #90 head, not from an older branch deployment.
 
-## Current evidence and remaining blockers
+## Remaining release gates
 
-- PR #85 CI passed at its recorded head; PR #86 CI passed at commit `8dada8dde08298447a181579bf8a0dbf0b2cf51a`.
-- The #86 workflow run included unit tests, serverless syntax checks, inline page-script checks, simplified MT5 controls, worker image build and disposable PostgreSQL migration checks.
-- Vercel build-rate-limit failures on #83/#84 are infrastructure/account-limit failures, not proof of a source-code test failure.
-- The root integration branch changes must run their own CI after the website DEMO restoration and JavaScript correction. No root integration CI result is claimed here.
-- MT5 execution remains NOT EXECUTION-READY until the server/SQL/EA lifecycle is complete and accepted on a broker DEMO terminal.
-- The independent evidence provider remains unconfigured; fail-closed WAIT/NO_TRADE behaviour is required until complete signed evidence is available.
-- MetaEditor compilation and broker-side MT5 terminal acceptance are still required.
-- Production Supabase schema, Daraja production settlement, live provider permissions, Railway deployment and end-to-end member journeys require separate verification.
+1. Successful current-head Vercel preview deployment and browser test of website DEMO and Analyst.
+2. Real independent evidence aggregator and verified provider rights/identities.
+3. BEA key if monthly PCE observations are required in the preview.
+4. Complete licensed economic calendar with actual/consensus/revisions and authoritative release timestamps.
+5. Supabase MT5 migration review and explicit approval before application.
+6. MetaEditor compile and full real-terminal MT5 DEMO acceptance: pairing, account identity, quote parity, entry/close/reconciliation, restart, risk and kill-switch tests.
+7. Payment merchant settlement credentials, complete member journeys and independent security review.
+8. Explicit production merge/deployment approval.
 
-## Merge and release rules
-
-1. Review and test the root integration branch first.
-2. Resolve any main-branch conflicts and preserve website DEMO, broker DEMO and REAL isolation.
-3. Review PR #85 and then PR #86 in dependency order.
-4. Consolidate only verified, non-duplicated changes from #83, #66 and #67.
-5. Run the full test suite and migration checks on the final combined candidate.
-6. Obtain explicit approval before merging to production or deploying.
-7. Never apply pending migrations to production Supabase, configure provider secrets, enable REAL trading or spend on hosting as part of an unapproved consolidation.
-
-## Historical status note
-
-Older sections in `PLATFORM_INTEGRATION_STATUS.md` are retained as dated historical checkpoints. Use this document and the live PR/CI state for the current branch disposition; do not treat historical branch names, test counts or capability statements as current release certification.
+**Current decision:** ready for a controlled website-Demo/Analyst preview once Vercel allows the current-head build; not approved for MT5 broker order execution or REAL trading.
