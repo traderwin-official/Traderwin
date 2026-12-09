@@ -251,9 +251,9 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 </section>
 
 <section id="smart-analyst">
- <h2 class="section-title">Smart Strategy <span>Analyst</span></h2>
+ <h2 class="section-title">AI Market <span>Analyst</span></h2>
  <div class="card">
-  <p class="muted">Analyses completed Deriv OHLC candles using EMA, RSI, ATR, momentum and breakout confirmation. This is a rule-based research tool, not an AI guarantee and not an order-execution bot.</p>
+  <p class="muted">Combines completed Deriv candles, higher-timeframe confirmation, live quote quality, news and calendar risk, official US macro releases, CFTC gold positioning, Federal Reserve meeting dates and Treasury yields where available. Deterministic evidence controls WAIT/BUY/SELL; optional AI commentary only explains the result. No analysis authorizes an order.</p>
   <div class="grid">
    <div class="field"><label for="smartInstrument">Instrument</label><input id="smartInstrument" value="XAUUSD" maxlength="24"></div>
    <div class="field"><label for="smartTimeframe">Signal timeframe</label><select id="smartTimeframe"><option>M15</option><option>M5</option><option>H1</option><option>H4</option></select></div>
@@ -263,6 +263,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <button type="button" id="runSmartAnalysis">Analyse Live Market</button>
   <p id="smartAnalysisStatus" class="muted" role="status" aria-live="polite">Ready to analyse fresh Deriv market data.</p>
   <div id="smartAnalysisResult" class="notice" hidden></div>
+  <div id="smartExternalFactors" class="card" hidden aria-live="polite"><h3>External Factors &amp; Source Audit</h3><p class="muted">Official macro observations are context-only. Missing or incomplete feeds remain UNKNOWN/UNAVAILABLE and cannot clear the trading gate.</p><ul id="smartExternalFactorsList"></ul></div>
  </div>
 </section>
 
@@ -824,6 +825,31 @@ smartButton.addEventListener("click",async()=>{
 
   output.hidden=false;
   output.textContent=unifiedText+" Profile: "+document.getElementById("profileMode").value+" · Decision: "+r.direction+" · Technical score "+(r.candidateConfidence??r.confidence)+"/95 (not win probability) · "+r.strategy+(r.selectedStrategy?" · Auto-selected: "+r.selectedStrategy:"")+". "+r.explanation+" "+gateText+" "+newsText+" "+goldText+" "+planText+" "+sr+extra+aiCommentaryText+" Source: "+result.source+" "+result.providerSymbol+"; latest completed candle "+new Date(result.latestCandleAsOf).toLocaleString()+". Research only; no trade was executed.";
+  const externalPanel=document.getElementById("smartExternalFactors");
+  const externalList=document.getElementById("smartExternalFactorsList");
+  if(externalPanel&&externalList){
+    const latest=(items)=>Array.isArray(items)&&items.length?items[items.length-1]:null;
+    const blsLatest=latest(unifiedFund.officialMacroObservations);
+    const beaRows=Array.isArray(unifiedFund.officialBeaObservations)?unifiedFund.officialBeaObservations:[];
+    const pce=beaRows.find(item=>item.category==="PCE_MONTHLY_CHANGE");
+    const corePce=beaRows.find(item=>item.category==="CORE_PCE_MONTHLY_CHANGE");
+    const cot=unifiedFund.cftcGoldManagedMoneyNet;
+    const meetings=(unifiedFund.officialFomcMeetings||[]).slice(0,2).map(item=>item.startDate+" to "+item.endDate).join("; ");
+    const rows=[
+      ["News risk (GDELT)",unifiedFund.adverseNewsStatus||"UNKNOWN"],
+      ["Economic calendar (BiQuote)",unifiedFund.calendarStatus||"UNKNOWN"],
+      ["Independent signed evidence",(unifiedFund.independentEvidenceStatus||"UNAVAILABLE")+" · "+(unifiedFund.independentProviderCount||0)+" verified providers"],
+      ["BLS monthly CPI / labour",(unifiedFund.officialMacroStatus||"UNAVAILABLE")+(blsLatest?" · latest "+blsLatest.name+" "+blsLatest.value+" "+blsLatest.unit+" ("+blsLatest.observationPeriod+")":" · no monthly observations returned")],
+      ["BEA PCE / core PCE",(unifiedFund.officialBeaStatus||"UNAVAILABLE")+((pce||corePce)?" · PCE "+(pce?pce.value+"%":"n/a")+"; core PCE "+(corePce?corePce.value+"%":"n/a")+" ("+((pce||corePce).observationPeriod||"period unknown")+")":" · API key required for official monthly table")],
+      ["CFTC COMEX Gold positioning",(unifiedFund.cftcGoldCotStatus||"UNAVAILABLE")+(cot!=null?" · managed-money net "+Number(cot).toLocaleString()+" contracts; report "+(unifiedFund.cftcGoldCotReportDate||"unknown"):" · weekly report unavailable")],
+      ["Federal Reserve FOMC",(unifiedFund.officialFomcStatus||"UNAVAILABLE")+(meetings?" · next meeting range(s): "+meetings:" · schedule unavailable")],
+      ["US Treasury 10Y yields",(unifiedFund.treasuryYieldStatus||"UNAVAILABLE")+(unifiedFund.treasuryNominal10YearPercent!=null?" · nominal "+unifiedFund.treasuryNominal10YearPercent+"%; real "+unifiedFund.treasuryReal10YearPercent+"% ("+unifiedFund.treasuryYieldObservationDate+")":" · matching nominal/real observations unavailable")]
+    ];
+    externalList.replaceChildren();
+    rows.forEach(([label,value])=>{const item=document.createElement("li");item.textContent=label+": "+value;externalList.appendChild(item);});
+    (unified.sourceAudit||[]).forEach(source=>{const item=document.createElement("li");item.textContent="Source audit · "+source.id+": "+source.provider+" / "+source.status+" / "+source.freshness;externalList.appendChild(item);});
+    externalPanel.hidden=false;
+  }
   status.textContent="Analysis completed at "+new Date(result.analysedAt).toLocaleString()+".";
  }catch(error){status.textContent=error.message||"Could not analyse the market.";}
  finally{smartButton.disabled=false;}
