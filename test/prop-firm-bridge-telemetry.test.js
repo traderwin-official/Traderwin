@@ -29,9 +29,11 @@ const mt5Payload = {
   userId: "user-1", broker: "MT5", accountRef: "acct-7", accountMode: "DEMO", connected: true,
   quoteSource: "MT5_TERMINAL", asOf: new Date(now).toISOString(), maxQuoteAgeMs: 3000,
   emergency: {
-    marketDataConnected: true, brokerConnected: true, killSwitchActive: false,
+    marketDataConnected: true, brokerConnected: true, botEnabled: true, killSwitchActive: false,
     brokerHeartbeatAsOf: new Date(now).toISOString(), maxBrokerHeartbeatAgeMs: 5000
   },
+  pendingOrders: [],
+  balance: 10000, equity: 10000, freeMargin: 9000, accountCurrency: "USD",
   positions: [{
     ticket: 12345, broker: "MT5", source: "MANUAL", valuationStatus: "VERIFIED",
     unrealizedProfitUsd: 25.5, accountRef: "acct-7", accountMode: "DEMO",

@@ -132,7 +132,7 @@ test("server registry provisions only explicitly configured API and FIX gateways
   assert.equal(registry.get("BETA_FIX").transport, "FIX");
   assert.equal(typeof registry.get("ALPHA_API").placeRealOrder, "function");
   assert.deepEqual(registry.getCapabilities("ALPHA_API"), {
-    readDemo: true, readReal: false, closeDemo: false, closeReal: false, openReal: true
+    readDemo: true, readReal: false, closeDemo: false, closeReal: false, openReal: false
   });
   assert.deepEqual(registry.getCapabilities("BETA_FIX"), {
     readDemo: true, readReal: false, closeDemo: false, closeReal: false, openReal: false
