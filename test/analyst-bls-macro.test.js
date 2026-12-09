@@ -36,7 +36,7 @@ test("BLS adapter is inert until a server-side registration key is configured", 
 test("BLS adapter requests only the fixed official macro series and normalizes latest monthly observations", async () => {
   let request;
   const result = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY },
     fetchImpl: async (url, options) => {
       request = { url, options };
       return response();
@@ -60,7 +60,7 @@ test("BLS adapter requests only the fixed official macro series and normalizes l
 
 test("partial BLS series response stays PARTIAL and does not manufacture missing values", async () => {
   const result = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY },
     fetchImpl: async () => response(IDS.slice(0, 2).map(seriesID => ({
       seriesID, data: [{ year: "2026", period: "M10", value: "123" }]
     })))
@@ -72,11 +72,11 @@ test("partial BLS series response stays PARTIAL and does not manufacture missing
 
 test("malformed and failed provider responses remain unavailable", async () => {
   const invalid = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY },
     fetchImpl: async () => ({ ok: true, headers: { get: () => "application/json" }, json: async () => ({ status: "REQUEST_FAILED" }) })
   });
   const badHttp = await loadBlsMacroObservations({
-    now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
+    now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY },
     fetchImpl: async () => ({ ok: false, headers: { get: () => "text/html" }) })
   });
   assert.equal(invalid.status, "UNAVAILABLE");
