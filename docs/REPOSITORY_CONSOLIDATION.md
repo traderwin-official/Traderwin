@@ -160,3 +160,29 @@ This section supersedes older head-SHA and preview references elsewhere in this 
 
 ### Current ordered result
 Step 1 is complete as a consolidated, tested review candidate. Steps 2 and 3 have substantial implementation and automated coverage but still depend on missing independent data/provider evidence for full acceptance. Steps 4 and 5 have contract/state-machine coverage but lack real terminal execution and merchant settlement acceptance. Step 6 has tested tooling but lacks verified input history and measured strategy results. No production merge/deployment, migration, paid provider activation or REAL trading is authorized.
+
+
+## Final exact-head verification update — 9 December 2026
+
+This addendum supersedes every earlier PR-head SHA, workflow and preview-status statement above.
+
+- Current PR #90 head: `ef1679bb82939ff795d59b7816a3f2127eab34eb`.
+- All four GitHub Actions workflows for this exact SHA completed successfully: Node.js tests; MT5 telemetry core validation; full Traderwin checks (including disposable PostgreSQL migration/compatibility checks); and MetaEditor compilation of both `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5`.
+- Vercel was queried for this exact SHA in both linked projects (`traderwin` and `traderwin-naq2`). Neither project currently has a deployment for this commit. The older READY preview is not exact-head acceptance evidence. Do not pay to bypass the quota or deploy production.
+- PR #90 remains OPEN, DRAFT and mergeable, targeting `main`. No merge, production deployment, Supabase migration, provider activation or REAL trading change was made.
+
+### Consolidated six-workstream disposition
+1. Integration: one consolidated review candidate; exact-head CI passes. Exact-head browser preview and visual/functional acceptance remain outstanding.
+2. Analysis: deterministic technical gate and macro context adapters are implemented and tested. Complete external corroboration still requires owner-provisioned BEA access, a genuine signed aggregator with at least three independently verified providers, and licensed complete calendar/market feeds. Missing evidence remains UNKNOWN/WAIT.
+3. BUY/SELL/WAIT: conservative evidence fusion and automated decision tests are present. Tests do not establish live accuracy or profitability.
+4. Trading lifecycle: server-side lifecycle/command safeguards and telemetry are tested. The website-connected MT5 EA/bridge still lacks the complete broker market-entry and per-ticket close lifecycle; partial-fill and restart reconciliation plus broker-side proof remain release gates. The standalone EA is a separate product and does not prove website execution readiness. Keep website Start Bot disabled.
+5. Payments and brokers: callback/fulfilment and broker-adapter contracts are tested. Live merchant settlement, real provider callback verification, full member purchase journeys and broker sessions require owner credentials and controlled transactions.
+6. Performance: backtest/walk-forward tooling is tested. No verified broker M1 history with matching spread, commission and swap assumptions was supplied, so no performance result is claimed. Forward DEMO observation remains required.
+
+### External/laptop dependencies — do not simulate
+- A paired owner-controlled MT5 DEMO terminal is required to verify broker login/server/symbol, live quote parity, order fills/rejections/partial fills/cancellations, protection, close, timeout and restart recovery.
+- Merchant credentials and provider-side transactions are required to prove payment settlement.
+- Genuine provider credentials, endpoint, signatures and licensing are required to prove independent intelligence coverage.
+- Broker-verified historical candles and trading-cost inputs are required for valid strategy performance measurement.
+
+Until those inputs are available, the platform must remain fail-closed: website DEMO is paper-only, MT5 Start Bot stays disabled, missing Analyst evidence remains WAIT/UNKNOWN, and REAL stays locked.
