@@ -102,11 +102,11 @@ Missing consensus is null, not zero. Missing actual is null, not a release miss.
 
 ## 9. Current implementation boundary
 
-Already wired in the Analyst: GDELT headline discovery, GDELT adverse-headline tripwire, BiQuote high-impact calendar risk, XAUUSD reference comparison and the optional signed evidence aggregator. GDELT headline labels are keyword context only; neither empty GDELT results nor an empty BiQuote calendar response certifies CLEAR.
+Already wired in the Analyst: GDELT headline discovery, GDELT adverse-headline tripwire, BiQuote high-impact calendar risk, XAUUSD reference comparison, the optional signed evidence aggregator, and an official Federal Reserve FOMC date-range schedule cross-check. The FOMC schedule is tentative/date-only context and never creates calendar CLEAR or invents a decision time. GDELT headline labels are keyword context only; neither empty GDELT results nor an empty BiQuote calendar response certifies CLEAR.
 
 Wired in research-only mode: an optional official BLS API v2 adapter retrieves five fixed monthly CPI/core CPI, unemployment, nonfarm payroll and wage series when `MARKET_ANALYST_BLS_API_KEY` is configured. An optional BEA adapter retrieves monthly NIPA Table T20807 PCE and PCE-ex-food-and-energy monthly price-change observations when `MARKET_ANALYST_BEA_API_KEY` is configured. An optional CFTC adapter retrieves the latest two weekly COMEX Gold futures-only disaggregated positioning reports from the public CFTC API; it uses contract code `088691`, rejects stale/future records, and labels all data as delayed context only. The CFTC adapter needs no API key. BLS and BEA observations are displayed with their monthly observation periods and source attribution; they are explicitly classified CONTEXT_ONLY, never used as intraday triggers or event-calendar clearance, and future-dated observations are rejected. Without each key its adapter reports UNAVAILABLE. These are not live release-alert feeds.
 
-Not yet wired/verified: BLS release-calendar/actual-versus-consensus event adapter, BEA publication-time/actual-versus-consensus release adapter, Federal Reserve/FOMC event adapter, a licensed event calendar with complete coverage, TIPS/nominal yield series, broad USD index, ETF flows, a verified geopolitical-event corroboration layer, and the external signed aggregator service.
+Not yet wired/verified: BLS release-calendar/actual-versus-consensus event adapter, BEA publication-time/actual-versus-consensus release adapter, Federal Reserve release-time/actual policy-decision adapter, a licensed event calendar with complete coverage, TIPS/nominal yield series, broad USD index, ETF flows, a verified geopolitical-event corroboration layer, and the external signed aggregator service.
 
 Do not set provider credentials, buy subscriptions, weaken the three-source rule, merge PRs or enable production execution as part of this documentation work. The Analyst remains fail-closed until operational evidence and explicit release approval are available.
 
@@ -116,7 +116,7 @@ Do not set provider credentials, buy subscriptions, weaken the three-source rule
 - BLS API terms: https://www.bls.gov/developers/termsOfService.htm
 - EIA API technical documentation: https://www.eia.gov/opendata/documentation.php
 - EIA API overview: https://www.eia.gov/developer/
-- BEA PCE price index and release tables: https://www.bea.gov/data/personal-consumption-expenditures-price-index/ (monthly PCE inflation table 2.8.7; API table ID T20807).
+- Federal Reserve FOMC meeting calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm\n- BEA PCE price index and release tables: https://www.bea.gov/data/personal-consumption-expenditures-price-index/ (monthly PCE inflation table 2.8.7; API table ID T20807).
 - BEA NIPA table numbering guide: https://www.bea.gov/help/faq/125
 - CFTC Commitments of Traders: https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
 - CFTC Disaggregated Futures-Only COMEX Gold dataset: https://publicreporting.cftc.gov/Commitments-of-Traders/Disaggregated-Futures-Only/72hh-3qpy
