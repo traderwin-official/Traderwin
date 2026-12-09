@@ -33,7 +33,7 @@ Do not merge #85 or #86 directly to `main` while their root integration branch h
 | #85 | Keep stacked and draft | Adds broker execution ledger/recovery and MT5 DEMO runner work; it is not the root integration. |
 | #86 | Keep stacked and draft | Adds shared scalping parity and independent market-evidence gating; it is not execution-ready. |
 | #84 `feature/broker-demo-page-cutover-20261202` | Superseded; do not merge separately | Its direct website-paper-DEMO retirement conflicts with the product requirement. Its useful broker-connected page work is retained separately, while website DEMO is restored on the root integration branch. |
-| #83 `feature/mt5-disconnect-ack-guard-final-20261202` | Regression-test follow-up only | The disconnected-terminal acknowledgement guard is already present in `main`; its additional regression tests are still useful and should be retained/reviewed independently. |
+| #83 `feature/mt5-disconnect-ack-guard-final-20261202` | Closed as superseded | The disconnected-terminal acknowledgement guard is already present in `main`; both regression tests have been copied into the root integration branch and are covered by its CI. |
 | #67 `feature/extensible-forex-broker-adapters` | Do not merge as-is | Diverged from main and is not mergeable. Reconcile its broker/prop-firm features selectively after the root stack. |
 | #66 `fix/scalping-readiness-rpcs-20261129` | Do not merge as-is | Diverged from main and is not mergeable. Compare its isolated-demo/RPC changes with current main and retain only non-duplicated, verified changes. |
 | #57 `integration/portfolio-scalping-stack-20261126` | Historical checkpoint | Its integration status is dated 26 November and is not the active root for the current MT5 stack. |
