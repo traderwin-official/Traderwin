@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { loadTreasuryYieldContext } from "../lib/analyst-treasury-yields.js";
 
 const NOW = Date.parse("2026-12-09T12:00:00.000Z");
-const xml = (date, nominal, real) => `<?xml version="1.0"?><feed><entry><content><m:properties>
+const xml = (date, nominal, real) => {
+  const previousDate = new Date(Date.parse(date + "T00:00:00.000Z") - 86400000).toISOString().slice(0, 10);
+  return `<?xml version="1.0"?><feed><entry><content><m:properties>
 <d:NEW_DATE m:type="Edm.DateTime">${date}T00:00:00</d:NEW_DATE>
 <d:BC_10YEAR m:type="Edm.Double">${nominal}</d:BC_10YEAR>
 <d:BC_5YEAR m:type="Edm.Double">${real}</d:BC_5YEAR>
@@ -12,6 +14,7 @@ const xml = (date, nominal, real) => `<?xml version="1.0"?><feed><entry><content
 <d:NEW_DATE m:type="Edm.DateTime">2026-12-08T00:00:00</d:NEW_DATE>
 <d:BC_10YEAR m:type="Edm.Double">${nominal - 0.02}</d:BC_10YEAR>
 </m:properties></content></entry></feed>`;
+};
 
 test("Treasury adapter joins nominal and real 10-year observations by date", async () => {
   const urls = [];
