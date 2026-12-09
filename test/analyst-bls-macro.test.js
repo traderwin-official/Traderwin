@@ -57,9 +57,9 @@ test("BLS adapter requests only the fixed official macro series and normalizes l
 test("partial BLS series response stays PARTIAL and does not manufacture missing values", async () => {
   const result = await loadBlsMacroObservations({
     now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
-    fetchImpl: async () => response(response().json ? IDS.slice(0, 2).map(seriesID => ({
+    fetchImpl: async () => response(IDS.slice(0, 2).map(seriesID => ({
       seriesID, data: [{ year: "2026", period: "M10", value: "123" }]
-    })) : [])
+    })))
   });
   assert.equal(result.status, "PARTIAL");
   assert.equal(result.observations.length, 2);
