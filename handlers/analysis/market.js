@@ -16,6 +16,7 @@ import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
 import { loadBeaPceMacroObservations } from "../../lib/analyst-bea-macro.js";
 import { loadCftcGoldCotContext } from "../../lib/analyst-cftc-cot.js";
 import { loadOfficialFomcSchedule } from "../../lib/analyst-fomc-schedule.js";
+import { loadTreasuryYieldContext } from "../../lib/analyst-treasury-yields.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -68,8 +69,9 @@ export default async function handler(req, res) {
     const beaMacroPromise = loadBeaPceMacroObservations();
     const cftcCotPromise = instrument === "XAUUSD" ? loadCftcGoldCotContext() : Promise.resolve(null);
     const fomcSchedulePromise = instrument === "XAUUSD" ? loadOfficialFomcSchedule() : Promise.resolve(null);
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot, fomcSchedule] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise, fomcSchedulePromise
+    const treasuryYieldPromise = instrument === "XAUUSD" ? loadTreasuryYieldContext() : Promise.resolve(null);
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot, fomcSchedule, treasuryYields] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise, fomcSchedulePromise, treasuryYieldPromise
     ]);
     const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
       : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
@@ -201,6 +203,7 @@ export default async function handler(req, res) {
       beaMacro,
       cftcCot,
       fomcSchedule,
+      treasuryYields,
       goldReference,
       goldReferenceComparison,
       analysedAt
