@@ -194,6 +194,7 @@ export default async function handler(req, res) {
       calendarRisk: effectiveCalendarRisk,
       independentEvidence: independentEvidenceBundle,
       officialMacro,
+      beaMacro,
       goldReference,
       goldReferenceComparison,
       analysedAt
