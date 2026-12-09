@@ -222,6 +222,7 @@ export default async function handler(req, res) {
       newsRisk: effectiveNewsRisk,
       calendarRisk: effectiveCalendarRisk,
       independentEvidence: independentEvidenceBundle,
+      officialMacro,
       goldReference,
       goldReferenceComparison,
       marketData,
