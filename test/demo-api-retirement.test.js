@@ -2,31 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-test("website paper DEMO routes are retired centrally with an explicit 410 response",async()=>{
+test("website paper DEMO API routes remain active alongside the broker-connected MT5 routes",async()=>{
  const source=await readFile(new URL("../api/router.js",import.meta.url),"utf8");
- const routes=[
-  "/api/bots/demo/trade",
-  "/api/bots/demo/close",
-  "/api/bots/demo/control",
-  "/api/bots/demo/positions",
-  "/api/bots/demo/history",
-  "/api/bots/demo/pending-batches",
-  "/api/bots/demo/mark",
-  "/api/bots/demo/scalping-feed",
-  "/api/bots/demo/scalping-preferences",
-  "/api/bots/demo/portfolio-permissions",
-  "/api/demo/sessions",
-  "/api/demo/identity-sync",
-  "/api/cron/demo-auto-worker"
- ];
- for(const route of routes) assert.ok(source.includes('"'+route+'": retiredDemoPaper'),"retired route missing: "+route);
- assert.match(source,/WEBSITE_DEMO_PAPER_RETIRED/);
- assert.match(source,/BROKER_CONNECTED_DEMO_ONLY/);
- assert.match(source,/status\(410\)/);
+ for(const route of [
+  '"/api/bots/demo/trade": h11',
+  '"/api/bots/demo/close": h7',
+  '"/api/bots/demo/control": h8',
+  '"/api/bots/demo/positions": h32',
+  '"/api/bots/demo/history": h31',
+  '"/api/bots/demo/pending-batches": h33',
+  '"/api/bots/demo/mark": h9',
+  '"/api/bots/demo/scalping-feed": h34',
+  '"/api/bots/demo/scalping-preferences": h35',
+  '"/api/bots/demo/portfolio-permissions": h10',
+  '"/api/demo/sessions": h16',
+  '"/api/cron/demo-auto-worker": h15'
+ ]) assert.ok(source.includes(route),"active route missing: "+route);
+ assert.doesNotMatch(source,/retiredDemoPaper|WEBSITE_DEMO_PAPER_RETIRED/);
 });
 
-test("MT5 pairing route remains available while legacy paper routes are retired",async()=>{
+test("MT5 pairing and controls remain independently registered",async()=>{
  const source=await readFile(new URL("../api/router.js",import.meta.url),"utf8");
- assert.match(source,/"\/api\/mt5\/pairing": h36/);
- assert.match(source,/"\/api\/bots\/demo\/trade": retiredDemoPaper/);
+ for(const route of [
+  '"/api/mt5/pairing": h36',
+  '"/api/mt5/control": h37',
+  '"/api/mt5/status": h38',
+  '"/api/mt5/scalping-settings": h39'
+ ]) assert.ok(source.includes(route),"MT5 route missing: "+route);
 });
