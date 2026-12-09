@@ -54,8 +54,8 @@ test("Smart Analyst retains its live-analysis and external-evidence status regio
 
 test("every same-page fragment link in the main dashboard resolves to an existing element", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const ids = new Set([...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]));
-  const fragments = [...html.matchAll(/\\bhref=["']#([^"']+)["']/g)].map(match => match[1]);
+  const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+  const fragments = [...html.matchAll(/\bhref=["']#([^"']+)["']/g)].map(match => match[1]);
   const missing = [...new Set(fragments.filter(target => !ids.has(target)))];
   assert.deepEqual(missing, [], "broken in-page navigation links should be corrected before preview");
 });
