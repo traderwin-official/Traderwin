@@ -177,3 +177,23 @@ test("official FOMC schedule appears as date-only context and cannot certify cal
   assert.equal(summary.fundamental.calendarStatus, "UNKNOWN");
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("Treasury nominal and real yields are exposed only as daily context", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    treasuryYields: {
+      status: "AVAILABLE", provider: "US_DEPARTMENT_OF_THE_TREASURY",
+      retrievedAt: "2026-12-09T12:00:00.000Z", observationDate: "2026-12-08",
+      observations: [{ observationDate: "2026-12-08", nominal10YearPercent: 4.2, real10YearPercent: 2.7 }],
+      limitation: "Daily yields are context-only."
+    }
+  });
+  const source = summary.sourceAudit.find(item => item.id === "treasury_yield_curve");
+  assert.equal(source.status, "AVAILABLE");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.deepEqual(source.dataPeriods, ["2026-12-08"]);
+  assert.equal(summary.fundamental.treasuryNominal10YearPercent, 4.2);
+  assert.equal(summary.fundamental.treasuryReal10YearPercent, 2.7);
+  assert.equal(summary.execution.authorized, false);
+});
