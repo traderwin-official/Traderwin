@@ -60,38 +60,54 @@ Young Tiger FX remains the existing Traderwin project, repository, main Supabase
 - Its latest deployment succeeded and Railway's `/healthz` healthcheck passed. Its demo-test domain is `mt5-multi-tenant-bridge-demo-test.up.railway.app`.
 - This proves bridge process health only. It does not prove a user's terminal is paired, fresh terminal telemetry is flowing, or broker orders are accepted. No REAL execution is enabled.
 
-## Latest combined-head validation — 9 December 2026
+## Latest combined-work audit — 9 December 2026
 
-The current PR #90 head `a9d6872ebec3d0fb33af2e3a9ef0ee65eaf76173` completed its GitHub Actions checks:
+### Source and CI state
+- PR #90 remains OPEN and DRAFT, targeting `main`. Its current PR head is `d4692771fdf72f27806b24a5f27c55b5b3f8f93a`.
+- The previously verified application-code commit `a9d6872ebec3d0fb33af2e3a9ef0ee65eaf76173` passed **1,146 Node.js tests, 0 failures**, full Traderwin checks, MT5 telemetry validation, and MetaEditor compilation of `YoungTigerBridge.mq5` and `TigerSchemeAI.mq5` with **0 errors and 0 warnings**.
+- A later branch commit `f77059b8e381b9ec596365c51f3e9c290ee653f0` has successful Node.js tests and Traderwin checks. Its Vercel `traderwin` deployment is READY.
+- Important: `f77059b8` is an ancestor and is **six commits behind** the PR #90 head `d4692771`. Therefore the READY deployment is not the exact current PR head. Do not use it as final acceptance evidence for PR #90.
+- The current PR-head GitHub status still reports Vercel build-rate-limit failures for both Vercel projects. A fresh preview from `d4692771` is still required. Do not pay to bypass the quota or deploy production.
+- The Treasury yield adapter test correction remains validated on the earlier passing application-code head: nominal `BC_10YEAR`, real-yield `TC_10YEAR`.
 
-- Node.js suite: **1,146 passed, 0 failed**.
-- Full Traderwin checks: **passed**, including JavaScript/serverless and inline-page syntax checks, worker image build, and disposable PostgreSQL migration/RPC integration checks.
-- MT5 telemetry core validation: **passed**.
-- MetaEditor compile: **YoungTigerBridge.mq5 and TigerSchemeAI.mq5 both compiled with 0 errors and 0 warnings**.
-- The Treasury yield fixture was corrected to exercise the actual nominal `BC_10YEAR` and real-yield `TC_10YEAR` feed fields; the current combined run passed.
+### Read-only Supabase environment audit
+Two ACTIVE_HEALTHY Supabase projects are visible. They must not be conflated:
+- `whcmrzdvaiqfmgvlfqxo`: the existing primary/auth project. Read-only inspection found 51 public tables and no `mt5_%` tables.
+- `mexyezwhojjjzojvdfzl`: the isolated `Young Tiger FX DEMO Scalping` project. Read-only inspection found 47 public tables, including `mt5_execution_command_events`, `mt5_execution_commands`, and `mt5_terminal_bindings`, plus the DEMO/scalping tables. RLS is enabled on the inspected MT5 and scalping tables; the read-only policy query returned no explicit table policies for those tables.
+- The isolated project's recorded migrations currently extend through `20261202152429` for MT5 applied-command evidence. The later MT5 account guard, scalping runner lease, stop/cancel, cumulative-fill and stop-ack repair migrations listed in the current PR have not all been confirmed applied there.
+- No schema was changed during this audit. Do not apply migrations until the correct project, migration order, grants/RLS model, and rollback path are reviewed. The primary/auth project remains separate from isolated DEMO storage.
 
-These checks establish source and isolated-test validation only. They do not prove a live Supabase migration, terminal pairing, broker order lifecycle, or production runtime.
+### Broker execution readiness
+- The current MT5 code and bridge remain a telemetry/control and PREPARE foundation, not an accepted broker-order executor.
+- The EA does not yet pass full end-to-end broker DEMO acceptance for market entry, per-ticket close, pending cancellation, partial/ambiguous fill recovery, restart reconciliation, and broker-side stop-risk verification.
+- Keep MT5 Start Bot disabled until the server/SQL/EA lifecycle is implemented and tested against the user's own DEMO terminal.
+- REAL execution remains locked.
 
-### Deployment status at the same head
+### External intelligence readiness
+- BLS, BEA, CFTC, FOMC and Treasury adapters are contextual source integrations; they do not independently authorize a direction or clear event risk.
+- BEA monthly PCE requires an owner-configured BEA API key.
+- The signed independent-evidence aggregator requires a real HTTPS endpoint, API token, HMAC secret and at least three contractually verified independent provider identities.
+- A complete licensed economic calendar with actual/consensus/revision values and authoritative publication timestamps remains outstanding. Official FOMC dates alone do not clear all USD event windows.
+- Commercial XAUUSD, broad-USD, ETF-flow and geopolitical sources require verified provider rights and credentials. Missing coverage remains UNKNOWN/WAIT.
 
-- The Vercel GitHub checks are still blocked by the account-level `api-deployments-free-per-day` limit. The READY Vercel preview comment points to an older deployment and must not be used as proof of the current head.
-- The current-head Vercel preview must be built after the limit clears. Do not spend to bypass the limit or deploy production.
-- A Cloudflare `tiger-scheme` worker build reported failure for this head. Cloudflare is not the selected hosting path for Young Tiger FX; keep the Vercel + Supabase architecture and do not migrate the platform to Cloudflare.
-- Railway `demo-test` bridge health is separate from end-to-end MT5 terminal/broker acceptance.
+### Other release dependencies
+- Website DEMO remains paper-only and must be browser-tested on the exact PR-head preview.
+- Deriv account authorization is not equivalent to broker order execution.
+- Payment provider merchant credentials, webhook/settlement verification and complete member journeys remain outstanding.
+- Independent security review and production monitoring remain release gates.
+- Keep Vercel + Supabase; Cloudflare migration is not selected. Railway bridge health does not prove terminal pairing or broker execution.
 
 ## Laptop preview acceptance sequence
 
-Use the runbook at [LAPTOP_PREVIEW_RUNBOOK.md](LAPTOP_PREVIEW_RUNBOOK.md). The final preview URL must be taken from the successful deployment of the current PR #90 head, not from an older branch deployment.
+Use [LAPTOP_PREVIEW_RUNBOOK.md](LAPTOP_PREVIEW_RUNBOOK.md) only after a fresh preview is built from the exact PR #90 head. The existing READY URL is an older ancestor build and is useful only for preliminary navigation, not final acceptance.
 
 ## Remaining release gates
 
-1. Successful current-head Vercel preview deployment and browser test of website DEMO and Analyst.
-2. Real independent evidence aggregator and verified provider rights/identities.
-3. BEA key if monthly PCE observations are required in the preview.
-4. Complete licensed economic calendar with actual/consensus/revisions and authoritative release timestamps.
-5. Supabase MT5 migration review and explicit approval before application.
-6. MetaEditor compile and full real-terminal MT5 DEMO acceptance: pairing, account identity, quote parity, entry/close/reconciliation, restart, risk and kill-switch tests.
-7. Payment merchant settlement credentials, complete member journeys and independent security review.
-8. Explicit production merge/deployment approval.
+1. Build a fresh Vercel preview from PR #90 head `d4692771` and verify website DEMO and Smart Analyst in a browser.
+2. Confirm which Supabase project is the primary auth/database and which is isolated DEMO; review all pending migrations, RLS/grants, and rollback before any application.
+3. Complete MT5 server/SQL/EA order lifecycle and real-terminal DEMO acceptance.
+4. Configure genuine independent intelligence providers, BEA key, and complete licensed calendar; retain UNKNOWN/WAIT when coverage is incomplete.
+5. Complete payment merchant settlement, member journeys, security review and operational monitoring.
+6. Obtain explicit approval before production merge/deployment. REAL stays locked.
 
-**Current decision:** ready for a controlled website-Demo/Analyst preview once Vercel allows the current-head build; not approved for MT5 broker order execution or REAL trading.
+**Current decision:** source validation is strong on previously tested commits; the exact PR head still needs a fresh preview and current-head CI confirmation. Website DEMO/Analyst can proceed to controlled preview review after that. MT5 broker execution and REAL trading are not approved.
