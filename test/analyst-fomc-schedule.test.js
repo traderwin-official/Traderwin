@@ -7,7 +7,7 @@ const html = `
 <html><body>
 <h3>2026 FOMC Meetings</h3>
 <div>January</div><div>27-28</div>
-<div>March</div><div>17-18</div>
+<div>March</div><div>17-18</div><div>Minutes: (Released February 18, 2026)</div>
 <div>April</div><div>28-29</div>
 <div>June</div><div>16-17</div>
 <div>July</div><div>28-29</div>
@@ -39,6 +39,7 @@ test("official FOMC schedule parses future date ranges without inventing times",
   assert.equal(result.status, "AVAILABLE");
   assert.ok(result.meetings.some(item => item.startDate === "2026-12-08" && item.endDate === "2026-12-09"));
   assert.ok(result.meetings.some(item => item.startDate === "2027-01-26" && item.endDate === "2027-01-27"));
+  assert.ok(!result.meetings.some(item => item.startDate === "2026-02-18"));
   assert.ok(result.meetings.every(item => item.timeMode === "DATE_RANGE" && item.tentative));
   assert.equal(result.executionAuthorized, false);
 });
