@@ -61,3 +61,29 @@ test("BEA errors, invalid content types and empty relevant rows remain unavailab
   assert.equal(badType.status, "UNAVAILABLE");
   assert.equal(empty.status, "UNAVAILABLE");
 });
+
+test("BEA adapter ignores missing-value sentinels and malformed periods", async () => {
+  const result = await loadBeaPceMacroObservations({
+    now: NOW, env: { MARKET_ANALYST_BEA_API_KEY: KEY },
+    fetchImpl: async () => response([
+      { LineNumber: "1", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M10", DataValue: "", UNIT: "Index" },
+      { LineNumber: "2", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M09", DataValue: "(NA)", UNIT: "Index" },
+      { LineNumber: "3", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M08", DataValue: "123.0", UNIT: "Index" },
+      { LineNumber: "4", LineDescription: "Personal consumption expenditures (PCE) price index", TimePeriod: "2026M13", DataValue: "456.0", UNIT: "Index" }
+    ])
+  });
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].observationPeriod, "2026-M08");
+});
+
+test("analyst route includes BEA observations only in research context", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const route = await readFile(new URL("../handlers/analysis/market.js", import.meta.url), "utf8");
+  const summary = await readFile(new URL("../lib/analyst-research-summary.js", import.meta.url), "utf8");
+  assert.match(route, /loadBeaPceMacroObservations\(\)/);
+  assert.match(route, /beaMacro,/);
+  assert.match(summary, /official_bea_macro/);
+  assert.match(summary, /officialBeaObservations/);
+  assert.match(summary, /contextOnly: true/);
+});
