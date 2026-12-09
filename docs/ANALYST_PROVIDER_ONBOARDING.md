@@ -280,3 +280,8 @@ Full mode is not enabled merely because environment variables exist. It requires
 - An explicit operator decision before any paid plan or production enablement.
 
 Until every acceptance condition passes, show the Analyst's limited-evidence status clearly and retain WAIT whenever the existing market-intelligence gate requires it. Independent evidence never authorizes an order; `executionAuthorized` remains false.
+
+
+## External factors
+
+The external macro/news/positioning source framework is documented in [`ANALYST_EXTERNAL_FACTORS.md`](./ANALYST_EXTERNAL_FACTORS.md). It specifies official release sources, event-calendar licensing, COT positioning, macro relevance, blackout/UNKNOWN handling and acceptance tests. These are qualified integration targets, not claims of live connectivity.
