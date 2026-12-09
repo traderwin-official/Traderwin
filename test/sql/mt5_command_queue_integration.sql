@@ -164,56 +164,19 @@ begin
     clock_timestamp() + interval '2 minutes'
   ) returning * into v_again;
 
-  -- APPLIED requires a terminal-confirmed state matching the requested control.
-  select * into v_command
+  -- START_BOT must remain unclaimable until the website bridge has a reviewed
+  -- broker order executor. It stays queued for audit; it must not be delivered.
+  select count(*) into v_count
     from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
-  if v_command.id <> v_again.id or v_command.state <> 'DELIVERED' then
-    raise exception 'START_BOT command was not delivered for APPLIED evidence test';
+  if v_count <> 0 then
+    raise exception 'unsupported START_BOT was delivered by the stop-only poller';
   end if;
-
-  begin
-    perform public.mt5_ack_execution_command(
-      'mt5-demo-account-074', v_command.id,
-      'event-applied-invalid-0001', 'APPLIED', '{"botState":"RUNNING"}'::jsonb
-    );
-    raise exception 'APPLIED without terminal confirmation unexpectedly succeeded';
-  exception when invalid_parameter_value then
-    null;
-  end;
-
-  begin
-    perform public.mt5_ack_execution_command(
-      'mt5-demo-account-074', v_command.id,
-      'event-applied-wrong-state-01', 'APPLIED',
-      '{"terminalStatus":"CONFIRMED","botState":"STOPPED"}'::jsonb
-    );
-    raise exception 'START_BOT accepted a STOPPED state';
-  exception when invalid_parameter_value then
-    null;
-  end;
-
-  begin
-    perform public.mt5_ack_execution_command(
-      'mt5-demo-account-074', v_command.id,
-      'event-applied-start-0001', 'APPLIED',
-      '{"terminalStatus":"CONFIRMED","botState":"RUNNING"}'::jsonb
-    );
-    raise exception 'START_BOT was marked APPLIED without a strategy executor';
-  exception when invalid_parameter_value then
-    null;
-  end;
-  select * into v_again
-    from public.mt5_execution_commands where id = v_command.id;
-  if v_again.state <> 'DELIVERED' then
-    raise exception 'blocked START_BOT acknowledgement changed durable command state';
+  select count(*) into v_count
+    from public.mt5_execution_commands
+   where id = v_again.id and state = 'QUEUED';
+  if v_count <> 1 then
+    raise exception 'unsupported START_BOT did not remain unclaimed';
   end if;
-  -- Explicitly reject this unsupported START command so it is not redelivered
-  -- during the following STOP_BOT fixture.
-  perform public.mt5_ack_execution_command(
-    'mt5-demo-account-074', v_command.id,
-    'event-start-executor-disabled-01', 'REJECTED',
-    '{"errorCode":"EXECUTOR_NOT_DEPLOYED"}'::jsonb
-  );
 
   insert into public.mt5_execution_commands(
     account_ref, user_id, account_mode, command_type,
