@@ -21,13 +21,13 @@ function response(series = IDS.map((seriesID, index) => ({
   };
 }
 
-test("BLS adapter is inert until a server-side registration key is configured", async () => {
+test("BLS adapter is inert until explicitly enabled and a server-side key is configured", async () => {
   let calls = 0;
   const result = await loadBlsMacroObservations({ now: NOW, env: {}, fetchImpl: async () => { calls++; } });
   assert.equal(result.status, "UNAVAILABLE");
   assert.equal(result.executionAuthorized, false);
   assert.equal(calls, 0);
-  const keyOnly = await loadBlsMacroObservations({ now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY }, fetchImpl: async () => { calls++; } });
+  const keyOnly = await loadBlsMacroObservations({ now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY }, fetchImpl: async () => { calls++; } });
   assert.equal(keyOnly.status, "UNAVAILABLE");
   assert.equal(keyOnly.reason, "BLS_ADAPTER_NOT_EXPLICITLY_ENABLED");
   assert.equal(calls, 0);
@@ -77,7 +77,7 @@ test("malformed and failed provider responses remain unavailable", async () => {
   });
   const badHttp = await loadBlsMacroObservations({
     now: NOW, env: { MARKET_ANALYST_BLS_ENABLED: "true", MARKET_ANALYST_BLS_API_KEY: KEY },
-    fetchImpl: async () => ({ ok: false, headers: { get: () => "text/html" }) })
+    fetchImpl: async () => ({ ok: false, headers: { get: () => "text/html" } })
   });
   assert.equal(invalid.status, "UNAVAILABLE");
   assert.equal(badHttp.status, "UNAVAILABLE");
