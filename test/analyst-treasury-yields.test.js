@@ -31,8 +31,8 @@ test("Treasury adapter joins nominal and real 10-year observations by date", asy
   assert.ok(urls.every(url => url.searchParams.get("field_tdr_date_value_month") === "202612"));
   assert.equal(result.status, "AVAILABLE");
   assert.equal(result.observationDate, "2026-12-08");
-  assert.equal(result.observations[0].nominal10YearPercent, 4.2);
-  assert.equal(result.observations[0].real10YearPercent, 2.7);
+  assert.equal(result.observations.at(-1).nominal10YearPercent, 4.2);
+  assert.equal(result.observations.at(-1).real10YearPercent, 2.7);
   assert.equal(result.executionAuthorized, false);
 });
 
