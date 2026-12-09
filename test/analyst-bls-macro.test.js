@@ -17,7 +17,7 @@ function response(series = IDS.map((seriesID, index) => ({
   return {
     ok: true,
     headers: { get: name => name.toLowerCase() === "content-type" ? "application/json" : null },
-    json: async () => ({ status: "REQUEST_SUCCEEDED", Results: { series } })
+    json: async () => ({ status: "REQUEST_SUCCEEDED", Results: [{ series }] })
   };
 }
 
