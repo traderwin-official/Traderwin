@@ -60,6 +60,25 @@ Young Tiger FX remains the existing Traderwin project, repository, main Supabase
 - Its latest deployment succeeded and Railway's `/healthz` healthcheck passed. Its demo-test domain is `mt5-multi-tenant-bridge-demo-test.up.railway.app`.
 - This proves bridge process health only. It does not prove a user's terminal is paired, fresh terminal telemetry is flowing, or broker orders are accepted. No REAL execution is enabled.
 
+## Latest combined-head validation — 9 December 2026
+
+The current PR #90 head `a9d6872ebec3d0fb33af2e3a9ef0ee65eaf76173` completed its GitHub Actions checks:
+
+- Node.js suite: **1,146 passed, 0 failed**.
+- Full Traderwin checks: **passed**, including JavaScript/serverless and inline-page syntax checks, worker image build, and disposable PostgreSQL migration/RPC integration checks.
+- MT5 telemetry core validation: **passed**.
+- MetaEditor compile: **YoungTigerBridge.mq5 and TigerSchemeAI.mq5 both compiled with 0 errors and 0 warnings**.
+- The Treasury yield fixture was corrected to exercise the actual nominal `BC_10YEAR` and real-yield `TC_10YEAR` feed fields; the current combined run passed.
+
+These checks establish source and isolated-test validation only. They do not prove a live Supabase migration, terminal pairing, broker order lifecycle, or production runtime.
+
+### Deployment status at the same head
+
+- The Vercel GitHub checks are still blocked by the account-level `api-deployments-free-per-day` limit. The READY Vercel preview comment points to an older deployment and must not be used as proof of the current head.
+- The current-head Vercel preview must be built after the limit clears. Do not spend to bypass the limit or deploy production.
+- A Cloudflare `tiger-scheme` worker build reported failure for this head. Cloudflare is not the selected hosting path for Young Tiger FX; keep the Vercel + Supabase architecture and do not migrate the platform to Cloudflare.
+- Railway `demo-test` bridge health is separate from end-to-end MT5 terminal/broker acceptance.
+
 ## Laptop preview acceptance sequence
 
 Use the runbook at [LAPTOP_PREVIEW_RUNBOOK.md](LAPTOP_PREVIEW_RUNBOOK.md). The final preview URL must be taken from the successful deployment of the current PR #90 head, not from an older branch deployment.
