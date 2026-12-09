@@ -6,7 +6,7 @@ import net from "node:net";
 
 const token = "mt5-bridge-command-test-token-long-enough";
 const serviceRoleKey = "supabase-service-role-test-key";
-const accountRef = "mt5-demo-command-account";
+const accountRef = "22222222-2222-4222-8222-222222222223";
 const commandId = "22222222-2222-4222-8222-222222222222";
 const userId = "00000000-0000-4000-8000-000000000074";
 
