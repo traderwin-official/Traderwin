@@ -44,7 +44,7 @@ test("Treasury adapter rejects future, unmatched, stale and malformed observatio
   let unmatchedCall = 0;
   const unmatched = await loadTreasuryYieldContext({
     now: NOW, fetchImpl: async () => ({ ok: true, headers: { get: () => "application/xml" },
-      text: async () => xml(unmatchedCall++ === 0 ? "2026-12-08" : "2026-12-07", 4, 2) })
+      text: async () => xml(unmatchedCall++ === 0 ? "2026-12-08" : "2026-12-06", 4, 2) })
   });
   const stale = await loadTreasuryYieldContext({
     now: NOW, fetchImpl: async () => ({ ok: true, headers: { get: () => "application/xml" },
