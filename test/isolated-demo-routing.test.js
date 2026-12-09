@@ -4,32 +4,33 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-test("website paper DEMO APIs are explicitly retired and cannot fall through to legacy handlers", async () => {
+test("website paper DEMO APIs remain registered and broker routes are added independently", async () => {
   const router = await read("api/router.js");
-  const retired = [
-    "/api/bots/demo/close",
-    "/api/bots/demo/history",
-    "/api/bots/demo/positions",
-    "/api/bots/demo/pending-batches",
-    "/api/bots/demo/scalping-feed",
-    "/api/bots/demo/scalping-preferences",
-    "/api/bots/demo/control",
-    "/api/bots/demo/mark",
-    "/api/bots/demo/portfolio-permissions",
-    "/api/bots/demo/trade",
-    "/api/cron/demo-auto-worker",
-    "/api/demo/sessions",
-    "/api/demo/identity-sync"
+  const active = [
+    '"/api/bots/demo/close": h7',
+    '"/api/bots/demo/history": h31',
+    '"/api/bots/demo/positions": h32',
+    '"/api/bots/demo/pending-batches": h33',
+    '"/api/bots/demo/scalping-feed": h34',
+    '"/api/bots/demo/scalping-preferences": h35',
+    '"/api/bots/demo/control": h8',
+    '"/api/bots/demo/mark": h9',
+    '"/api/bots/demo/portfolio-permissions": h10',
+    '"/api/bots/demo/trade": h11',
+    '"/api/cron/demo-auto-worker": h15',
+    '"/api/demo/sessions": h16'
   ];
-  for (const path of retired) {
-    assert.ok(router.includes('"' + path + '": retiredDemoPaper'), path + " must return the explicit retirement response");
-  }
-  assert.match(router, /WEBSITE_DEMO_PAPER_RETIRED/);
-  assert.match(router, /BROKER_CONNECTED_DEMO_ONLY/);
-  assert.ok(router.includes('"/api/mt5/pairing": h36'));
+  for (const route of active) assert.ok(router.includes(route), "missing website DEMO route " + route);
+  for (const route of [
+    '"/api/mt5/pairing": h36',
+    '"/api/mt5/control": h37',
+    '"/api/mt5/status": h38',
+    '"/api/mt5/scalping-settings": h39'
+  ]) assert.ok(router.includes(route), "missing broker DEMO route " + route);
+  assert.doesNotMatch(router, /WEBSITE_DEMO_PAPER_RETIRED|retiredDemoPaper/);
 });
 
-test("Deriv account connection endpoints remain registered independently of retired paper trading", async () => {
+test("Deriv account connection endpoints remain registered independently of website and MT5 DEMO", async () => {
   const router = await read("api/router.js");
   for (const route of [
     '"/api/deriv/callback": h20',
@@ -47,14 +48,11 @@ test("broker-connected DEMO page exposes only disabled automated controls and ke
   assert.match(page, /Maximum 15 concurrent positions/);
   assert.match(page, /Real-money order execution remains locked/);
   assert.doesNotMatch(page, /demoVirtualBalance|virtualBalance|paperPositions/);
-  const sandbox = await read("demo-sandbox.html");
-  assert.match(sandbox, /window\.location\.replace\("\/demo\.html"\)/);
 });
 
-test("retired website-paper preference handler returns 410 without database access", async () => {
+test("website paper scalping preference handler remains active rather than retired", async () => {
   const source = await read("handlers/bots/demo/scalping-preferences.js");
-  assert.match(source, /status\(410\)/);
-  assert.match(source, /WEBSITE_DEMO_PAPER_RETIRED/);
-  assert.doesNotMatch(source, /createIsolatedDemoClient/);
-  assert.equal(source.includes("demoDb.from("), false);
+  assert.match(source, /STATUS/);
+  assert.match(source, /ENABLE_PAPER_EXECUTION/);
+  assert.doesNotMatch(source, /status\(410\)|WEBSITE_DEMO_PAPER_RETIRED/);
 });
