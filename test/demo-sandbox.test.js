@@ -12,5 +12,5 @@ test("offline practice sandbox remains available as a separate virtual practice 
   assert.match(html, /id="equity"/);
   assert.match(html, /Open virtual position/);
   assert.match(html, /Activate emergency stop/);
-  assert.doesNotMatch(html, /window\\.location\\.replace\\("\\/demo\\.html"\\)/);
+  assert.equal(html.includes('window.location.replace("/demo.html")'),false);
 });
