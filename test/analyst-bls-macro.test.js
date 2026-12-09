@@ -73,7 +73,7 @@ test("malformed and failed provider responses remain unavailable", async () => {
   });
   const badHttp = await loadBlsMacroObservations({
     now: NOW, env: { MARKET_ANALYST_BLS_API_KEY: KEY },
-    fetchImpl: async () => ({ ok: false, headers: { get: () => "text/html" }) })
+    fetchImpl: async () => ({ ok: false, headers: { get: () => "text/html" } })
   });
   assert.equal(invalid.status, "UNAVAILABLE");
   assert.equal(badHttp.status, "UNAVAILABLE");
