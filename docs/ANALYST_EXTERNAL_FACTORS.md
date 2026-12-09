@@ -116,7 +116,10 @@ Do not set provider credentials, buy subscriptions, weaken the three-source rule
 - BLS API terms: https://www.bls.gov/developers/termsOfService.htm
 - EIA API technical documentation: https://www.eia.gov/opendata/documentation.php
 - EIA API overview: https://www.eia.gov/developer/
-- U.S. Treasury daily interest-rate XML feed: https://home.treasury.gov/treasury-daily-interest-rate-xml-feed\n- U.S. Treasury interest-rate statistics and yield methodology: https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics\n- Federal Reserve FOMC meeting calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm\n- BEA PCE price index and release tables: https://www.bea.gov/data/personal-consumption-expenditures-price-index/ (monthly PCE inflation table 2.8.7; API table ID T20807).
+- U.S. Treasury daily interest-rate XML feed: https://home.treasury.gov/treasury-daily-interest-rate-xml-feed
+- U.S. Treasury interest-rate statistics and yield methodology: https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics
+- Federal Reserve FOMC meeting calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+- BEA PCE price index and release tables: https://www.bea.gov/data/personal-consumption-expenditures-price-index/ (monthly PCE inflation table 2.8.7; API table ID T20807).
 - BEA NIPA table numbering guide: https://www.bea.gov/help/faq/125
 - CFTC Commitments of Traders: https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
 - CFTC Disaggregated Futures-Only COMEX Gold dataset: https://publicreporting.cftc.gov/Commitments-of-Traders/Disaggregated-Futures-Only/72hh-3qpy
