@@ -104,7 +104,9 @@ Missing consensus is null, not zero. Missing actual is null, not a release miss.
 
 Already wired in the Analyst: GDELT headline discovery, GDELT adverse-headline tripwire, BiQuote high-impact calendar risk, XAUUSD reference comparison and the optional signed evidence aggregator. GDELT headline labels are keyword context only; neither empty GDELT results nor an empty BiQuote calendar response certifies CLEAR.
 
-Not yet wired/verified: official BLS/BEA/Fed release adapters, a licensed event calendar with complete coverage, CFTC COT, TIPS/nominal yield series, broad USD index, ETF flows, a verified geopolitical-event corroboration layer, and the external signed aggregator service.
+Wired in research-only mode: an optional official BLS API v2 adapter retrieves five fixed monthly CPI/core CPI, unemployment, nonfarm payroll and wage series when `MARKET_ANALYST_BLS_API_KEY` is configured. These observations are displayed with their monthly observation periods and BLS attribution; they are explicitly classified CONTEXT_ONLY, never used as intraday triggers or event-calendar clearance, and future-dated observations are rejected. Without the key the adapter reports UNAVAILABLE. This is not a live release-alert feed.
+
+Not yet wired/verified: BLS release-calendar/actual-versus-consensus event adapter, BEA PCE/GDP release adapter, Federal Reserve/FOMC event adapter, a licensed event calendar with complete coverage, CFTC COT, TIPS/nominal yield series, broad USD index, ETF flows, a verified geopolitical-event corroboration layer, and the external signed aggregator service.
 
 Do not set provider credentials, buy subscriptions, weaken the three-source rule, merge PRs or enable production execution as part of this documentation work. The Analyst remains fail-closed until operational evidence and explicit release approval are available.
 
