@@ -45,11 +45,13 @@ test("shared server options can inject a test clock and fetch implementation", a
           emergency: {
             marketDataConnected: true,
             brokerConnected: true,
+            botEnabled: true,
             killSwitchActive: false,
             brokerHeartbeatAsOf: new Date(1_000_000).toISOString(),
             maxBrokerHeartbeatAgeMs: 5000
           },
-          positions: []
+          positions: [],
+          pendingOrders: []
         })
       })
     }
