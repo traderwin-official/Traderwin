@@ -82,3 +82,12 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 6. Press STOP BOT to stop new entries. Existing bot-owned positions continue to be protected and managed; STOP does not silently close them.
 
 The controls do not bypass a missing license, disabled terminal trading, stale market data, or a blocked/unknown independent-evidence gate. No broker-connected FXPesa acceptance is claimed until a real DEMO order and its broker-side close have both been observed.
+
+
+## Website bridge execution protocol v2 foundation — 2026-12-11
+
+- Added `services/mt5-bridge/execution-command-protocol.js` with a strict, bounded ASCII v2 wire encoder/decoder for `PLACE_MARKET_ORDER`, `CLOSE_POSITION`, `CANCEL_ORDER` and `MODIFY_PROTECTION`.
+- The contract binds each record to a UUID command ID, exact account reference, DEMO mode, idempotency key, short expiry and command-specific payload. It rejects unknown fields, invalid ticket IDs, non-decimal numeric encodings, unsafe magic numbers and invalid BUY/SELL stop/target geometry.
+- Added round-trip and negative tests for all four command types, expiry, account mismatch, malformed fields and protective geometry.
+- **This is protocol groundwork only.** It is not connected to the SQL claim RPC, command store, bridge HTTP routes, EA parser, broker executor or acknowledgement/reconciliation state machine. The current queue still permits only START/STOP control records; order command types remain unclaimable. Website Start Bot remains disabled and no broker order can be sent by this addition.
+- Next engineering stages remain coordinated: terminal-side v2 parsing and durable replay journal; broker-native order/close/cancel/protection handlers; broker-evidence acknowledgements; SQL claim/ack state transitions; runner-to-outbox orchestration; PostgreSQL/MetaEditor CI and then paired MT5 DEMO acceptance. Do not enable the new command types until all stages pass together.
