@@ -82,3 +82,11 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 6. Press STOP BOT to stop new entries. Existing bot-owned positions continue to be protected and managed; STOP does not silently close them.
 
 The controls do not bypass a missing license, disabled terminal trading, stale market data, or a blocked/unknown independent-evidence gate. No broker-connected FXPesa acceptance is claimed until a real DEMO order and its broker-side close have both been observed.
+
+## Consolidated v2 command contract foundation — 2026-12-11
+
+The strict Node-side v2 ASCII encoder/decoder and its negative/round-trip test suite are now included in the consolidated Analyst feature branch. Supported *contract types* are PLACE_MARKET_ORDER, CLOSE_POSITION, CANCEL_ORDER and MODIFY_PROTECTION. Every envelope is DEMO-only, bound to one account UUID, command UUID, idempotency key and short expiry; payloads reject unknown fields, invalid numeric encodings, invalid ticket identifiers and unsafe BUY/SELL protection geometry.
+
+**This is not an executable order path.** The v2 contract is not wired into the active v1 STOP-only claim RPC, durable command store, bridge HTTP routes, MQL5 terminal parser, broker executor or APPLIED acknowledgement/reconciliation flow. The terminal EA still uses its v1 START/STOP control parser, rejects START because no strategy executor exists, and does not submit new market entries or close positions. No v2 order command is claimable or deliverable. Do not enable order submission or change the STOP-only migration.
+
+Next coordinated implementation stages remain: v2 EA parser plus durable replay journal; account/symbol/volume/quote/stop/freeze revalidation at the terminal; CTrade market entry and ticket-scoped close/cancel/protection handlers; server-side outbox and SQL claim/ack transitions; broker-deal and fresh-snapshot APPLIED verification; PostgreSQL and MetaEditor CI; and paired broker DEMO acceptance. All stages must be reviewed and tested together before any command type becomes claimable.

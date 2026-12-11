@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  decodeMt5ExecutionCommandRecord,
+  encodeMt5ExecutionCommandRecord
+} from "../services/mt5-bridge/execution-command-protocol.js";
+
+const accountRef = "44444444-4444-4444-8444-444444444444";
+const id = "55555555-5555-4555-8555-555555555555";
+const nowMs = 1_800_000_000_000;
+const common = {
+  id, accountRef, accountMode:"DEMO",
+  idempotencyKey:"execution:command:0001",
+  expiresAt:new Date(nowMs + 30_000).toISOString()
+};
+
+const cases = [
+  ["PLACE_MARKET_ORDER", {
+    symbol:"XAUUSD", side:"BUY", volume:0.01,
+    expectedPrice:2650.12, stopLoss:2648.12, takeProfit:2654.12, magicNumber:62026001
+  }],
+  ["CLOSE_POSITION", {
+    positionTicket:"123456789", positionIdentifier:"987654321",
+    volume:0.01, magicNumber:62026001
+  }],
+  ["CANCEL_ORDER", { orderTicket:"123456789", magicNumber:62026001 }],
+  ["MODIFY_PROTECTION", {
+    positionTicket:"123456789", positionIdentifier:"987654321",
+    stopLoss:2649.12, takeProfit:2654.12, magicNumber:62026001
+  }]
+];
+
+test("version-2 DEMO execution records round-trip each supported command", () => {
+  for (const [commandType,payload] of cases) {
+    const command = {...common, commandType, payload};
+    const line = encodeMt5ExecutionCommandRecord(command,{nowMs});
+    assert.ok(line.startsWith("YTMT5CMD2|"));
+    assert.ok(line.endsWith("\n"));
+    assert.deepEqual(
+      decodeMt5ExecutionCommandRecord(line,{expectedAccountRef:accountRef,nowMs}),
+      {...command,expiresAt:new Date(nowMs+30_000).toISOString()}
+    );
+  }
+});
+
+test("version-2 execution records reject REAL, expired, cross-account and unsupported commands", () => {
+  const [commandType,payload] = cases[0];
+  const valid = {...common,commandType,payload};
+  assert.throws(()=>encodeMt5ExecutionCommandRecord({...valid,accountMode:"REAL"},{nowMs}));
+  assert.throws(()=>encodeMt5ExecutionCommandRecord({...valid,commandType:"START_BOT"},{nowMs}));
+  assert.throws(()=>encodeMt5ExecutionCommandRecord({...valid,expiresAt:new Date(nowMs+60_001).toISOString()},{nowMs}));
+  const line=encodeMt5ExecutionCommandRecord(valid,{nowMs});
+  assert.throws(()=>decodeMt5ExecutionCommandRecord(line,{expectedAccountRef:"77777777-7777-4777-8777-777777777777",nowMs}));
+  assert.throws(()=>decodeMt5ExecutionCommandRecord(line,{expectedAccountRef:accountRef,nowMs:nowMs+31_000}));
+});
+
+test("market-order record rejects unsafe protective geometry and malformed numeric values", () => {
+  const [commandType,payload] = cases[0];
+  for (const changed of [
+    {...payload,stopLoss:2651},
+    {...payload,takeProfit:2649},
+    {...payload,volume:0},
+    {...payload,expectedPrice:NaN},
+    {...payload,magicNumber:0},
+    {...payload,symbol:"XAUUSD|REAL"}
+  ]) assert.throws(()=>encodeMt5ExecutionCommandRecord({...common,commandType,payload:changed},{nowMs}));
+});
+
+test("position mutations require exact positive broker ticket identities and magic number", () => {
+  for (const [commandType,payload] of cases.slice(1)) {
+    const keys=Object.keys(payload);
+    for (const key of keys) {
+      const changed={...payload,[key]:key.toLowerCase().includes("ticket")||key==="positionIdentifier"?"0":-1};
+      assert.throws(()=>encodeMt5ExecutionCommandRecord({...common,commandType,payload:changed},{nowMs}));
+    }
+  }
+});
+
+test("wire decoder rejects truncation, extra fields, non-ASCII and altered version", () => {
+  const [commandType,payload]=cases[0];
+  const line=encodeMt5ExecutionCommandRecord({...common,commandType,payload},{nowMs});
+  for (const bad of [
+    line.trimEnd(),
+    line.replace("YTMT5CMD2","YTMT5CMD1"),
+    line.trimEnd()+"|extra\n",
+    line.replace("XAUUSD","XAUUSDé"),
+    line.replace("|DEMO|","|REAL|")
+  ]) assert.throws(()=>decodeMt5ExecutionCommandRecord(bad,{expectedAccountRef:accountRef,nowMs}));
+});

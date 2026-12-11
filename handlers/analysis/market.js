@@ -10,6 +10,7 @@ import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
+import { buildAnalystFinalDecision } from "../../lib/analyst-final-decision.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
 import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-evidence.js";
 import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
@@ -120,7 +121,11 @@ export default async function handler(req, res) {
     const mtfStatus = !higherResult ? "HIGHER_TIMEFRAME_UNAVAILABLE"
       : mtfAgrees ? "ALIGNED"
       : ["BUY", "SELL"].includes(candidate.direction) && ["BUY", "SELL"].includes(higherResult.direction)
-        ? "CONFLICT" : "NO_HIGHER_TIMEFRAME_SIGNAL";
+        ? "CONFLICT"
+        : ["BUY", "SELL"].includes(higherResult.direction)
+          ? "SELECTED_TIMEFRAME_NO_SIGNAL"
+          : ["BUY", "SELL"].includes(candidate.direction)
+            ? "HIGHER_TIMEFRAME_NO_SIGNAL" : "NO_DIRECTIONAL_SIGNAL";
     const result = {
       ...candidate,
       indicators: {
@@ -212,12 +217,23 @@ export default async function handler(req, res) {
       candleAsOf: market.latestCandleAsOf || null,
       approvalStatus: approval.status || "BLOCKED",
       spreadBps,
+      maxSpreadBps: Number.isFinite(configuredMaxSpreadBps) && configuredMaxSpreadBps > 0 ? configuredMaxSpreadBps : null,
       multiTimeframeStatus: mtfStatus,
       higherTimeframeDirection: higherResult?.direction || null,
       tradePlanStatus: tradePlan.status,
       goldReferenceStatus: goldReferenceComparison?.status || "NOT_APPLICABLE",
       goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null
     };
+    const finalDecision = buildAnalystFinalDecision({
+      direction: marketIntelligence.direction,
+      tradePlan,
+      reasons: marketIntelligence.reasons,
+      explanation: result.explanation,
+      multiTimeframe: result.multiTimeframe,
+      marketQuality: marketData,
+      marketGateDecision: marketIntelligence.decision,
+      marketGateReasons: marketIntelligence.reasons
+    });
     const researchSummary = buildAnalystResearchSummary({
       instrument: market.instrument,
       timeframe: market.timeframe,
@@ -265,6 +281,7 @@ export default async function handler(req, res) {
       result: gatedResult,
       candidate: result,
       marketIntelligence,
+      finalDecision,
       newsContext,
       newsRisk: effectiveNewsRisk,
       calendarRisk: effectiveCalendarRisk,
