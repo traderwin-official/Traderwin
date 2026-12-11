@@ -46,7 +46,11 @@ test("FVG output is explicit when absent or present", () => {
 });
 
 test("a completed wick-and-reclaim is reported as a sweep proxy", () => {
-  const data = candles();
+  const data = Array.from({ length: 60 }, (_, index) => {
+    const high = 101 + Math.sin(index * 0.9) * 0.2;
+    const low = 99 + Math.cos(index * 0.7) * 0.2;
+    return { epoch: 1_800_000_000 + index * 900, open: 100, high, low, close: 100 };
+  });
   data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
   data[39] = { epoch: 1_800_035_100, open: 100.2, high: 111, low: 99.8, close: 100.4 };
   const result = analyseMarketStructure(data);
@@ -55,7 +59,11 @@ test("a completed wick-and-reclaim is reported as a sweep proxy", () => {
 });
 
 test("a completed close beyond the latest confirmed swing is labeled as a break", () => {
-  const data = candles();
+  const data = Array.from({ length: 60 }, (_, index) => {
+    const high = 101 + Math.sin(index * 0.9) * 0.2;
+    const low = 99 + Math.cos(index * 0.7) * 0.2;
+    return { epoch: 1_800_000_000 + index * 900, open: 100, high, low, close: 100 };
+  });
   data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
   data[39] = { epoch: 1_800_035_100, open: 111, high: 113, low: 110.5, close: 112.5 };
   const result = analyseMarketStructure(data);
