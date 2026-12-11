@@ -127,6 +127,8 @@ test("MQL5 terminal includes the matching strict v2 parser with the same command
   assert.match(parser, /YTExecV2JournalFind/);
   assert.match(parser, /FileFlush\(handle\)/);
   assert.match(parser, /status=="PENDING"/);
+  assert.match(parser, /if\(oldStatus!="PENDING"\) return false/);
+  assert.match(parser, /n>19/);
   assert.doesNotMatch(parser, /OrderSend\s*\(/,
     "protocol parsing and journaling must not execute broker orders");
 });
