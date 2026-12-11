@@ -214,3 +214,22 @@ test("effective FOMC blackout does not overwrite original BiQuote source audit",
   assert.equal(summary.sourceAudit.find(item => item.id === "gdelt_risk").provider, "GDELT_DOC_2_0");
   assert.equal(summary.sourceAudit.find(item => item.id === "gdelt_risk").status, "UNKNOWN");
 });
+
+
+test("calendar deduplication removes duplicate provider copies but retains separate meeting dates", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    calendarRisk: {
+      status: "UNKNOWN",
+      upcomingEvents: [
+        { name: "Federal Open Market Committee meeting", category: "FOMC_MEETING", currency: "USD", time: "2027-01-26T00:00:00Z" },
+        { name: "Federal Open Market Committee meeting", category: "FOMC_MEETING", currency: "USD", time: "2027-01-26T05:00:00Z" },
+        { name: "Federal Open Market Committee meeting", category: "FOMC_MEETING", currency: "USD", time: "2027-03-16T00:00:00Z" }
+      ]
+    }
+  });
+  const meetings = summary.fundamental.upcomingAndBlackoutEvents.filter(event => event.category === "FOMC_MEETING");
+  assert.equal(meetings.length, 2);
+  assert.equal(meetings[0].time, "2027-01-26T00:00:00Z");
+  assert.equal(meetings[1].time, "2027-03-16T00:00:00Z");
+});
