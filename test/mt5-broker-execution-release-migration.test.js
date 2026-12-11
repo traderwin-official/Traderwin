@@ -30,7 +30,7 @@ test("MT5 v2 delivery has an independent disabled-by-default feature gate and te
   assert.match(bridge, /MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED === "true"/);
   assert.match(bridge, /eaExecutionMode === "DEMO_EXECUTION_V2"/);
   assert.match(bridge, /\/v2\/terminal\/execution-commands\.txt/);
-  assert.match(bridge, /executionAckMatch = path\\.match/);
+  assert.ok(bridge.includes("const executionAckMatch = path.match("));
   assert.match(bridge, /orderSubmissionEnabled: false/);
 });
 
