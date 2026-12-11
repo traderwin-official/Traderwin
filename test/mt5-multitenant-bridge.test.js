@@ -136,6 +136,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       MT5_MULTI_TENANT_MODE: "true",
       MT5_COMMAND_QUEUE_ENABLED: "true",
       MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED: "true",
+      MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED: "true",
       MT5_BOT_MAGIC_NUMBER: "62026002",
       SUPABASE_URL: "http://127.0.0.1:" + dbPort,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
