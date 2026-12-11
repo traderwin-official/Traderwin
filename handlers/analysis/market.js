@@ -121,7 +121,11 @@ export default async function handler(req, res) {
     const mtfStatus = !higherResult ? "HIGHER_TIMEFRAME_UNAVAILABLE"
       : mtfAgrees ? "ALIGNED"
       : ["BUY", "SELL"].includes(candidate.direction) && ["BUY", "SELL"].includes(higherResult.direction)
-        ? "CONFLICT" : "NO_HIGHER_TIMEFRAME_SIGNAL";
+        ? "CONFLICT"
+        : ["BUY", "SELL"].includes(higherResult.direction)
+          ? "SELECTED_TIMEFRAME_NO_SIGNAL"
+          : ["BUY", "SELL"].includes(candidate.direction)
+            ? "HIGHER_TIMEFRAME_NO_SIGNAL" : "NO_DIRECTIONAL_SIGNAL";
     const result = {
       ...candidate,
       indicators: {
