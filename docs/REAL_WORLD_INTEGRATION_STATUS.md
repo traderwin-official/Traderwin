@@ -8,8 +8,8 @@ This record separates repository-tested work from services that are deployed, cr
 
 - Consolidated development branch: `feature/analyst-final-decision-output-20261211`.
 - Pull request: [#94](https://github.com/traderwin-official/Traderwin/pull/94), open and unmerged.
-- Head commit checked: `04d8a2567b0d40062094cac74186fb0beed64c1d`.
-- GitHub `Traderwin checks` workflow completed successfully for this head.
+- Functional Analyst/protocol head `04d8a2567b0d40062094cac74186fb0beed64c1d` passed the full `Traderwin checks` workflow.
+- This real-world status document was added in commit `466ba249342ca085ee49e9ff541e06a04979ed50`; its follow-up `Traderwin checks` run #6737 was still in progress when this status was refreshed.
 - The PR contains the final BUY/SELL/WAIT Analyst output, strict evidence gates, and the Node-side MT5 v2 ASCII command contract/tests.
 - The v2 contract is not an order executor. The SQL claim function remains restricted to `START_BOT` / `STOP_BOT`; the command store rejects broker-mutation command types. Do not loosen either restriction until the terminal and broker lifecycle are implemented and accepted together.
 
@@ -30,8 +30,8 @@ This record separates repository-tested work from services that are deployed, cr
 ### Vercel
 
 - Team plan is Hobby.
-- A preview deployment for PR #94's exact head was attempted after checking deployment history. Vercel rejected the create request because the team exceeded the 100-deployments-per-24-hours allowance and instructed a 24-hour wait.
-- Existing READY previews are older commits; they are not evidence that PR #94's current head is deployed.
+- A direct Preview creation request for PR #94's exact functional head was rejected because the team exceeded the 100-deployments-per-24-hours allowance; Vercel instructed a 24-hour wait.
+- The latest READY `traderwin-naq2` branch preview found during the check is commit `5c11480f61d579f066df1b023d3634322c5b5cf6`, which is older than the PR head. It is not evidence that PR #94's current head is deployed.
 - No production deployment or alias change was made.
 - After the deployment limit clears, create one Preview for the exact PR head and verify the build and application. Do not target Production.
 
