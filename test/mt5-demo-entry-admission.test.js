@@ -80,3 +80,9 @@ test("sizes volume downward to broker steps and never exceeds the aggregate risk
   assert.ok(result.audit.reservedRiskCurrency <= 5);
   assert.equal(run({ snapshot: { ...snapshot, equity: 1 } }).reason, "RISK_BUDGET_BELOW_MINIMUM_LOT");
 });
+
+
+test("website DEMO policy cannot be loosened above the configured 0.50% entry and 2% daily-loss caps", () => {
+  assert.equal(run({ config: { ...config, riskPercent: 0.51 } }).reason, "SAFE_DEMO_POLICY_REQUIRED");
+  assert.equal(run({ config: { ...config, dailyLossLimitPercent: 2.01 } }).reason, "SAFE_DEMO_POLICY_REQUIRED");
+});
