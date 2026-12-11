@@ -785,3 +785,72 @@ test("MT5 control queue rejects UUID-shaped but non-UUID account references befo
   assert.equal(calls, 0);
 });
 
+
+
+test("MT5 DEMO market enqueue accepts only a server-admitted immutable intent", async () => {
+  const payload = {
+    symbol: "XAUUSD", side: "BUY", volume: 0.25,
+    expectedPrice: 2650.12, stopLoss: 2648.12,
+    takeProfit: 2654.12, magicNumber: 62026001
+  };
+  let request;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return response([{
+        id: commandId, account_ref: accountRef, user_id: "user-1",
+        account_mode: "DEMO", command_type: "PLACE_MARKET_ORDER",
+        idempotency_key: "execution:admission:0001", payload,
+        state: "QUEUED", expires_at: new Date(nowMs + 30_000).toISOString()
+      }]);
+    }
+  });
+  const result = await store.enqueueAdmittedMarketOrder({
+    binding: { accountRef, accountMode: "DEMO", userId: "user-1" },
+    admission: {
+      admitted: true, command: payload,
+      audit: { accountRef, accountMode: "DEMO" }
+    },
+    idempotencyKey: "execution:admission:0001"
+  });
+  assert.equal(result.id, commandId);
+  assert.equal(result.state, "QUEUED");
+  assert.match(request.url, /rpc\/mt5_enqueue_broker_market_order$/);
+  const args = JSON.parse(request.options.body);
+  assert.equal(args.p_account_ref, accountRef);
+  assert.equal(args.p_user_id, "user-1");
+  assert.equal(args.p_idempotency_key, "execution:admission:0001");
+  assert.deepEqual(args.p_payload, payload);
+  assert.equal(Date.parse(args.p_expires_at), nowMs + 30_000);
+});
+
+test("MT5 DEMO market enqueue refuses REAL, unadmitted, cross-account and unsafe intents before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async () => { calls++; return response({}); }
+  });
+  const payload = {
+    symbol: "XAUUSD", side: "BUY", volume: 0.01,
+    expectedPrice: 2650.12, stopLoss: 2648.12,
+    takeProfit: 2654.12, magicNumber: 62026001
+  };
+  const base = {
+    binding: { accountRef, accountMode: "DEMO", userId: "user-1" },
+    admission: { admitted: true, command: payload, audit: { accountRef, accountMode: "DEMO" } },
+    idempotencyKey: "execution:admission:0001"
+  };
+  for (const args of [
+    { ...base, binding: { ...base.binding, accountMode: "REAL" } },
+    { ...base, admission: { ...base.admission, admitted: false } },
+    { ...base, admission: { ...base.admission, audit: { accountRef: "87654321-1234-4234-8234-123456789012", accountMode: "DEMO" } } },
+    { ...base, admission: { ...base.admission, command: { ...payload, side: "SELL" } } },
+    { ...base, idempotencyKey: "short" }
+  ]) {
+    await assert.rejects(() => store.enqueueAdmittedMarketOrder(args));
+  }
+  assert.equal(calls, 0);
+});
