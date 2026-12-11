@@ -397,3 +397,16 @@ This correction does not complete website execution. The next implementation pha
 
 
 The STOP-only queue restriction is enforced at both the authenticated API and the Supabase claim function. Integration coverage now asserts that a queued START row is not returned by the terminal poller and remains unexecuted. This is a fail-closed interim safeguard, not a substitute for the planned strategy runner and broker-order executor.
+
+## Current-source correction — 11 December 2026
+
+Some earlier historical checkpoints above predate the current EA command-control implementation. For the current consolidated branch, use this source-verified status:
+
+- `YoungTigerBridge.mq5` has an opt-in timer-driven DEMO command poller, account-binding checks, expiry validation, a durable replay ledger and acknowledgement transport. The option remains disabled by default.
+- `STOP_BOT` is supported: the EA durably disables new entries, cancels and verifies bot-owned pending orders, and keeps existing bot positions protected. It does not liquidate existing positions.
+- `START_BOT` is intentionally rejected and cannot be represented as RUNNING. The website bridge has no enabled strategy-driven order executor.
+- The server/SQL claim path remains control-only. Market-entry, per-ticket close and protection mutation validators/coordinator code are not yet connected to a claimable terminal command lifecycle.
+- The standalone Tiger Scheme EA is a separate licensed product and does not close the website bridge gap.
+- Website MT5 DEMO remains not execution-ready. Do not enable the website Start Bot control or issue pairing tokens for unattended execution until the coordinated broker lifecycle and real DEMO acceptance pass. REAL remains locked.
+
+This correction supersedes the older statements above that the EA has no command poller at all; it does not change the no-order-execution boundary.
