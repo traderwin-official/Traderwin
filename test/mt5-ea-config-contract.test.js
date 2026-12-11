@@ -30,7 +30,7 @@ test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () =>
   assert.match(ea, /length > 32/);
 });
 
-test("MT5 EA has no order-entry or close calls; protection is limited to bot-owned positions", () => {
+test("MT5 EA V2 broker execution is separately gated and protections remain bot-owned", () => {
   assert.match(ea, /request\.action=TRADE_ACTION_SLTP/);
   assert.match(ea, /void ManageBotPositionProtection\(\)/);
   assert.match(ea, /PositionGetInteger\(POSITION_MAGIC\)!=InpBotMagicNumber/);
@@ -53,7 +53,7 @@ test("MT5 EA has no order-entry or close calls; protection is limited to bot-own
   assert.doesNotMatch(ea, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bPositionClose\s*\(/);
 });
 
-test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit trades", () => {
+test("MT5 V1 command control remains opt-in and cannot submit V2 trades", () => {
   assert.match(ea, /InpEnableDemoCommandControl = false/);
   assert.match(ea, /void PollDemoCommands\(\)/);
   assert.match(ea, /\/v1\/terminal\/commands\.txt/);
