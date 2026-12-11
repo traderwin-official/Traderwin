@@ -638,7 +638,7 @@ export function createMultiTenantMt5BridgeHandler({
       }
     }
 
-    const executionAckMatch = path.match(/^\\/v2\\/terminal\\/execution-commands\\/([0-9a-f-]{36})\\/ack$/i);
+    const executionAckMatch = path.match(/^\/v2\/terminal\/execution-commands\/([0-9a-f-]{36})\/ack$/i);
     if (req.method === "POST" && executionAckMatch) {
       if (!commandQueueEnabled || !executionCommandProtocolV2Enabled ||
           binding.accountMode !== "DEMO" ||
