@@ -2,6 +2,8 @@
 #property version   "1.09"
 #property description "Young Tiger FX MT5 DEMO telemetry bridge with broker-day history, broker-calculated bot stop-risk evidence, position protection and emergency-stop telemetry. Never places market entries."
 
+#include "YoungTigerExecutionProtocolV2.mqh"
+
 input string InpBridgeBaseUrl = "https://YOUR-BRIDGE-HOST";
 input string InpBridgeToken = "";
 input string InpAccountRef = "";
