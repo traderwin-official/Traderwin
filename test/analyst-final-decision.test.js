@@ -8,7 +8,7 @@ const plan = {
   quoteAsOf: "2026-12-11T10:00:00.000Z"
 };
 const marketQuality = {
-  quoteStatus: "FRESH", approvalStatus: "APPROVED",
+  quoteStatus: "FRESH", approvalStatus: "APPROVED_INSTRUMENT",
   multiTimeframeStatus: "ALIGNED", spreadBps: 2, maxSpreadBps: 8
 };
 const passedGate = "SIGNAL_READY_FOR_RISK_GATE";
@@ -67,4 +67,26 @@ test("directional decision fails closed when any gate, level, RR or spread check
   assert.equal(buildAnalystFinalDecision({ ...valid, marketQuality: { ...marketQuality, quoteStatus: "AGING" } }).decision, "WAIT");
   assert.equal(buildAnalystFinalDecision({ ...valid, marketQuality: { ...marketQuality, approvalStatus: "BLOCKED" } }).decision, "WAIT");
   assert.equal(buildAnalystFinalDecision({ ...valid, marketQuality: { ...marketQuality, multiTimeframeStatus: "CONFLICT" } }).decision, "WAIT");
+});
+
+
+test("accepts the exact APPROVED_INSTRUMENT status returned by the approval registry", () => {
+  const result = buildAnalystFinalDecision({
+    direction: "SELL", tradePlan: plan, marketQuality,
+    marketGateDecision: passedGate, marketGateReasons: []
+  });
+  assert.equal(result.decision, "SELL");
+  assert.ok(!result.reasons.includes("INSTRUMENT_APPROVAL_UNVERIFIED"));
+});
+
+test("unapproved and unknown instrument statuses remain blocked", () => {
+  for (const approvalStatus of ["BLOCKED", "PENDING", "UNKNOWN", null]) {
+    const result = buildAnalystFinalDecision({
+      direction: "SELL", tradePlan: plan,
+      marketQuality: { ...marketQuality, approvalStatus },
+      marketGateDecision: passedGate, marketGateReasons: []
+    });
+    assert.equal(result.decision, "WAIT");
+    assert.ok(result.reasons.includes("INSTRUMENT_APPROVAL_UNVERIFIED"));
+  }
 });
