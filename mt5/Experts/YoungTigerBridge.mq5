@@ -1210,6 +1210,20 @@ bool PostV2Acknowledgement(const string commandId,const string outcome,const str
    return StringFind(response,"\"accepted\":true")>=0;
 }
 
+bool V2IsConfiguredSymbol(const string symbol)
+{
+   string configured[];
+   int count=StringSplit(InpSymbolsCSV,',',configured);
+   if(count<1 || count>32) return false;
+   for(int i=0;i<count;i++)
+   {
+      StringTrimLeft(configured[i]);
+      StringTrimRight(configured[i]);
+      if(configured[i]==symbol) return true;
+   }
+   return false;
+}
+
 bool V2FreshQuote(const string symbol,MqlTick &tick,double &point,int &digits)
 {
    if(!SymbolSelect(symbol,true) || !SymbolInfoTick(symbol,tick)) return false;
@@ -1234,7 +1248,7 @@ bool V2ValidateMarketOrder(const YTExecutionCommandV2 &cmd,MqlTick &tick,double 
       !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
       !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
       !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || AccountInfoString(ACCOUNT_CURRENCY)!="USD") return false;
-   if(!V2FreshQuote(cmd.symbol,tick,point,digits)) return false;
+   if(!V2IsConfiguredSymbol(cmd.symbol) || !V2FreshQuote(cmd.symbol,tick,point,digits)) return false;
    if(SymbolInfoInteger(cmd.symbol,SYMBOL_TRADE_MODE)!=SYMBOL_TRADE_MODE_FULL) return false;
    double spread=(tick.ask-tick.bid)/point;
    if(!MathIsValidNumber(spread) || spread>8.0) return false;
