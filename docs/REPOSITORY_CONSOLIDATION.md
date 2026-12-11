@@ -186,3 +186,30 @@ This addendum supersedes every earlier PR-head SHA, workflow and preview-status 
 - Broker-verified historical candles and trading-cost inputs are required for valid strategy performance measurement.
 
 Until those inputs are available, the platform must remain fail-closed: website DEMO is paper-only, MT5 Start Bot stays disabled, missing Analyst evidence remains WAIT/UNKNOWN, and REAL stays locked.
+
+## Latest consolidated checkpoint — 11 December 2026
+
+This checkpoint supersedes older head-SHA and command-poller descriptions above where they conflict.
+
+### Analyst and validation
+- Tiger AI Analyst V3 market-structure work (completed-candle M5/M15/H1/H4 context, structural breaks, liquidity-sweep proxies, protected swings and FVG status) is integrated into this consolidated branch.
+- The integration is descriptive research only. It does not authorize orders, and sweep/FVG labels are not proof of institutional order flow.
+- At commit `9c5a439`, Node.js tests, Traderwin checks and both Vercel preview checks passed. Subsequent documentation-only corrections moved the branch head to `36a5b35462550b08a7e6ffaddfa0a09f34684c2f`.
+- At this latest head, both Vercel project checks are READY and the Node.js test workflow has passed. Traderwin checks, MT5 telemetry validation and the Windows MetaEditor compile workflow were still running at the time of this checkpoint. Do not claim those three workflows passed until their final results are observed.
+
+### Website MT5 control versus execution
+- The website bridge EA has opt-in DEMO command polling, durable replay protection and acknowledgement handling. `STOP_BOT` is supported: it disables future entries and cancels verified bot-owned pending orders while existing positions remain protected.
+- `START_BOT` is deliberately rejected because the website bridge does not yet have an enabled strategy-driven order executor.
+- Market entry, per-ticket close, pending cancellation as a complete lifecycle, partial/ambiguous fill recovery, restart reconciliation and broker-calculated portfolio stop-risk proof are not yet accepted end to end. Website MT5 DEMO is therefore NOT EXECUTION-READY.
+- The standalone Tiger Scheme EA is a separate licensed product. It reads the broker login/server dynamically, but its current safety guards require a USD-denominated DEMO account in MT5 hedging mode. Broker switching needs no source-code edit only when the destination account meets those constraints and passes broker-specific symbol, sizing, stop/fill and terminal acceptance. This is not universal support for every MT5 account type or broker.
+- Do not issue pairing tokens, enable website Start Bot, distribute the standalone EA for unattended use, or enable REAL execution before the relevant acceptance gates and explicit owner approval.
+
+### External intelligence and payments
+- Independent multi-provider evidence remains unavailable until a genuine aggregator endpoint, bearer token, HMAC secret, at least three verified independent provider identities and the necessary commercial data rights are configured. BEA PCE also needs its API key; a complete licensed calendar and commercial intraday/reference feeds remain outstanding. Missing or stale evidence stays UNKNOWN/WAIT.
+- The standalone M-Pesa callback checks checkout ID, amount, payer phone and receipt, then queries Daraja before atomic license fulfillment. This is code-level protection, not proof of live merchant settlement. Daraja credentials, shortcode/passkey, callback registration, Safaricom approval and controlled sandbox/production verification remain owner-side dependencies.
+- Payment and broker acceptance still require real provider credentials and controlled external transactions. No successful live payment or broker trade is claimed.
+
+### Release decision
+- PR #90 remains OPEN and DRAFT against `main`. Production has not been merged or deployed from this candidate.
+- The remaining work that cannot be truthfully completed from source alone is external credential provisioning, account pairing, broker-side DEMO acceptance, live provider settlement verification, and owner review on the exact preview.
+- Keep Vercel + Supabase as the selected platform; do not migrate hosting or apply unreviewed Supabase migrations. REAL remains locked.
