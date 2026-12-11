@@ -462,6 +462,42 @@ test("MT5 broker-order APPLIED requires fresh broker evidence matching immutable
   assert.equal(rpcBody.p_evidence.brokerOrderId, "9001");
 });
 
+test("MT5 partial market fills cannot be marked fully APPLIED", async () => {
+  let rpcCalls = 0;
+  const payload = {
+    symbol: "XAUUSD.a", side: "BUY", volume: 0.02,
+    expectedPrice: 2350.2, stopLoss: 2345, takeProfit: 2370,
+    magicNumber: 62026001
+  };
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
+    positions: [],
+    recentDeals: [{
+      ticket: "501", orderTicket: "9001", positionId: "8001",
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a",
+      magic: 62026001, volume: 0.01, price: 2350.2
+    }]
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER", payload }]);
+      rpcCalls++; return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-partial-applied-0001",
+    outcome: "APPLIED",
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
+      brokerDealTickets: ["501"], filledVolume: 0.01, averageFillPrice: 2350.2
+    },
+    brokerSnapshot
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls, 0);
+});
+
 test("MT5 broker-order APPLIED rejects stale, wrong-account and mismatched broker evidence before RPC", async () => {
   let rpcCalls = 0;
   const payload = {
