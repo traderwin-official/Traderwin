@@ -90,3 +90,14 @@ test("unapproved and unknown instrument statuses remain blocked", () => {
     assert.ok(result.reasons.includes("INSTRUMENT_APPROVAL_UNVERIFIED"));
   }
 });
+
+
+test("rejects non-positive levels and a risk-reward value inconsistent with price geometry", () => {
+  const valid = { direction: "SELL", tradePlan: plan, marketQuality, marketGateDecision: passedGate };
+  assert.equal(buildAnalystFinalDecision({
+    ...valid, tradePlan: { ...plan, stopLoss: -1 }
+  }).decision, "WAIT");
+  assert.equal(buildAnalystFinalDecision({
+    ...valid, tradePlan: { ...plan, riskReward2: 3 }
+  }).decision, "WAIT");
+});
