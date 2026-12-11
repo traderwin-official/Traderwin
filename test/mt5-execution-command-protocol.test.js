@@ -121,7 +121,12 @@ test("MQL5 terminal includes the matching strict v2 parser with the same command
   assert.ok(parser.includes("n>19"), "MQL5 ticket parser enforces signed 64-bit ticket bounds");
   assert.match(parser, /YTExecV2Ticket/);
   assert.match(parser, /expectedMagic/);
+  assert.match(parser, /YTExecV2Magic/);
+  assert.match(parser, /StringFormat\("%I64d",parsed\)==value/);
   assert.match(parser, /expiry-now>60/);
+  assert.match(parser, /StringGetCharacter\(f\[6\],0\)=='0'/);
+  assert.doesNotMatch(parser, /c==':'\) return false;/,
+    "symbol grammar must not accept colon when the server encoder rejects it");
   assert.match(parser, /DEMO/);
   assert.match(parser, /YTExecV2JournalAppend/);
   assert.match(parser, /YTExecV2JournalFind/);
