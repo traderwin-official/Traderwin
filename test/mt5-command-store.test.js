@@ -486,7 +486,7 @@ test("MT5 broker-order APPLIED requires fresh broker evidence matching immutable
       direction: "BUY", entryPrice: 2350.2, volume: 0.02,
       magic: 62026001, stopLoss: 2345, takeProfit: 2370
     }],
-    symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
     recentDeals: [{
       ticket: "501", orderTicket: "9001", positionId: "8001",
       entryType: 0, dealType: 0, symbol: "XAUUSD.a",
@@ -533,7 +533,7 @@ test("MT5 partial market fills cannot be marked fully APPLIED", async () => {
       direction: "BUY", entryPrice: 2350.2, volume: 0.01,
       magic: 62026001, stopLoss: 2345, takeProfit: 2370
     }],
-    symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
     recentDeals: [{
       ticket: "501", orderTicket: "9001", positionId: "8001",
       entryType: 0, dealType: 0, symbol: "XAUUSD.a",
@@ -574,7 +574,7 @@ test("MT5 broker-order APPLIED rejects stale, wrong-account and mismatched broke
       direction: "BUY", entryPrice: 2350.2, volume: 0.02,
       magic: 62026001, stopLoss: 2345, takeProfit: 2370
     }],
-    symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
     recentDeals: [{
       ticket: "501", orderTicket: "9001", positionId: "8001",
       entryType: 0, dealType: 0, symbol: "XAUUSD.a",
