@@ -185,11 +185,10 @@ test("broker fill reconciliation rejects wrong owner, symbol or broker deal evid
  const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
- const snapshot={accountRef:context.accountRef,accountMode:"DEMO",
-  timestamp:"2026-12-03T11:59:59.000Z",positions:[],recentDeals:[{
-   ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
-   dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
-  }]};
+ const snapshot=makeFillSnapshot({positionId:"300",volume:0.1,entryPrice:1.1,deals:[{
+  ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
+  dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
+ }]});
  await assert.rejects(ledger.reconcile({context:{...context,userId:"other-user"},request,
   botMagicNumber:62026001,snapshot,evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,
    symbol:"EURUSD",direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
@@ -229,8 +228,8 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
   snapshot:{...firstSnapshot,recentDeals:[{...firstDeal,ticket:"202"}]},
   evidence:{...firstEvidence,brokerDealTickets:["202"]}}),/BROKER_CUMULATIVE_FILL_EVIDENCE_REGRESSION/);
  const secondDeal={...firstDeal,ticket:"202",volume:0.06,price:1.1002};
- const cumulativeSnapshot={...firstSnapshot,timestamp:"2026-12-03T12:00:00.000Z",
-  recentDeals:[firstDeal,secondDeal]};
+ const cumulativeSnapshot=makeFillSnapshot({positionId:"301",volume:0.1,entryPrice:1.10012,
+  timestamp:"2026-12-03T12:00:00.000Z",deals:[firstDeal,secondDeal]});
  const complete=await ledger.reconcile({context,request,botMagicNumber:62026001,
   snapshot:cumulativeSnapshot,evidence:{...firstEvidence,brokerDealTickets:["201","202"],
    filledVolume:0.1,averageFillPrice:1.10012}});
