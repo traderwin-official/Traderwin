@@ -217,6 +217,7 @@ export default async function handler(req, res) {
       candleAsOf: market.latestCandleAsOf || null,
       approvalStatus: approval.status || "BLOCKED",
       spreadBps,
+      maxSpreadBps: Number.isFinite(configuredMaxSpreadBps) && configuredMaxSpreadBps > 0 ? configuredMaxSpreadBps : null,
       multiTimeframeStatus: mtfStatus,
       higherTimeframeDirection: higherResult?.direction || null,
       tradePlanStatus: tradePlan.status,
@@ -229,7 +230,9 @@ export default async function handler(req, res) {
       reasons: marketIntelligence.reasons,
       explanation: result.explanation,
       multiTimeframe: result.multiTimeframe,
-      marketQuality: marketData
+      marketQuality: marketData,
+      marketGateDecision: marketIntelligence.decision,
+      marketGateReasons: marketIntelligence.reasons
     });
     const researchSummary = buildAnalystResearchSummary({
       instrument: market.instrument,
