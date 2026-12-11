@@ -97,8 +97,8 @@ The scalping contract remains one full-position SL and one final TP per position
 This section supersedes any earlier statement above that says the latest PR check is still pending or that the documentation-only head has no workflow result.
 
 - Current inspected branch: `feature/analyst-final-decision-output-20261211`.
-- Inspected PR head: `7ceca09b03f7e129d301d622d84da029f68e0c35`.
-- GitHub Actions workflow run #6743 (run ID `48831631182`), `Traderwin checks`, completed with conclusion `success` for that commit.
+- Pre-documentation-update functional head inspected: `7ceca09b03f7e129d301d622d84da029f68e0c35`.
+- GitHub Actions workflow run #6743 (run ID `48831631182`), `Traderwin checks`, completed with conclusion `success` for that functional head. The status-document correction itself is a docs-only commit (`330636096353f627b274382b2be47b70079d2bc3`); no workflow run was returned for that docs-only commit.
 - PR #94's changed-file inventory was rechecked: 11 files covering the final Analyst decision output, evidence setup/acceptance documentation, and the MT5 v2 wire protocol/tests.
 - The v2 Node protocol remains a tested serialization contract only. It is not connected to the website command claim path, MQL5 terminal parser, broker executor, or broker-confirmed reconciliation. The website broker-order execution gap is therefore still open.
 - The standalone EA source still contains a native MT5 order path, but no MetaEditor compile or paired broker DEMO acceptance was performed in this recheck. It is not being represented as broker-verified.
