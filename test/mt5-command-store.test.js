@@ -129,6 +129,57 @@ test("MT5 command store rejects expired, REAL and cross-account queue rows", asy
   }
 });
 
+test("MT5 v2 execution claim validates and serializes only fresh DEMO broker commands", async () => {
+  const payload = {
+    symbol: "XAUUSD", side: "BUY", volume: 0.01,
+    expectedPrice: 2650.12, stopLoss: 2648.12,
+    takeProfit: 2654.12, magicNumber: 62026001
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      assert.match(String(url), /rpc\/mt5_claim_broker_execution_commands$/);
+      assert.deepEqual(JSON.parse(options.body), { p_account_ref: accountRef, p_limit: 5 });
+      return response([{
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        command_type: "PLACE_MARKET_ORDER", idempotency_key: "execution:command:0001",
+        payload, state: "DELIVERED",
+        expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+      }]);
+    }
+  });
+  const commands = await store.claimExecutionCommands(accountRef);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].commandType, "PLACE_MARKET_ORDER");
+  assert.deepEqual(commands[0].payload, payload);
+});
+
+test("MT5 v2 execution claim rejects unsafe payloads and cross-account rows", async () => {
+  const valid = {
+    id: commandId, account_ref: accountRef, account_mode: "DEMO",
+    command_type: "PLACE_MARKET_ORDER", idempotency_key: "execution:command:0001",
+    payload: {
+      symbol: "XAUUSD", side: "BUY", volume: 0.01,
+      expectedPrice: 2650.12, stopLoss: 2648.12,
+      takeProfit: 2654.12, magicNumber: 62026001
+    },
+    state: "DELIVERED", expires_at: new Date(nowMs + 30_000).toISOString(),
+    delivery_attempts: 1
+  };
+  for (const row of [
+    { ...valid, account_mode: "REAL" },
+    { ...valid, account_ref: "87654321-1234-4234-8234-123456789012" },
+    { ...valid, payload: { ...valid.payload, side: "SIDEWAYS" } },
+    { ...valid, payload: { ...valid.payload, magicNumber: 62026002 } }
+  ]) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+      fetchImpl: async () => response([row])
+    });
+    await assert.rejects(() => store.claimExecutionCommands(accountRef));
+  }
+});
+
 test("MT5 command acknowledgements validate account identity and are sent as an idempotent RPC event", async () => {
   let request;
   const store = createMt5CommandStore({
