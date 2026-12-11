@@ -30,8 +30,8 @@ broker tick value/size and volume min/max/step. Volume is rounded down to the
 broker's step and may not exceed either the per-entry or remaining portfolio
 risk budget.
 
-The current policy intentionally caps configured risk at 1% per entry, 2%
-aggregate open risk, 2% daily loss policy configuration in the current setup,
+The current website DEMO policy caps configured risk at 0.50% per entry, 2%
+aggregate open risk and 2% daily loss,
 and 15 bot-owned concurrent positions. A broker symbol specification that
 cannot support a safe lot calculation blocks the entry.
 
