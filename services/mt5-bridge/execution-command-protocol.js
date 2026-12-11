@@ -1,6 +1,7 @@
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEM_RE = /^[A-Za-z0-9._:-]{16,128}$/;
-const TICKET_RE = /^[1-9][0-9]{0,18}$/;\nconst MAX_MT5_TICKET = 9223372036854775807n;
+const TICKET_RE = /^[1-9][0-9]{0,18}$/;
+const MAX_MT5_TICKET = 9223372036854775807n;
 const SYMBOL_RE = /^[A-Za-z0-9._-]{1,32}$/;
 const COMMAND_TYPES = new Set([
   "PLACE_MARKET_ORDER", "CLOSE_POSITION", "CANCEL_ORDER", "MODIFY_PROTECTION"
