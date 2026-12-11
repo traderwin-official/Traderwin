@@ -39,6 +39,9 @@ test("v2 outbox claim is DEMO-only, fresh-heartbeat fenced and does not change t
   assert.match(migration, /c\.command_type in \('PLACE_MARKET_ORDER','CLOSE_POSITION','MODIFY_PROTECTION'\)/i);
   assert.match(migration, /b\.last_heartbeat_at >= v_now - interval '5 seconds'/i);
   assert.match(migration, /for update of c skip locked/i);
+  assert.match(migration, /c\.state in \('QUEUED','DELIVERED'\)/i);
+  assert.match(migration, /delivery_attempts = c\.delivery_attempts \+ 1/i);
+  assert.match(migration, /c\.delivery_attempts < 20/i);
   assert.match(migration, /revoke all on function public\.mt5_claim_broker_execution_commands/i);
   assert.match(deliveryGate, /c\.command_type = 'STOP_BOT'/i);
 });
