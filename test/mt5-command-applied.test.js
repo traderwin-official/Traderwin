@@ -55,7 +55,7 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
     supabaseUrl: "https://db.example.test",
     serviceRoleKey: key,
     fetchImpl: async (_url, options) => options.method === "GET"
-      ? response([{ command_type: "PLACE_MARKET_ORDER" }])
+      ? response([{ command_type: "STOP_BOT", payload: {} }])
       : response({
       id: commandId, account_ref: accountRef, account_mode: "REAL",
       state: "APPLIED", terminal_event_id: "terminal-applied-event-0001"
