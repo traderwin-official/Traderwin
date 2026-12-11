@@ -90,3 +90,20 @@ The scalping contract remains one full-position SL and one final TP per position
 4. **Execution scenarios:** on DEMO only, test no-signal WAIT, valid signal, broker rejection, partial fill, full fill reconciliation, duplicate/timeout recovery, SL/TP validation, per-ticket close, restart, stale quote, disconnection, daily-loss halt and profit-giveback protection. Confirm every fill and close in MT5 Trade/History, not merely the EA status text.
 5. **Website bridge separately:** do not pair member accounts or enable Website Start Bot until the v2 terminal parser, durable replay journal, server outbox, SQL claim/ack, broker-side executor, reconciliation, MetaEditor/SQL CI and paired DEMO scenarios are completed.
 6. **Release decision:** preserve website paper DEMO as paper-only; keep website broker execution and REAL locked. Production merge/deploy requires a separate explicit approval.
+
+
+## Consolidated recheck — 2026-12-11 20:04 EAT
+
+This section supersedes any earlier statement above that says the latest PR check is still pending or that the documentation-only head has no workflow result.
+
+- Current inspected branch: `feature/analyst-final-decision-output-20261211`.
+- Inspected PR head: `7ceca09b03f7e129d301d622d84da029f68e0c35`.
+- GitHub Actions workflow run #6743 (run ID `48831631182`), `Traderwin checks`, completed with conclusion `success` for that commit.
+- PR #94's changed-file inventory was rechecked: 11 files covering the final Analyst decision output, evidence setup/acceptance documentation, and the MT5 v2 wire protocol/tests.
+- The v2 Node protocol remains a tested serialization contract only. It is not connected to the website command claim path, MQL5 terminal parser, broker executor, or broker-confirmed reconciliation. The website broker-order execution gap is therefore still open.
+- The standalone EA source still contains a native MT5 order path, but no MetaEditor compile or paired broker DEMO acceptance was performed in this recheck. It is not being represented as broker-verified.
+- Railway remains on its previously inspected 2026-12-02 deployment, not this PR head. No Railway deployment, resource change, secret read/rotation, or paid upgrade was performed.
+- Vercel deployment quota/Preview SHA verification remains an external acceptance dependency. No Production deployment, merge, or alias change was performed.
+- External signed evidence provider credentials and live provider responses remain unverified; the Analyst must continue to fail closed to WAIT when required evidence is UNKNOWN.
+
+The successful workflow validates repository checks only. It does not substitute for Vercel Preview acceptance, MetaEditor compilation, a paired MT5 DEMO terminal, or broker-side order evidence.
