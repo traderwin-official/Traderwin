@@ -198,7 +198,11 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
  const firstDeal={ticket:"201",orderTicket:"100",positionId:"301",symbol:"EURUSD",
   dealType:0,magic:62026001,entryType:0,volume:0.04,price:1.1};
  const firstSnapshot={accountRef:context.accountRef,accountMode:"DEMO",
-  timestamp:"2026-12-03T11:59:59.000Z",positions:[],recentDeals:[firstDeal]};
+  timestamp:"2026-12-03T11:59:59.000Z",   positions:[{ticket:"301",positionIdentifier:"301",symbol:"EURUSD",direction:"BUY",
+    entryPrice:1.1,volume:0.04,magic:62026001,stopLoss:1.09,takeProfit:1.12}],
+   symbols:[{symbol:"EURUSD",point:0.00001,bid:1.09999,ask:1.1,
+    quoteTimeMsc:Date.parse("2026-12-03T11:59:59.000Z"),tradeAllowed:true}],
+   recentDeals:[firstDeal]};
  const firstEvidence={terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["201"],
   filledVolume:0.04,averageFillPrice:1.1};
@@ -257,7 +261,7 @@ test("identical broker fill reconciliation replay is idempotent after final comm
  assert.equal(replay.state,"RECONCILED");
  assert.equal(replay.duplicate,true);
  assert.equal(replay.providerDealId,"200");
- const alteredSnapshot={...replaySnapshot,recentDeals:[{...replaySnapshot.recentDeals[0],price:1.1001}]};
+ const alteredSnapshot={...replaySnapshot,positions:[{...replaySnapshot.positions[0],entryPrice:1.1001}],symbols:[{...replaySnapshot.symbols[0],bid:1.10009,ask:1.1001}],recentDeals:[{...replaySnapshot.recentDeals[0],price:1.1001}]};
  const alteredEvidence={...evidence,averageFillPrice:1.1001};
  await assert.rejects(
   ledger.reconcile({context,request,botMagicNumber:62026001,snapshot:alteredSnapshot,evidence:alteredEvidence}),
