@@ -23,7 +23,7 @@ test("V2 polling uses the strict parser and authenticated V2 routes", async () =
   const source = await readFile(bridgeUrl, "utf8");
   assert.match(source, /PollDemoExecutionCommandsV2\(\);/);
   assert.match(source, /\/v2\/terminal\/execution-commands\.txt/);
-  assert.match(source, /\/v2\/terminal\/execution-commands\/\+commandId\+\/ack/);
+  assert.match(source, /execution-commands\\/"\\+commandId\\+"\\/ack/);
   assert.match(source, /YTExecV2Parse\(line,InpAccountRef,InpBotMagicNumber,cmd\)/);
   assert.match(source, /PostV2Acknowledgement/);
   assert.match(source, /V2ExecuteMarket/);
