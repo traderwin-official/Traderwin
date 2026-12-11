@@ -52,7 +52,7 @@ test("a completed wick-and-reclaim is reported as a sweep proxy", () => {
     return { epoch: 1_800_000_000 + index * 900, open: 100, high, low, close: 100 };
   });
   data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
-  data[39] = { epoch: 1_800_035_100, open: 100.2, high: 111, low: 99.8, close: 100.4 };
+  data[59] = { epoch: 1_800_053_100, open: 100.2, high: 111, low: 99.8, close: 100.4 };
   const result = analyseMarketStructure(data);
   assert.equal(result.liquidity, "BUY_SIDE_SWEEP");
   assert.equal(result.executionAuthorized, false);
@@ -65,7 +65,7 @@ test("a completed close beyond the latest confirmed swing is labeled as a break"
     return { epoch: 1_800_000_000 + index * 900, open: 100, high, low, close: 100 };
   });
   data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
-  data[39] = { epoch: 1_800_035_100, open: 111, high: 113, low: 110.5, close: 112.5 };
+  data[59] = { epoch: 1_800_053_100, open: 111, high: 113, low: 110.5, close: 112.5 };
   const result = analyseMarketStructure(data);
   assert.equal(result.currentSwingBreak, "BULLISH BOS");
 });
