@@ -7,6 +7,7 @@ const accountRef = "12345678-1234-4234-8234-123456789012";
 const binding = { accountRef, accountMode: "DEMO", userId: "user-1" };
 const decision = {
   marketDataSource: "MT5", brokerAccountRef: accountRef, direction: "BUY",
+  executionReady: true, executionAuthorized: false, marketGateExpiresAtUnix: Math.floor(nowMs / 1000) + 5,
   instrument: "XAUUSD", entry: 2650.12, stopLoss: 2648.12,
   takeProfit: 2654.12, riskReward: 2,
   signalAsOf: new Date(nowMs).toISOString()
