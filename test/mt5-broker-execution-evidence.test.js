@@ -150,14 +150,14 @@ test("protection acknowledgement rejects stale position identity and stops outsi
 test("position close must match exact exit deals and remaining broker position volume", () => {
   const snapshot = {
     ...base,
-    positions: [{ ticket: "8001", positionIdentifier: "8101", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
+    positions: [{ ticket: "8001", positionIdentifier: "8101", symbol: "XAUUSD.a", direction: "BUY", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
     recentDeals: [
-      { ticket: "601", orderTicket: "9101", positionId: "8101", entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
+      { ticket: "601", orderTicket: "9101", positionId: "8101", symbol: "XAUUSD.a", dealType: 1, entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
     ]
   };
   const evidence = {
     terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001", positionIdentifier: "8101",
-    brokerDealTickets: ["601"], closedVolume: 0.01, remainingVolume: 0.01
+    brokerDealTickets: ["601"], brokerOrderId: "9101", symbol: "XAUUSD.a", direction: "BUY", closedVolume: 0.01, remainingVolume: 0.01
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
     accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, botMagicNumber, nowMs, evidence
@@ -228,7 +228,7 @@ test("partial close cannot reconcile against a different or manual remaining pos
     terminalStatus:"CONFIRMED", brokerConfirmed:true, positionTicket:"8001", positionIdentifier:"8101",
     brokerDealTickets:["601"], closedVolume:0.01, remainingVolume:0.01
   };
-  const deal = {ticket:"601",orderTicket:"9101",positionId:"8101",entryType:1,magic:botMagicNumber,volume:0.01,price:2340};
+  const deal = {ticket:"601",orderTicket:"9101",positionId:"8101",symbol:"XAUUSD.a",dealType:1,entryType:1,magic:botMagicNumber,volume:0.01,price:2340};
   for (const position of [
     {ticket:"8001",positionIdentifier:"9999",volume:0.01,magic:botMagicNumber},
     {ticket:"8001",positionIdentifier:"8101",volume:0.01,magic:botMagicNumber+1},
@@ -249,7 +249,7 @@ test("partial close rejects ambiguous duplicate remaining broker position ticket
   assert.throws(()=>verifyMt5BrokerExecutionEvidence({
     accountRef:base.accountRef,commandType:"CLOSE_POSITION",snapshot,botMagicNumber,nowMs,
     evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,positionTicket:"8001",positionIdentifier:"8101",
-      brokerDealTickets:["601"],closedVolume:0.01,remainingVolume:0.01}
+      brokerDealTickets:["601"],brokerOrderId:"9101",symbol:"XAUUSD.a",direction:"BUY",closedVolume:0.01,remainingVolume:0.01}
   }),/identity or ownership/);
 });
 
