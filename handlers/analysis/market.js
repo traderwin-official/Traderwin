@@ -59,8 +59,13 @@ export default async function handler(req, res) {
     const newsRiskPromise = getGdeltNewsRiskStatus({ instrument });
     const calendarRiskPromise = getBiQuoteCalendarRiskStatus({ instrument });
     const goldReferencePromise = instrument === "XAUUSD" ? getXausGoldReference() : Promise.resolve(null);
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise
+    const additionalTimeframes = ["M5", "M15", "H1", "H4"].filter(frame => frame !== timeframe && frame !== higherTimeframe);
+    const contextPromise = Promise.all(additionalTimeframes.map(async frame => {
+      try { return [frame, await getDerivCandles(instrument, frame, { timeoutMs: 6000 })]; }
+      catch { return [frame, null]; }
+    }));
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, contextMarkets] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, contextPromise
     ]);
     const combinedNewsStatus = newsRisk.status === "BLACKOUT" || calendarRisk.status === "BLACKOUT"
       ? "BLACKOUT" : "UNKNOWN";
@@ -72,6 +77,20 @@ export default async function handler(req, res) {
     const higherResult = trendMarket ? analyseCandles(trendMarket.candles) : null;
     const structureAnalysis = analyseMarketStructure(market.candles);
     const higherStructureAnalysis = trendMarket ? analyseMarketStructure(trendMarket.candles) : null;
+    const structureTimeframes = {
+      [timeframe]: { status: "AVAILABLE", ...structureAnalysis },
+      ...(higherTimeframe ? { [higherTimeframe]: higherStructureAnalysis
+        ? { status: "AVAILABLE", ...higherStructureAnalysis }
+        : { status: "UNAVAILABLE" } } : {})
+    };
+    for (const [frame, data] of contextMarkets) {
+      structureTimeframes[frame] = data
+        ? { status: "AVAILABLE", ...analyseMarketStructure(data.candles) }
+        : { status: "UNAVAILABLE" };
+    }
+    const orderedStructureTimeframes = Object.fromEntries(
+      ["M5", "M15", "H1", "H4"].map(frame => [frame, structureTimeframes[frame] || { status: "UNAVAILABLE" }])
+    );
     const mtfAgrees = Boolean(higherResult &&
       ["BUY", "SELL"].includes(candidate.direction) &&
       higherResult.direction === candidate.direction);
@@ -84,7 +103,8 @@ export default async function handler(req, res) {
       indicators: {
         ...(candidate.indicators || {}),
         marketStructure: structureAnalysis,
-        higherTimeframeMarketStructure: higherStructureAnalysis
+        higherTimeframeMarketStructure: higherStructureAnalysis,
+        allTimeframeMarketStructure: orderedStructureTimeframes
       },
       direction: mtfAgrees ? candidate.direction : "WAIT",
       confidence: mtfAgrees ? Math.min(candidate.confidence, higherResult.confidence) : 0,
@@ -220,6 +240,7 @@ export default async function handler(req, res) {
       marketData,
       structureAnalysis,
       higherStructureAnalysis,
+      structureTimeframes: orderedStructureTimeframes,
       researchSummary,
       aiAnalysis,
       execution: "NONE",
