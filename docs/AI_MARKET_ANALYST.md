@@ -54,3 +54,12 @@ This is an integration contract, not proof that a provider service or credential
 ## External macro, news and positioning factors
 
 See [`ANALYST_EXTERNAL_FACTORS.md`](./ANALYST_EXTERNAL_FACTORS.md) for the XAUUSD external-factor framework, official source candidates, licensing restrictions, event-risk policy, source-independence rules and production acceptance tests. The framework distinguishes event schedules from official published values, macro context from intraday triggers, and weekly COT positioning from live order flow. It does not claim these additional sources are connected; current GDELT/BiQuote behavior and fail-closed WAIT rules remain unchanged until each new adapter is implemented and verified.
+
+
+## Completed-candle structure intelligence (Tiger AI Analyst V3)
+
+The Analyst also computes a deterministic structure report for M5, M15, H1 and H4 using completed OHLC candles. It reports confirmed swing highs/lows, broad structural direction, close-confirmed BOS/CHOCH labels, a protected swing level, wick-and-reclaim sweep proxies, and the latest recent three-candle fair-value gap with mitigation status.
+
+The selected timeframe and its next-higher timeframe remain part of the existing required analysis path. Other structure timeframes are optional context; an unavailable frame is labeled UNAVAILABLE and is never silently inferred. This structure layer is descriptive only: it does not add a directional vote or bypass the existing market-intelligence gate.
+
+Interpretation limits: confirmed pivots lag by two right-hand candles; BOS/CHOCH labels are mechanical price-structure descriptions; wick sweeps do not reveal actual resting orders; and FVGs are not guaranteed to fill. The analysis does not provide exchange-wide depth, institutional order flow or broker order-book data. See [Tiger AI Analyst V3 structure notes](./TIGER_AI_ANALYST_V3_STRUCTURE.md).
