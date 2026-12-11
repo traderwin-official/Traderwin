@@ -213,3 +213,11 @@ This checkpoint supersedes older head-SHA and command-poller descriptions above 
 - PR #90 remains OPEN and DRAFT against `main`. Production has not been merged or deployed from this candidate.
 - The remaining work that cannot be truthfully completed from source alone is external credential provisioning, account pairing, broker-side DEMO acceptance, live provider settlement verification, and owner review on the exact preview.
 - Keep Vercel + Supabase as the selected platform; do not migrate hosting or apply unreviewed Supabase migrations. REAL remains locked.
+
+### Verified MT5 compiler evidence — 11 December 2026
+
+The completed GitHub Actions MetaEditor job for commit `8e6ba06caf22bdcaa8bbbca56408578125c9c1bf` produced both compiled EA artifacts. The archived MetaEditor logs explicitly report:
+- `TigerSchemeAI.mq5`: **0 errors, 0 warnings**.
+- `YoungTigerBridge.mq5`: **0 errors, 0 warnings**.
+
+The compile archive is retained as GitHub Actions artifact `young-tiger-mt5-compile-f6be77aa5dca4d03f4cc8f5efda15368a8820a73` (expires 10 January 2027). This proves the two source files compile in the CI MetaEditor environment. It does not prove the EA is attached/configured in the user's terminal, a broker accepts orders, the website bridge can start an execution strategy, or a live DEMO lifecycle has passed. The website bridge still rejects START_BOT and remains non-executing.
