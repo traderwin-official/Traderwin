@@ -245,7 +245,7 @@ export function createMt5CommandStore({
           !["PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"].includes(command.commandType) ||
           !UUID_RE.test(command.id || "") || !IDEMPOTENCY_RE.test(command.idempotencyKey || "") ||
           !Number.isSafeInteger(row.delivery_attempts) || row.delivery_attempts < 1 ||
-          row.state !== "DELIVERED" || !Number.isFinite(expiresAt) ||
+          row.state !== "DELIVERED" || row.payload?.magicNumber !== botMagicNumber || !Number.isFinite(expiresAt) ||
           expiresAt <= nowMs || expiresAt - nowMs > 60_000 ||
           seenIds.has(command.id) || seenKeys.has(command.idempotencyKey)) {
         throw new Error("MT5 execution claim contained an invalid, expired, duplicated or cross-account command.");
