@@ -131,3 +131,96 @@ grant execute on function public.mt5_ack_execution_command(text, uuid, text, tex
 
 comment on function public.mt5_ack_execution_command(text, uuid, text, text, jsonb) is
   'DEMO-only acknowledgement. Order mutations may be APPLIED only when the server marks fresh broker evidence verified; queue delivery remains STOP_BOT only until the terminal executor release.';
+
+
+-- Separate v2 outbox claim. The existing v1 function remains STOP_BOT-only.
+-- This RPC is reachable only through the bridge's separately disabled v2 flag
+-- and requires a fresh, authenticated DEMO terminal heartbeat.
+create or replace function public.mt5_claim_broker_execution_commands(
+  p_account_ref text,
+  p_limit integer default 5
+)
+returns setof public.mt5_execution_commands
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_now timestamptz := clock_timestamp();
+  v_limit integer;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_account_ref is null or p_account_ref !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+     or p_limit is null or p_limit < 1 or p_limit > 10 then
+    raise exception 'invalid DEMO execution claim scope' using errcode = '22023';
+  end if;
+  v_limit := p_limit;
+
+  update public.mt5_execution_commands
+     set state = 'EXPIRED'
+   where account_ref = p_account_ref
+     and account_mode = 'DEMO'
+     and state in ('QUEUED','DELIVERED')
+     and expires_at <= v_now;
+
+  with eligible as (
+    select c.id
+      from public.mt5_execution_commands c
+      join public.mt5_terminal_bindings b
+        on b.account_ref = c.account_ref
+       and b.user_id = c.user_id
+       and b.account_mode = c.account_mode
+     where c.account_ref = p_account_ref
+       and c.account_mode = 'DEMO'
+       and b.account_mode = 'DEMO'
+       and b.connection_status = 'CONNECTED'
+       and b.last_heartbeat_at >= v_now - interval '5 seconds'
+       and b.last_heartbeat_at <= v_now
+       and c.command_type in ('PLACE_MARKET_ORDER','CLOSE_POSITION','MODIFY_PROTECTION')
+       and c.state = 'QUEUED'
+       and c.expires_at > v_now
+       and c.delivery_attempts < 20
+     order by c.created_at, c.id
+     for update of c skip locked
+     limit v_limit
+  )
+  update public.mt5_execution_commands c
+     set state = 'DELIVERED',
+         delivered_at = coalesce(c.delivered_at, v_now),
+         delivery_attempts = c.delivery_attempts + 1
+    from eligible e
+   where c.id = e.id;
+
+  -- Redeliver the same durable command identity after a lost response.
+  -- The terminal journal must deduplicate; a timeout never creates a new order.
+  return query
+  select c.*
+    from public.mt5_execution_commands c
+    join public.mt5_terminal_bindings b
+      on b.account_ref = c.account_ref
+     and b.user_id = c.user_id
+     and b.account_mode = c.account_mode
+   where c.account_ref = p_account_ref
+     and c.account_mode = 'DEMO'
+     and b.account_mode = 'DEMO'
+     and b.connection_status = 'CONNECTED'
+     and b.last_heartbeat_at >= v_now - interval '5 seconds'
+     and b.last_heartbeat_at <= v_now
+     and c.command_type in ('PLACE_MARKET_ORDER','CLOSE_POSITION','MODIFY_PROTECTION')
+     and c.state = 'DELIVERED'
+     and c.expires_at > v_now
+     and c.delivery_attempts <= 20
+   order by c.created_at, c.id
+   limit v_limit;
+end;
+$$;
+
+revoke all on function public.mt5_claim_broker_execution_commands(text, integer)
+  from public, anon, authenticated;
+grant execute on function public.mt5_claim_broker_execution_commands(text, integer)
+  to service_role;
+
+comment on function public.mt5_claim_broker_execution_commands(text, integer) is
+  'Version-2 MT5 broker command outbox. DEMO-only and fresh-heartbeat fenced. Bridge flag and v2 terminal handshake remain disabled until paired terminal executor acceptance.';
