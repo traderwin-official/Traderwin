@@ -439,7 +439,8 @@ export function createMultiTenantMt5BridgeHandler({
           typeof body.killSwitchActive !== "boolean" ||
           body.killSwitchSupported !== true ||
           (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
-           !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
+           !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1") &&
+           !(executionCommandProtocolV2Enabled && commandQueueEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_EXECUTION_V2"))) {
         return send(res, 403, { error: "MT5_TERMINAL_HEARTBEAT_IDENTITY_INVALID" });
       }
       try { await store.touchAuthenticatedBinding(binding, body); }
