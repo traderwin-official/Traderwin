@@ -64,11 +64,18 @@ The worker records per-instrument quote-stream gaps longer than 30 seconds. Afte
 ## Historical strategy research
 
 The repository also contains an offline research harness at `lib/scalping-backtest.js`.
-It replays completed M1 candles, derives M5 confirmation only from prior complete candles,
-evaluates entries at the next bar open, applies a fixed spread on both sides, adverse
-slippage and round-trip commission assumptions, and resolves same-bar stop/target ambiguity
-conservatively in favor of the stop. It reports expectancy, profit factor, win rate,
-drawdown, losing streaks and a portfolio-risk-weighted return estimate.
+It now applies the worker's strict liquidity-sweep → reclaim → continuation entry filter,
+derives M5 confirmation only from prior complete candles, evaluates entries at the next
+bar open, and exits the full position at one final TP or SL (no TP1/TP2/TP3 partials).
+It applies a fixed spread on both sides, adverse slippage and round-trip commission, and
+resolves same-bar stop/target ambiguity conservatively in favor of the stop. It reports
+expectancy, profit factor, win rate, drawdown, losing streaks and a portfolio-risk-weighted
+return estimate.
+
+This is not yet a full production-equivalent replay: the 70% favorable-movement SL lock,
+M15/H1/H4 alignment, live news/calendar vetoes, independent gold-reference check and
+broker-specific MT5 fills are not simulated. Do not treat its metrics as production
+performance or proof of profitability.
 
 Run the repository test suite with `npm test`. To evaluate a real strategy, supply
 verified historical M1 OHLC data and instrument-specific spread, slippage and commission

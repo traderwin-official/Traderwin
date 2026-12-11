@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createMt5CommandStore } from "../services/mt5-bridge/command-store.js";
 import { hashMt5TerminalToken } from "../lib/mt5-terminal-pairing.js";
 
-const accountRef = "mt5-demo-account-074";
+const accountRef = "12345678-1234-4234-8234-123456789012";
 const commandId = "11111111-1111-4111-8111-111111111111";
 const token = "service-role-test-token";
 const nowMs = 1_800_000_000_000;
@@ -125,7 +125,7 @@ test("MT5 command store rejects expired, REAL and cross-account queue rows", asy
       supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
       fetchImpl: async () => response([row])
     });
-    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired or cross-account/);
+    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired, duplicated or cross-account/);
   }
 });
 
@@ -266,3 +266,264 @@ test("MT5 multi-tenant heartbeat touch is fenced to exact account mode, login, s
   assert.equal(patchUrl.searchParams.get("terminal_token_hash"), "eq." + hashMt5TerminalToken("terminal-token-for-account-074-0123456789"));
   assert.equal(JSON.parse(request.options.body).terminal_token_last_used_at, new Date(nowMs).toISOString());
 });
+
+test("MT5 command store accepts APPLIED only as a distinct terminal-confirmed state", async () => {
+  let request;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (url, options) => {
+      if (options.method === "GET") return response([{ command_type: "STOP_BOT" }]);
+      request = { url: String(url), options };
+      return response({
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        state: "APPLIED", terminal_event_id: "event-applied-000001"
+      });
+    }
+  });
+  const result = await store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED", commandType: "STOP_BOT",
+    evidence: { botState: "STOPPED", terminalStatus: "CONFIRMED", pendingOrdersCancelled: true }
+  });
+  assert.equal(result.state, "APPLIED");
+  assert.equal(JSON.parse(request.options.body).p_outcome, "APPLIED");
+  assert.deepEqual(JSON.parse(request.options.body).p_evidence, {
+    botState: "STOPPED", terminalStatus: "CONFIRMED", pendingOrdersCancelled: true
+  });
+});
+
+test("MT5 START cannot be marked APPLIED while the strategy executor is absent", async () => {
+  let rpcCalls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      rpcCalls++;
+      return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-start-applied-0001",
+    outcome: "APPLIED",
+    evidence: { terminalStatus: "CONFIRMED", botState: "RUNNING" }
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls, 0);
+});
+
+test("MT5 APPLIED acknowledgement requires terminal confirmation and a recognized bot state before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      calls++; return response({});
+    }
+  });
+  for (const evidence of [
+    {},
+    { botState: "RUNNING" },
+    { terminalStatus: "UNCONFIRMED", botState: "RUNNING" },
+    { terminalStatus: "CONFIRMED", botState: "STARTING" }
+  ]) {
+    await assert.rejects(() => store.acknowledgeCommand({
+      accountRef, commandId, eventId: "event-applied-000001",
+      outcome: "APPLIED", commandType: "START_BOT", evidence
+    }), /command-specific terminal and broker evidence/);
+  }
+  assert.equal(calls, 0);
+});
+
+test("MT5 command store refuses unknown acknowledgement outcomes before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response({}); }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED_NOW", evidence: {}
+  }), /Invalid MT5 terminal acknowledgement/);
+  assert.equal(calls, 0);
+});
+
+
+test("MT5 command claim rejects duplicate IDs, duplicate idempotency keys and invalid delivery attempts", async () => {
+  const validRow = {
+    id: commandId, account_ref: accountRef, account_mode: "DEMO",
+    command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+    payload: {}, state: "DELIVERED",
+    expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+  };
+  const invalidBatches = [
+    [{ ...validRow }, { ...validRow, id: "22222222-2222-4222-8222-222222222222" }],
+    [{ ...validRow }, { ...validRow, idempotency_key: "idempotency-key-0002" }],
+    [{ ...validRow, delivery_attempts: 0 }],
+    [{ ...validRow, delivery_attempts: 1.5 }],
+    [{ ...validRow, idempotency_key: "x".repeat(129) }],
+    [{ ...validRow, payload: { data: "x".repeat(8193) } }],
+    [{ ...validRow, expires_at: new Date(nowMs + 60_001).toISOString() }]
+  ];
+  for (const rows of invalidBatches) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      now: () => nowMs, fetchImpl: async () => response(rows)
+    });
+    await assert.rejects(
+      () => store.claimCommands(accountRef),
+      /invalid, expired, duplicated or cross-account/
+    );
+  }
+});
+
+
+test("MT5 command claim rejects a server response exceeding the hard ten-command batch cap", async () => {
+  const row = {
+    id: commandId, account_ref: accountRef, account_mode: "DEMO",
+    command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+    payload: {}, state: "DELIVERED",
+    expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+  };
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    ...row,
+    id: String(index + 1).padStart(8, "0") + "-1111-4111-8111-111111111111",
+    idempotency_key: "idempotency-key-" + String(index).padStart(4, "0")
+  }));
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs, fetchImpl: async () => response(rows)
+  });
+  await assert.rejects(
+    () => store.claimCommands(accountRef),
+    /exceeded the delivery batch limit/
+  );
+});
+
+test("MT5 command claim accepts only integer batch limits from one through ten", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      calls++;
+      assert.equal(JSON.parse(options.body).p_limit, 10);
+      return response([]);
+    }
+  });
+  for (const invalid of [0, -1, 1.5, 11, "5", NaN, Infinity]) {
+    await assert.rejects(
+      () => store.claimCommands(accountRef, invalid),
+      /limit must be an integer between 1 and 10/
+    );
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(await store.claimCommands(accountRef, 10), []);
+  assert.equal(calls, 1);
+});
+
+
+test("MT5 order and position APPLIED acknowledgements stay disabled until the EA executor is deployed", async () => {
+  for (const commandType of ["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"]) {
+    let rpcCalls = 0;
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+      fetchImpl: async (_url, options) => {
+        if (options.method === "GET") return response([{ command_type: commandType }]);
+        rpcCalls++;
+        return response({});
+      }
+    });
+    await assert.rejects(() => store.acknowledgeCommand({
+      accountRef, commandId, eventId: "event-applied-000001",
+      outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
+    }), /not enabled for this command type/);
+    assert.equal(rpcCalls, 0);
+  }
+});
+
+
+test("MT5 APPLIED command type is taken from the private ledger, not terminal-supplied claims", async () => {
+  let rpcCalls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "START_BOT" }]);
+      rpcCalls++;
+      return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER",
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "broker-order-123", filledVolume: 0.02, averageFillPrice: 2350.25
+    }
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls, 0);
+});
+
+test("MT5 STOP cannot be APPLIED without explicit pending-order cancellation proof", async () => {
+  let rpcCalls=0;
+  const store=createMt5CommandStore({supabaseUrl:"https://db.example.test",serviceRoleKey:token,
+    fetchImpl:async(_url,options)=>{if(options.method==="GET")return response([{command_type:"STOP_BOT"}]);rpcCalls++;return response({});}});
+  for(const evidence of [
+    {terminalStatus:"CONFIRMED",botState:"STOPPED"},
+    {terminalStatus:"CONFIRMED",botState:"STOPPED",pendingOrdersCancelled:false},
+    {terminalStatus:"CONFIRMED",botState:"STOPPED",pendingOrdersCancelled:"true"}
+  ]) await assert.rejects(()=>store.acknowledgeCommand({accountRef,commandId,eventId:"event-stop-proof-0001",outcome:"APPLIED",evidence}),/command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls,0);
+});
+
+
+test("MT5 control command polling rejects malformed account scope and unsafe payloads", async () => {
+  const invalidRows = [
+    { id: commandId, account_ref: "not-a-uuid-account", account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+      payload: { reason: "user-request" }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "short",
+      payload: { reason: "user-request" }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+      payload: { reason: "stop\r\nAuthorization: Bearer forged" }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 },
+    { id: commandId, account_ref: accountRef, account_mode: "DEMO",
+      command_type: "STOP_BOT", idempotency_key: "idempotency-key-0001",
+      payload: { reason: "user-request", execute: true }, state: "DELIVERED",
+      expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1 }
+  ];
+  for (const row of invalidRows) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+      fetchImpl: async () => response([row])
+    });
+    await assert.rejects(() => store.claimCommands(accountRef), /invalid, expired, duplicated or cross-account/);
+  }
+});
+
+test("MT5 control queue rejects non-UUID account references before calling Supabase", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response([]); }
+  });
+  await assert.rejects(() => store.claimCommands("bad/account"), /Invalid MT5 DEMO account reference/);
+  assert.equal(calls, 0);
+});
+
+test("MT5 control queue rejects UUID-shaped but non-UUID account references before network access", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async () => { calls++; return response([]); }
+  });
+  for (const accountRef of ["not-a-uuid-account", "12345678-1234-1234-1234-123456789abc", "00000000-0000-0000-0000-000000000000"]) {
+    await assert.rejects(
+      () => store.claimCommands(accountRef),
+      /Invalid MT5 DEMO account reference/
+    );
+  }
+  assert.equal(calls, 0);
+});
+

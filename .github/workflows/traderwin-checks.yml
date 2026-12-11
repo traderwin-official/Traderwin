@@ -2,7 +2,7 @@ name: Traderwin checks
 # The SQL contract step intentionally validates every overload of worker RPCs.
 on:
   pull_request:
-    branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**"]
+    branches: [main, upgrade/full-platform-build, feat/continuous-demo-scalping-feed, "integration/**", "feature/**"]
   push:
     branches: [main, upgrade/full-platform-build, integration/young-tiger-platform, "feature/**"]
 permissions:
@@ -37,6 +37,8 @@ jobs:
           find api handlers lib scripts services/scalping-worker -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Check inline page scripts
         run: node scripts/check-inline-scripts.mjs
+      - name: Verify simplified MT5 DEMO scalping controls
+        run: node --test test/mt5-demo-scalping-ui.test.js
       - name: Build continuous scalping worker image (no deployment)
         run: docker build --file services/scalping-worker/Dockerfile --tag traderwin-scalping-worker:ci .
       - name: Validate isolated DEMO and portfolio migrations on disposable PostgreSQL
@@ -47,7 +49,13 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020001_mt5_demo_command_queue.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020002_mt5_control_commands_only.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020003_mt5_terminal_token_binding.sql
-          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_command_queue_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020004_mt5_acknowledgement_hardening.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020005_mt5_revoke_cancels_commands.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020007_mt5_applied_command_evidence.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612050001_mt5_stop_applied_ack_repair.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612030001_mt5_reject_future_heartbeats.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612030002_broker_provider_approval_registry.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/broker_provider_approval_integration.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611120011_bot_emergency_controls.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611200001_demo_paper_ledger_v2.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611200002_portfolio_protection_state_v2.sql
@@ -67,6 +75,21 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611250002_demo_paper_trade_target_allocations.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611250003_manual_demo_partial_exit_rpcs.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611250004_scalping_market_ticks.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612030003_deriv_api_cache_retention.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/deriv_api_cache_retention_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612030004_broker_execution_request_ledger.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/broker_execution_request_ledger_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612030005_mt5_demo_account_guard_state.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_demo_account_guard_state_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612030006_mt5_demo_scalping_settings.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_demo_scalping_settings_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612040001_mt5_demo_scalping_runner_leases.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612040002_mt5_stop_requires_pending_cancellation_evidence.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612040003_mt5_cumulative_partial_fill_reconciliation.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/broker_execution_cumulative_fill_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612080001_mt5_stop_only_until_order_executor.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_command_queue_integration.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/mt5_demo_scalping_runner_leases_integration.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611260001_scalping_demo_execution_guard.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611260002_scalping_multi_position_portfolio.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611260003_scalping_worker_lease_fencing.sql
@@ -96,6 +119,17 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611260012_pending_payment_order_guard.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/pending_payment_order_guard_integration.sql
           psql -h 127.0.0.1 -U postgres -d traderwin_test -v ON_ERROR_STOP=1 -f test/sql/subscription_entitlement_atomicity_integration.sql
+      - name: Validate standalone bot license renewals on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h 127.0.0.1 -U postgres traderwin_license_renewal_test
+          psql -h 127.0.0.1 -U postgres -d traderwin_license_renewal_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611120017_standalone_bot_sales.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_license_renewal_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611120018_bot_auto_mpesa_fulfillment.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_license_renewal_test -v ON_ERROR_STOP=1 -f supabase/migrations/202611130021_tiger_scheme_lifetime_usd_pricing.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_license_renewal_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612020008_bot_license_delivery_recovery.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_license_renewal_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612110001_standalone_bot_license_renewals.sql
+          psql -h 127.0.0.1 -U postgres -d traderwin_license_renewal_test -v ON_ERROR_STOP=1 -f test/sql/standalone_bot_license_renewal_integration.sql
       - name: Validate legacy M-Pesa schema compatibility on disposable PostgreSQL
         env:
           PGPASSWORD: postgres

@@ -6,7 +6,7 @@ import net from "node:net";
 
 const token = "mt5-bridge-command-test-token-long-enough";
 const serviceRoleKey = "supabase-service-role-test-key";
-const accountRef = "mt5-demo-command-account";
+const accountRef = "22222222-2222-4222-8222-222222222223";
 const commandId = "22222222-2222-4222-8222-222222222222";
 const userId = "00000000-0000-4000-8000-000000000074";
 
@@ -99,6 +99,7 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
       MT5_EXPECTED_COMPANY: "Example Broker",
       MT5_EXPECTED_ACCOUNT_MODE: "DEMO",
       MT5_COMMAND_QUEUE_ENABLED: "true",
+      MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED: "true",
       SUPABASE_URL: "http://127.0.0.1:" + dbPort,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
     },
@@ -118,7 +119,8 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
     terminalConnected: true, brokerConnected: true,
     terminalTradeAllowed: true, mqlTradeAllowed: true,
     accountTradeAllowed: true, expertTradeAllowed: true,
-    killSwitchActive: true, eaExecutionMode: "TELEMETRY_ONLY",
+    botEnabled: false,
+    killSwitchActive: true, killSwitchSupported: true, eaExecutionMode: "DEMO_CONTROL_V1",
     timestamp: new Date().toISOString()
   };
   const heartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
@@ -154,6 +156,29 @@ test("MT5 DEMO bridge persists exact terminal binding, polls durable commands an
   assert.ok(dbRequests.some(item => item.path === "/rest/v1/mt5_terminal_bindings" && item.method === "PATCH"));
   assert.ok(dbRequests.some(item => item.path === "/rest/v1/rpc/mt5_claim_execution_commands"));
   assert.ok(dbRequests.some(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command"));
+
+  const disconnectedHeartbeat = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...heartbeat,
+      terminalConnected: false,
+      brokerConnected: false,
+      timestamp: new Date().toISOString()
+    })
+  });
+  assert.equal(disconnectedHeartbeat.status, 202);
+  const ackWhileDisconnected = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "terminal-event-disconnect-0002",
+      outcome: "RECEIVED",
+      evidence: { terminalBuild: "1.03" }
+    })
+  });
+  assert.equal(ackWhileDisconnected.status, 503);
+  assert.equal(dbRequests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 1);
 });
 
 test("MT5 command queue is refused for REAL bridge instances at startup", async () => {
@@ -181,4 +206,47 @@ test("MT5 command queue is refused for REAL bridge instances at startup", async 
     }, 500);
   });
   assert.notEqual(exitCode, 0);
+});
+
+
+test("legacy MT5 bridge refuses command polling and acknowledgements until terminal protocol is enabled", async t => {
+  const port = await freePort();
+  const child = spawn(process.execPath, ["services/mt5-bridge/server.js"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      MT5_BRIDGE_API_TOKEN: token,
+      MT5_EXPECTED_ACCOUNT_REF: accountRef,
+      MT5_EXPECTED_LOGIN: "12345678",
+      MT5_EXPECTED_SERVER: "Broker-Demo",
+      MT5_EXPECTED_ACCOUNT_MODE: "DEMO",
+      MT5_COMMAND_QUEUE_ENABLED: "true",
+      MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED: "false",
+      SUPABASE_URL: "https://db.example.test",
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
+    },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  });
+  const baseUrl = "http://127.0.0.1:" + port;
+  await waitForBridge(baseUrl, child);
+  const headers = { Authorization: "Bearer " + token };
+  const commands = await fetch(baseUrl + "/v1/terminal/commands", { headers });
+  assert.equal(commands.status, 404);
+  assert.equal((await commands.json()).error, "MT5_COMMAND_QUEUE_DISABLED");
+
+  const acknowledgement = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId: "legacy-terminal-ack-000001",
+      outcome: "RECEIVED",
+      evidence: { terminalBuild: "telemetry-only" }
+    })
+  });
+  assert.equal(acknowledgement.status, 404);
+  assert.equal((await acknowledgement.json()).error, "MT5_COMMAND_QUEUE_DISABLED");
 });

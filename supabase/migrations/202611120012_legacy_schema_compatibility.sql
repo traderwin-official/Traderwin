@@ -6,7 +6,7 @@
 -- max_risk_per_trade_pct. Give legacy rows a safe UUID default and preserve their
 -- configured risk, capped at the platform's 2% safety ceiling.
 -- Only UUID primary keys can use gen_random_uuid(). Preserve BIGINT identity/defaults.
-do $
+do $$
 declare
   v_id_type text;
 begin
@@ -20,7 +20,7 @@ begin
     alter table public.bot_settings alter column id set default gen_random_uuid();
   end if;
 end;
-$;
+$$;
 
 alter table public.bot_settings
   add column if not exists max_risk_per_trade_pct numeric(5,2) not null default 0.50;

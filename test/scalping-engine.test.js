@@ -1,18 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {analyseScalping, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext} from "../lib/scalping-engine.js";
+import {analyseScalping, mergeCompletedM5, fibonacciBands, marketStructureContext, latestContiguousCandles, higherTimeframeTrendContext, liquiditySweepContinuation} from "../lib/scalping-engine.js";
 const now=Date.now();
 function candles({trend="up",count=60}={}){
  let price=2000;const rows=[];
  for(let i=0;i<count;i++){
   const open=price;price+=trend==="up"?0.12:trend==="down"?-0.12:0.01;
-  rows.push({epoch:Math.floor(now/60000-count*60+i*60),open,high:Math.max(open,price)+0.03,low:Math.min(open,price)-0.03,close:price});
+  rows.push({epoch:Math.floor(now/60000)*60-count*60+i*60,open,high:Math.max(open,price)+0.03,low:Math.min(open,price)-0.03,close:price});
  }
  return rows;
 }
 function tick(side="BUY",price=2008){
  return {source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote:price,bid:price-.05,ask:price+.05,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
 }
+test("scalping engine accepts a paired-account MT5 DEMO Bid/Ask tick without Deriv fields",()=>{
+ const t={source:"MT5",broker:"MT5",accountMode:"DEMO",
+  accountRef:"550e8400-e29b-41d4-a716-446655440000",login:"12345678",
+  server:"ExampleBroker-Demo",instrument:"XAUUSD",bid:2007.95,ask:2008.05,
+  quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:candles(),tick:t,now});
+ assert.notEqual(result.reason,"VERIFIED_TICK_REQUIRED");
+});
+test("scalping engine rejects MT5 REAL, unpaired and malformed account identity ticks",()=>{
+ const base={source:"MT5",broker:"MT5",accountMode:"DEMO",
+  accountRef:"550e8400-e29b-41d4-a716-446655440000",login:"12345678",
+  server:"ExampleBroker-Demo",instrument:"XAUUSD",bid:2007.95,ask:2008.05,
+  quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ for(const patch of [
+  {accountMode:"REAL"},
+  {accountRef:"not-a-uuid"},
+  {login:"0"},
+  {server:"Bad\r\nHeader"},
+  {broker:"OTHER"}
+ ]) {
+  const result=analyseScalping({instrument:"XAUUSD",candles:candles(),tick:{...base,...patch},now});
+  assert.equal(result.reason,"VERIFIED_TICK_REQUIRED");
+ }
+});
 test("scalping engine blocks stale ticks",()=>{
  const t=tick();t.receivedAt=new Date(now-5000).toISOString();
  assert.equal(analyseScalping({instrument:"XAUUSD",candles:candles(),tick:t,now}).reason,"TICK_STALE");
@@ -42,7 +66,7 @@ test("scalping engine confirms a BUY only on M1 breakout with aligned M5 trend",
  const last=rows.at(-1);
  const quote=last.high+0.02;
  const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.002,ask:quote+0.002,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
- const trendBase=Math.floor((now/1000)/300)*300;
+ const trendBase=Math.floor((now/1000)/300)*300-300;
  const trend=Array.from({length:30},(_,i)=>{const close=1900+i*0.5;return {epoch:trendBase-(29-i)*300,open:close-0.2,high:close+0.5,low:close-0.5,close};});
  const contextRows=(interval,direction)=>Array.from({length:30},(_,i)=>{
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
@@ -221,7 +245,7 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
  }
  const last=rows.at(-1),quote=last.high+0.02;
  const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.002,ask:quote+0.002,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
- const trendBase=Math.floor((now/1000)/300)*300;
+ const trendBase=Math.floor((now/1000)/300)*300-300;
  const trend=Array.from({length:30},(_,i)=>{const close=1900+i*0.5;return {epoch:trendBase-(29-i)*300,open:close-0.2,high:close+0.5,low:close-0.5,close};});
  const contextRows=(interval,direction)=>Array.from({length:30},(_,i)=>{
   const close=direction==="BUY"?1900+i*0.5:1915-i*0.5,open=direction==="BUY"?close-0.2:close+0.2;
@@ -230,4 +254,129 @@ test("scalping engine waits when H4 context conflicts with a valid M1 and M5 BUY
  const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,contextCandles:{M15:contextRows(900,"BUY"),H1:contextRows(3600,"BUY"),H4:contextRows(14400,"SELL")},tick:t,now});
  assert.equal(result.direction,"WAIT");
  assert.equal(result.reason,"HIGHER_TIMEFRAME_TREND_CONFLICT");
+});
+
+
+test("liquidity-sweep continuation requires reclaim then a fresh directional quote break",()=>{
+ const lastBuy={low:99,high:102,close:101};
+ const buyStructure={liquiditySweep:"BUY",sweepReclaimed:true,sweptLevel:100};
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:buyStructure,last:lastBuy,tick:{bid:102.08,ask:102.10},spread:0.02}),true);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:buyStructure,last:lastBuy,tick:{bid:102.00,ask:102.01},spread:0.02}),false);
+ const lastSell={low:103,high:106,close:104};
+ const sellStructure={liquiditySweep:"SELL",sweepReclaimed:true,sweptLevel:105};
+ assert.equal(liquiditySweepContinuation({direction:"SELL",structure:sellStructure,last:lastSell,tick:{bid:102.90,ask:102.92},spread:0.02}),true);
+ assert.equal(liquiditySweepContinuation({direction:"SELL",structure:sellStructure,last:lastSell,tick:{bid:103.00,ask:103.02},spread:0.02}),false);
+});
+
+test("liquidity-sweep continuation rejects unreclaimed, opposite-side and malformed evidence",()=>{
+ const last={low:99,high:102,close:101};
+ const tick={bid:102.08,ask:102.10};
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"SELL",sweepReclaimed:true,sweptLevel:100},last,tick,spread:0.02}),false);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"BUY",sweepReclaimed:false,sweptLevel:100},last,tick,spread:0.02}),false);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"BUY",sweepReclaimed:true,sweptLevel:100},last:{...last,close:99.5},tick,spread:0.02}),false);
+ assert.equal(liquiditySweepContinuation({direction:"BUY",structure:{liquiditySweep:"BUY",sweepReclaimed:true,sweptLevel:100},last,tick:{bid:102.08,ask:102.10},spread:-1}),false);
+});
+
+test("strict scalping entry mode waits for sweep-reclaim continuation instead of breakout alone",()=>{
+ const rows=[];let price=2000;
+ for(let i=0;i<60;i++){
+  const open=price;price+=i===59?0.05:(i%2===0?0.05:-0.03);
+  rows.push({epoch:Math.floor(now/1000)-((60-i)*60),open,high:Math.max(open,price)+0.01,low:Math.min(open,price)-0.01,close:price});
+ }
+ const last=rows.at(-1),quote=last.high+0.02;
+ const t={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote,bid:quote-0.002,ask:quote+0.002,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,tick:t,now,config:{requireLiquiditySweepContinuation:true}});
+ assert.equal(result.direction,"WAIT");
+ assert.equal(result.reason,"LIQUIDITY_SWEEP_CONTINUATION_NOT_CONFIRMED");
+});
+
+test("strict engine emits BUY only after a real completed bullish sweep reclaim and live Ask continuation",()=>{
+ const base=Math.floor(now/60000)*60-60*60;
+ const deltas=[0.18,-0.12,0.15,-0.10,0.20,-0.13,0.16,-0.11];
+ let price=2000;
+ const rows=Array.from({length:60},(_,i)=>{
+  const open=price,close=open+deltas[i%deltas.length];
+  price=close;
+  return {epoch:base+i*60,open,high:Math.max(open,close)+0.12,low:Math.min(open,close)-0.12,close};
+ });
+ rows[56].low=rows[56].open-1;
+ rows[59].low=rows[56].low-0.05;
+ rows[59].close=rows[59].open+0.18;
+ rows[59].high=rows[59].close+0.12;
+ const last=rows.at(-1),ask=last.high+0.03;
+ const tick={source:"DERIV",instrument:"XAUUSD",providerSymbol:"frxXAUUSD",quote:ask-0.005,
+  bid:ask-0.01,ask,quoteAsOf:new Date(now).toISOString(),receivedAt:new Date(now).toISOString()};
+ const m5Base=Math.floor(now/1000/300)*300-30*300;
+ const trend=Array.from({length:30},(_,i)=>{
+  const close=1900+i*0.5;
+  return {epoch:m5Base+i*300,open:close-0.2,high:close+0.5,low:close-0.5,close};
+ });
+ const makeHigher=(interval)=>Array.from({length:30},(_,i)=>{
+  const close=1900+i*0.5;
+  return {epoch:Math.floor(now/1000/interval)*interval-interval-(29-i)*interval,
+   open:close-0.2,high:close+0.5,low:close-0.5,close};
+ });
+ const result=analyseScalping({instrument:"XAUUSD",candles:rows,trendCandles:trend,
+  contextCandles:{M15:makeHigher(900),H1:makeHigher(3600),H4:makeHigher(14400)},
+  tick,now,config:{requireLiquiditySweepContinuation:true}});
+ assert.equal(result.direction,"BUY");
+ assert.equal(result.indicators.marketStructure.liquiditySweep,"BUY");
+ assert.equal(result.indicators.marketStructure.sweepReclaimed,true);
+});
+
+test("scalping engine rejects stale or still-forming M1 candles",()=>{
+ const stale=candles().map(c=>({...c,epoch:c.epoch-300}));
+ assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:stale,tick:tick(),now}),/incomplete or stale/);
+ const forming=candles().map(c=>({...c}));
+ forming[forming.length-1]={...forming.at(-1),epoch:forming.at(-1).epoch+60};
+ assert.throws(()=>analyseScalping({instrument:"XAUUSD",candles:forming,tick:tick(),now}));
+});
+
+test("higher-timeframe MT5 context accepts broker-anchored H4 bars while enforcing contiguous intervals",()=>{
+ const nowSec=Math.floor(now/1000);
+ const make=(interval,offset=0)=>{
+  const latest=Math.floor((nowSec-offset)/interval)*interval+offset-interval;
+  return Array.from({length:25},(_,i)=>{
+   const close=1900+i*0.5;
+   return {epoch:latest-(24-i)*interval,open:close-0.2,high:close+0.5,low:close-0.5,close};
+  });
+ };
+ const context={
+  M15:make(900),
+  H1:make(3600),
+  H4:make(14400,7200)
+ };
+ assert.equal(context.H4.at(-1).epoch%14400,7200);
+ assert.ok(higherTimeframeTrendContext(context,now));
+ context.H4[12]={...context.H4[12],epoch:context.H4[12].epoch+14400};
+ assert.equal(higherTimeframeTrendContext(context,now),null);
+});
+
+test("higher-timeframe context tolerates a bounded Friday-to-Sunday market closure but rejects weekday data gaps",()=>{
+ const testNow=Date.parse("2026-12-08T20:00:00.000Z");
+ const make=(interval)=>{
+  const latest=Math.floor(testNow/1000/interval)*interval-interval;
+  return Array.from({length:25},(_,i)=>{
+   const close=1900+i*0.5;
+   return {epoch:latest-(24-i)*interval,open:close-0.2,high:close+0.5,low:close-0.5,close};
+  });
+ };
+ const close=1900;
+ const h4=[];
+ const friday=Date.parse("2026-12-04T20:00:00.000Z")/1000;
+ const sunday=Date.parse("2026-12-06T20:00:00.000Z")/1000;
+ for(let i=0;i<13;i++){
+  const value=close+i*0.5;
+  h4.push({epoch:friday-(12-i)*14400,open:value-0.2,high:value+0.5,low:value-0.5,close:value});
+ }
+ for(let i=0;i<12;i++){
+  const value=close+(13+i)*0.5;
+  h4.push({epoch:sunday+i*14400,open:value-0.2,high:value+0.5,low:value-0.5,close:value});
+ }
+ const context={M15:make(900),H1:make(3600),H4:h4};
+ assert.equal(h4[13].epoch-h4[12].epoch,48*3600);
+ assert.ok(higherTimeframeTrendContext(context,testNow));
+ const broken={...context,H1:context.H1.map(c=>({...c}))};
+ broken.H1[12].epoch+=3600;
+ assert.equal(higherTimeframeTrendContext(broken,testNow),null);
 });

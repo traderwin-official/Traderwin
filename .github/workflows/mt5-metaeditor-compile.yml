@@ -1,0 +1,86 @@
+name: MT5 MetaEditor compile
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "mt5/**"
+      - ".github/workflows/mt5-metaeditor-compile.yml"
+  push:
+    branches:
+      - "feature/broker-demo-page-cutover-20261202"
+      - "feature/mt5-demo-scalping-execution-pipeline-20261205"
+      - "feature/tiger-scheme-standalone-mt5-demo-parity-20261206"
+    paths:
+      - "mt5/**"
+      - ".github/workflows/mt5-metaeditor-compile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mt5-metaeditor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Install MetaTrader 5 terminal and MetaEditor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
+          Invoke-WebRequest -Uri "https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe" -OutFile $installer
+          $installPath = Join-Path $env:RUNNER_TEMP "MetaTrader5"
+          $args = @("/auto", "/path:`"$installPath`"")
+          $process = Start-Process -FilePath $installer -ArgumentList $args -Wait -PassThru
+          $editor = $null
+          for ($attempt = 0; $attempt -lt 24 -and -not $editor; $attempt++) {
+            Start-Sleep -Seconds 5
+            $editor = Get-ChildItem -Path $installPath -Filter "MetaEditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $editor) { $editor = Get-ChildItem -Path $installPath -Filter "MetaEditor.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          }
+          if (-not $editor) { throw "MetaEditor executable was not installed. Installer exit code: $($process.ExitCode)" }
+          "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Compile Young Tiger and Tiger Scheme MT5 Expert Advisors
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $experts = @("YoungTigerBridge", "TigerSchemeAI")
+          $expertsDir = Join-Path (Join-Path $env:GITHUB_WORKSPACE "mt5") "Experts"
+          foreach ($name in $experts) {
+            $source = Join-Path $expertsDir ($name + ".mq5")
+            $log = Join-Path $env:RUNNER_TEMP ($name + "-compile.log")
+            $process = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList @("/compile:`"$source`"", "/log") -Wait -PassThru
+            $sourceLog = Join-Path (Split-Path $source) ($name + ".log")
+            if (-not (Test-Path $sourceLog)) { throw "MetaEditor did not create a compiler log for $name. Exit code: $($process.ExitCode)" }
+            Copy-Item $sourceLog $log -Force
+            Get-Content $log
+            $contents = Get-Content $log -Raw
+            if ($contents -notmatch "0 errors") { throw "MetaEditor did not report a clean compile for $name." }
+            if ($contents -match "[1-9][0-9]* errors") { throw "MetaEditor reported compiler errors for $name." }
+            $compiled = Join-Path (Split-Path $source) ($name + ".ex5")
+            if (-not (Test-Path $compiled)) { throw "MetaEditor did not produce $name.ex5." }
+          }
+
+      - name: Upload compiler evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: young-tiger-mt5-compile-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}\YoungTigerBridge-compile.log
+            ${{ runner.temp }}\TigerSchemeAI-compile.log
+            mt5\Experts\YoungTigerBridge.ex5
+            mt5\Experts\TigerSchemeAI.ex5
+          if-no-files-found: warn
+          retention-days: 30

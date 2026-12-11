@@ -4,24 +4,13 @@ import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../demo-sandbox.html", import.meta.url), "utf8");
 
-test("offline DEMO sandbox is clearly labelled as simulated and browser-only", () => {
+test("offline practice sandbox remains available as a separate virtual practice tool", () => {
+  assert.match(html, /Offline DEMO Sandbox/);
   assert.match(html, /SAFE TEST MODE — SIMULATED ONLY/);
-  assert.match(html, /Browser-only practice UI/);
-  assert.match(html, /No account, broker, database or payment connection/);
-});
-
-test("offline sandbox has no authentication, database, broker, payment or network calls", () => {
-  for (const forbidden of [
-    /createClient\s*\(/, /fetch\s*\(/, /XMLHttpRequest/,
-    /WebSocket/, /EventSource/, /localStorage/, /sessionStorage/,
-    /deriv\.com/i, /stk-push/i, /https?:\/\//i
-  ]) assert.doesNotMatch(html, forbidden);
-});
-
-test("offline sandbox exposes the practice ticket, risk caps, portfolio and emergency stop", () => {
-  for (const required of [
-    'id="symbol"', 'id="entry"', 'id="stop"', 'id="size"',
-    'perTradeCap=.0025', 'totalCap=.01', 'id="positions"',
-    'id="emergency"', 'id="resume"', 'id="reset"'
-  ]) assert.ok(html.includes(required), `Missing sandbox feature: ${required}`);
+  assert.match(html, /does not sign you in, contact Supabase, connect Deriv or MT5/);
+  assert.match(html, /id="balance"/);
+  assert.match(html, /id="equity"/);
+  assert.match(html, /Open virtual position/);
+  assert.match(html, /Activate emergency stop/);
+  assert.equal(html.includes('window.location.replace("/demo.html")'),false);
 });

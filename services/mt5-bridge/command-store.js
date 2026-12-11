@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
-const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "REJECTED", "UNKNOWN"]);
+const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
+const ACCOUNT_REF_RE = UUID_RE;
 const validText = value => typeof value === "string" && value.trim().length > 0;
 
 export function createMt5CommandStore({
@@ -9,9 +11,11 @@ export function createMt5CommandStore({
   serviceRoleKey,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
+  botMagicNumber = 62026001,
   timeoutMs = 4000
 } = {}) {
-  if (!validText(supabaseUrl) || !validText(serviceRoleKey) || typeof fetchImpl !== "function") {
+  if (!validText(supabaseUrl) || !validText(serviceRoleKey) || typeof fetchImpl !== "function" ||
+      !Number.isSafeInteger(botMagicNumber) || botMagicNumber <= 0) {
     throw new TypeError("MT5 command store requires a Supabase URL, service-role key and fetch implementation.");
   }
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
@@ -159,22 +163,42 @@ export function createMt5CommandStore({
   }
 
   async function claimCommands(accountRef, limit = 5) {
-    if (!validText(accountRef)) throw new TypeError("Invalid MT5 account reference.");
+    if (!ACCOUNT_REF_RE.test(accountRef || "")) throw new TypeError("Invalid MT5 DEMO account reference.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+      throw new TypeError("MT5 command claim limit must be an integer between 1 and 10.");
+    }
     const rows = await request("/rest/v1/rpc/mt5_claim_execution_commands", {
       method: "POST",
-      body: { p_account_ref: accountRef, p_limit: Math.min(10, Math.max(1, Number(limit) || 5)) }
+      body: { p_account_ref: accountRef, p_limit: limit }
     });
-    if (!Array.isArray(rows)) throw new Error("MT5 command claim returned an invalid result.");
+    if (!Array.isArray(rows) || rows.length > 10) {
+      throw new Error("MT5 command claim returned an invalid result or exceeded the delivery batch limit.");
+    }
     const nowMs = now();
+    const seenIds = new Set();
+    const seenIdempotencyKeys = new Set();
     return rows.map(row => {
       const expiresAt = Date.parse(row.expires_at);
+      const validId = UUID_RE.test(row.id || "");
+      const validIdempotencyKey = IDEMPOTENCY_RE.test(row.idempotency_key || "");
+      const validClientOrderId = row.client_order_id == null || UUID_RE.test(row.client_order_id);
+      const validControlPayload = row.payload && typeof row.payload === "object" &&
+        !Array.isArray(row.payload) && Object.keys(row.payload).every(key => key === "reason") &&
+        (row.payload.reason === undefined || (typeof row.payload.reason === "string" &&
+          row.payload.reason.length <= 80 && /^[A-Za-z0-9 _.:/-]*$/.test(row.payload.reason)));
+      const validDeliveryAttempts = Number.isSafeInteger(row.delivery_attempts) &&
+        row.delivery_attempts >= 1;
       if (row.account_ref !== accountRef || row.account_mode !== "DEMO" ||
           row.state !== "DELIVERED" || !VALID_COMMAND_TYPES.has(row.command_type) ||
-          !UUID_RE.test(row.id || "") || !validText(row.idempotency_key) ||
-          !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload) ||
-          !Number.isFinite(expiresAt) || expiresAt <= nowMs) {
-        throw new Error("MT5 command claim contained an invalid, expired or cross-account command.");
+          !validId || !validIdempotencyKey || !validClientOrderId || !validDeliveryAttempts ||
+          !validControlPayload || Buffer.byteLength(JSON.stringify(row.payload)) > 8192 ||
+          !Number.isFinite(expiresAt) || expiresAt <= nowMs ||
+          expiresAt - nowMs > 60_000 ||
+          seenIds.has(row.id) || seenIdempotencyKeys.has(row.idempotency_key)) {
+        throw new Error("MT5 command claim contained an invalid, expired, duplicated or cross-account command.");
       }
+      seenIds.add(row.id);
+      seenIdempotencyKeys.add(row.idempotency_key);
       return {
         id: row.id,
         accountRef: row.account_ref,
@@ -190,12 +214,42 @@ export function createMt5CommandStore({
     });
   }
 
-  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {} } = {}) {
+  async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, brokerSnapshot } = {}) {
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
         !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
         !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
         Array.isArray(evidence) || Buffer.byteLength(JSON.stringify(evidence)) > 8192) {
       throw new TypeError("Invalid MT5 terminal acknowledgement.");
+    }
+    if (outcome === "APPLIED") {
+      // Resolve the command type from the private durable ledger, never from
+      // terminal-supplied acknowledgement fields.
+      const commandParams = new URLSearchParams({
+        id: "eq." + commandId,
+        account_ref: "eq." + accountRef,
+        account_mode: "eq.DEMO",
+        select: "command_type"
+      });
+      const commandRows = await request("/rest/v1/mt5_execution_commands?" + commandParams.toString());
+      if (!Array.isArray(commandRows) || commandRows.length !== 1 ||
+          !VALID_COMMAND_TYPES.has(commandRows[0].command_type)) {
+        // The current EA is control-only. Order/position commands must never
+        // be marked APPLIED until a broker-order executor is deployed and
+        // its end-to-end DEMO contract is enabled as one reviewed change.
+        throw new Error("MT5 APPLIED acknowledgement is not enabled for this command type.");
+      }
+      const commandType = commandRows[0].command_type;
+      const confirmed = evidence.terminalStatus === "CONFIRMED";
+      let valid = false;
+      if (commandType === "STOP_BOT") {
+        // STOP is the only currently executable control: it persists the
+        // disabled desired state. START remains rejected until a real strategy
+        // and broker executor can prove that RUNNING means trading is active.
+        valid = confirmed && evidence.botState === "STOPPED" && evidence.pendingOrdersCancelled === true;
+      }
+      if (!valid) {
+        throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
+      }
     }
     const result = await request("/rest/v1/rpc/mt5_ack_execution_command", {
       method: "POST",
@@ -209,11 +263,25 @@ export function createMt5CommandStore({
     });
     const row = Array.isArray(result) ? result[0] : result;
     if (!row || row.id !== commandId || row.account_ref !== accountRef ||
-        row.account_mode !== "DEMO" || !["ACKNOWLEDGED", "REJECTED", "UNKNOWN"].includes(row.state)) {
+        row.account_mode !== "DEMO" || !["ACKNOWLEDGED", "APPLIED", "REJECTED", "UNKNOWN"].includes(row.state)) {
       throw new Error("MT5 command acknowledgement result failed account/state validation.");
     }
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
   }
 
-  return Object.freeze({ authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding, claimCommands, acknowledgeCommand });
+  async function updateDemoAccountGuardState(args) {
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      throw new TypeError("MT5 DEMO guard-state RPC arguments are required.");
+    }
+    return request("/rest/v1/rpc/mt5_update_demo_account_guard_state", {
+      method: "POST",
+      body: args,
+      prefer: "return=representation"
+    });
+  }
+
+  return Object.freeze({
+    authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding,
+    claimCommands, acknowledgeCommand, updateDemoAccountGuardState
+  });
 }

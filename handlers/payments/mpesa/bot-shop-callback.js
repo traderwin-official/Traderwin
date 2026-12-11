@@ -27,7 +27,7 @@ export default async function handler(req,res){
   if(!checkoutId)return res.status(200).json({ResultCode:0,ResultDesc:"Callback acknowledged"});
   const db=createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:order,error:orderError}=await db.from("bot_license_orders")
-   .select("id,product_code,amount_kes,customer_phone,payment_phone,status").eq("mpesa_checkout_request_id",checkoutId).maybeSingle();
+   .select("id,product_code,amount_kes,customer_phone,payment_phone,status,renewal_license_id").eq("mpesa_checkout_request_id",checkoutId).maybeSingle();
   if(orderError)throw orderError;
   if(!order)return res.status(200).json({ResultCode:0,ResultDesc:"Unknown checkout acknowledged"});
   if(order.status==="FULFILLED")return res.status(200).json({ResultCode:0,ResultDesc:"Already fulfilled"});
@@ -38,7 +38,7 @@ export default async function handler(req,res){
   const meta=metadataItems(callback),amount=Number(meta.Amount),receipt=String(meta.MpesaReceiptNumber||"").trim();
   const paidPhone=normalizeKenyanPhone(meta.PhoneNumber),expectedPhone=normalizeKenyanPhone(order.payment_phone||order.customer_phone);
   if(!receipt||!Number.isFinite(amount)||amount!==Number(order.amount_kes)||!paidPhone||paidPhone!==expectedPhone){
-   await db.from("bot_license_orders").update({status:"PAYMENT_REVIEW",admin_note:"Callback payment details did not match expected amount or phone; manual reconciliation required."}).eq("id",order.id);
+   await db.from("bot_license_orders").update({status:"PAYMENT_REVIEW",admin_note:"Callback payment details did not match expected amount or phone; manual reconciliation required."}).eq("id",order.id).in("status",["PENDING_PAYMENT","PAYMENT_PROCESSING","PAYMENT_REVIEW"]);
    return res.status(200).json({ResultCode:0,ResultDesc:"Payment requires reconciliation"});
   }
   // Confirm the checkout directly with Daraja; never issue from a browser claim or callback alone.
@@ -53,19 +53,24 @@ export default async function handler(req,res){
    await db.from("bot_license_orders").update({status:"PAYMENT_REVIEW",admin_note:"Safaricom STK query did not confirm successful payment; awaiting reconciliation."}).eq("id",order.id).in("status",["PENDING_PAYMENT","PAYMENT_PROCESSING"]);
    return res.status(200).json({ResultCode:0,ResultDesc:"Payment verification pending"});
   }
-  const key=createLicenseKey(),encrypted=encryptLicenseKey(key);
+  const isRenewal=Boolean(order.renewal_license_id);
+  const key=isRenewal?null:createLicenseKey(),encrypted=isRenewal?null:encryptLicenseKey(key);
   const {data:fulfillment,error:fulfillError}=await db.rpc("fulfill_standalone_bot_order",{
    p_order_id:order.id,p_receipt:receipt,p_amount:amount,p_phone:paidPhone,
-   p_license_key_hash:hashLicenseKey(key),p_encrypted_license_key:encrypted
+   p_license_key_hash:isRenewal?null:hashLicenseKey(key),
+   p_encrypted_license_key:encrypted,p_renewal_license_id:order.renewal_license_id||null
   });
   if(fulfillError){
    console.error("Standalone bot payment fulfillment failed:",fulfillError.message);
    await db.from("bot_license_orders").update({status:"PAYMENT_REVIEW",admin_note:"Safaricom payment verified but automatic license fulfillment needs reconciliation."}).eq("id",order.id).neq("status","FULFILLED");
    return res.status(200).json({ResultCode:0,ResultDesc:"Payment verified; fulfillment queued for review"});
   }
-  try{await deliverPendingBotLicenseEmails({orderId:order.id,limit:1});}
-  catch(error){console.error("License email delivery deferred:",error.message);}
-  return res.status(200).json({ResultCode:0,ResultDesc:fulfillment?.status==="FULFILLED"?"Payment verified and license issued":"Payment already fulfilled"});
+  if(!isRenewal){
+   try{await deliverPendingBotLicenseEmails({orderId:order.id,limit:1});}
+   catch(error){console.error("License email delivery deferred:",error.message);}
+  }
+  const resultStatus=String(fulfillment?.status||"");
+  return res.status(200).json({ResultCode:0,ResultDesc:resultStatus==="RENEWED"?"Payment verified and existing monthly license renewed":resultStatus==="FULFILLED"?"Payment verified and license issued":"Payment already fulfilled"});
  }catch(error){
   console.error("Standalone bot M-Pesa callback error:",error?.message||"unknown");
   return res.status(200).json({ResultCode:0,ResultDesc:"Callback acknowledged; payment may require reconciliation"});
