@@ -17,6 +17,7 @@ import { loadBeaPceMacroObservations } from "../../lib/analyst-bea-macro.js";
 import { loadCftcGoldCotContext } from "../../lib/analyst-cftc-cot.js";
 import { loadOfficialFomcSchedule, getFomcDateRangeRisk } from "../../lib/analyst-fomc-schedule.js";
 import { loadTreasuryYieldContext } from "../../lib/analyst-treasury-yields.js";
+import { analyseMarketStructure } from "../../lib/analyst-market-structure.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -70,8 +71,13 @@ export default async function handler(req, res) {
     const cftcCotPromise = instrument === "XAUUSD" ? loadCftcGoldCotContext() : Promise.resolve(null);
     const fomcSchedulePromise = instrument === "XAUUSD" ? loadOfficialFomcSchedule() : Promise.resolve(null);
     const treasuryYieldPromise = instrument === "XAUUSD" ? loadTreasuryYieldContext() : Promise.resolve(null);
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot, fomcSchedule, treasuryYields] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise, fomcSchedulePromise, treasuryYieldPromise
+    const additionalTimeframes = ["M5", "M15", "H1", "H4"].filter(frame => frame !== timeframe && frame !== higherTimeframe);
+    const contextPromise = Promise.all(additionalTimeframes.map(async frame => {
+      try { return [frame, await getDerivCandles(instrument, frame, { timeoutMs: 6000 })]; }
+      catch { return [frame, null]; }
+    }));
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot, fomcSchedule, treasuryYields, contextMarkets] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise, fomcSchedulePromise, treasuryYieldPromise, contextPromise
     ]);
     const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
       : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
@@ -92,6 +98,22 @@ export default async function handler(req, res) {
       instrument
     });
     const higherResult = trendMarket ? analyseCandles(trendMarket.candles) : null;
+    const structureAnalysis = analyseMarketStructure(market.candles);
+    const higherStructureAnalysis = trendMarket ? analyseMarketStructure(trendMarket.candles) : null;
+    const structureByTimeframe = {
+      [timeframe]: { status: "AVAILABLE", ...structureAnalysis },
+      ...(higherTimeframe ? { [higherTimeframe]: higherStructureAnalysis
+        ? { status: "AVAILABLE", ...higherStructureAnalysis }
+        : { status: "UNAVAILABLE" } } : {})
+    };
+    for (const [frame, data] of contextMarkets) {
+      structureByTimeframe[frame] = data
+        ? { status: "AVAILABLE", ...analyseMarketStructure(data.candles) }
+        : { status: "UNAVAILABLE" };
+    }
+    const structureTimeframes = Object.fromEntries(
+      ["M5", "M15", "H1", "H4"].map(frame => [frame, structureByTimeframe[frame] || { status: "UNAVAILABLE" }])
+    );
     const mtfAgrees = Boolean(higherResult &&
       ["BUY", "SELL"].includes(candidate.direction) &&
       higherResult.direction === candidate.direction);
@@ -101,6 +123,12 @@ export default async function handler(req, res) {
         ? "CONFLICT" : "NO_HIGHER_TIMEFRAME_SIGNAL";
     const result = {
       ...candidate,
+      indicators: {
+        ...(candidate.indicators || {}),
+        marketStructure: structureAnalysis,
+        higherTimeframeMarketStructure: higherStructureAnalysis,
+        allTimeframeMarketStructure: structureTimeframes
+      },
       direction: mtfAgrees ? candidate.direction : "WAIT",
       confidence: mtfAgrees ? Math.min(candidate.confidence, higherResult.confidence) : 0,
       multiTimeframe: {
@@ -195,6 +223,9 @@ export default async function handler(req, res) {
       timeframe: market.timeframe,
       candidate: result,
       tradePlan,
+      marketStructure: structureAnalysis,
+      higherTimeframeMarketStructure: higherStructureAnalysis,
+      allTimeframeMarketStructure: structureTimeframes,
       marketData,
       marketIntelligence,
       newsContext,
@@ -241,6 +272,9 @@ export default async function handler(req, res) {
       goldReference,
       goldReferenceComparison,
       marketData,
+      structureAnalysis,
+      higherStructureAnalysis,
+      structureTimeframes,
       researchSummary,
       aiAnalysis,
       execution: "NONE",
