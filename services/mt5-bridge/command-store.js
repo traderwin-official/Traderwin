@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { verifyMt5BrokerExecutionEvidence } from "../../lib/mt5-broker-execution-evidence.js";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -228,7 +229,7 @@ export function createMt5CommandStore({
         id: "eq." + commandId,
         account_ref: "eq." + accountRef,
         account_mode: "eq.DEMO",
-        select: "command_type"
+        select: "command_type,payload"
       });
       const commandRows = await request("/rest/v1/mt5_execution_commands?" + commandParams.toString());
       if (!Array.isArray(commandRows) || commandRows.length !== 1 ||
@@ -239,13 +240,42 @@ export function createMt5CommandStore({
         throw new Error("MT5 APPLIED acknowledgement is not enabled for this command type.");
       }
       const commandType = commandRows[0].command_type;
+      const immutablePayload = commandRows[0].payload;
       const confirmed = evidence.terminalStatus === "CONFIRMED";
       let valid = false;
       if (commandType === "STOP_BOT") {
         // STOP is the only currently executable control: it persists the
-        // disabled desired state. START remains rejected until a real strategy
-        // and broker executor can prove that RUNNING means trading is active.
+        // disabled desired state and proves bot-owned pending orders are gone.
         valid = confirmed && evidence.botState === "STOPPED" && evidence.pendingOrdersCancelled === true;
+      } else if (["PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"].includes(commandType)) {
+        // The terminal's acknowledgement is not independent proof. Verify its
+        // claim against the immutable queue payload and a fresh, authenticated
+        // broker snapshot collected by this bridge for the same DEMO account.
+        if (!immutablePayload || typeof immutablePayload !== "object" ||
+            Array.isArray(immutablePayload) || immutablePayload.magicNumber !== botMagicNumber ||
+            !brokerSnapshot || brokerSnapshot.accountRef !== accountRef ||
+            brokerSnapshot.accountMode !== "DEMO") {
+          throw new TypeError("MT5 broker reconciliation requires the immutable DEMO intent and matching account snapshot.");
+        }
+        let intent;
+        if (commandType === "PLACE_MARKET_ORDER") {
+          intent = {
+            symbol: immutablePayload.symbol,
+            direction: immutablePayload.side,
+            requestedVolume: immutablePayload.volume,
+            stopLoss: immutablePayload.stopLoss,
+            takeProfit: immutablePayload.takeProfit
+          };
+        }
+        valid = verifyMt5BrokerExecutionEvidence({
+          accountRef,
+          commandType,
+          evidence,
+          intent,
+          snapshot: brokerSnapshot,
+          botMagicNumber,
+          nowMs: now()
+        });
       }
       if (!valid) {
         throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
