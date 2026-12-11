@@ -16,6 +16,7 @@ test("MT5 order APPLIED state requires server-injected broker evidence verificat
   assert.match(migration, /v_evidence->>'brokerEvidenceVerified'\s*=\s*'true'/i);
   assert.match(migration, /v_evidence->>'brokerConfirmed'\s*=\s*'true'/i);
   assert.match(migration, /v_evidence->>'terminalStatus'\s*=\s*'CONFIRMED'/i);
+  assert.match(migration, /event_type in \('RECEIVED','APPLIED','REJECTED','UNKNOWN'\)/i);
   assert.match(migration, /'PLACE_MARKET_ORDER','CLOSE_POSITION','MODIFY_PROTECTION'/i);
   assert.match(migration, /auth\.role\(\).*service_role/is);
 });
