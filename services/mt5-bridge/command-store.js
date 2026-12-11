@@ -404,7 +404,7 @@ export function createMt5CommandStore({
         row.user_id !== binding.userId || row.account_mode !== "DEMO" ||
         row.command_type !== "PLACE_MARKET_ORDER" ||
         row.idempotency_key !== idempotencyKey ||
-        JSON.stringify(row.payload) !== JSON.stringify(payload) ||
+        Object.keys(row.payload || {}).length !== allowedKeys.length || allowedKeys.some(key => row.payload[key] !== payload[key]) ||
         !["QUEUED", "DELIVERED", "ACKNOWLEDGED", "APPLIED", "REJECTED", "UNKNOWN", "EXPIRED", "CANCELLED"].includes(row.state)) {
       throw new Error("MT5 DEMO enqueue result failed immutable intent/account validation.");
     }
