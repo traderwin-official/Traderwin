@@ -481,7 +481,12 @@ test("MT5 broker-order APPLIED requires fresh broker evidence matching immutable
   };
   const brokerSnapshot = {
     accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
-    positions: [],
+    positions: [{
+      ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.02,
+      magic: 62026001, stopLoss: 2345, takeProfit: 2370
+    }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
     recentDeals: [{
       ticket: "501", orderTicket: "9001", positionId: "8001",
       entryType: 0, dealType: 0, symbol: "XAUUSD.a",
@@ -523,7 +528,12 @@ test("MT5 partial market fills cannot be marked fully APPLIED", async () => {
   };
   const brokerSnapshot = {
     accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
-    positions: [],
+    positions: [{
+      ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.01,
+      magic: 62026001, stopLoss: 2345, takeProfit: 2370
+    }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
     recentDeals: [{
       ticket: "501", orderTicket: "9001", positionId: "8001",
       entryType: 0, dealType: 0, symbol: "XAUUSD.a",
