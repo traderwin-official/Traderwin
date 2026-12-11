@@ -82,6 +82,21 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
         delivery_attempts: 1
       }]);
     }
+    if (req.method === "POST" && url.pathname === "/rest/v1/rpc/mt5_claim_broker_execution_commands") {
+      return send(res, 200, [{
+        id: "77777777-7777-4777-8777-777777777777",
+        account_ref: accountRef, account_mode: "DEMO",
+        command_type: "PLACE_MARKET_ORDER",
+        idempotency_key: "execution:command:0001",
+        payload: {
+          symbol: "XAUUSD", side: "BUY", volume: 0.01,
+          expectedPrice: 2650.12, stopLoss: 2648.12,
+          takeProfit: 2654.12, magicNumber: 62026002
+        },
+        state: "DELIVERED", expires_at: new Date(Date.now() + 30_000).toISOString(),
+        delivery_attempts: 1
+      }]);
+    }
     if (req.method === "GET" && url.pathname === "/rest/v1/mt5_execution_commands") {
       return send(res, 200, [{ command_type: "STOP_BOT" }]);
     }
@@ -488,6 +503,31 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.deepEqual((await textAckResponse.text()).trimEnd().split("|"), [
     "YTMT5ACKED1", commandId, "ACKNOWLEDGED"
   ]);
+
+  const v2Heartbeat = {
+    ...heartbeat, eaExecutionMode: "DEMO_EXECUTION_V2",
+    timestamp: new Date().toISOString()
+  };
+  const v2HeartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(v2Heartbeat)
+  });
+  assert.equal(v2HeartbeatResponse.status, 202);
+  const v2CommandsResponse = await fetch(baseUrl + "/v2/terminal/execution-commands.txt", { headers });
+  assert.equal(v2CommandsResponse.status, 200);
+  const v2CommandLine = await v2CommandsResponse.text();
+  assert.match(v2CommandLine, /^YTMT5CMD2\\|77777777-7777-4777-8777-777777777777\\|/);
+  assert.match(v2CommandLine, /\\|DEMO\\|PLACE_MARKET_ORDER\\|execution:command:0001\\|/);
+
+  const v2ReceivedAck = await fetch(
+    baseUrl + "/v2/terminal/execution-commands/77777777-7777-4777-8777-777777777777/ack",
+    {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ eventId: "v2-terminal-event-0001", outcome: "RECEIVED", evidence: {} })
+    }
+  );
+  assert.equal(v2ReceivedAck.status, 200);
+  assert.equal((await v2ReceivedAck.json()).acknowledgement.state, "ACKNOWLEDGED");
 
   const invalidTextAck = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
     method: "POST",
