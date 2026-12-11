@@ -1461,6 +1461,95 @@ bool V2ModifyProtection(const YTExecutionCommandV2 &cmd)
    return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
 }
 
+
+bool V2FindHistoryOrder(const YTExecutionCommandV2 &cmd,ulong &orderTicket,string &symbol,
+                        ENUM_ORDER_TYPE &orderType)
+{
+   orderTicket=0; symbol="";
+   if(!HistorySelect(TimeCurrent()-7*86400,TimeCurrent())) return false;
+   int total=HistoryOrdersTotal();
+   if(total>2000) return false;
+   string tag="YT:"+StringSubstr(cmd.id,0,28);
+   for(int i=total-1;i>=0;i--)
+   {
+      ulong ticket=HistoryOrderGetTicket(i);
+      if(ticket==0 || HistoryOrderGetString(ticket,ORDER_COMMENT)!=tag ||
+         HistoryOrderGetInteger(ticket,ORDER_MAGIC)!=InpBotMagicNumber) continue;
+      string candidateSymbol=HistoryOrderGetString(ticket,ORDER_SYMBOL);
+      ENUM_ORDER_TYPE candidateType=(ENUM_ORDER_TYPE)HistoryOrderGetInteger(ticket,ORDER_TYPE);
+      if(candidateSymbol=="") continue;
+      if(cmd.commandType=="PLACE_MARKET_ORDER" &&
+         (candidateSymbol!=cmd.symbol ||
+          (cmd.side=="BUY" && candidateType!=ORDER_TYPE_BUY) ||
+          (cmd.side=="SELL" && candidateType!=ORDER_TYPE_SELL))) continue;
+      if(cmd.commandType=="CLOSE_POSITION" &&
+         candidateType!=ORDER_TYPE_BUY && candidateType!=ORDER_TYPE_SELL) continue;
+      orderTicket=ticket; symbol=candidateSymbol; orderType=candidateType;
+      return true;
+   }
+   return false;
+}
+
+bool V2RecoverPending(const YTExecutionCommandV2 &cmd)
+{
+   if(cmd.commandType=="MODIFY_PROTECTION")
+   {
+      if(!PositionSelectByTicket(cmd.positionTicket) ||
+         (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
+         PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber) return false;
+      string symbol=PositionGetString(POSITION_SYMBOL);
+      double entry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double sl=PositionGetDouble(POSITION_SL), tp=PositionGetDouble(POSITION_TP);
+      ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      bool buy=(type==POSITION_TYPE_BUY);
+      if((buy && !(entry<sl && sl<tp)) || (!buy && !(entry>sl && sl>tp)) ||
+         MathAbs(sl-cmd.stopLoss)>SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE)*0.51 ||
+         MathAbs(tp-cmd.takeProfit)>SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE)*0.51) return false;
+      PublishSnapshot();
+      string evidence=StringFormat(
+         "{\"terminalStatus\":\"CONFIRMED\",\"brokerConfirmed\":true,\"positionTicket\":\"%I64u\","
+         "\"positionIdentifier\":\"%I64u\",\"direction\":\"%s\",\"entryPrice\":%.10f,"
+         "\"confirmedStopLoss\":%.10f,\"confirmedTakeProfit\":%.10f}",
+         cmd.positionTicket,cmd.positionIdentifier,(buy ? "BUY" : "SELL"),entry,sl,tp);
+      return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
+   }
+
+   ulong orderTicket=0; string symbol=""; ENUM_ORDER_TYPE orderType;
+   if(!V2FindHistoryOrder(cmd,orderTicket,symbol,orderType)) return false;
+   bool entry=(cmd.commandType=="PLACE_MARKET_ORDER");
+   string side=(entry ? cmd.side : (orderType==ORDER_TYPE_SELL ? "BUY" : "SELL"));
+   string dealTickets=""; double volume=0,average=0;
+   if(!V2CollectOrderDeals(orderTicket,symbol,side,entry,dealTickets,volume,average)) return false;
+   if(MathAbs(volume-cmd.volume)>1e-7) return false;
+
+   PublishSnapshot();
+   if(entry)
+   {
+      string evidence=StringFormat(
+         "{\"terminalStatus\":\"CONFIRMED\",\"brokerConfirmed\":true,\"symbol\":\"%s\",\"direction\":\"%s\","
+         "\"brokerOrderId\":\"%I64u\",\"brokerDealTickets\":%s,\"filledVolume\":%.8f,\"averageFillPrice\":%.10f}",
+         JsonEscape(symbol),side,orderTicket,dealTickets,volume,average);
+      return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
+   }
+
+   double remaining=0;
+   if(PositionSelectByTicket(cmd.positionTicket))
+   {
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
+         PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
+         PositionGetString(POSITION_SYMBOL)!=symbol ||
+         (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE)!=(side=="BUY" ? POSITION_TYPE_BUY : POSITION_TYPE_SELL))
+         return false;
+      remaining=PositionGetDouble(POSITION_VOLUME);
+   }
+   string evidence=StringFormat(
+      "{\"terminalStatus\":\"CONFIRMED\",\"brokerConfirmed\":true,\"positionTicket\":\"%I64u\","
+      "\"positionIdentifier\":\"%I64u\",\"brokerOrderId\":\"%I64u\",\"brokerDealTickets\":%s,"
+      "\"symbol\":\"%s\",\"direction\":\"%s\",\"closedVolume\":%.8f,\"remainingVolume\":%.8f}",
+      cmd.positionTicket,cmd.positionIdentifier,orderTicket,dealTickets,JsonEscape(symbol),side,volume,remaining);
+   return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
+}
+
 bool ProcessV2CommandLine(const string line)
 {
    YTExecutionCommandV2 cmd;
@@ -1469,27 +1558,36 @@ bool ProcessV2CommandLine(const string line)
    if(YTExecV2JournalFind(g_v2_ledger_file,cmd.id,oldKey,oldStatus))
    {
       if(oldKey=="CORRUPT" || oldKey!=cmd.idempotencyKey) return false;
-      if(oldStatus=="PENDING" || oldStatus=="UNKNOWN")
-         return PostV2Acknowledgement(cmd.id,"UNKNOWN","{}");
+      if(oldStatus=="PENDING")
+      {
+         if(!V2RecoverPending(cmd)) return false;
+         return YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,
+                                     "APPLIED","","","","",InpCommandLedgerMaxBytes);
+      }
+      if(oldStatus=="UNKNOWN") return PostV2Acknowledgement(cmd.id,"UNKNOWN","{}");
       return PostV2Acknowledgement(cmd.id,(oldStatus=="APPLIED" ? "RECEIVED" : "REJECTED"),"{}");
    }
-   if(!YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,"PENDING","","","","",InpCommandLedgerMaxBytes)) return false;
+   if(!YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,
+                             "PENDING","","","","",InpCommandLedgerMaxBytes)) return false;
+
    bool applied=false;
    if(cmd.commandType=="PLACE_MARKET_ORDER") applied=V2ExecuteMarket(cmd);
    else if(cmd.commandType=="CLOSE_POSITION") applied=V2ExecuteClose(cmd);
    else if(cmd.commandType=="MODIFY_PROTECTION") applied=V2ModifyProtection(cmd);
    else if(cmd.commandType=="CANCEL_ORDER")
    {
-      YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,"REJECTED","","","","",InpCommandLedgerMaxBytes);
+      YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,
+                            "REJECTED","","","","",InpCommandLedgerMaxBytes);
       return PostV2Acknowledgement(cmd.id,"REJECTED","{}");
    }
-   if(applied)
+   if(!applied)
    {
-      if(!YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"APPLIED","","","","",InpCommandLedgerMaxBytes)) return false;
-      return true;
+      // Keep PENDING so a redelivery first checks broker history. Never resubmit
+      // an ambiguous trade simply because an HTTP response or terminal process failed.
+      return false;
    }
-   YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"UNKNOWN","","","","",InpCommandLedgerMaxBytes);
-   return PostV2Acknowledgement(cmd.id,"UNKNOWN","{}");
+   return YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,
+                                "APPLIED","","","","",InpCommandLedgerMaxBytes);
 }
 
 void PollDemoExecutionCommandsV2()
