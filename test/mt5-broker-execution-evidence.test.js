@@ -4,12 +4,17 @@ import { verifyMt5BrokerExecutionEvidence } from "../lib/mt5-broker-execution-ev
 
 const nowMs = Date.parse("2026-12-03T08:00:00.000Z");
 const botMagicNumber = 62026001;
-const marketIntent = { symbol: "XAUUSD.a", direction: "BUY", requestedVolume: 0.02, stopLoss: 2345, takeProfit: 2360 };
+const marketIntent = { symbol: "XAUUSD.a", direction: "BUY", requestedVolume: 0.02, expectedPrice: 2350.2, stopLoss: 2345, takeProfit: 2360 };
 const base = {
   accountRef: "12345678-1234-4234-8234-123456789012",
   accountMode: "DEMO",
   timestamp: new Date(nowMs).toISOString(),
-  positions: [],
+  positions: [{
+    ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+    direction: "BUY", entryPrice: 2350.2, volume: 0.02,
+    magic: botMagicNumber, stopLoss: 2345, takeProfit: 2360
+  }],
+  symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
   recentDeals: []
 };
 
@@ -233,6 +238,11 @@ test("broker execution evidence rejects duplicate deal identifiers in a snapshot
 test("market fill evidence is bound to immutable symbol, side and requested volume", () => {
   const snapshot = {
     ...base,
+    positions: [{
+      ticket: "8002", positionIdentifier: "8002", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.01,
+      magic: botMagicNumber, stopLoss: 2345, takeProfit: 2360
+    }],
     recentDeals: [{
       ticket: "503", orderTicket: "9002", positionId: "8002",
       symbol: "XAUUSD.a", dealType: 0, entryType: 0,
