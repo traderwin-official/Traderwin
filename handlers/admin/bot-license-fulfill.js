@@ -12,7 +12,7 @@ export default async function handler(req,res){
  if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return res.status(401).json({error:"Admin authorization failed."});
  try{
   const db=createClient(database.url,database.serviceRoleKey,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error}=await db.from("bot_license_orders").select("id,product_code,customer_name,customer_email,customer_phone,amount_kes,status,payment_reference,mpesa_receipt_number,created_at").order("created_at",{ascending:false}).limit(100);
+  const {data,error}=await db.from("bot_license_orders").select("id,product_code,customer_name,customer_email,customer_phone,amount_kes,status,renewal_license_id,payment_reference,mpesa_receipt_number,created_at").order("created_at",{ascending:false}).limit(100);
   if(error)throw error;
   const ids=(data||[]).map(x=>x.id);
   let deliveries=[];
