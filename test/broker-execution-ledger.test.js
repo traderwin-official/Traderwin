@@ -6,6 +6,20 @@ import {createApprovedBrokerAdapter} from "../lib/broker-approved-adapter.js";
 const context={userId:"user-1",accountRef:"11111111-1111-4111-8111-111111111111",accountMode:"DEMO",jurisdiction:"KE",instrument:"EURUSD",orderType:"MARKET"};
 const request={requestId:"request-0001",idempotencyKey:"idempotency-key-0001",expiresAt:"2026-12-03T12:00:10.000Z",userId:"user-1",accountRef:"11111111-1111-4111-8111-111111111111",accountMode:"DEMO",capability:"PLACE_MARKET_ORDER",instrument:"EURUSD",orderType:"MARKET",side:"BUY",volume:0.1,expectedPrice:1.1,clientOrderRef:"yt-order-1",strategyDecisionId:"decision-1",stopLoss:1.09,takeProfit:1.12};
 const now=()=>new Date("2026-12-03T12:00:00.000Z");
+function makeFillSnapshot({deals,positionId,volume,entryPrice,timestamp="2026-12-03T11:59:59.000Z"}) {
+ return {
+  accountRef:context.accountRef,accountMode:"DEMO",timestamp,
+  positions:[{
+   ticket:"400",positionIdentifier:String(positionId),symbol:"EURUSD",direction:"BUY",
+   entryPrice,volume,magic:62026001,stopLoss:request.stopLoss,takeProfit:request.takeProfit
+  }],
+  symbols:[{
+   symbol:"EURUSD",point:0.00001,bid:1.09999,ask:1.10001,
+   quoteTimeMsc:Date.parse("2026-12-03T11:59:59.500Z"),tradeAllowed:true
+  }],
+  recentDeals:deals
+ };
+}
 const approval={providerId:"sample-broker",apiProduct:"Official API",status:"DEMO_ONLY",integrationMethod:"OFFICIAL_API",
  termsUrl:"https://broker.example/terms",apiDocsUrl:"https://broker.example/docs",
  reviewedAt:"2026-12-01T00:00:00.000Z",expiresAt:"2027-01-01T00:00:00.000Z",
@@ -150,13 +164,10 @@ test("broker-confirmed MT5 DEMO fill reconciles the immutable ledger request",as
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
  assert.equal(getStored().request_payload.requestId,request.requestId);
- const snapshot={
-  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T11:59:59.000Z",
-  positions:[],recentDeals:[{
-   ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
-   dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
-  }]
- };
+ const snapshot=makeFillSnapshot({positionId:"300",volume:0.1,entryPrice:1.1,deals:[{
+  ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
+  dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
+ }]});
  const retryRequest={...request,requestId:"request-retry-0002",expiresAt:"2026-12-03T12:00:20.000Z"};
  const result=await ledger.reconcile({
   context,request:retryRequest,botMagicNumber:62026001,snapshot,
@@ -197,12 +208,7 @@ test("cumulative MT5 partial fills advance monotonically and reconcile only at f
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
  const firstDeal={ticket:"201",orderTicket:"100",positionId:"301",symbol:"EURUSD",
   dealType:0,magic:62026001,entryType:0,volume:0.04,price:1.1};
- const firstSnapshot={accountRef:context.accountRef,accountMode:"DEMO",
-  timestamp:"2026-12-03T11:59:59.000Z",   positions:[{ticket:"301",positionIdentifier:"301",symbol:"EURUSD",direction:"BUY",
-    entryPrice:1.1,volume:0.04,magic:62026001,stopLoss:1.09,takeProfit:1.12}],
-   symbols:[{symbol:"EURUSD",point:0.00001,bid:1.09999,ask:1.1,
-    quoteTimeMsc:Date.parse("2026-12-03T11:59:59.000Z"),tradeAllowed:true}],
-   recentDeals:[firstDeal]};
+ const firstSnapshot=makeFillSnapshot({positionId:"301",volume:0.04,entryPrice:1.1,deals:[firstDeal]});
  const firstEvidence={terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["201"],
   filledVolume:0.04,averageFillPrice:1.1};
@@ -243,13 +249,10 @@ test("identical broker fill reconciliation replay is idempotent after final comm
  const approvedAdapter=makeApprovedAdapter(async()=>({accepted:true,orderId:"100"}));
  const ledger=createBrokerExecutionLedger({db,approvedAdapter,now});
  await ledger.execute({capability:"PLACE_MARKET_ORDER",context,request});
- const snapshot={
-  accountRef:context.accountRef,accountMode:"DEMO",timestamp:"2026-12-03T11:59:59.000Z",
-  positions:[],recentDeals:[{
-   ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
-   dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
-  }]
- };
+ const snapshot=makeFillSnapshot({positionId:"300",volume:0.1,entryPrice:1.1,deals:[{
+  ticket:"200",orderTicket:"100",positionId:"300",symbol:"EURUSD",
+  dealType:0,magic:62026001,entryType:0,volume:0.1,price:1.1
+ }]});
  const evidence={terminalStatus:"CONFIRMED",brokerConfirmed:true,symbol:"EURUSD",
   direction:"BUY",brokerOrderId:"100",brokerDealTickets:["200"],
   filledVolume:0.1,averageFillPrice:1.1};
