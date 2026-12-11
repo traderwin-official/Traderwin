@@ -147,7 +147,7 @@ test("MT5 EA withholds account snapshots when position, pending-order or deal in
   assert.match(ea, /configured symbol has no valid broker tick/);
   assert.match(ea, /pending-order inventory exceeds the 500-record safety bound/);
   assert.match(ea, /cannot inspect pending-order inventory row/);
-  assert.match(ea, /recent broker deal history exceeds the 500-record safety bound/);
+  assert.match(ea, /recent broker deal history exceeds the 100-record server evidence bound/);
   assert.match(ea, /for\(int i = 0; i < total; i\+\+\)/);
   assert.match(ea, /broker deal history could not be selected/);
   const publishStart = ea.indexOf("void PublishSnapshot()");
