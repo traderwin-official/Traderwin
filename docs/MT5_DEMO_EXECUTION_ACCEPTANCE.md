@@ -53,7 +53,7 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 - Market-order partial-fill, full-fill, rejection, requote, disconnect-before-send, disconnect-after-send and unknown-outcome recovery.
 - Per-position close and pending cancellation: success, partial, already-closed, wrong magic, wrong symbol, stale snapshot and broker-ticket mismatch.
 - Lease expiry/fencing during every mutation boundary; no later mutation after lease loss.
-- 15-position cap, 0.25% per-entry sizing, 2.0% portfolio open stop-risk cap across positions and pending orders, missing/unprotected stop evidence, stop/freeze constraints, daily-loss and portfolio giveback guard.
+- 15-position cap, 0.50% per-entry sizing, 2.0% portfolio open stop-risk cap across positions and pending orders, missing/unprotected stop evidence, stop/freeze constraints, daily-loss and portfolio giveback guard.
 - End-to-end integration against a real MT5 DEMO terminal and broker account, including confirmation that trades appear in the user's MT5 terminal.
 
 ## Release sequence
