@@ -29,7 +29,7 @@ begin
   if p_account_ref is null or p_account_ref !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
      or p_user_id is null
      or p_idempotency_key is null
-     or p_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}
+     or p_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$'
      or octet_length(p_payload::text) > 8192
      or p_expires_at is null
      or p_expires_at <= v_now
