@@ -8,14 +8,9 @@ const serverUrl = new URL("../services/mt5-bridge/multi-tenant-server.js", impor
 test("website bridge remains fail-closed until v2 broker executor is integrated", async () => {
   const source = await readFile(bridgeUrl, "utf8");
   assert.match(source, /InpEnableDemoExecutionProtocolV2\s*=\s*false/);
-  // The bridge may only issue the protective SL/TP mutation at this stage.
-  const orderSendCalls = [...source.matchAll(/OrderSend\s*\(\s*request\s*,\s*result\s*\)/g)];
-  assert.ok(orderSendCalls.length > 0, "expected existing protective order modification");
-  for (const match of orderSendCalls) {
-    const prefix = source.slice(Math.max(0, match.index - 1200), match.index);
-    assert.match(prefix, /request\.action\s*=\s*TRADE_ACTION_SLTP/);
-    assert.doesNotMatch(prefix, /request\.action\s*=\s*TRADE_ACTION_DEAL/);
-  }
+  assert.match(source, /request\.action\s*=\s*TRADE_ACTION_SLTP/);
+  assert.match(source, /request\.action\s*=\s*TRADE_ACTION_REMOVE/);
+  // No market-entry action is permitted in this telemetry/protection bridge.
   assert.doesNotMatch(source, /request\.action\s*=\s*TRADE_ACTION_DEAL/);
 });
 
