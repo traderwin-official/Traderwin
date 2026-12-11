@@ -1187,6 +1187,300 @@ void PublishSnapshot()
       Print("Young Tiger MT5 bridge telemetry issue: ", g_last_error);
 }
 
+
+bool PostV2Acknowledgement(const string commandId,const string outcome,const string evidenceJson)
+{
+   string body="{\"eventId\":\""+commandId+"\",\"outcome\":\""+outcome+"\",\"evidence\":"+evidenceJson+"}";
+   string url=InpBridgeBaseUrl+"/v2/terminal/execution-commands/"+commandId+"/ack";
+   string headers="Content-Type: application/json\r\n"
+                  "Accept: application/json\r\n"
+                  "Authorization: Bearer "+InpBridgeToken+"\r\n"
+                  "X-MT5-Account-Ref: "+InpAccountRef+"\r\n";
+   char request_data[],response_data[];
+   string response_headers;
+   int copied=StringToCharArray(body,request_data,0,WHOLE_ARRAY,CP_UTF8);
+   if(copied<=1) return false;
+   ArrayResize(request_data,copied-1);
+   ResetLastError();
+   int status=WebRequest("POST",url,headers,InpHttpTimeoutMs,request_data,response_data,response_headers);
+   if(status!=200) return false;
+   string response=CharArrayToString(response_data,0,WHOLE_ARRAY,CP_UTF8);
+   return StringFind(response,"\"accepted\":true")>=0;
+}
+
+bool V2FreshQuote(const string symbol,MqlTick &tick,double &point,int &digits)
+{
+   if(!SymbolSelect(symbol,true) || !SymbolInfoTick(symbol,tick)) return false;
+   point=SymbolInfoDouble(symbol,SYMBOL_POINT);
+   digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   long quoteAge=(long)TimeTradeServer()*1000+999-tick.time_msc;
+   return point>0 && digits>=0 && digits<=8 && tick.bid>0 && tick.ask>=tick.bid &&
+          tick.time_msc>0 && quoteAge>=0 && quoteAge<=3000;
+}
+
+ENUM_ORDER_TYPE_FILLING V2FillingMode(const string symbol)
+{
+   long flags=SymbolInfoInteger(symbol,SYMBOL_FILLING_MODE);
+   if((flags & SYMBOL_FILLING_FOK)==SYMBOL_FILLING_FOK) return ORDER_FILLING_FOK;
+   if((flags & SYMBOL_FILLING_IOC)==SYMBOL_FILLING_IOC) return ORDER_FILLING_IOC;
+   return ORDER_FILLING_RETURN;
+}
+
+bool V2ValidateMarketOrder(const YTExecutionCommandV2 &cmd,MqlTick &tick,double &point,int &digits)
+{
+   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || AccountInfoString(ACCOUNT_CURRENCY)!="USD") return false;
+   if(!V2FreshQuote(cmd.symbol,tick,point,digits)) return false;
+   if(SymbolInfoInteger(cmd.symbol,SYMBOL_TRADE_MODE)!=SYMBOL_TRADE_MODE_FULL) return false;
+   double spread=(tick.ask-tick.bid)/point;
+   if(!MathIsValidNumber(spread) || spread>8.0) return false;
+   double expected=(cmd.side=="BUY" ? tick.ask : tick.bid);
+   if(MathAbs(expected-cmd.expectedPrice)>point*20.0) return false;
+   double minVol=SymbolInfoDouble(cmd.symbol,SYMBOL_VOLUME_MIN);
+   double maxVol=SymbolInfoDouble(cmd.symbol,SYMBOL_VOLUME_MAX);
+   double step=SymbolInfoDouble(cmd.symbol,SYMBOL_VOLUME_STEP);
+   if(minVol<=0 || maxVol<minVol || step<=0 || cmd.volume<minVol-1e-9 ||
+      cmd.volume>maxVol+1e-9 || MathAbs(cmd.volume/step-MathRound(cmd.volume/step))>1e-7) return false;
+   long stops=SymbolInfoInteger(cmd.symbol,SYMBOL_TRADE_STOPS_LEVEL);
+   double minDistance=(double)stops*point;
+   if(cmd.side=="BUY")
+   {
+      if(!(cmd.stopLoss<tick.bid && cmd.takeProfit>tick.ask) ||
+         tick.bid-cmd.stopLoss<minDistance || cmd.takeProfit-tick.ask<minDistance) return false;
+   }
+   else if(!(cmd.stopLoss>tick.ask && cmd.takeProfit<tick.bid) ||
+           cmd.stopLoss-tick.ask<minDistance || tick.bid-cmd.takeProfit<minDistance) return false;
+   double risk=0.0;
+   ENUM_ORDER_TYPE type=(cmd.side=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+   if(!OrderCalcProfit(type,cmd.symbol,cmd.volume,expected,cmd.stopLoss,risk) ||
+      !MathIsValidNumber(risk) || risk>=0 ||
+      MathAbs(risk)>AccountInfoDouble(ACCOUNT_BALANCE)*0.005+0.01) return false;
+   double margin=0.0;
+   if(!OrderCalcMargin(type,cmd.symbol,cmd.volume,expected,margin) ||
+      !MathIsValidNumber(margin) || margin<=0 || margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*0.90) return false;
+   int botPositions=0;
+   for(int i=0;i<PositionsTotal();i++)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket>0 && PositionSelectByTicket(ticket) && PositionGetInteger(POSITION_MAGIC)==InpBotMagicNumber)
+         botPositions++;
+   }
+   return botPositions<15;
+}
+
+bool V2CollectOrderDeals(const ulong orderTicket,const string symbol,const string side,const bool entry,
+                         string &ticketsJson,double &volume,double &averagePrice)
+{
+   ticketsJson="["; volume=0.0; averagePrice=0.0;
+   if(!HistorySelect(TimeCurrent()-86400,TimeCurrent())) return false;
+   int total=HistoryDealsTotal();
+   if(total>500) return false;
+   double weighted=0.0; int matched=0;
+   for(int i=0;i<total;i++)
+   {
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal==0 || HistoryDealGetInteger(deal,DEAL_ORDER)!=(long)orderTicket ||
+         HistoryDealGetInteger(deal,DEAL_MAGIC)!=InpBotMagicNumber ||
+         HistoryDealGetString(deal,DEAL_SYMBOL)!=symbol) continue;
+      long dealType=HistoryDealGetInteger(deal,DEAL_TYPE);
+      long entryType=HistoryDealGetInteger(deal,DEAL_ENTRY);
+      long expectedType=(side=="BUY" ? (entry ? DEAL_TYPE_BUY : DEAL_TYPE_SELL)
+                                     : (entry ? DEAL_TYPE_SELL : DEAL_TYPE_BUY));
+      if(dealType!=expectedType || (entry && entryType!=DEAL_ENTRY_IN) ||
+         (!entry && entryType!=DEAL_ENTRY_OUT && entryType!=DEAL_ENTRY_OUT_BY && entryType!=DEAL_ENTRY_INOUT)) continue;
+      double v=HistoryDealGetDouble(deal,DEAL_VOLUME), p=HistoryDealGetDouble(deal,DEAL_PRICE);
+      if(v<=0 || p<=0) return false;
+      if(matched>0) ticketsJson+=",";
+      ticketsJson+="\""+StringFormat("%I64u",deal)+"\"";
+      matched++; volume+=v; weighted+=v*p;
+   }
+   ticketsJson+="]";
+   if(matched<1 || volume<=0) return false;
+   averagePrice=weighted/volume;
+   return true;
+}
+
+bool V2ExecuteMarket(const YTExecutionCommandV2 &cmd)
+{
+   MqlTick tick; double point=0; int digits=0;
+   if(!V2ValidateMarketOrder(cmd,tick,point,digits)) return false;
+   MqlTradeRequest request; MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(result);
+   request.action=TRADE_ACTION_DEAL; request.symbol=cmd.symbol;
+   request.magic=(ulong)InpBotMagicNumber; request.volume=cmd.volume;
+   request.type=(cmd.side=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+   request.price=(cmd.side=="BUY" ? tick.ask : tick.bid);
+   request.sl=NormalizeDouble(cmd.stopLoss,digits); request.tp=NormalizeDouble(cmd.takeProfit,digits);
+   request.deviation=20; request.type_filling=V2FillingMode(cmd.symbol);
+   request.type_time=ORDER_TIME_GTC; request.comment="YT:"+StringSubstr(cmd.id,0,28);
+   if(!OrderCheck(request,result) ||
+      (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_PLACED)) return false;
+   ZeroMemory(result); ResetLastError();
+   bool sent=OrderSend(request,result);
+   if(!sent || (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_DONE_PARTIAL) || result.order==0)
+   {
+      Print("Young Tiger V2 market send is ambiguous/rejected. command=",cmd.id,
+            " retcode=",result.retcode," terminal_error=",GetLastError());
+      return false;
+   }
+   string dealTickets=""; double filled=0,average=0;
+   if(!V2CollectOrderDeals(result.order,cmd.symbol,cmd.side,true,dealTickets,filled,average) ||
+      MathAbs(filled-cmd.volume)>1e-7)
+   {
+      Print("Young Tiger V2 partial/unreconciled fill; no automatic retry. command=",cmd.id);
+      return false;
+   }
+   PublishSnapshot();
+   string evidence=StringFormat(
+      "{\"terminalStatus\":\"CONFIRMED\",\"brokerConfirmed\":true,\"symbol\":\"%s\",\"direction\":\"%s\","
+      "\"brokerOrderId\":\"%I64u\",\"brokerDealTickets\":%s,\"filledVolume\":%.8f,\"averageFillPrice\":%.10f}",
+      JsonEscape(cmd.symbol),cmd.side,result.order,dealTickets,filled,average);
+   return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
+}
+
+bool V2ExecuteClose(const YTExecutionCommandV2 &cmd)
+{
+   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive || !PositionSelectByTicket(cmd.positionTicket) ||
+      PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
+      (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
+      cmd.volume>PositionGetDouble(POSITION_VOLUME)+1e-8) return false;
+   string symbol=PositionGetString(POSITION_SYMBOL);
+   ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+   if(type!=POSITION_TYPE_BUY && type!=POSITION_TYPE_SELL) return false;
+   string side=(type==POSITION_TYPE_BUY ? "BUY" : "SELL");
+   MqlTick tick; double point=0; int digits=0;
+   if(!V2FreshQuote(symbol,tick,point,digits)) return false;
+   MqlTradeRequest request; MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(result);
+   request.action=TRADE_ACTION_DEAL; request.position=cmd.positionTicket; request.symbol=symbol;
+   request.magic=(ulong)InpBotMagicNumber; request.volume=cmd.volume;
+   request.type=(type==POSITION_TYPE_BUY ? ORDER_TYPE_SELL : ORDER_TYPE_BUY);
+   request.price=(type==POSITION_TYPE_BUY ? tick.bid : tick.ask);
+   request.deviation=20; request.type_filling=V2FillingMode(symbol);
+   request.comment="YT:"+StringSubstr(cmd.id,0,28);
+   if(!OrderCheck(request,result) ||
+      (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_PLACED)) return false;
+   ZeroMemory(result);
+   if(!OrderSend(request,result) ||
+      (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_DONE_PARTIAL) || result.order==0) return false;
+   string deals=""; double closed=0,average=0;
+   if(!V2CollectOrderDeals(result.order,symbol,side,false,deals,closed,average) ||
+      MathAbs(closed-cmd.volume)>1e-7) return false;
+   double remaining=0;
+   if(PositionSelectByTicket(cmd.positionTicket)) remaining=PositionGetDouble(POSITION_VOLUME);
+   PublishSnapshot();
+   string evidence=StringFormat(
+      "{\"terminalStatus\":\"CONFIRMED\",\"brokerConfirmed\":true,\"positionTicket\":\"%I64u\","
+      "\"positionIdentifier\":\"%I64u\",\"brokerOrderId\":\"%I64u\",\"brokerDealTickets\":%s,"
+      "\"symbol\":\"%s\",\"direction\":\"%s\",\"closedVolume\":%.8f,\"remainingVolume\":%.8f}",
+      cmd.positionTicket,cmd.positionIdentifier,result.order,deals,JsonEscape(symbol),side,closed,remaining);
+   return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
+}
+
+bool V2ModifyProtection(const YTExecutionCommandV2 &cmd)
+{
+   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive || !PositionSelectByTicket(cmd.positionTicket) ||
+      PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
+      (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier) return false;
+   string symbol=PositionGetString(POSITION_SYMBOL);
+   ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+   double entry=PositionGetDouble(POSITION_PRICE_OPEN), tp=PositionGetDouble(POSITION_TP);
+   if(tp<=0 || entry<=0) return false;
+   bool buy=(type==POSITION_TYPE_BUY);
+   double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+   if((buy && !(entry<cmd.stopLoss && cmd.stopLoss<tp)) ||
+      (!buy && !(entry>cmd.stopLoss && cmd.stopLoss>tp)) ||
+      tickSize<=0 || MathAbs(cmd.takeProfit-tp)>tickSize*0.51) return false;
+   MqlTick tick; double point=0; int digits=0;
+   if(!V2FreshQuote(symbol,tick,point,digits)) return false;
+   double distance=(double)MathMax(SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL),
+                                   SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL))*point;
+   if((buy && cmd.stopLoss>tick.bid-distance) || (!buy && cmd.stopLoss<tick.ask+distance)) return false;
+   MqlTradeRequest request; MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(result);
+   request.action=TRADE_ACTION_SLTP; request.position=cmd.positionTicket;
+   request.symbol=symbol; request.magic=(ulong)InpBotMagicNumber;
+   request.sl=NormalizeDouble(cmd.stopLoss,digits); request.tp=tp;
+   if(!OrderSend(request,result) ||
+      (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_NO_CHANGES)) return false;
+   if(!PositionSelectByTicket(cmd.positionTicket) ||
+      (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
+      MathAbs(PositionGetDouble(POSITION_SL)-cmd.stopLoss)>tickSize*0.51 ||
+      MathAbs(PositionGetDouble(POSITION_TP)-tp)>tickSize*0.51) return false;
+   double confirmedSL=PositionGetDouble(POSITION_SL);
+   PublishSnapshot();
+   string evidence=StringFormat(
+      "{\"terminalStatus\":\"CONFIRMED\",\"brokerConfirmed\":true,\"positionTicket\":\"%I64u\","
+      "\"positionIdentifier\":\"%I64u\",\"direction\":\"%s\",\"entryPrice\":%.10f,"
+      "\"confirmedStopLoss\":%.10f,\"confirmedTakeProfit\":%.10f}",
+      cmd.positionTicket,cmd.positionIdentifier,(buy ? "BUY" : "SELL"),entry,confirmedSL,tp);
+   return PostV2Acknowledgement(cmd.id,"APPLIED",evidence);
+}
+
+bool ProcessV2CommandLine(const string line)
+{
+   YTExecutionCommandV2 cmd;
+   if(!YTExecV2Parse(line,InpAccountRef,InpBotMagicNumber,cmd)) return false;
+   string oldKey="",oldStatus="";
+   if(YTExecV2JournalFind(g_ledger_file,cmd.id,oldKey,oldStatus))
+   {
+      if(oldKey=="CORRUPT" || oldKey!=cmd.idempotencyKey) return false;
+      if(oldStatus=="PENDING" || oldStatus=="UNKNOWN")
+         return PostV2Acknowledgement(cmd.id,"UNKNOWN","{}");
+      return PostV2Acknowledgement(cmd.id,(oldStatus=="APPLIED" ? "RECEIVED" : "REJECTED"),"{}");
+   }
+   if(!YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"PENDING","","","","",InpCommandLedgerMaxBytes)) return false;
+   bool applied=false;
+   if(cmd.commandType=="PLACE_MARKET_ORDER") applied=V2ExecuteMarket(cmd);
+   else if(cmd.commandType=="CLOSE_POSITION") applied=V2ExecuteClose(cmd);
+   else if(cmd.commandType=="MODIFY_PROTECTION") applied=V2ModifyProtection(cmd);
+   // CANCEL_ORDER is fail-closed until the server can independently verify its broker history.
+   if(applied)
+   {
+      if(!YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"APPLIED","","","","",InpCommandLedgerMaxBytes)) return false;
+      return true;
+   }
+   YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"UNKNOWN","","","","",InpCommandLedgerMaxBytes);
+   return PostV2Acknowledgement(cmd.id,"UNKNOWN","{}");
+}
+
+void PollDemoExecutionCommandsV2()
+{
+   if(!InpEnableDemoExecutionProtocolV2 || !g_ready || !g_mode_ready ||
+      !IsBoundDemoAccountCurrent() || TimeCurrent()-g_last_command_poll<InpCommandPollSeconds) return;
+   g_last_command_poll=TimeCurrent();
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED)) return;
+   string url=InpBridgeBaseUrl+"/v2/terminal/execution-commands.txt";
+   string headers="Accept: text/plain\r\n"
+                  "Authorization: Bearer "+InpBridgeToken+"\r\n"
+                  "X-MT5-Account-Ref: "+InpAccountRef+"\r\n";
+   char request_data[],response_data[]; string response_headers;
+   ArrayResize(request_data,0);
+   int status=WebRequest("GET",url,headers,InpHttpTimeoutMs,request_data,response_data,response_headers);
+   if(status!=200) return;
+   string response=CharArrayToString(response_data,0,WHOLE_ARRAY,CP_UTF8);
+   if(StringLen(response)<1 || StringLen(response)>8192) return;
+   string lines[]; int count=StringSplit(response,'\n',lines);
+   if(count<1 || count>6) return;
+   string emptyRecord="YTMT5EMPTY2|"+InpAccountRef+"|DEMO";
+   for(int i=0;i<count;i++)
+   {
+      string line=lines[i];
+      if(line=="") continue;
+      if(line==emptyRecord) continue;
+      if(StringFind(line,"YTMT5CMD2|")==0)
+      {
+         if(!ProcessV2CommandLine(line))
+            Print("Young Tiger V2 rejected or could not safely process a DEMO execution command.");
+         continue;
+      }
+      Print("Young Tiger V2 rejected unknown execution response record.");
+      return;
+   }
+}
+
 int OnInit()
 {
    if(!IsSafeBridgeUrl(InpBridgeBaseUrl) ||
@@ -1233,6 +1527,7 @@ int OnInit()
 void OnTimer()
 {
    PollDemoCommands();
+   PollDemoExecutionCommandsV2();
    ManageBotPositionProtection();
    PublishSnapshot();
 }
