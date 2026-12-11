@@ -44,3 +44,34 @@ test("FVG output is explicit when absent or present", () => {
     assert.ok(result.fairValueGap.lower < result.fairValueGap.upper);
   }
 });
+
+test("a completed wick-and-reclaim is reported as a sweep proxy", () => {
+  const data = candles();
+  data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
+  data[39] = { epoch: 1_800_035_100, open: 100.2, high: 111, low: 99.8, close: 100.4 };
+  const result = analyseMarketStructure(data);
+  assert.equal(result.liquidity, "BUY_SIDE_SWEEP");
+  assert.equal(result.executionAuthorized, false);
+});
+
+test("a completed close beyond the latest confirmed swing is labeled as a break", () => {
+  const data = candles();
+  data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
+  data[39] = { epoch: 1_800_035_100, open: 111, high: 113, low: 110.5, close: 112.5 };
+  const result = analyseMarketStructure(data);
+  assert.equal(result.currentSwingBreak, "BULLISH BOS");
+});
+
+test("an unmitigated three-candle bullish gap is bounded and reported active", () => {
+  const data = Array.from({ length: 40 }, (_, index) => ({
+    epoch: 1_800_000_000 + index * 900,
+    open: 100, high: 101, low: 99, close: 100
+  }));
+  data[38] = { epoch: 1_800_034_200, open: 102.3, high: 103, low: 102, close: 102.5 };
+  data[39] = { epoch: 1_800_035_100, open: 102.4, high: 103.2, low: 102.1, close: 102.8 };
+  const result = analyseMarketStructure(data);
+  assert.equal(result.fairValueGap.direction, "BULLISH");
+  assert.equal(result.fairValueGap.status, "ACTIVE");
+  assert.equal(result.fairValueGap.lower, 101);
+  assert.equal(result.fairValueGap.upper, 102);
+});
