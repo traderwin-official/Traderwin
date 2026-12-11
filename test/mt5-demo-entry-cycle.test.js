@@ -119,6 +119,7 @@ test("server configuration cannot broaden the approved DEMO instrument universe"
     "NO_APPROVED_DEMO_INSTRUMENT_CONFIGURED");
   const result = await run({
     env: { MT5_DEMO_APPROVED_SYMBOLS: "frxXAUUSD,EURUSD" },
+    snapshot: { ...snapshot, symbols: [{ ...snapshot.symbols[0], symbol: "frxXAUUSD" }] },
     decisionBuilder: async ({ instrument }) => ({
       ...decision, instrument,
       entry: 2650.12, signalAsOf: new Date(nowMs).toISOString()
