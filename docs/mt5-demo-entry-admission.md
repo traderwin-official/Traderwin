@@ -64,3 +64,36 @@ execution, write-ahead recovery and broker-evidence lifecycle are complete.
 
 No REAL command, Production deployment, hosted migration or feature-flag
 enablement is authorized by this work.
+
+
+## Shared strategy and entry-cycle integration
+
+The server-side decision builder now reuses `analyseScalping` and its current
+strategy policy from the same shared engine used by the standalone EA. It
+consumes the authenticated paired terminal's completed M1/M5/M15/H1/H4 candle
+sets and broker bid/ask quote. It also runs the independent market-risk gate
+(news, calendar and configured independent evidence); provider failure,
+stale data, timeframe conflict or a missing liquidity-sweep continuation
+returns WAIT. The resulting decision explicitly keeps
+`executionAuthorized=false`.
+
+The bridge entry-cycle orchestrator additionally requires:
+- the authenticated terminal to identify itself as `DEMO_EXECUTION_V2`;
+- bot enabled, emergency stop inactive, and all terminal/account/expert trade
+  permissions true;
+- a fresh USD DEMO snapshot and a verified broker-day guard snapshot for the
+  exact same account and timestamp;
+- verified stop-risk values for every bot-owned open position and pending
+  order; both consume the 15-exposure limit and 2% aggregate risk budget;
+- the current server-side strategy decision, independent market-gate expiry,
+  and final lot-size admission before queue insertion.
+
+The bridge runs this cycle during v2 terminal polling, before claiming queued
+commands. The additional environment switch
+`MT5_DEMO_AUTONOMOUS_ENTRIES_ENABLED` is passed through bridge startup and
+defaults to false. The existing `MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED`
+switch also remains false in the deployed environment. The current
+`YoungTigerBridge.mq5` still reports TELEMETRY_ONLY or DEMO_CONTROL_V1 and
+does not poll/execute v2 orders; therefore this new entry cycle cannot run
+against the current terminal EA. It is a tested, disabled integration point,
+not a claim of live website broker execution.
