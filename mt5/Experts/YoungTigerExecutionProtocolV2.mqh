@@ -50,7 +50,7 @@ bool YTExecV2Idempotency(const string value)
    {
       ushort c=StringGetCharacter(value,i);
       if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||
-           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='~'||c=='-')) return false;
+           (c>='0'&&c<='9')||c=='.'||c=='_'||c==':'||c=='-')) return false;
    }
    return true;
 }
@@ -85,7 +85,7 @@ bool YTExecV2Decimal(const string value,double &number)
 bool YTExecV2Ticket(const string value,ulong &ticket)
 {
    int n=StringLen(value);
-   if(n<1 || n>20 || StringGetCharacter(value,0)=='0') return false;
+   if(n<1 || n>19 || StringGetCharacter(value,0)=='0') return false;
    for(int i=0;i<n;i++)
    {
       ushort c=StringGetCharacter(value,i);
