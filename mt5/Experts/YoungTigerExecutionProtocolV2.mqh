@@ -91,6 +91,7 @@ bool YTExecV2Ticket(const string value,ulong &ticket)
       ushort c=StringGetCharacter(value,i);
       if(c<'0'||c>'9') return false;
    }
+   if(n==19 && StringCompare(value,"9223372036854775807")>0) return false;
    long parsed=StringToInteger(value);
    if(parsed<=0) return false;
    ticket=(ulong)parsed;
@@ -105,7 +106,7 @@ bool YTExecV2Symbol(const string value)
    {
       ushort c=StringGetCharacter(value,i);
       if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||
-           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='-')) return false;
+           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'||c==':')) return false;
    }
    return true;
 }
