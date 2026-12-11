@@ -11,7 +11,7 @@ test("combines technical, calendar, headline and market-quality context in one r
       multiTimeframe: { status: "ALIGNED", higherTimeframe: "H1", higherTimeframeDirection: "BUY" }
     },
     tradePlan: { status: "INDICATIVE_ONLY" },
-    marketData: { quoteStatus: "FRESH", quoteAsOf: "2026-11-26T12:00:00Z", spreadBps: 3, approvalStatus: "APPROVED", multiTimeframeStatus: "ALIGNED", tradePlanStatus: "INDICATIVE_ONLY" },
+    marketData: { quoteStatus: "FRESH", quoteAsOf: "2026-11-26T12:00:00Z", spreadBps: 3, approvalStatus: "APPROVED_INSTRUMENT", multiTimeframeStatus: "ALIGNED", tradePlanStatus: "INDICATIVE_ONLY" },
     marketIntelligence: { decision: "NO_TRADE", direction: "WAIT", confidence: 0, reasons: ["NEWS_STATUS_NOT_VERIFIED"] },
     newsContext: { status: "HEADLINES_AVAILABLE", source: "GDELT_DOC_API", articles: [{ title: "Fed rate decision", domain: "news.test", publishedAt: "2026-11-26T11:00:00Z", macroTopic: "MONETARY_POLICY", relevance: { score: 100, level: "HIGH" }, tone: "UNCLASSIFIED" }] },
     newsRisk: { status: "UNKNOWN" },
@@ -26,6 +26,7 @@ test("combines technical, calendar, headline and market-quality context in one r
   assert.equal(summary.goldReference.deviationBps, 12);
   assert.ok(summary.risk.flags.includes("CALENDAR_CLEARANCE_UNVERIFIED"));
   assert.equal(summary.risk.marketGateDecision, "NO_TRADE");
+  assert.ok(!summary.risk.flags.includes("INSTRUMENT_APPROVAL_UNVERIFIED"));
   assert.equal(summary.execution.authorized, false);
   assert.equal(summary.execution.orderAction, "NONE");
 });
@@ -232,4 +233,20 @@ test("calendar deduplication removes duplicate provider copies but retains separ
   assert.equal(meetings.length, 2);
   assert.equal(meetings[0].time, "2027-01-26T00:00:00Z");
   assert.equal(meetings[1].time, "2027-03-16T00:00:00Z");
+});
+
+
+test("research summary recognizes registry APPROVED_INSTRUMENT and blocks all other states", () => {
+  for (const status of ["APPROVED_INSTRUMENT", "APPROVED"]) {
+    const summary = buildAnalystResearchSummary({
+      instrument: "EURUSD", marketData: { approvalStatus: status }
+    });
+    assert.ok(!summary.risk.flags.includes("INSTRUMENT_APPROVAL_UNVERIFIED"));
+  }
+  for (const status of ["BLOCKED", "PENDING", "UNKNOWN", null]) {
+    const summary = buildAnalystResearchSummary({
+      instrument: "EURUSD", marketData: { approvalStatus: status }
+    });
+    assert.ok(summary.risk.flags.includes("INSTRUMENT_APPROVAL_UNVERIFIED"));
+  }
 });
