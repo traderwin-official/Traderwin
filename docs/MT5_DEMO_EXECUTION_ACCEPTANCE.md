@@ -5,9 +5,9 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 ## Non-negotiable safety boundary
 
 - The terminal bridge remains DEMO-only. REAL account initialization and REAL order execution remain prohibited.
-- The **website bridge EA** (`YoungTigerBridge.mq5`) is telemetry/control and protection-sidecar only; it does not submit new market entries. The separate **Tiger Scheme standalone EA** (`TigerSchemeAI.mq5`) contains native DEMO market-order and position-close code, but that separate path is not broker-accepted until its dedicated terminal tests pass.
+- The **website bridge EA** (`YoungTigerBridge.mq5`) now contains the opt-in V2 terminal polling/parser, guarded DEMO market-entry, exact-ticket close, protection modification, durable PENDING journal and broker-history recovery path. The server-side V2 outbox/claim/ack and broker-evidence verifier are connected in the coordinated PR #95 source. This remains uncompiled/unaccepted by a broker until laptop and paired DEMO tests pass. The separate **Tiger Scheme standalone EA** (`TigerSchemeAI.mq5`) retains its native DEMO order path and likewise requires dedicated terminal tests.
 - The shared strategy/evidence endpoint never places broker orders. It returns a short-lived decision and keeps `executionAuthorized: false` by default; only the explicit `MT5_DEMO_ORDER_EXECUTION_ENABLED=true` preview/server release switch may return `true`, after the separate shared market gate passes. The standalone EA then independently enforces DEMO account identity, license binding, fresh quotes/decision, broker stop rules, risk sizing and position limits before calling the MT5 trade API. Keep the switch unset outside an isolated DEMO test; it does not authorize REAL trading or website-bridge execution.
-- The website bridge command protocol and SQL claim RPC expose START_BOT / STOP_BOT controls, not the standalone EA order lifecycle. Website bridge execution remains blocked pending the coordinated protocol below.
+- The legacy v1 website command protocol and SQL claim RPC remain START_BOT / STOP_BOT controls. V2 is separately versioned and gated; its queue/autonomous-entry switches remain disabled by default and must not be enabled before acceptance.
 - Never treat a database row ID as an MT5 position/order ticket. Never infer broker execution from an HTTP response or terminal acknowledgement alone.
 - MT5 DEMO close acknowledgements are not reported as closed unless the bridge returns VERIFIED reconciliation evidence bound to the exact account reference, DEMO mode, broker position ticket and numeric broker deal ID. Missing or mismatched evidence remains `RECONCILIATION_REQUIRED`.
 - Unknown dispatch outcomes must be reconciled from broker evidence; never blindly retry an order or close.
@@ -33,10 +33,10 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
    - An unresolved bot position or pending order blocks an account-wide liquidation batch; stop subsequent mutations after lease/fencing loss.
 
 4. **Risk and concurrency gates**
-   - Enforce max 15 concurrent bot-owned positions, fixed 0.25% per-entry risk budget, and a 2.0% total open stop-risk ceiling across bot positions and pending orders, measured against current equity.
+   - Enforce max 15 concurrent bot-owned positions, fixed 0.50% per-entry risk budget, and a 2.0% total open stop-risk ceiling across bot positions and pending orders, measured against current equity.
    - The MT5 bridge snapshot must include broker-calculated `stopRiskAccountCurrency`/`stopRiskStatus` for every bot position and pending order using terminal `OrderCalcProfit`. Missing/invalid stop risk makes the snapshot incomplete and blocks new entries; never estimate risk from pip values in Node.
    - Include the planned buffered stop loss of the next entry in the 2.0% ceiling before returning an order intent.
-   - Enforce daily loss stop at 20% of day-start balance and the portfolio peak giveback guard (after USD 20 peak, protect 80% of peak).
+   - Enforce daily loss stop at 2.0% of day-start balance and the portfolio peak giveback guard (after USD 20 peak, protect 80% of peak).
    - Use broker-confirmed Bid/Ask-side prices, quote age, volume step, tick size, stop/freeze levels and account-currency conversion. Fail closed when any input is incomplete.
    - Keep the independent 70%-favourable-movement stop-lock sidecar monotonic: tighten only, preserve TP, and never touch manual positions.
    - Stop Bot prevents new entries and cancels bot pending orders; existing bot positions remain protected until an explicit, separately confirmed close policy is implemented.
@@ -90,3 +90,30 @@ The strict Node-side v2 ASCII encoder/decoder and its negative/round-trip test s
 **This is not an executable order path.** The v2 contract is not wired into the active v1 STOP-only claim RPC, durable command store, bridge HTTP routes, MQL5 terminal parser, broker executor or APPLIED acknowledgement/reconciliation flow. The terminal EA still uses its v1 START/STOP control parser, rejects START because no strategy executor exists, and does not submit new market entries or close positions. No v2 order command is claimable or deliverable. Do not enable order submission or change the STOP-only migration.
 
 Next coordinated implementation stages remain: v2 EA parser plus durable replay journal; account/symbol/volume/quote/stop/freeze revalidation at the terminal; CTrade market entry and ticket-scoped close/cancel/protection handlers; server-side outbox and SQL claim/ack transitions; broker-deal and fresh-snapshot APPLIED verification; PostgreSQL and MetaEditor CI; and paired broker DEMO acceptance. All stages must be reviewed and tested together before any command type becomes claimable.
+
+## Superseding coordinated V2 source status — 2026-12-11
+
+This section supersedes earlier historical statements in this document that
+the website bridge V2 executor is not connected and corrects the legacy risk
+figures above.
+
+- The coordinated PR #95 source now connects the server V2 outbox/claim,
+  authenticated terminal polling, MQL5 V2 parser/executor, durable PENDING
+  journal, recovery checks and server-verified broker acknowledgement.
+- The current shared DEMO policy is **0.50% maximum risk per entry, 2.00%
+  maximum aggregate open risk, 2.00% daily-loss limit, 15 bot-owned exposures
+  and an 8-point maximum spread**. These are ceilings, not targets.
+- The standalone EA has matching configured risk ceilings. It remains
+  single-chart-symbol and DEMO/USD constrained.
+- The V2 and autonomous-entry switches remain disabled by default; emergency
+  stop remains active by default. Website paper DEMO is not broker-connected
+  DEMO. No execution release has been accepted.
+- Remaining gates: MetaEditor compile of both EAs, signed external evidence
+  provider configuration and validation, paired USD DEMO BUY/SELL/close/
+  protection/restart/disconnect/duplicate/rejection/partial-fill tests, and
+  confirmation of the 15-position and risk/daily-loss guards.
+- Partial fills/closes and pending-order cancellation are not accepted as
+  complete workflows yet. Ambiguous outcomes remain unresolved and cannot be
+  blindly retried or reported APPLIED.
+- No hosted migration, Railway deployment/resource change, Production deploy,
+  paid upgrade, REAL unlock or live order is included.
