@@ -1347,8 +1347,8 @@ bool V2ExecuteMarket(const YTExecutionCommandV2 &cmd)
 {
    MqlTick tick; double point=0; int digits=0;
    if(!V2ValidateMarketOrder(cmd,tick,point,digits)) return false;
-   MqlTradeRequest request; MqlTradeResult result;
-   ZeroMemory(request); ZeroMemory(result);
+   MqlTradeRequest request; MqlTradeCheckResult check; MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(check); ZeroMemory(result);
    request.action=TRADE_ACTION_DEAL; request.symbol=cmd.symbol;
    request.magic=(ulong)InpBotMagicNumber; request.volume=cmd.volume;
    request.type=(cmd.side=="BUY" ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
@@ -1356,8 +1356,8 @@ bool V2ExecuteMarket(const YTExecutionCommandV2 &cmd)
    request.sl=NormalizeDouble(cmd.stopLoss,digits); request.tp=NormalizeDouble(cmd.takeProfit,digits);
    request.deviation=20; request.type_filling=V2FillingMode(cmd.symbol);
    request.type_time=ORDER_TIME_GTC; request.comment="YT:"+StringSubstr(cmd.id,0,28);
-   if(!OrderCheck(request,result) ||
-      (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_PLACED)) return false;
+   if(!OrderCheck(request,check) ||
+      (check.retcode!=TRADE_RETCODE_DONE && check.retcode!=TRADE_RETCODE_PLACED)) return false;
    ZeroMemory(result); ResetLastError();
    bool sent=OrderSend(request,result);
    if(!sent || (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_DONE_PARTIAL) || result.order==0)
@@ -1383,7 +1383,8 @@ bool V2ExecuteMarket(const YTExecutionCommandV2 &cmd)
 
 bool V2ExecuteClose(const YTExecutionCommandV2 &cmd)
 {
-   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive ||\n      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||\n      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||\n      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || !PositionSelectByTicket(cmd.positionTicket) ||
+   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||\n      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||\n      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || !PositionSelectByTicket(cmd.positionTicket) ||
       PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
       (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
       cmd.volume>PositionGetDouble(POSITION_VOLUME)+1e-8) return false;
@@ -1393,16 +1394,16 @@ bool V2ExecuteClose(const YTExecutionCommandV2 &cmd)
    string side=(type==POSITION_TYPE_BUY ? "BUY" : "SELL");
    MqlTick tick; double point=0; int digits=0;
    if(!V2FreshQuote(symbol,tick,point,digits)) return false;
-   MqlTradeRequest request; MqlTradeResult result;
-   ZeroMemory(request); ZeroMemory(result);
+   MqlTradeRequest request; MqlTradeCheckResult check; MqlTradeResult result;
+   ZeroMemory(request); ZeroMemory(check); ZeroMemory(result);
    request.action=TRADE_ACTION_DEAL; request.position=cmd.positionTicket; request.symbol=symbol;
    request.magic=(ulong)InpBotMagicNumber; request.volume=cmd.volume;
    request.type=(type==POSITION_TYPE_BUY ? ORDER_TYPE_SELL : ORDER_TYPE_BUY);
    request.price=(type==POSITION_TYPE_BUY ? tick.bid : tick.ask);
    request.deviation=20; request.type_filling=V2FillingMode(symbol);
    request.comment="YT:"+StringSubstr(cmd.id,0,28);
-   if(!OrderCheck(request,result) ||
-      (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_PLACED)) return false;
+   if(!OrderCheck(request,check) ||
+      (check.retcode!=TRADE_RETCODE_DONE && check.retcode!=TRADE_RETCODE_PLACED)) return false;
    ZeroMemory(result);
    if(!OrderSend(request,result) ||
       (result.retcode!=TRADE_RETCODE_DONE && result.retcode!=TRADE_RETCODE_DONE_PARTIAL) || result.order==0) return false;
@@ -1422,7 +1423,10 @@ bool V2ExecuteClose(const YTExecutionCommandV2 &cmd)
 
 bool V2ModifyProtection(const YTExecutionCommandV2 &cmd)
 {
-   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive || !PositionSelectByTicket(cmd.positionTicket) ||
+   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || !PositionSelectByTicket(cmd.positionTicket) ||
       PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
       (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier) return false;
    string symbol=PositionGetString(POSITION_SYMBOL);
