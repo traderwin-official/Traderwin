@@ -65,17 +65,22 @@ failure, repeated-signal idempotency and approved-symbol boundaries.
 
 ## Still required before any website execution release
 
-1. Complete MQL5 v2 polling and broker execution for market entry, close and
-   protection commands; the current EA is not yet a v2 executor.
-2. Complete write-ahead journal replay, ambiguous-send broker-history
-   recovery and partial-fill/partial-close state transitions. Never blindly
-   resubmit an order after a timeout or terminal restart.
-3. Refresh broker snapshots after mutations and independently verify every
-   APPLIED acknowledgement against broker deals and live positions.
-4. Compile the EA in MetaEditor and run paired broker DEMO acceptance,
-   including restart, disconnect, duplicate delivery, slippage, partial fills,
-   stop/target validation and risk-limit tests.
-5. Re-run all GitHub Actions checks on the final head. No Production deploy,
+1. The MQL5 bridge source now contains V2 polling, strict command parsing,
+   guarded market entry, exact-ticket close, protection modification,
+   persistent PENDING journalling and broker-history recovery. This is source
+   integration only; MetaEditor compilation and broker acceptance remain
+   outstanding.
+2. Complete broker-verified continuation for partial fills/partial closes and
+   pending-order cancellation. Until those exact broker states are proven,
+   ambiguous and partial outcomes must remain unresolved and must never be
+   blindly resubmitted or reported APPLIED.
+3. Confirm each mutation is followed by a fresh broker snapshot and server
+   independently verifies broker deals, resulting positions and protection
+   before accepting APPLIED.
+4. Compile both website bridge and standalone EA in MetaEditor and run paired
+   USD DEMO acceptance for BUY, SELL, close, protection, duplicate delivery,
+   restart/disconnect recovery, broker rejection, slippage and risk guards.
+5. Re-run GitHub Actions on the final source head. No Production deploy,
    hosted migration or execution flag change is part of this staged work.
 
 No REAL command, Production deployment, hosted migration or feature-flag
