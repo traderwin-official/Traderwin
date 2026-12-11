@@ -21,7 +21,7 @@ const snapshot = {
 const analysis = {
   direction: "BUY", instrument: "XAUUSD", entry: 2650.12,
   stopLoss: 2648.12, takeProfit: 2654.12, riskReward: 2,
-  confidence: 80, signalAsOf: new Date(quoteAt).toISOString(),
+  confidence: 80, signalAsOf: new Date(quoteAt).toISOString(), signalCandleEpoch: Math.floor(nowMs / 1000) - 60,
   marketDataSource: "MT5", brokerAccountRef: binding.accountRef,
   reason: "LIQUIDITY_SWEEP_CONTINUATION_CONFIRMED",
   indicators: { higherTimeframes: { M15: { direction: "BUY" }, H1: { direction: "BUY" }, H4: { direction: "BUY" } } }
