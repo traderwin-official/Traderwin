@@ -26,6 +26,7 @@ input int    InpCommandLedgerMaxBytes = 2097152;
 bool g_bot_enabled = false;
 datetime g_last_command_poll = 0;
 string g_ledger_file = "";
+string g_v2_ledger_file = "";
 bool g_ready = false;
 bool g_mode_ready = false;
 bool g_snapshot_inventory_complete = true;
@@ -1260,14 +1261,54 @@ bool V2ValidateMarketOrder(const YTExecutionCommandV2 &cmd,MqlTick &tick,double 
    double margin=0.0;
    if(!OrderCalcMargin(type,cmd.symbol,cmd.volume,expected,margin) ||
       !MathIsValidNumber(margin) || margin<=0 || margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*0.90) return false;
-   int botPositions=0;
+   int botExposures=0;
+   double reservedRisk=MathAbs(risk);
+   // Count and value every bot-owned open position and pending order. Missing
+   // protection or an unpriceable risk component blocks a new entry.
    for(int i=0;i<PositionsTotal();i++)
    {
       ulong ticket=PositionGetTicket(i);
-      if(ticket>0 && PositionSelectByTicket(ticket) && PositionGetInteger(POSITION_MAGIC)==InpBotMagicNumber)
-         botPositions++;
+      if(ticket==0 || !PositionSelectByTicket(ticket) ||
+         PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber) continue;
+      botExposures++;
+      string openSymbol=PositionGetString(POSITION_SYMBOL);
+      double openVolume=PositionGetDouble(POSITION_VOLUME);
+      double openEntry=PositionGetDouble(POSITION_PRICE_OPEN);
+      double openSL=PositionGetDouble(POSITION_SL);
+      ENUM_POSITION_TYPE openType=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      if(openSL<=0 || openVolume<=0 || openEntry<=0) return false;
+      double loss=0.0;
+      ENUM_ORDER_TYPE riskType=(openType==POSITION_TYPE_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+      if(!OrderCalcProfit(riskType,openSymbol,openVolume,openEntry,openSL,loss) ||
+         !MathIsValidNumber(loss)) return false;
+      reservedRisk+=MathMax(0.0,-loss);
    }
-   return botPositions<15;
+   for(int j=0;j<OrdersTotal();j++)
+   {
+      ulong orderTicket=OrderGetTicket(j);
+      if(orderTicket==0 || !OrderSelect(orderTicket) ||
+         OrderGetInteger(ORDER_MAGIC)!=InpBotMagicNumber) continue;
+      ENUM_ORDER_TYPE orderType=(ENUM_ORDER_TYPE)OrderGetInteger(ORDER_TYPE);
+      bool buy=(orderType==ORDER_TYPE_BUY_LIMIT || orderType==ORDER_TYPE_BUY_STOP ||
+                orderType==ORDER_TYPE_BUY_STOP_LIMIT);
+      bool sell=(orderType==ORDER_TYPE_SELL_LIMIT || orderType==ORDER_TYPE_SELL_STOP ||
+                 orderType==ORDER_TYPE_SELL_STOP_LIMIT);
+      if(!buy && !sell) continue;
+      botExposures++;
+      double orderSL=OrderGetDouble(ORDER_SL);
+      double orderPrice=OrderGetDouble(ORDER_PRICE_OPEN);
+      double orderVolume=OrderGetDouble(ORDER_VOLUME_CURRENT);
+      if(orderSL<=0 || orderPrice<=0 || orderVolume<=0) return false;
+      if(orderType==ORDER_TYPE_BUY_STOP_LIMIT || orderType==ORDER_TYPE_SELL_STOP_LIMIT)
+         orderPrice=OrderGetDouble(ORDER_PRICE_STOPLIMIT);
+      double loss=0.0;
+      if(!OrderCalcProfit(buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL,
+                          OrderGetString(ORDER_SYMBOL),orderVolume,orderPrice,orderSL,loss) ||
+         !MathIsValidNumber(loss)) return false;
+      reservedRisk+=MathMax(0.0,-loss);
+   }
+   return botExposures<15 &&
+          reservedRisk<=AccountInfoDouble(ACCOUNT_BALANCE)*0.02+0.01;
 }
 
 bool V2CollectOrderDeals(const ulong orderTicket,const string symbol,const string side,const bool entry,
@@ -1342,7 +1383,7 @@ bool V2ExecuteMarket(const YTExecutionCommandV2 &cmd)
 
 bool V2ExecuteClose(const YTExecutionCommandV2 &cmd)
 {
-   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive || !PositionSelectByTicket(cmd.positionTicket) ||
+   if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive ||\n      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||\n      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||\n      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || !PositionSelectByTicket(cmd.positionTicket) ||
       PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
       (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
       cmd.volume>PositionGetDouble(POSITION_VOLUME)+1e-8) return false;
@@ -1390,8 +1431,9 @@ bool V2ModifyProtection(const YTExecutionCommandV2 &cmd)
    if(tp<=0 || entry<=0) return false;
    bool buy=(type==POSITION_TYPE_BUY);
    double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
-   if((buy && !(entry<cmd.stopLoss && cmd.stopLoss<tp)) ||
-      (!buy && !(entry>cmd.stopLoss && cmd.stopLoss>tp)) ||
+   double oldSL=PositionGetDouble(POSITION_SL);
+   if((buy && (!(entry<cmd.stopLoss && cmd.stopLoss<tp) || (oldSL>0 && cmd.stopLoss<oldSL))) ||
+      (!buy && (!(entry>cmd.stopLoss && cmd.stopLoss>tp) || (oldSL>0 && cmd.stopLoss>oldSL))) ||
       tickSize<=0 || MathAbs(cmd.takeProfit-tp)>tickSize*0.51) return false;
    MqlTick tick; double point=0; int digits=0;
    if(!V2FreshQuote(symbol,tick,point,digits)) return false;
@@ -1424,19 +1466,23 @@ bool ProcessV2CommandLine(const string line)
    YTExecutionCommandV2 cmd;
    if(!YTExecV2Parse(line,InpAccountRef,InpBotMagicNumber,cmd)) return false;
    string oldKey="",oldStatus="";
-   if(YTExecV2JournalFind(g_ledger_file,cmd.id,oldKey,oldStatus))
+   if(YTExecV2JournalFind(g_v2_ledger_file,cmd.id,oldKey,oldStatus))
    {
       if(oldKey=="CORRUPT" || oldKey!=cmd.idempotencyKey) return false;
       if(oldStatus=="PENDING" || oldStatus=="UNKNOWN")
          return PostV2Acknowledgement(cmd.id,"UNKNOWN","{}");
       return PostV2Acknowledgement(cmd.id,(oldStatus=="APPLIED" ? "RECEIVED" : "REJECTED"),"{}");
    }
-   if(!YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"PENDING","","","","",InpCommandLedgerMaxBytes)) return false;
+   if(!YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,"PENDING","","","","",InpCommandLedgerMaxBytes)) return false;
    bool applied=false;
    if(cmd.commandType=="PLACE_MARKET_ORDER") applied=V2ExecuteMarket(cmd);
    else if(cmd.commandType=="CLOSE_POSITION") applied=V2ExecuteClose(cmd);
    else if(cmd.commandType=="MODIFY_PROTECTION") applied=V2ModifyProtection(cmd);
-   // CANCEL_ORDER is fail-closed until the server can independently verify its broker history.
+   else if(cmd.commandType=="CANCEL_ORDER")
+   {
+      YTExecV2JournalAppend(g_v2_ledger_file,cmd.id,cmd.idempotencyKey,"REJECTED","","","","",InpCommandLedgerMaxBytes);
+      return PostV2Acknowledgement(cmd.id,"REJECTED","{}");
+   }
    if(applied)
    {
       if(!YTExecV2JournalAppend(g_ledger_file,cmd.id,cmd.idempotencyKey,"APPLIED","","","","",InpCommandLedgerMaxBytes)) return false;
@@ -1514,6 +1560,7 @@ int OnInit()
    }
 
    g_ledger_file = "YoungTigerFX_" + InpAccountRef + ".ledger";
+   g_v2_ledger_file = "YoungTigerFX_" + InpAccountRef + ".v2.ledger";
    string globalKey="YT.BOT."+InpAccountRef;
    g_bot_enabled = (GlobalVariableCheck(globalKey) && GlobalVariableGet(globalKey)>0.5);
    g_mode_ready = true;
