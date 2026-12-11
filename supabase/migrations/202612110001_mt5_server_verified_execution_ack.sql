@@ -147,7 +147,6 @@ set search_path = public, pg_temp
 as $$
 declare
   v_now timestamptz := clock_timestamp();
-  v_limit integer;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
@@ -156,7 +155,6 @@ begin
      or p_limit is null or p_limit < 1 or p_limit > 10 then
     raise exception 'invalid DEMO execution claim scope' using errcode = '22023';
   end if;
-  v_limit := p_limit;
 
   update public.mt5_execution_commands
      set state = 'EXPIRED'
@@ -165,6 +163,10 @@ begin
      and state in ('QUEUED','DELIVERED')
      and expires_at <= v_now;
 
+  -- QUEUED commands are first delivered; DELIVERED commands are safe redelivery
+  -- candidates. Both increment the same durable attempt counter exactly once
+  -- per poll. The terminal must deduplicate by command UUID/idempotency key.
+  return query
   with eligible as (
     select c.id
       from public.mt5_execution_commands c
@@ -179,41 +181,20 @@ begin
        and b.last_heartbeat_at >= v_now - interval '5 seconds'
        and b.last_heartbeat_at <= v_now
        and c.command_type in ('PLACE_MARKET_ORDER','CLOSE_POSITION','MODIFY_PROTECTION')
-       and c.state = 'QUEUED'
+       and c.state in ('QUEUED','DELIVERED')
        and c.expires_at > v_now
        and c.delivery_attempts < 20
      order by c.created_at, c.id
      for update of c skip locked
-     limit v_limit
+     limit p_limit
   )
   update public.mt5_execution_commands c
      set state = 'DELIVERED',
-         delivered_at = coalesce(c.delivered_at, v_now),
+         delivered_at = v_now,
          delivery_attempts = c.delivery_attempts + 1
     from eligible e
-   where c.id = e.id;
-
-  -- Redeliver the same durable command identity after a lost response.
-  -- The terminal journal must deduplicate; a timeout never creates a new order.
-  return query
-  select c.*
-    from public.mt5_execution_commands c
-    join public.mt5_terminal_bindings b
-      on b.account_ref = c.account_ref
-     and b.user_id = c.user_id
-     and b.account_mode = c.account_mode
-   where c.account_ref = p_account_ref
-     and c.account_mode = 'DEMO'
-     and b.account_mode = 'DEMO'
-     and b.connection_status = 'CONNECTED'
-     and b.last_heartbeat_at >= v_now - interval '5 seconds'
-     and b.last_heartbeat_at <= v_now
-     and c.command_type in ('PLACE_MARKET_ORDER','CLOSE_POSITION','MODIFY_PROTECTION')
-     and c.state = 'DELIVERED'
-     and c.expires_at > v_now
-     and c.delivery_attempts <= 20
-   order by c.created_at, c.id
-   limit v_limit;
+   where c.id = e.id
+   returning c.*;
 end;
 $$;
 
