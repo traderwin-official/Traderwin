@@ -10,6 +10,7 @@ import { getGdeltNewsRiskStatus } from "../../lib/gdelt-news-risk.js";
 import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js";
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
+import { buildAnalystFinalDecision } from "../../lib/analyst-final-decision.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
 import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-evidence.js";
 import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
@@ -218,6 +219,14 @@ export default async function handler(req, res) {
       goldReferenceStatus: goldReferenceComparison?.status || "NOT_APPLICABLE",
       goldReferenceDeviationBps: goldReferenceComparison?.deviationBps ?? null
     };
+    const finalDecision = buildAnalystFinalDecision({
+      direction: marketIntelligence.direction,
+      tradePlan,
+      reasons: marketIntelligence.reasons,
+      explanation: result.explanation,
+      multiTimeframe: result.multiTimeframe,
+      marketQuality: marketData
+    });
     const researchSummary = buildAnalystResearchSummary({
       instrument: market.instrument,
       timeframe: market.timeframe,
@@ -228,6 +237,7 @@ export default async function handler(req, res) {
       allTimeframeMarketStructure: structureTimeframes,
       marketData,
       marketIntelligence,
+      finalDecision,
       newsContext,
       newsRisk: effectiveNewsRisk,
       newsSourceRisk: newsRisk,
