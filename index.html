@@ -816,6 +816,11 @@ smartButton.addEventListener("click",async()=>{
   const unifiedFund=unified.fundamental||{};
   const unifiedQuality=unified.marketQuality||{};
   const unifiedRisk=unified.risk||{};
+  const structure=unifiedTech.marketStructure||result.structureAnalysis||{};
+  const structureFrames=unifiedTech.allTimeframeMarketStructure||result.structureTimeframes||{};
+  const structureFvg=structure.fairValueGap||{};
+  const structureStackText=["M5","M15","H1","H4"].map(tf=>tf+" "+(structureFrames[tf]?.status==="AVAILABLE"?(structureFrames[tf].structuralDirection||"unknown"):"unavailable")+(structureFrames[tf]?.status==="AVAILABLE"?" ["+(structureFrames[tf].lastHistoricalEvent||"no event")+"]":"")).join(" | ");
+  const structureText=" · STRUCTURE INTELLIGENCE: "+(structure.structuralDirection||"UNAVAILABLE")+" · "+(structure.lastHistoricalEvent||"unknown")+" · Liquidity "+(structure.liquidity||"unknown")+" · Protected "+(structure.protectedLevelStatus||"unknown")+" · FVG "+(structureFvg.direction||"NONE")+" "+(structureFvg.status||"unknown")+(structureFvg.lower!=null?" ["+structureFvg.lower+"–"+structureFvg.upper+"]":"")+" · M5/M15/H1/H4: "+structureStackText+". Wick sweeps are proxies, not direct order-book data.";
   const unifiedEvents=(unifiedFund.upcomingAndBlackoutEvents||[]).slice(0,3).map(e=>e.name+" ["+e.category+"/"+(e.currency||"n/a")+" · "+e.timing+"]").join(" | ");
   const unifiedFlags=(unifiedRisk.flags||[]).slice(0,6).join(", ");
   const sourceAudit=(unified.sourceAudit||[]).map(s=>s.id+":"+s.status+"/"+s.freshness+(s.ageMs!=null?" "+Math.round(s.ageMs/1000)+"s":" age unverified")).join(" | ");
@@ -824,7 +829,7 @@ smartButton.addEventListener("click",async()=>{
   const aiCommentaryText=ai.status==="READY"?" · AI COMMENTARY (explanation only; gate unchanged): "+ai.narrative:" · AI commentary "+(ai.status||"UNAVAILABLE")+"; deterministic research remains authoritative.";
 
   output.hidden=false;
-  output.textContent=unifiedText+" Profile: "+document.getElementById("profileMode").value+" · Decision: "+r.direction+" · Technical score "+(r.candidateConfidence??r.confidence)+"/95 (not win probability) · "+r.strategy+(r.selectedStrategy?" · Auto-selected: "+r.selectedStrategy:"")+". "+r.explanation+" "+gateText+" "+newsText+" "+goldText+" "+planText+" "+sr+extra+aiCommentaryText+" Source: "+result.source+" "+result.providerSymbol+"; latest completed candle "+new Date(result.latestCandleAsOf).toLocaleString()+". Research only; no trade was executed.";
+  output.textContent=unifiedText+structureText+" Profile: "+document.getElementById("profileMode").value+" · Decision: "+r.direction+" · Technical score "+(r.candidateConfidence??r.confidence)+"/95 (not win probability) · "+r.strategy+(r.selectedStrategy?" · Auto-selected: "+r.selectedStrategy:"")+". "+r.explanation+" "+gateText+" "+newsText+" "+goldText+" "+planText+" "+sr+extra+aiCommentaryText+" Source: "+result.source+" "+result.providerSymbol+"; latest completed candle "+new Date(result.latestCandleAsOf).toLocaleString()+". Research only; no trade was executed.";
   const externalPanel=document.getElementById("smartExternalFactors");
   const externalList=document.getElementById("smartExternalFactorsList");
   if(externalPanel&&externalList){
