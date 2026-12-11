@@ -67,6 +67,23 @@ test("market-order record rejects unsafe protective geometry and malformed numer
   ]) assert.throws(()=>encodeMt5ExecutionCommandRecord({...common,commandType,payload:changed},{nowMs}));
 });
 
+test("v2 broker tickets stay within the signed 64-bit range supported by the MQL5 parser", () => {
+  const payload = {
+    positionTicket: "9223372036854775807",
+    positionIdentifier: "9223372036854775807",
+    volume: 0.01, magicNumber: 62026001
+  };
+  assert.doesNotThrow(() => encodeMt5ExecutionCommandRecord({
+    ...common, commandType: "CLOSE_POSITION", payload
+  }, { nowMs }));
+  for (const key of ["positionTicket", "positionIdentifier"]) {
+    assert.throws(() => encodeMt5ExecutionCommandRecord({
+      ...common, commandType: "CLOSE_POSITION",
+      payload: { ...payload, [key]: "9223372036854775808" }
+    }, { nowMs }));
+  }
+});
+
 test("position mutations require exact positive broker ticket identities and magic number", () => {
   for (const [commandType,payload] of cases.slice(1)) {
     const keys=Object.keys(payload);
