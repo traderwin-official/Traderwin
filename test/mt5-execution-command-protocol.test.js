@@ -99,6 +99,9 @@ test("MQL5 terminal includes the matching strict v2 parser with the same command
   assert.match(parser, /CANCEL_ORDER/);
   assert.match(parser, /MODIFY_PROTECTION/);
   assert.match(parser, /YTExecV2Idempotency/);
+  assert.ok(parser.includes("c==':'"), "MQL5 idempotency grammar accepts server colon separators");
+  assert.ok(!parser.includes("c=='~'"), "MQL5 rejects characters the server encoder cannot emit");
+  assert.ok(parser.includes("n>19"), "MQL5 ticket parser enforces signed 64-bit ticket bounds");
   assert.match(parser, /YTExecV2Ticket/);
   assert.match(parser, /expectedMagic/);
   assert.match(parser, /expiry-now>60/);
