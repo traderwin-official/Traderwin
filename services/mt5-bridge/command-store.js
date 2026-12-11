@@ -266,8 +266,20 @@ export function createMt5CommandStore({
             stopLoss: immutablePayload.stopLoss,
             takeProfit: immutablePayload.takeProfit
           };
+        } else if (commandType === "MODIFY_PROTECTION") {
+          valid = String(evidence.positionTicket || "") === String(immutablePayload.positionTicket || "") &&
+            String(evidence.positionIdentifier || "") === String(immutablePayload.positionIdentifier || "") &&
+            evidence.confirmedStopLoss === immutablePayload.stopLoss &&
+            evidence.confirmedTakeProfit === immutablePayload.takeProfit;
+        } else if (commandType === "CLOSE_POSITION") {
+          valid = String(evidence.positionTicket || "") === String(immutablePayload.positionTicket || "") &&
+            String(evidence.positionIdentifier || "") === String(immutablePayload.positionIdentifier || "") &&
+            typeof evidence.closedVolume === "number" && evidence.closedVolume > 0 &&
+            evidence.closedVolume <= immutablePayload.volume;
         }
-        valid = verifyMt5BrokerExecutionEvidence({
+        const payloadMatches = commandType === "PLACE_MARKET_ORDER" ||
+          (commandType === "MODIFY_PROTECTION" || commandType === "CLOSE_POSITION") && valid;
+        valid = payloadMatches && verifyMt5BrokerExecutionEvidence({
           accountRef,
           commandType,
           evidence,
