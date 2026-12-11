@@ -231,7 +231,21 @@ bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
    long now=(long)TimeGMT();
    if(expiry<=now || expiry-now>60) return false;
 
-   ZeroMemory(command);
+   command.id="";
+   command.accountRef="";
+   command.commandType="";
+   command.idempotencyKey="";
+   command.expiresAt=0;
+   command.symbol="";
+   command.side="";
+   command.positionTicket=0;
+   command.positionIdentifier=0;
+   command.orderTicket=0;
+   command.volume=0.0;
+   command.expectedPrice=0.0;
+   command.stopLoss=0.0;
+   command.takeProfit=0.0;
+   command.magicNumber=0;
    command.id=f[1];
    command.accountRef=f[2];
    command.commandType=f[4];
