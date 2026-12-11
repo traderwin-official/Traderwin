@@ -9,7 +9,7 @@ This record separates repository-tested work from services that are deployed, cr
 - Consolidated development branch: `feature/analyst-final-decision-output-20261211`.
 - Pull request: [#94](https://github.com/traderwin-official/Traderwin/pull/94), open and unmerged.
 - Functional Analyst/protocol head `04d8a2567b0d40062094cac74186fb0beed64c1d` passed the full `Traderwin checks` workflow.
-- This real-world status document was added in commit `466ba249342ca085ee49e9ff541e06a04979ed50`; its follow-up `Traderwin checks` run #6737 was still in progress when this status was refreshed.
+- The latest PR head at this refresh is `2e4fab4b862d483bf4c14626435801eeceb96d6c`; `Traderwin checks` run #6739 completed successfully.
 - The PR contains the final BUY/SELL/WAIT Analyst output, strict evidence gates, and the Node-side MT5 v2 ASCII command contract/tests.
 - The v2 contract is not an order executor. The SQL claim function remains restricted to `START_BOT` / `STOP_BOT`; the command store rejects broker-mutation command types. Do not loosen either restriction until the terminal and broker lifecycle are implemented and accepted together.
 
@@ -21,7 +21,7 @@ This record separates repository-tested work from services that are deployed, cr
 - Environment: `demo-test`.
 - Service: `mt5-multi-tenant-bridge`.
 - Domain: `https://mt5-multi-tenant-bridge-demo-test.up.railway.app`.
-- Railway reports the service online with one of one replicas running, no active warnings/critical notifications, and no pending changes.
+- Latest direct Railway inspection: deployment `ca7461a4-b0cc-4bdc-8064-940042b38899` is `SUCCESS`; one replica is configured in `iad`; no staged service changes. The service config lists `MT5_COMMAND_QUEUE_ENABLED`, `MT5_MULTI_TENANT_MODE`, `NODE_ENV`, `PORT`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_URL` (values were not read).
 - Latest deployed commit: `71bfeaeae269c571ba1bc9b9f4e6a5a73e1e3d23` on `main` (2026-12-02), not PR #94's head.
 - The deployed service's health check is `/healthz`. This proves service health only; it does not prove an MT5 terminal is paired or connected.
 - The current Railway service configuration is a single replica with 0.1 vCPU / 250 MB and no persistent volume. Do not increase resources or add paid services without an explicit budget decision.
@@ -41,9 +41,13 @@ The existing Analyst integrates market candles/quotes, multi-timeframe structure
 
 The signed adapter's required configuration is documented in `docs/ANALYST_EXTERNAL_EVIDENCE_SETUP.md`. Its endpoint, bearer token, HMAC secret, three-source allowlist and spread threshold must be configured as server-side Preview variables and tested with real, timestamped provider responses. Never commit secrets or send them in chat. Until the response signature, freshness, source uniqueness, calendar/news clearance and spread are verified, the corresponding statuses remain UNKNOWN and the Analyst must return WAIT. Public-source integrations do not imply that every feed is currently healthy.
 
-## MT5 execution: still not accepted
+## MT5 execution: separate products, separate acceptance
 
-The current deployed Railway commit predates PR #94 and is not a broker execution release. The current repository state also does not yet provide a complete executable v2 lifecycle:
+**Standalone Tiger Scheme EA:** Source inspection confirms the existing `mt5/Experts/TigerSchemeAI.mq5` already contains native MT5 market-entry, ticket-specific close, SL/TP modification, broker deal-history reconciliation, and shared-strategy decision-gate code. It requires a license-bound DEMO account and a non-production HTTPS license/decision endpoint. This is meaningful implementation already present—not a reason to rebuild it. However, source inspection is not MetaEditor compilation or broker acceptance. Its inputs, endpoint responses, exact broker symbol specifications, and full restart/partial-fill/rejection cases still need validation on the user's Windows MT5 DEMO terminal. Do not claim it is ready to trade until that test passes.
+
+**Website bridge EA:** `mt5/Experts/YoungTigerBridge.mq5` remains a telemetry/control and protection sidecar. Its current v1 SQL/Node command path is limited to START/STOP controls; the separate v2 Node encoder/decoder is not wired to terminal execution. The deployed Railway commit predates PR #94. The website bridge therefore still does not submit strategy-driven market orders.
+
+The website bridge does not yet provide a complete executable v2 lifecycle:
 
 1. Implement the MQL5 v2 parser and durable replay journal.
 2. Revalidate the logged-in DEMO account, exact broker symbol, tick/volume specification, quote, margin, stops/freeze levels, spread, risk budget and kill switch inside the terminal immediately before every action.
@@ -70,3 +74,20 @@ The scalping contract remains one full-position SL and one final TP per position
 - No broker order submission is enabled by the v2 encoder/decoder.
 - REAL account linking, REAL order execution, production merge/deploy and live aliases remain locked pending separate explicit approval.
 - Never mark a provider, terminal, broker or order lifecycle as verified based only on a saved setting, a green health check, a mock test or an HTTP 202 acknowledgement.
+
+
+## Latest infrastructure recheck — 2026-12-11
+
+- GitHub PR #94 remains open, draft and unmerged. Its latest head `2e4fab4b862d483bf4c14626435801eeceb96d6c` has `Traderwin checks` run #6739 completed successfully.
+- Railway `demo-test` service config was re-read directly. The only deployed Railway deployment remains the successful 2026-12-02 deployment from `71bfeaeae269c571ba1bc9b9f4e6a5a73e1e3d23`; it is not the current PR head. No staged Railway changes exist.
+- Railway still has one small replica (0.1 vCPU / 250 MB), no persistent volume, and no resource changes were staged. No paid upgrade was made.
+- This refresh did not read environment-variable values, rotate secrets, pair a terminal, submit broker orders, or deploy the PR.
+
+## Concrete acceptance sequence when the laptop and provider are available
+
+1. **Preview first:** create a single Vercel Preview for the exact PR head after the Hobby deployment allowance resets. Confirm its deployed commit SHA before testing. Do not merge or deploy Production.
+2. **Provider readiness:** configure the five Analyst evidence settings in Preview only. Use the signed aggregator contract in `docs/ANALYST_EXTERNAL_EVIDENCE_SETUP.md`; verify source uniqueness, HMAC, timestamps, calendar/news completeness and spread. Test invalid signature and stale/incomplete responses and confirm WAIT.
+3. **Standalone DEMO EA:** compile `TigerSchemeAI.mq5` in MetaEditor; require zero errors and warnings. Confirm terminal is USD DEMO and hedge mode, exact login/server binding, exact gold symbol, WebRequest allowlist, and valid non-production endpoints. Keep risk inputs at or below the server policy.
+4. **Execution scenarios:** on DEMO only, test no-signal WAIT, valid signal, broker rejection, partial fill, full fill reconciliation, duplicate/timeout recovery, SL/TP validation, per-ticket close, restart, stale quote, disconnection, daily-loss halt and profit-giveback protection. Confirm every fill and close in MT5 Trade/History, not merely the EA status text.
+5. **Website bridge separately:** do not pair member accounts or enable Website Start Bot until the v2 terminal parser, durable replay journal, server outbox, SQL claim/ack, broker-side executor, reconciliation, MetaEditor/SQL CI and paired DEMO scenarios are completed.
+6. **Release decision:** preserve website paper DEMO as paper-only; keep website broker execution and REAL locked. Production merge/deploy requires a separate explicit approval.
