@@ -755,16 +755,21 @@ test("multi-tenant REAL MT5 accounts remain telemetry-only and cannot poll the D
   assert.equal(commands.status, 404);
 });
 
-test("MT5 EA remains explicitly telemetry-only until a separately tested executor replaces this guard", async () => {
+test("MT5 EA has a guarded V2 broker executor and remains disabled by default", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /TELEMETRY_ONLY/);
-  assert.match(source, /Never places market entries/);
+  assert.match(source, /InpEnableDemoExecutionProtocolV2 = false/);
+  assert.match(source, /InpEmergencyStopActive = true/);
+  assert.match(source, /request\.action=TRADE_ACTION_DEAL/);
   assert.match(source, /request\.action=TRADE_ACTION_SLTP/);
-  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bOrderSendAsync\s*\(|\bPositionClose\s*\(/);
+  assert.match(source, /V2ExecuteMarket/);
+  assert.match(source, /V2ExecuteClose/);
+  assert.match(source, /V2ModifyProtection/);
+  assert.match(source, /V2RecoverPending/);
+  assert.match(source, /if\(!IsBoundDemoAccountCurrent\(\)/);
   assert.match(source, /void OnTick\(\)/);
 });
-
 test("MT5 multi-tenant bridge rejects duplicate and malformed reconciliation snapshots", async t => {
  const dbPort=await freePort();
  const binding={account_ref:accountRef,user_id:"00000000-0000-4000-8000-000000000077",account_mode:"DEMO",broker_login:"12345678",broker_server:"Broker-Demo",broker_company:"Example Broker",connection_status:"PENDING",terminal_token_hash:tokenHash};
