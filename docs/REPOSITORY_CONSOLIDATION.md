@@ -221,3 +221,13 @@ The completed GitHub Actions MetaEditor job for commit `8e6ba06caf22bdcaa8bbbca5
 - `YoungTigerBridge.mq5`: **0 errors, 0 warnings**.
 
 The compile archive is retained as GitHub Actions artifact `young-tiger-mt5-compile-f6be77aa5dca4d03f4cc8f5efda15368a8820a73` (expires 10 January 2027). This proves the two source files compile in the CI MetaEditor environment. It does not prove the EA is attached/configured in the user's terminal, a broker accepts orders, the website bridge can start an execution strategy, or a live DEMO lifecycle has passed. The website bridge still rejects START_BOT and remains non-executing.
+
+
+## Standalone monthly license renewal implementation — 11 December 2026
+
+- Added migration `202612110001_standalone_bot_license_renewals.sql` to the development branch. It adds an optional renewal target to bot orders, prevents more than one pending renewal per license, and creates an append-only renewal event ledger.
+- Checkout renewal validation requires the existing monthly license key, the same product code, an eligible ACTIVE/EXPIRED monthly license, and the original purchase email. Lifetime, suspended, revoked, mismatched-product and wrong-email renewals are rejected.
+- After Daraja checkout verification, the atomic database RPC extends the existing license by 30 days from the later of its current expiry or payment time. It preserves the existing key and MT5 login/server binding; it does not create a second license or send a replacement key.
+- Receipt uniqueness, order row locking, license row locking, one renewal event per order and the already-fulfilled guard protect against duplicate callback replay. RPC execution remains restricted to `service_role`.
+- Added Node contract tests and a disposable-PostgreSQL integration test for expired-license renewal, idempotent callback replay, no duplicate license issuance and wrong-customer rejection. CI now creates an isolated license-test database and applies the standalone migrations in order before running that SQL test.
+- The storefront still explicitly disables customer purchases pending product release acceptance. The new renewal path is source-only until CI passes and the ordered migrations are reviewed/applied to the correct Supabase project. No live project schema, payment credentials, merchant settings or production deployment was changed.
