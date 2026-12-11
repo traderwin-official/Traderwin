@@ -103,4 +103,10 @@ test("MQL5 terminal includes the matching strict v2 parser with the same command
   assert.match(parser, /expectedMagic/);
   assert.match(parser, /expiry-now>60/);
   assert.match(parser, /DEMO/);
+  assert.match(parser, /YTExecV2JournalAppend/);
+  assert.match(parser, /YTExecV2JournalFind/);
+  assert.match(parser, /FileFlush\(handle\)/);
+  assert.match(parser, /status=="PENDING"/);
+  assert.doesNotMatch(parser, /OrderSend\s*\(/,
+    "protocol parsing and journaling must not execute broker orders");
 });
