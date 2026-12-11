@@ -82,3 +82,16 @@ Status: **NOT EXECUTION-READY**. This document is a release gate, not authorizat
 6. Press STOP BOT to stop new entries. Existing bot-owned positions continue to be protected and managed; STOP does not silently close them.
 
 The controls do not bypass a missing license, disabled terminal trading, stale market data, or a blocked/unknown independent-evidence gate. No broker-connected FXPesa acceptance is claimed until a real DEMO order and its broker-side close have both been observed.
+
+## Implementation checkpoint — 11 December 2026
+
+The current source has advanced beyond older historical notes in this document. The following is the verified distinction for the current consolidated branch:
+
+- `YoungTigerBridge.mq5` contains an opt-in DEMO command poller (`InpEnableDemoCommandControl`, disabled by default), a durable local replay ledger, and acknowledgement transport.
+- The EA deliberately **rejects `START_BOT`** with a durable `REJECTED` result because the website bridge does not yet have an enabled strategy-driven broker order executor. It must not report RUNNING or imply that the bot has started.
+- The EA can process `STOP_BOT`: it persists the stopped state, disables future bot entries, cancels and verifies bot-owned pending orders, and leaves existing bot positions open under their protective management. This is not an account-wide liquidation.
+- The server claim path remains restricted to safe control commands. The Node protocol validator for market-entry/close/cancel/protection envelopes is validation groundwork only; those mutating command types are not exposed to the website bridge poller or executed by this EA.
+- The standalone `TigerSchemeAI.mq5` is a separate licensed terminal product with its own order routines. Its existence does not complete the website bridge lifecycle and does not prove broker acceptance.
+- A successful CI run or MetaEditor compile is source validation only. Website MT5 DEMO remains **NOT EXECUTION-READY** until the account-bound server/SQL/EA lifecycle passes real broker DEMO acceptance, including market entry, per-ticket close, cancellation, partial/ambiguous fill recovery, restart reconciliation and broker-calculated stop-risk verification.
+
+This checkpoint supersedes any earlier sentence in this document that says the current EA has no command polling at all. It does not relax any execution or release gate.
