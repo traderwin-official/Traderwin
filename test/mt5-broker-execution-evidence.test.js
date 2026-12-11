@@ -14,7 +14,7 @@ const base = {
     direction: "BUY", entryPrice: 2350.2, volume: 0.02,
     magic: botMagicNumber, stopLoss: 2345, takeProfit: 2360
   }],
-  symbols: [{ symbol: "XAUUSD.a", point: 0.01 }],
+  symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
   recentDeals: []
 };
 
