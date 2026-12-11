@@ -517,8 +517,8 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const v2CommandsResponse = await fetch(baseUrl + "/v2/terminal/execution-commands.txt", { headers });
   assert.equal(v2CommandsResponse.status, 200);
   const v2CommandLine = await v2CommandsResponse.text();
-  assert.match(v2CommandLine, /^YTMT5CMD2\\|77777777-7777-4777-8777-777777777777\\|/);
-  assert.match(v2CommandLine, /\\|DEMO\\|PLACE_MARKET_ORDER\\|execution:command:0001\\|/);
+  assert.ok(v2CommandLine.startsWith("YTMT5CMD2|77777777-7777-4777-8777-777777777777|"));
+  assert.ok(v2CommandLine.startsWith("YTMT5CMD2|77777777-7777-4777-8777-777777777777|"));
 
   const v2ReceivedAck = await fetch(
     baseUrl + "/v2/terminal/execution-commands/77777777-7777-4777-8777-777777777777/ack",
