@@ -1,3 +1,12 @@
+-- The original event table was intentionally limited to receipt/rejection/
+-- unknown outcomes. The v2 server-verified path now records APPLIED as an
+-- immutable event type too; no client can call this service-role-only RPC.
+alter table public.mt5_execution_command_events
+  drop constraint if exists mt5_execution_command_events_event_type_check;
+alter table public.mt5_execution_command_events
+  add constraint mt5_execution_command_events_event_type_check
+  check (event_type in ('RECEIVED','APPLIED','REJECTED','UNKNOWN'));
+
 -- Allow the server to persist APPLIED only after it independently verifies
 -- a terminal claim against a fresh, authenticated DEMO broker snapshot.
 -- This does NOT change mt5_claim_execution_commands: delivery remains STOP_BOT
