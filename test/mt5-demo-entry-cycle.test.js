@@ -24,7 +24,7 @@ const decision = {
   marketDataSource: "MT5", brokerAccountRef: binding.accountRef,
   direction: "BUY", instrument: "XAUUSD", entry: 2650.12,
   stopLoss: 2648.12, takeProfit: 2654.12, riskReward: 2,
-  signalAsOf: new Date(nowMs).toISOString(),
+  signalAsOf: new Date(nowMs).toISOString(), signalCandleEpoch: Math.floor(nowMs / 1000) - 60,
   strategyVersion: "SHARED_SCALPING_ENGINE_V1"
 };
 const snapshot = {
