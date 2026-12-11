@@ -30,10 +30,9 @@ This record separates repository-tested work from services that are deployed, cr
 ### Vercel
 
 - Team plan is Hobby.
-- A direct Preview creation request for PR #94's exact functional head was rejected because the team exceeded the 100-deployments-per-24-hours allowance; Vercel instructed a 24-hour wait.
-- The latest READY `traderwin-naq2` branch preview found during the check is commit `5c11480f61d579f066df1b023d3634322c5b5cf6`, which is older than the PR head. It is not evidence that PR #94's current head is deployed.
-- No production deployment or alias change was made.
-- After the deployment limit clears, create one Preview for the exact PR head and verify the build and application. Do not target Production.
+- Vercel's PR bot reported a READY Preview for `traderwin-naq2` at `https://traderwin-naq2-git-feature-analyst-final-de-917502-young-tiger1.vercel.app`, associated with the functional PR head `2e4fab4b862d483bf4c14626435801eeceb96d6c` before the later documentation-only commit `45c978c02a1f4faaf82be0cad56445f6ee8b965d`.
+- The `traderwin` project and a later `traderwin-naq2` deployment attempt also returned the 100-deployments-per-24-hours quota error. The combined commit statuses remain failed because of those Vercel project checks; a READY preview for one project does not mean both projects or the latest documentation-only SHA were deployed.
+- No production deployment or alias change was made. Verify the Preview's deployed SHA before application acceptance. Do not target Production.
 
 ## Smart Analyst external data
 
@@ -78,10 +77,10 @@ The scalping contract remains one full-position SL and one final TP per position
 
 ## Latest infrastructure recheck — 2026-12-11
 
-- GitHub PR #94 remains open, draft and unmerged. Its latest head `2e4fab4b862d483bf4c14626435801eeceb96d6c` has `Traderwin checks` run #6739 completed successfully.
+- GitHub PR #94 remains open, draft and unmerged. Functional head `2e4fab4b862d483bf4c14626435801eeceb96d6c` has `Traderwin checks` run #6739 completed successfully. A later documentation-only commit `45c978c02a1f4faaf82be0cad56445f6ee8b965d` updated this status file; no workflow run was returned for that docs-only SHA at the time of this refresh.
 - Railway `demo-test` service config was re-read directly. The only deployed Railway deployment remains the successful 2026-12-02 deployment from `71bfeaeae269c571ba1bc9b9f4e6a5a73e1e3d23`; it is not the current PR head. No staged Railway changes exist.
 - Railway still has one small replica (0.1 vCPU / 250 MB), no persistent volume, and no resource changes were staged. No paid upgrade was made.
-- This refresh did not read environment-variable values, rotate secrets, pair a terminal, submit broker orders, or deploy the PR.
+- This refresh did not read environment-variable values, rotate secrets, pair a terminal, submit broker orders, or deploy the PR. The READY Vercel Preview was reported by the PR bot; its exact deployed SHA must be checked before treating it as acceptance of the latest docs-only commit.
 
 ## Concrete acceptance sequence when the laptop and provider are available
 
