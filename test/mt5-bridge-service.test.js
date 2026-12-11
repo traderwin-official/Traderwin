@@ -420,31 +420,31 @@ test("MT5 telemetry bridge never exposes an order-submission endpoint", async t 
 
 test("MT5 terminal bridge keeps V2 broker execution opt-in and guarded", async () => {
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
-  assert.match(source, /ACCOUNT_TRADE_MODE_DEMO/);
-  assert.match(source, /CurrentAccountMode\\(\\) != "DEMO"/);
-  assert.match(source, /DEMO account required; REAL execution is locked/);
-  assert.match(source, /Original DEMO account binding changed; telemetry and management halted/);
-  assert.match(source, /g_bound_login=\\(long\\)AccountInfoInteger\\(ACCOUNT_LOGIN\\)/);
-  assert.match(source, /g_bound_server=AccountInfoString\\(ACCOUNT_SERVER\\)/);
-  assert.match(source, /InpEnableDemoExecutionProtocolV2 = false/);
-  assert.match(source, /InpEmergencyStopActive = true/);
-  assert.match(source, /PollDemoExecutionCommandsV2\\(\\)/);
-  assert.match(source, /request\\.action=TRADE_ACTION_DEAL/);
-  assert.match(source, /request\\.action=TRADE_ACTION_SLTP/);
-  assert.match(source, /request\\.action=TRADE_ACTION_REMOVE/);
-  assert.match(source, /V2RecoverPending/);
-  assert.match(source, /g_v2_ledger_file/);
-  assert.match(source, /TELEMETRY_ONLY/);
-  assert.match(source, /BuildPendingOrderSnapshots\\(\\)/);
-  assert.match(source, /BuildRecentDealSnapshots\\(\\)/);
-  assert.match(source, /AccountInfoString\\(ACCOUNT_COMPANY\\)/);
+  assert.ok(source.includes("ACCOUNT_TRADE_MODE_DEMO"));
+  assert.ok(source.includes('CurrentAccountMode() != "DEMO"'));
+  assert.ok(source.includes("DEMO account required; REAL execution is locked"));
+  assert.ok(source.includes("Original DEMO account binding changed; telemetry and management halted"));
+  assert.ok(source.includes("g_bound_login=(long)AccountInfoInteger(ACCOUNT_LOGIN)"));
+  assert.ok(source.includes("g_bound_server=AccountInfoString(ACCOUNT_SERVER)"));
+  assert.ok(source.includes("InpEnableDemoExecutionProtocolV2 = false"));
+  assert.ok(source.includes("InpEmergencyStopActive = true"));
+  assert.ok(source.includes("PollDemoExecutionCommandsV2()"));
+  assert.ok(source.includes("request.action=TRADE_ACTION_DEAL"));
+  assert.ok(source.includes("request.action=TRADE_ACTION_SLTP"));
+  assert.ok(source.includes("request.action=TRADE_ACTION_REMOVE"));
+  assert.ok(source.includes("V2RecoverPending"));
+  assert.ok(source.includes("g_v2_ledger_file"));
+  assert.ok(source.includes("TELEMETRY_ONLY"));
+  assert.ok(source.includes("BuildPendingOrderSnapshots()"));
+  assert.ok(source.includes("BuildRecentDealSnapshots()"));
+  assert.ok(source.includes("AccountInfoString(ACCOUNT_COMPANY)"));
   const v1Start = source.indexOf("bool ProcessCommandLine(");
   const v1End = source.indexOf("void PollDemoCommands()", v1Start);
   assert.ok(v1Start >= 0 && v1End > v1Start);
   assert.doesNotMatch(source.slice(v1Start, v1End), /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING/);
-  assert.doesNotMatch(source, /\\bCTrade\\b/);
-  assert.doesNotMatch(source, /\\bPositionClose\\s*\\(/);
-  assert.doesNotMatch(source, /\\bOrderModify\\s*\\(/);
+  assert.ok(!source.includes("CTrade"));
+  assert.ok(!source.includes("PositionClose("));
+  assert.ok(!source.includes("OrderModify("));
 });
 test("both MT5 bridge server modes expose the same DEMO-only candle market contract", async () => {
   const [single, multi] = await Promise.all([
