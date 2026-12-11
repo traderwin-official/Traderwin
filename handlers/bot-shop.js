@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { buildCheckoutPrice, fetchUsdKesRate } from "../lib/service-pricing.js";
+import { hashLicenseKey } from "../lib/standalone-bot-licenses.js";
 
 const noStore=res=>{res.setHeader("Cache-Control","no-store");res.setHeader("Pragma","no-cache");};
 const clean=(v,n=160)=>String(v??"").trim().slice(0,n);
@@ -40,6 +41,7 @@ export default async function handler(req,res){
   const body=typeof req.body==="string"?JSON.parse(req.body):(req.body||{});
   const productCode=clean(body.productCode,50).toUpperCase(),name=clean(body.name,100),email=clean(body.email,180).toLowerCase();
   const phone=normalizePhone(body.phone),mt5Login=clean(body.mt5Login,40),mt5Server=clean(body.mt5Server,100);
+  const renewalKey=clean(body.licenseKey,80).toUpperCase();
   if(!/^[A-Z0-9_]{3,50}$/.test(productCode)||name.length<2||!emailOk(email)||!phone)return res.status(400).json({error:"Enter your name, valid email, Kenyan M-Pesa phone and choose a product."});
   const required=["DARAJA_CONSUMER_KEY","DARAJA_CONSUMER_SECRET","DARAJA_PASSKEY","DARAJA_SHORTCODE","DARAJA_CALLBACK_URL","BOT_LICENSE_ENCRYPTION_KEY"];
   const missing=required.filter(k=>!process.env[k]);
@@ -48,6 +50,18 @@ export default async function handler(req,res){
   if(!/^https:\/\//.test(process.env.DARAJA_CALLBACK_URL))return res.status(503).json({error:"The secure M-Pesa callback URL is not configured."});
   const {data:product,error:pe}=await db.from("bot_products").select("product_code,product_name,broker,license_type,price_usd,currency,active").eq("product_code",productCode).eq("active",true).not("price_usd","is",null).maybeSingle();
   if(pe)throw pe;if(!product)return res.status(404).json({error:"This bot is not available for purchase yet."});
+  let renewalLicenseId=null;
+  if(renewalKey){
+   if(product.license_type!=="MONTHLY")return res.status(400).json({error:"Only an existing monthly license can be renewed."});
+   if(!/^TW-(?:[A-Z0-9]{4}-){5}[A-Z0-9]{4}$/.test(renewalKey))return res.status(400).json({error:"Enter the original monthly license key to renew it."});
+   const {data:license,error:licenseError}=await db.from("bot_licenses").select("id,product_code,license_type,status,order_id").eq("license_key_hash",hashLicenseKey(renewalKey)).maybeSingle();
+   if(licenseError)throw licenseError;
+   if(!license||license.product_code!==product.product_code||license.license_type!=="MONTHLY"||!["ACTIVE","EXPIRED"].includes(license.status))return res.status(403).json({error:"This key is not an eligible monthly license for the selected product."});
+   const {data:originalOrder,error:originalOrderError}=await db.from("bot_license_orders").select("customer_email").eq("id",license.order_id).maybeSingle();
+   if(originalOrderError)throw originalOrderError;
+   if(!originalOrder||String(originalOrder.customer_email||"").trim().toLowerCase()!==email)return res.status(403).json({error:"Use the original purchase email to renew this license."});
+   renewalLicenseId=license.id;
+  }
   if(!Number.isFinite(Number(product.price_usd))||Number(product.price_usd)<=0)return res.status(409).json({error:"This product does not have a valid USD price."});
   let fx;
   try{fx=await fetchUsdKesRate();}catch(error){return res.status(503).json({error:error.message||"A fresh USD/KES exchange rate is unavailable. No payment request was created."});}
@@ -56,6 +70,7 @@ export default async function handler(req,res){
   if(product.broker==="MT5"&&((mt5Login&&!/^\d{4,20}$/.test(mt5Login))||(mt5Server&&mt5Server.length<2)))return res.status(400).json({error:"Check the optional MT5 account number and broker server."});
   const {data:order,error:oe}=await db.from("bot_license_orders").insert({
    product_code:product.product_code,customer_name:name,customer_email:email,customer_phone:phone,
+   renewal_license_id:renewalLicenseId,
    mt5_login:mt5Login||null,mt5_server:mt5Server||null,amount_kes:amountKes,amount_usd:amountUsd,fx_rate_kes:fx.rate,fx_source:fx.source,fx_as_of:fx.asOf,status:"PENDING_PAYMENT",payment_phone:phone
   }).select("id,amount_kes,status,created_at").single();
   if(oe)throw oe;
