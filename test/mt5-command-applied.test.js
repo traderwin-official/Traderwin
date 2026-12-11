@@ -11,7 +11,7 @@ function response(data) {
   return { ok: true, status: 200, text: async () => JSON.stringify(data) };
 }
 
-test("command store refuses order APPLIED until broker executor is enabled", async () => {
+test("command store refuses order APPLIED without immutable intent and broker snapshot", async () => {
   let rpcCalls = 0;
   const store = createMt5CommandStore({
     supabaseUrl: "https://db.example.test",
