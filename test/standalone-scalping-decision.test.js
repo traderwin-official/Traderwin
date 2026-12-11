@@ -112,9 +112,9 @@ test("only a fresh, account-scoped shared-engine decision with a passing market 
   assert.equal(res.payload.status,"DECISION");
   assert.equal(res.payload.strategyVersion,"SHARED_SCALPING_ENGINE_V1");
   assert.equal(res.payload.riskPolicy.maxBotExposures,15);
-  assert.equal(res.payload.riskPolicy.riskPerEntryPct,0.25);
+  assert.equal(res.payload.riskPolicy.riskPerEntryPct,0.5);
   assert.equal(res.payload.riskPolicy.maxTotalOpenRiskPct,2.0);
-  assert.equal(res.payload.riskPolicy.dailyLossLimitPct,20);
+  assert.equal(res.payload.riskPolicy.dailyLossLimitPct,2);
   assert.equal(res.payload.riskPolicy.portfolioActivationUsd,20);
   assert.equal(res.payload.riskPolicy.portfolioGivebackPct,20);
   assert.equal(res.payload.direction,"BUY");

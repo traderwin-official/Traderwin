@@ -6,11 +6,12 @@ input string InpLicenseKey = "";
 input string InpLicenseApiUrl = ""; // Set only to an explicitly approved non-production DEMO endpoint.
 input string InpScalpingDecisionApiUrl = ""; // Set only to an explicitly approved non-production DEMO endpoint.
 input long   InpMagicNumber = 62026002;
-input double InpRiskPercent = 0.25;
+// Keep standalone defaults identical to the website DEMO admission policy.
+input double InpRiskPercent = 0.50;
 input double InpMaxTotalOpenRiskPercent = 2.0;
-input double InpDailyLossLimitPercent = 20.0;
+input double InpDailyLossLimitPercent = 2.0;
 input int    InpMaxConcurrentPositions = 15;
-input int    InpMaxSpreadPoints = 80;
+input int    InpMaxSpreadPoints = 8;
 input int    InpLicenseRefreshSeconds = 300;
 input int    InpHttpTimeoutMs = 5000;
 
@@ -796,9 +797,9 @@ void EvaluateAndTrade()
 int OnInit()
 {
    if(InpMagicNumber!=62026002 ||
-      InpRiskPercent<=0 || InpRiskPercent>0.25 ||
+      InpRiskPercent<=0 || InpRiskPercent>0.50 ||
       InpMaxTotalOpenRiskPercent<=0 || InpMaxTotalOpenRiskPercent>2.0 ||
-      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>20 ||
+      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>2.0 ||
       InpMaxConcurrentPositions<1 || InpMaxConcurrentPositions>15 ||
       InpMaxSpreadPoints<1 || InpMaxSpreadPoints>500 ||
       InpLicenseRefreshSeconds<60 || InpLicenseRefreshSeconds>600 ||

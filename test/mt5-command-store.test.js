@@ -129,6 +129,58 @@ test("MT5 command store rejects expired, REAL and cross-account queue rows", asy
   }
 });
 
+test("MT5 v2 execution claim validates and serializes only fresh DEMO broker commands", async () => {
+  const payload = {
+    symbol: "XAUUSD", side: "BUY", volume: 0.01,
+    expectedPrice: 2650.12, stopLoss: 2648.12,
+    takeProfit: 2654.12, magicNumber: 62026001
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      assert.match(String(url), /rpc\/mt5_claim_broker_execution_commands$/);
+      assert.deepEqual(JSON.parse(options.body), { p_account_ref: accountRef, p_limit: 5 });
+      return response([{
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        command_type: "PLACE_MARKET_ORDER", idempotency_key: "execution:command:0001",
+        payload, state: "DELIVERED",
+        expires_at: new Date(nowMs + 30_000).toISOString(), delivery_attempts: 1
+      }]);
+    }
+  });
+  const commands = await store.claimExecutionCommands(accountRef);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].commandType, "PLACE_MARKET_ORDER");
+  assert.deepEqual(commands[0].payload, payload);
+});
+
+test("MT5 v2 execution claim rejects unsafe payloads and cross-account rows", async () => {
+  const valid = {
+    id: commandId, account_ref: accountRef, account_mode: "DEMO",
+    command_type: "PLACE_MARKET_ORDER", idempotency_key: "execution:command:0001",
+    payload: {
+      symbol: "XAUUSD", side: "BUY", volume: 0.01,
+      expectedPrice: 2650.12, stopLoss: 2648.12,
+      takeProfit: 2654.12, magicNumber: 62026001
+    },
+    state: "DELIVERED", expires_at: new Date(nowMs + 30_000).toISOString(),
+    delivery_attempts: 1
+  };
+  for (const row of [
+    { ...valid, account_mode: "REAL" },
+    { ...valid, delivery_attempts: 21 },
+    { ...valid, account_ref: "87654321-1234-4234-8234-123456789012" },
+    { ...valid, payload: { ...valid.payload, side: "SIDEWAYS" } },
+    { ...valid, payload: { ...valid.payload, magicNumber: 62026002 } }
+  ]) {
+    const store = createMt5CommandStore({
+      supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+      fetchImpl: async () => response([row])
+    });
+    await assert.rejects(() => store.claimExecutionCommands(accountRef));
+  }
+});
+
 test("MT5 command acknowledgements validate account identity and are sent as an idempotent RPC event", async () => {
   let request;
   const store = createMt5CommandStore({
@@ -420,23 +472,229 @@ test("MT5 command claim accepts only integer batch limits from one through ten",
 });
 
 
-test("MT5 order and position APPLIED acknowledgements stay disabled until the EA executor is deployed", async () => {
-  for (const commandType of ["PLACE_MARKET_ORDER", "MODIFY_PROTECTION", "CLOSE_POSITION"]) {
-    let rpcCalls = 0;
-    const store = createMt5CommandStore({
-      supabaseUrl: "https://db.example.test", serviceRoleKey: token,
-      fetchImpl: async (_url, options) => {
-        if (options.method === "GET") return response([{ command_type: commandType }]);
-        rpcCalls++;
-        return response({});
-      }
-    });
+test("MT5 broker-order APPLIED requires fresh broker evidence matching immutable queued intent", async () => {
+  let rpcBody;
+  const payload = {
+    symbol: "XAUUSD.a", side: "BUY", volume: 0.02,
+    expectedPrice: 2350.2, stopLoss: 2345, takeProfit: 2370,
+    magicNumber: 62026001
+  };
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
+    positions: [{
+      ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.02,
+      magic: 62026001, stopLoss: 2345, takeProfit: 2370
+    }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
+    recentDeals: [{
+      ticket: "501", orderTicket: "9001", positionId: "8001",
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a",
+      magic: 62026001, volume: 0.02, price: 2350.2
+    }]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
+    brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.2
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER", payload }]);
+      rpcBody = JSON.parse(options.body);
+      return response({
+        id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        state: "APPLIED", terminal_event_id: "event-applied-000001"
+      });
+    }
+  });
+  const result = await store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-applied-000001",
+    outcome: "APPLIED", evidence, brokerSnapshot
+  });
+  assert.equal(result.state, "APPLIED");
+  assert.equal(rpcBody.p_evidence.brokerEvidenceVerified, true);
+  assert.equal(rpcBody.p_evidence.brokerOrderId, "9001");
+});
+
+test("MT5 partial market fills cannot be marked fully APPLIED", async () => {
+  let rpcCalls = 0;
+  const payload = {
+    symbol: "XAUUSD.a", side: "BUY", volume: 0.02,
+    expectedPrice: 2350.2, stopLoss: 2345, takeProfit: 2370,
+    magicNumber: 62026001
+  };
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
+    positions: [{
+      ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.01,
+      magic: 62026001, stopLoss: 2345, takeProfit: 2370
+    }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
+    recentDeals: [{
+      ticket: "501", orderTicket: "9001", positionId: "8001",
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a",
+      magic: 62026001, volume: 0.01, price: 2350.2
+    }]
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER", payload }]);
+      rpcCalls++; return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-partial-applied-0001",
+    outcome: "APPLIED",
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
+      brokerDealTickets: ["501"], filledVolume: 0.01, averageFillPrice: 2350.2
+    },
+    brokerSnapshot
+  }), /command-specific terminal and broker evidence/);
+  assert.equal(rpcCalls, 0);
+});
+
+test("MT5 close APPLIED requires exact exit deal and broker-confirmed flat position", async () => {
+  let rpcBody;
+  const payload = {
+    positionTicket: "8001", positionIdentifier: "8101",
+    volume: 0.02, magicNumber: 62026001
+  };
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
+    positions: [], symbols: [],
+    recentDeals: [{
+      ticket: "601", orderTicket: "9101", positionId: "8101",
+      symbol: "XAUUSD.a", dealType: 1, entryType: 1,
+      magic: 62026001, volume: 0.02, price: 2340
+    }]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    positionTicket: "8001", positionIdentifier: "8101",
+    brokerOrderId: "9101", symbol: "XAUUSD.a", direction: "BUY",
+    brokerDealTickets: ["601"], closedVolume: 0.02, remainingVolume: 0
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "CLOSE_POSITION", payload }]);
+      rpcBody = JSON.parse(options.body);
+      return response({ id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        state: "APPLIED", terminal_event_id: "event-close-applied-0001" });
+    }
+  });
+  await store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-close-applied-0001",
+    outcome: "APPLIED", evidence, brokerSnapshot
+  });
+  assert.equal(rpcBody.p_evidence.brokerEvidenceVerified, true);
+});
+
+test("MT5 protection APPLIED requires the exact live broker SL/TP for the queued position", async () => {
+  let rpcBody;
+  const payload = {
+    positionTicket: "8001", positionIdentifier: "8101",
+    stopLoss: 2360, takeProfit: 2370, magicNumber: 62026001
+  };
+  const brokerSnapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
+    positions: [{
+      ticket: "8001", positionIdentifier: "8101", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350, volume: 0.02,
+      magic: 62026001, stopLoss: 2360, takeProfit: 2370
+    }],
+    symbols: [], recentDeals: []
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    positionTicket: "8001", positionIdentifier: "8101",
+    direction: "BUY", entryPrice: 2350,
+    confirmedStopLoss: 2360, confirmedTakeProfit: 2370
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token, now: () => nowMs,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "MODIFY_PROTECTION", payload }]);
+      rpcBody = JSON.parse(options.body);
+      return response({ id: commandId, account_ref: accountRef, account_mode: "DEMO",
+        state: "APPLIED", terminal_event_id: "event-protection-applied-0001" });
+    }
+  });
+  await store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-protection-applied-0001",
+    outcome: "APPLIED", evidence, brokerSnapshot
+  });
+  assert.equal(rpcBody.p_evidence.brokerEvidenceVerified, true);
+});
+
+test("MT5 broker-order APPLIED rejects stale, wrong-account and mismatched broker evidence before RPC", async () => {
+  let rpcCalls = 0;
+  const payload = {
+    symbol: "XAUUSD.a", side: "BUY", volume: 0.02,
+    expectedPrice: 2350.2, stopLoss: 2345, takeProfit: 2370,
+    magicNumber: 62026001
+  };
+  const snapshot = {
+    accountRef, accountMode: "DEMO", timestamp: new Date(nowMs).toISOString(),
+    positions: [{
+      ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.02,
+      magic: 62026001, stopLoss: 2345, takeProfit: 2370
+    }],
+    symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
+    recentDeals: [{
+      ticket: "501", orderTicket: "9001", positionId: "8001",
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a",
+      magic: 62026001, volume: 0.02, price: 2350.2
+    }]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
+    brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.2
+  };
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "PLACE_MARKET_ORDER", payload }]);
+      rpcCalls++; return response({});
+    }
+  });
+  for (const brokerSnapshot of [
+    { ...snapshot, timestamp: new Date(nowMs - 5001).toISOString() },
+    { ...snapshot, accountRef: "87654321-1234-4234-8234-123456789012" },
+    { ...snapshot, recentDeals: snapshot.recentDeals.map(deal => ({ ...deal, magic: 62026002 })) }
+  ]) {
     await assert.rejects(() => store.acknowledgeCommand({
       accountRef, commandId, eventId: "event-applied-000001",
-      outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
-    }), /not enabled for this command type/);
-    assert.equal(rpcCalls, 0);
+      outcome: "APPLIED", evidence, brokerSnapshot
+    }));
   }
+  assert.equal(rpcCalls, 0);
+});
+
+test("MT5 cancellation APPLIED remains blocked until broker history can prove cancellation", async () => {
+  let rpcCalls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") return response([{ command_type: "CANCEL_ORDER", payload: { orderTicket: "9001", magicNumber: 62026001 } }]);
+      rpcCalls++; return response({});
+    }
+  });
+  await assert.rejects(() => store.acknowledgeCommand({
+    accountRef, commandId, eventId: "event-cancel-applied-0001",
+    outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
+  }), /command type is unsupported/);
+  assert.equal(rpcCalls, 0);
 });
 
 
@@ -527,3 +785,72 @@ test("MT5 control queue rejects UUID-shaped but non-UUID account references befo
   assert.equal(calls, 0);
 });
 
+
+
+test("MT5 DEMO market enqueue accepts only a server-admitted immutable intent", async () => {
+  const payload = {
+    symbol: "XAUUSD", side: "BUY", volume: 0.25,
+    expectedPrice: 2650.12, stopLoss: 2648.12,
+    takeProfit: 2654.12, magicNumber: 62026001
+  };
+  let request;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return response([{
+        id: commandId, account_ref: accountRef, user_id: "user-1",
+        account_mode: "DEMO", command_type: "PLACE_MARKET_ORDER",
+        idempotency_key: "execution:admission:0001", payload,
+        state: "QUEUED", expires_at: new Date(nowMs + 30_000).toISOString()
+      }]);
+    }
+  });
+  const result = await store.enqueueAdmittedMarketOrder({
+    binding: { accountRef, accountMode: "DEMO", userId: "user-1" },
+    admission: {
+      admitted: true, command: payload,
+      audit: { accountRef, accountMode: "DEMO" }
+    },
+    idempotencyKey: "execution:admission:0001"
+  });
+  assert.equal(result.id, commandId);
+  assert.equal(result.state, "QUEUED");
+  assert.match(request.url, /rpc\/mt5_enqueue_broker_market_order$/);
+  const args = JSON.parse(request.options.body);
+  assert.equal(args.p_account_ref, accountRef);
+  assert.equal(args.p_user_id, "user-1");
+  assert.equal(args.p_idempotency_key, "execution:admission:0001");
+  assert.deepEqual(args.p_payload, payload);
+  assert.equal(Date.parse(args.p_expires_at), nowMs + 30_000);
+});
+
+test("MT5 DEMO market enqueue refuses REAL, unadmitted, cross-account and unsafe intents before RPC", async () => {
+  let calls = 0;
+  const store = createMt5CommandStore({
+    supabaseUrl: "https://db.example.test", serviceRoleKey: token,
+    now: () => nowMs,
+    fetchImpl: async () => { calls++; return response({}); }
+  });
+  const payload = {
+    symbol: "XAUUSD", side: "BUY", volume: 0.01,
+    expectedPrice: 2650.12, stopLoss: 2648.12,
+    takeProfit: 2654.12, magicNumber: 62026001
+  };
+  const base = {
+    binding: { accountRef, accountMode: "DEMO", userId: "user-1" },
+    admission: { admitted: true, command: payload, audit: { accountRef, accountMode: "DEMO" } },
+    idempotencyKey: "execution:admission:0001"
+  };
+  for (const args of [
+    { ...base, binding: { ...base.binding, accountMode: "REAL" } },
+    { ...base, admission: { ...base.admission, admitted: false } },
+    { ...base, admission: { ...base.admission, audit: { accountRef: "87654321-1234-4234-8234-123456789012", accountMode: "DEMO" } } },
+    { ...base, admission: { ...base.admission, command: { ...payload, side: "SELL" } } },
+    { ...base, idempotencyKey: "short" }
+  ]) {
+    await assert.rejects(() => store.enqueueAdmittedMarketOrder(args));
+  }
+  assert.equal(calls, 0);
+});

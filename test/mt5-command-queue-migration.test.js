@@ -121,3 +121,28 @@ test("latest MT5 acknowledgement repair allows APPLIED only for fully confirmed 
   assert.match(sql, /if v_command\.state in \('APPLIED','REJECTED','UNKNOWN'\) then/i);
   assert.match(sql, /order\/position mutations remain disabled/i);
 });
+
+
+test("MT5 market enqueue RPC is service-role-only, DEMO-bound, heartbeat-fenced and idempotent", async () => {
+  const sql = await readFile("supabase/migrations/202612110002_mt5_demo_market_intent_enqueue.sql", "utf8");
+  assert.match(sql, /coalesce\(auth\.role\(\), ''\) <> 'service_role'/i);
+  assert.match(sql, /account_mode = 'DEMO'/i);
+  assert.match(sql, /connection_status = 'CONNECTED'/i);
+  assert.match(sql, /last_heartbeat_at >= v_now - interval '5 seconds'/i);
+  assert.match(sql, /last_heartbeat_at <= v_now/i);
+  assert.match(sql, /p_expires_at > v_now \+ interval '60 seconds'/i);
+  assert.match(sql, /'DEMO', 'PLACE_MARKET_ORDER'/i);
+  assert.match(sql, /on conflict \(account_ref, idempotency_key\) do nothing/i);
+  assert.match(sql, /v_command\.payload is distinct from p_payload/i);
+  assert.match(sql, /revoke all on function public\.mt5_enqueue_broker_market_order/i);
+  assert.match(sql, /grant execute on function public\.mt5_enqueue_broker_market_order[\s\S]*to service_role/i);
+});
+
+test("PostgreSQL CI applies the DEMO market enqueue migration and runs its integration test", async () => {
+  const workflow = await readFile(".github/workflows/traderwin-checks.yml", "utf8");
+  const base = workflow.indexOf("supabase/migrations/202612110001_mt5_server_verified_execution_ack.sql");
+  const migration = workflow.indexOf("supabase/migrations/202612110002_mt5_demo_market_intent_enqueue.sql");
+  const integration = workflow.indexOf("test/sql/mt5_broker_execution_enqueue_integration.sql");
+  assert.ok(base >= 0 && migration > base, "enqueue migration must follow the execution ledger migration");
+  assert.ok(integration > migration, "enqueue integration must run after the enqueue migration");
+});

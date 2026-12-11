@@ -82,6 +82,21 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
         delivery_attempts: 1
       }]);
     }
+    if (req.method === "POST" && url.pathname === "/rest/v1/rpc/mt5_claim_broker_execution_commands") {
+      return send(res, 200, [{
+        id: "77777777-7777-4777-8777-777777777777",
+        account_ref: accountRef, account_mode: "DEMO",
+        command_type: "PLACE_MARKET_ORDER",
+        idempotency_key: "execution:command:0001",
+        payload: {
+          symbol: "XAUUSD", side: "BUY", volume: 0.01,
+          expectedPrice: 2650.12, stopLoss: 2648.12,
+          takeProfit: 2654.12, magicNumber: 62026002
+        },
+        state: "DELIVERED", expires_at: new Date(Date.now() + 30_000).toISOString(),
+        delivery_attempts: 1
+      }]);
+    }
     if (req.method === "GET" && url.pathname === "/rest/v1/mt5_execution_commands") {
       return send(res, 200, [{ command_type: "STOP_BOT" }]);
     }
@@ -121,6 +136,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
       MT5_MULTI_TENANT_MODE: "true",
       MT5_COMMAND_QUEUE_ENABLED: "true",
       MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED: "true",
+      MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED: "true",
       MT5_BOT_MAGIC_NUMBER: "62026002",
       SUPABASE_URL: "http://127.0.0.1:" + dbPort,
       SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey
@@ -141,6 +157,11 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   const authHealth = await fetch(baseUrl + "/v1/health", { headers });
   assert.equal(authHealth.status, 200);
   assert.equal((await authHealth.json()).accountMode, "DEMO");
+
+  // The new broker-mutation endpoint must remain unreachable by default,
+  // even when the legacy STOP-only queue is enabled.
+  const disabledV2Delivery = await fetch(baseUrl + "/v2/terminal/execution-commands.txt", { headers });
+  assert.equal(disabledV2Delivery.status, 404);
 
   const malformedEncodedPath = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "%ZZ/portfolio",
@@ -484,6 +505,31 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     "YTMT5ACKED1", commandId, "ACKNOWLEDGED"
   ]);
 
+  const v2Heartbeat = {
+    ...heartbeat, eaExecutionMode: "DEMO_EXECUTION_V2",
+    timestamp: new Date().toISOString()
+  };
+  const v2HeartbeatResponse = await fetch(baseUrl + "/v1/terminal/heartbeat", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(v2Heartbeat)
+  });
+  assert.equal(v2HeartbeatResponse.status, 202);
+  const v2CommandsResponse = await fetch(baseUrl + "/v2/terminal/execution-commands.txt", { headers });
+  assert.equal(v2CommandsResponse.status, 200);
+  const v2CommandLine = await v2CommandsResponse.text();
+  assert.ok(v2CommandLine.startsWith("YTMT5CMD2|77777777-7777-4777-8777-777777777777|"));
+  assert.ok(v2CommandLine.startsWith("YTMT5CMD2|77777777-7777-4777-8777-777777777777|"));
+
+  const v2ReceivedAck = await fetch(
+    baseUrl + "/v2/terminal/execution-commands/77777777-7777-4777-8777-777777777777/ack",
+    {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ eventId: "v2-terminal-event-0001", outcome: "RECEIVED", evidence: {} })
+    }
+  );
+  assert.equal(v2ReceivedAck.status, 200);
+  assert.equal((await v2ReceivedAck.json()).acknowledgement.state, "ACKNOWLEDGED");
+
   const invalidTextAck = await fetch(baseUrl + "/v1/terminal/commands/" + commandId + "/ack.txt", {
     method: "POST",
     headers: { ...headers, "Content-Type": "text/plain; charset=us-ascii" },
@@ -565,7 +611,7 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
     })
   });
   assert.equal(ackWhileDisconnected.status, 503);
-  assert.equal(requests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 3);
+  assert.equal(requests.filter(item => item.path === "/rest/v1/rpc/mt5_ack_execution_command").length, 4);
   const disconnectedHealth = await fetch(baseUrl + "/v1/health", { headers }).then(r => r.json());
   assert.equal(disconnectedHealth.connected, false);
   assert.equal(disconnectedHealth.terminalConnected, false);
@@ -709,16 +755,21 @@ test("multi-tenant REAL MT5 accounts remain telemetry-only and cannot poll the D
   assert.equal(commands.status, 404);
 });
 
-test("MT5 EA remains explicitly telemetry-only until a separately tested executor replaces this guard", async () => {
+test("MT5 EA has a guarded V2 broker executor and remains disabled by default", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /TELEMETRY_ONLY/);
-  assert.match(source, /Never places market entries/);
+  assert.match(source, /InpEnableDemoExecutionProtocolV2 = false/);
+  assert.match(source, /InpEmergencyStopActive = true/);
+  assert.match(source, /request\.action=TRADE_ACTION_DEAL/);
   assert.match(source, /request\.action=TRADE_ACTION_SLTP/);
-  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bOrderSendAsync\s*\(|\bPositionClose\s*\(/);
+  assert.match(source, /V2ExecuteMarket/);
+  assert.match(source, /V2ExecuteClose/);
+  assert.match(source, /V2ModifyProtection/);
+  assert.match(source, /V2RecoverPending/);
+  assert.match(source, /if\(!IsBoundDemoAccountCurrent\(\)/);
   assert.match(source, /void OnTick\(\)/);
 });
-
 test("MT5 multi-tenant bridge rejects duplicate and malformed reconciliation snapshots", async t => {
  const dbPort=await freePort();
  const binding={account_ref:accountRef,user_id:"00000000-0000-4000-8000-000000000077",account_mode:"DEMO",broker_login:"12345678",broker_server:"Broker-Demo",broker_company:"Example Broker",connection_status:"PENDING",terminal_token_hash:tokenHash};

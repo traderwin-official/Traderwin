@@ -4,12 +4,17 @@ import { verifyMt5BrokerExecutionEvidence } from "../lib/mt5-broker-execution-ev
 
 const nowMs = Date.parse("2026-12-03T08:00:00.000Z");
 const botMagicNumber = 62026001;
-const marketIntent = { symbol: "XAUUSD.a", direction: "BUY", requestedVolume: 0.02, stopLoss: 2345, takeProfit: 2360 };
+const marketIntent = { symbol: "XAUUSD.a", direction: "BUY", requestedVolume: 0.02, expectedPrice: 2350.2, stopLoss: 2345, takeProfit: 2360 };
 const base = {
   accountRef: "12345678-1234-4234-8234-123456789012",
   accountMode: "DEMO",
   timestamp: new Date(nowMs).toISOString(),
-  positions: [],
+  positions: [{
+    ticket: "8001", positionIdentifier: "8001", symbol: "XAUUSD.a",
+    direction: "BUY", entryPrice: 2350.2, volume: 0.02,
+    magic: botMagicNumber, stopLoss: 2345, takeProfit: 2360
+  }],
+  symbols: [{ symbol: "XAUUSD.a", point: 0.01, bid: 2350.1, ask: 2350.2, quoteTimeMsc: nowMs, tradeAllowed: true }],
   recentDeals: []
 };
 
@@ -28,6 +33,36 @@ test("market fill is accepted only when exact broker deals match order, volume a
       brokerDealTickets: ["501", "502"], filledVolume: 0.02, averageFillPrice: 2350.2
     }
   }), true);
+});
+
+test("market APPLIED requires the exact live position protections and a fresh tradeable quote within 20 points", () => {
+  const snapshot = {
+    ...base,
+    recentDeals: [{
+      ticket: "501", orderTicket: "9001", positionId: "8001",
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a",
+      magic: botMagicNumber, volume: 0.02, price: 2350.2
+    }]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
+    brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.2
+  };
+  for (const changed of [
+    { positions: [{ ...base.positions[0], stopLoss: 2344 }] },
+    { positions: [{ ...base.positions[0], takeProfit: 2361 }] },
+    { positions: [base.positions[0], { ...base.positions[0], ticket: "8002" }] },
+    { symbols: [{ ...base.symbols[0], tradeAllowed: false }] },
+    { symbols: [{ ...base.symbols[0], quoteTimeMsc: nowMs - 3001 }] },
+    { symbols: [{ ...base.symbols[0], ask: 2350.0 }] }
+  ]) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+      intent: marketIntent, snapshot: { ...snapshot, ...changed },
+      botMagicNumber, nowMs, evidence
+    }));
+  }
 });
 
 test("market fill rejects unrelated, duplicate, incomplete or mismatched broker deals", () => {
@@ -73,6 +108,25 @@ test("protection modification must match the current broker position SL and unch
   }));
 });
 
+test("protection acknowledgement rejects duplicate broker position identifiers", () => {
+  const position = {
+    ticket: "8001", positionIdentifier: "8101", direction: "BUY",
+    entryPrice: 2350, volume: 0.02, magic: botMagicNumber,
+    stopLoss: 2360, takeProfit: 2370
+  };
+  const snapshot = { ...base, positions: [position, { ...position, ticket: "8002" }] };
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
+    snapshot, botMagicNumber, nowMs,
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "8001", positionIdentifier: "8101",
+      direction: "BUY", entryPrice: 2350,
+      confirmedStopLoss: 2360, confirmedTakeProfit: 2370
+    }
+  }), /identity or SL\/TP/);
+});
+
 test("protection acknowledgement rejects stale position identity and stops outside the entry-to-target corridor", () => {
   const position = {
     ticket: "8001", positionIdentifier: "8101", direction: "BUY",
@@ -116,14 +170,14 @@ test("protection acknowledgement rejects stale position identity and stops outsi
 test("position close must match exact exit deals and remaining broker position volume", () => {
   const snapshot = {
     ...base,
-    positions: [{ ticket: "8001", positionIdentifier: "8101", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
+    positions: [{ ticket: "8001", positionIdentifier: "8101", symbol: "XAUUSD.a", direction: "BUY", volume: 0.01, magic: botMagicNumber, stopLoss: 2345, takeProfit: 2370 }],
     recentDeals: [
-      { ticket: "601", orderTicket: "9101", positionId: "8101", entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
+      { ticket: "601", orderTicket: "9101", positionId: "8101", symbol: "XAUUSD.a", dealType: 1, entryType: 1, magic: botMagicNumber, volume: 0.01, price: 2340 }
     ]
   };
   const evidence = {
     terminalStatus: "CONFIRMED", brokerConfirmed: true, positionTicket: "8001", positionIdentifier: "8101",
-    brokerDealTickets: ["601"], closedVolume: 0.01, remainingVolume: 0.01
+    brokerDealTickets: ["601"], brokerOrderId: "9101", symbol: "XAUUSD.a", direction: "BUY", closedVolume: 0.01, remainingVolume: 0.01
   };
   assert.equal(verifyMt5BrokerExecutionEvidence({
     accountRef: base.accountRef, commandType: "CLOSE_POSITION", snapshot, botMagicNumber, nowMs, evidence
@@ -192,13 +246,13 @@ test("manual positions and deals cannot satisfy bot execution evidence", () => {
 test("partial close cannot reconcile against a different or manual remaining position",()=> {
   const evidence = {
     terminalStatus:"CONFIRMED", brokerConfirmed:true, positionTicket:"8001", positionIdentifier:"8101",
-    brokerDealTickets:["601"], closedVolume:0.01, remainingVolume:0.01
+    brokerDealTickets:["601"], brokerOrderId:"9101", symbol:"XAUUSD.a", direction:"BUY", closedVolume:0.01, remainingVolume:0.01
   };
-  const deal = {ticket:"601",orderTicket:"9101",positionId:"8101",entryType:1,magic:botMagicNumber,volume:0.01,price:2340};
+  const deal = {ticket:"601",orderTicket:"9101",positionId:"8101",symbol:"XAUUSD.a",dealType:1,entryType:1,magic:botMagicNumber,volume:0.01,price:2340};
   for (const position of [
-    {ticket:"8001",positionIdentifier:"9999",volume:0.01,magic:botMagicNumber},
-    {ticket:"8001",positionIdentifier:"8101",volume:0.01,magic:botMagicNumber+1},
-    {ticket:"8001",positionIdentifier:"8101",volume:0,magic:botMagicNumber}
+    {ticket:"8001",positionIdentifier:"9999",symbol:"XAUUSD.a",direction:"BUY",volume:0.01,magic:botMagicNumber},
+    {ticket:"8001",positionIdentifier:"8101",symbol:"XAUUSD.a",direction:"BUY",volume:0.01,magic:botMagicNumber+1},
+    {ticket:"8001",positionIdentifier:"8101",symbol:"XAUUSD.a",direction:"BUY",volume:0,magic:botMagicNumber}
   ]) {
     assert.throws(()=>verifyMt5BrokerExecutionEvidence({
       accountRef:base.accountRef,commandType:"CLOSE_POSITION",snapshot:{...base,positions:[position],recentDeals:[deal]},
@@ -208,14 +262,14 @@ test("partial close cannot reconcile against a different or manual remaining pos
 });
 
 test("partial close rejects ambiguous duplicate remaining broker position tickets",()=> {
-  const position = {ticket:"8001",positionIdentifier:"8101",volume:0.01,magic:botMagicNumber};
+  const position = {ticket:"8001",positionIdentifier:"8101",symbol:"XAUUSD.a",direction:"BUY",volume:0.01,magic:botMagicNumber};
   const snapshot = {...base,positions:[position,{...position}],recentDeals:[
-    {ticket:"601",orderTicket:"9101",positionId:"8101",entryType:1,magic:botMagicNumber,volume:0.01,price:2340}
+    {ticket:"601",orderTicket:"9101",positionId:"8101",symbol:"XAUUSD.a",dealType:1,entryType:1,magic:botMagicNumber,volume:0.01,price:2340}
   ]};
   assert.throws(()=>verifyMt5BrokerExecutionEvidence({
     accountRef:base.accountRef,commandType:"CLOSE_POSITION",snapshot,botMagicNumber,nowMs,
     evidence:{terminalStatus:"CONFIRMED",brokerConfirmed:true,positionTicket:"8001",positionIdentifier:"8101",
-      brokerDealTickets:["601"],closedVolume:0.01,remainingVolume:0.01}
+      brokerDealTickets:["601"],brokerOrderId:"9101",symbol:"XAUUSD.a",direction:"BUY",closedVolume:0.01,remainingVolume:0.01}
   }),/identity or ownership/);
 });
 
@@ -233,6 +287,11 @@ test("broker execution evidence rejects duplicate deal identifiers in a snapshot
 test("market fill evidence is bound to immutable symbol, side and requested volume", () => {
   const snapshot = {
     ...base,
+    positions: [{
+      ticket: "8002", positionIdentifier: "8002", symbol: "XAUUSD.a",
+      direction: "BUY", entryPrice: 2350.2, volume: 0.01,
+      magic: botMagicNumber, stopLoss: 2345, takeProfit: 2360
+    }],
     recentDeals: [{
       ticket: "503", orderTicket: "9002", positionId: "8002",
       symbol: "XAUUSD.a", dealType: 0, entryType: 0,

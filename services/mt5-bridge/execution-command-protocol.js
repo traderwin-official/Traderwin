@@ -1,6 +1,7 @@
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEM_RE = /^[A-Za-z0-9._:-]{16,128}$/;
-const TICKET_RE = /^[1-9][0-9]{0,19}$/;
+const TICKET_RE = /^[1-9][0-9]{0,18}$/;
+const MAX_MT5_TICKET = 9223372036854775807n;
 const SYMBOL_RE = /^[A-Za-z0-9._-]{1,32}$/;
 const COMMAND_TYPES = new Set([
   "PLACE_MARKET_ORDER", "CLOSE_POSITION", "CANCEL_ORDER", "MODIFY_PROTECTION"
@@ -23,7 +24,7 @@ function safeNumber(value, name) {
 }
 function safeTicket(value, name) {
   const text = String(value);
-  if (!TICKET_RE.test(text)) fail(name);
+  if (!TICKET_RE.test(text) || BigInt(text) > MAX_MT5_TICKET) fail(name);
   return text;
 }
 function safeMagic(value) {
@@ -121,7 +122,7 @@ export function decodeMt5ExecutionCommandRecord(line, { expectedAccountRef, nowM
     return parsed;
   };
   const ticket = (value, name) => {
-    if (!TICKET_RE.test(value || "")) fail(name);
+    if (!TICKET_RE.test(value || "") || BigInt(value) > MAX_MT5_TICKET) fail(name);
     return value;
   };
   const magic = value => {
