@@ -107,3 +107,17 @@ This section supersedes any earlier statement above that says the latest PR chec
 - External signed evidence provider credentials and live provider responses remain unverified; the Analyst must continue to fail closed to WAIT when required evidence is UNKNOWN.
 
 The successful workflow validates repository checks only. It does not substitute for Vercel Preview acceptance, MetaEditor compilation, a paired MT5 DEMO terminal, or broker-side order evidence.
+
+
+## Execution-path audit — 2026-12-11
+
+A second source-level audit traced the actual multi-tenant Railway entry point and terminal protocol, not only the legacy single-account server:
+
+- `services/mt5-bridge/multi-tenant-server.js` is the multi-tenant bridge implementation. It authenticates each terminal binding, accepts broker heartbeat/snapshot telemetry, exposes account/market data, and supports the existing ASCII v1 command poll/ack routes when explicitly enabled.
+- The ASCII v1 route emits only `YTMT5CMD1` control records. `services/mt5-bridge/ascii-command-protocol.js` supports only `START_BOT` and `STOP_BOT`; the terminal EA's current parser is likewise v1. The SQL migration `202612080001_mt5_stop_only_until_order_executor.sql` intentionally makes only `STOP_BOT` claimable and cancels queued/delivered legacy `START_BOT` commands.
+- The v2 order-mutation serializer in `execution-command-protocol.js` is a separate, unconnected contract. It is not imported by the multi-tenant server and is not parsed by `YoungTigerBridge.mq5`. It must not be mistaken for an executable order path.
+- The durable broker request ledger migration `202612030004_broker_execution_request_ledger.sql` exists, but a table/ledger alone does not provide an MT5 broker executor or safe terminal-side replay/reconciliation. Do not enable order commands from this migration alone.
+- `TigerSchemeAI.mq5` is the standalone strategy EA and is distinct from the website bridge EA. Its strategy call, risk checks and native MT5 order-send path are present in source; it remains single-chart-symbol (`_Symbol`) and DEMO/USD/hedging-account constrained. Multi-symbol orchestration is not currently established by this source audit.
+- The website bridge's current health contract explicitly reports `orderSubmissionEnabled: false`. Keep that truthful until a separately versioned MQL5 executor, durable journal, server-side outbox/claim/ack, broker deal/position reconciliation, and paired DEMO acceptance all pass.
+
+This audit changes no execution flags and introduces no order-capable migration. The next safe code milestone is a coordinated v2 release across SQL, command store, multi-tenant server, terminal parser/executor, and CI—not a partial toggle of the serializer.
