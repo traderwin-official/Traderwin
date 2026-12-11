@@ -111,6 +111,97 @@ bool YTExecV2Symbol(const string value)
    return true;
 }
 
+
+bool YTExecV2JournalRowValid(const string &fields[],const int count)
+{
+   if(count!=7 || !YTExecV2Uuid(fields[0]) || !YTExecV2Idempotency(fields[1])) return false;
+   if(fields[2]!="PENDING" && fields[2]!="APPLIED" &&
+      fields[2]!="UNKNOWN" && fields[2]!="REJECTED") return false;
+   for(int i=3;i<7;i++)
+   {
+      if(StringLen(fields[i])>32 || StringFind(fields[i],"|")>=0) return false;
+      for(int j=0;j<StringLen(fields[i]);j++)
+      {
+         ushort c=StringGetCharacter(fields[i],j);
+         if(c<32 || c>126) return false;
+      }
+   }
+   return true;
+}
+
+// Returns true when a command already has a durable record. A PENDING or
+// UNKNOWN record must never be re-submitted after a restart or timeout.
+bool YTExecV2JournalFind(const string fileName,const string commandId,
+                         string &idempotencyKey,string &status)
+{
+   int handle=FileOpen(fileName,FILE_READ|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
+   if(handle==INVALID_HANDLE) return false;
+   bool found=false;
+   while(!FileIsEnding(handle))
+   {
+      string row=FileReadString(handle);
+      if(row=="") continue;
+      string fields[];
+      int count=StringSplit(row,'|',fields);
+      if(!YTExecV2JournalRowValid(fields,count))
+      {
+         idempotencyKey="CORRUPT"; status="UNKNOWN";
+         FileClose(handle);
+         return true;
+      }
+      if(fields[0]!=commandId) continue;
+      if(found)
+      {
+         if(idempotencyKey!=fields[1] ||
+            (status=="PENDING" && fields[2]!="APPLIED" && fields[2]!="UNKNOWN" && fields[2]!="REJECTED") ||
+            (status!="PENDING" && status!=fields[2]))
+         {
+            idempotencyKey="CORRUPT"; status="UNKNOWN";
+            FileClose(handle);
+            return true;
+         }
+      }
+      found=true; idempotencyKey=fields[1]; status=fields[2];
+   }
+   FileClose(handle);
+   return found;
+}
+
+bool YTExecV2JournalAppend(const string fileName,const string commandId,
+                           const string idempotencyKey,const string status,
+                           const string brokerOrderId,const string brokerDealId,
+                           const string volume,const string price,
+                           const int maxBytes=2097152)
+{
+   if(!YTExecV2Uuid(commandId) || !YTExecV2Idempotency(idempotencyKey) ||
+      (status!="PENDING" && status!="APPLIED" && status!="UNKNOWN" && status!="REJECTED") ||
+      StringLen(brokerOrderId)>32 || StringLen(brokerDealId)>32 ||
+      StringLen(volume)>32 || StringLen(price)>32 || maxBytes<1024) return false;
+   string row=commandId+"|"+idempotencyKey+"|"+status+"|"+
+              brokerOrderId+"|"+brokerDealId+"|"+volume+"|"+price;
+   string fields[];
+   if(StringSplit(row,'|',fields)!=7 || !YTExecV2JournalRowValid(fields,7)) return false;
+   string oldKey="",oldStatus="";
+   if(YTExecV2JournalFind(fileName,commandId,oldKey,oldStatus))
+   {
+      if(oldKey=="CORRUPT" || oldKey!=idempotencyKey) return false;
+      if(oldStatus!="PENDING" || (status!="APPLIED" && status!="UNKNOWN" && status!="REJECTED"))
+         return oldStatus==status;
+   }
+   int handle=FileOpen(fileName,FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
+   if(handle==INVALID_HANDLE) return false;
+   ulong before=FileSize(handle);
+   uint bytes=(uint)StringLen(row)+1;
+   if(before>(ulong)maxBytes || before+bytes>(ulong)maxBytes)
+   { FileClose(handle); return false; }
+   FileSeek(handle,0,SEEK_END);
+   uint written=FileWriteString(handle,row+"\n");
+   FileFlush(handle);
+   ulong after=FileSize(handle);
+   FileClose(handle);
+   return written==bytes && after==before+bytes;
+}
+
 bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
                    const long expectedMagic,YTExecutionCommandV2 &command)
 {
