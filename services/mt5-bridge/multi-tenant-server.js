@@ -413,6 +413,7 @@ export function createMultiTenantMt5BridgeHandler({
         marketDataFresh: marketDataIsCurrent(accountState),
         commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
         terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
+        executionCommandProtocolV2Enabled: executionCommandProtocolV2Enabled && commandQueueEnabled && binding.accountMode === "DEMO" && accountState.heartbeat?.eaExecutionMode === "DEMO_EXECUTION_V2",
         orderSubmissionEnabled: false,
         asOf: new Date().toISOString()
       });
@@ -452,6 +453,7 @@ export function createMultiTenantMt5BridgeHandler({
         accountMode: binding.accountMode,
         commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
         terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
+        executionCommandProtocolV2Enabled: executionCommandProtocolV2Enabled && commandQueueEnabled && binding.accountMode === "DEMO" && accountState.heartbeat?.eaExecutionMode === "DEMO_EXECUTION_V2",
         orderSubmissionEnabled: false
       });
     }
