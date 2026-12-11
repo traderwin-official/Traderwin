@@ -1,0 +1,193 @@
+#ifndef YOUNG_TIGER_EXECUTION_PROTOCOL_V2_MQH
+#define YOUNG_TIGER_EXECUTION_PROTOCOL_V2_MQH
+
+// Strict counterpart of services/mt5-bridge/execution-command-protocol.js.
+// Parsing only: no broker mutation is permitted by this module itself.
+struct YTExecutionCommandV2
+{
+   string id;
+   string accountRef;
+   string commandType;
+   string idempotencyKey;
+   datetime expiresAt;
+   string symbol;
+   string side;
+   ulong positionTicket;
+   ulong positionIdentifier;
+   ulong orderTicket;
+   double volume;
+   double expectedPrice;
+   double stopLoss;
+   double takeProfit;
+   long magicNumber;
+};
+
+bool YTExecV2Hex(const ushort c)
+{
+   return (c>='0' && c<='9') || (c>='a' && c<='f') || (c>='A' && c<='F');
+}
+
+bool YTExecV2Uuid(const string value)
+{
+   if(StringLen(value)!=36) return false;
+   for(int i=0;i<36;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(i==8 || i==13 || i==18 || i==23)
+      { if(c!='-') return false; }
+      else if(!YTExecV2Hex(c)) return false;
+      if(i==14 && !(c>='1' && c<='8')) return false;
+      if(i==19 && !(c=='8' || c=='9' || c=='a' || c=='b' || c=='A' || c=='B')) return false;
+   }
+   return true;
+}
+
+bool YTExecV2Idempotency(const string value)
+{
+   int n=StringLen(value);
+   if(n<16 || n>128) return false;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||
+           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='~'||c=='-')) return false;
+   }
+   return true;
+}
+
+bool YTExecV2Decimal(const string value,double &number)
+{
+   int n=StringLen(value);
+   if(n<1 || n>32) return false;
+   int dotCount=0, decimals=0, digits=0;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(c=='.')
+      {
+         dotCount++;
+         if(i==0 || i==n-1 || dotCount>1) return false;
+      }
+      else if(c>='0' && c<='9')
+      {
+         digits++;
+         if(dotCount>0) decimals++;
+      }
+      else return false;
+   }
+   if(digits<1 || decimals>12) return false;
+   if(n>1 && StringGetCharacter(value,0)=='0' &&
+      StringGetCharacter(value,1)>='0' && StringGetCharacter(value,1)<='9') return false;
+   number=StringToDouble(value);
+   return MathIsValidNumber(number) && number>0.0;
+}
+
+bool YTExecV2Ticket(const string value,ulong &ticket)
+{
+   int n=StringLen(value);
+   if(n<1 || n>20 || StringGetCharacter(value,0)=='0') return false;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(c<'0'||c>'9') return false;
+   }
+   long parsed=StringToInteger(value);
+   if(parsed<=0) return false;
+   ticket=(ulong)parsed;
+   return true;
+}
+
+bool YTExecV2Symbol(const string value)
+{
+   int n=StringLen(value);
+   if(n<1 || n>32) return false;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||
+           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='-')) return false;
+   }
+   return true;
+}
+
+bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
+                   const long expectedMagic,YTExecutionCommandV2 &command)
+{
+   int n=StringLen(rawLine);
+   if(n<1 || n>1024 || !YTExecV2Uuid(expectedAccountRef) || expectedMagic<=0) return false;
+   if(StringGetCharacter(rawLine,n-1)!='\n') return false;
+   string line=StringSubstr(rawLine,0,n-1);
+   if(StringFind(line,"\r")>=0 || StringFind(line,"\n")>=0) return false;
+   for(int i=0;i<StringLen(line);i++)
+   {
+      ushort c=StringGetCharacter(line,i);
+      if(c<32 || c>126) return false;
+   }
+
+   string f[];
+   int count=StringSplit(line,'|',f);
+   if(count<9 || f[0]!="YTMT5CMD2" || !YTExecV2Uuid(f[1]) ||
+      f[2]!=expectedAccountRef || f[3]!="DEMO" ||
+      !YTExecV2Idempotency(f[5])) return false;
+   for(int i=0;i<StringLen(f[6]);i++)
+   {
+      ushort c=StringGetCharacter(f[6],i);
+      if(c<'0'||c>'9') return false;
+   }
+   if(StringLen(f[6])<1 || StringLen(f[6])>11) return false;
+   long expiry=StringToInteger(f[6]);
+   long now=(long)TimeGMT();
+   if(expiry<=now || expiry-now>60) return false;
+
+   ZeroMemory(command);
+   command.id=f[1];
+   command.accountRef=f[2];
+   command.commandType=f[4];
+   command.idempotencyKey=f[5];
+   command.expiresAt=(datetime)expiry;
+   command.magicNumber=expectedMagic;
+
+   if(f[4]=="PLACE_MARKET_ORDER")
+   {
+      if(count!=14 || !YTExecV2Symbol(f[7]) ||
+         (f[8]!="BUY" && f[8]!="SELL")) return false;
+      if(!YTExecV2Decimal(f[9],command.volume) ||
+         !YTExecV2Decimal(f[10],command.expectedPrice) ||
+         !YTExecV2Decimal(f[11],command.stopLoss) ||
+         !YTExecV2Decimal(f[12],command.takeProfit)) return false;
+      if((f[8]=="BUY" && !(command.stopLoss<command.expectedPrice && command.expectedPrice<command.takeProfit)) ||
+         (f[8]=="SELL" && !(command.takeProfit<command.expectedPrice && command.expectedPrice<command.stopLoss))) return false;
+      long magic=StringToInteger(f[13]);
+      if(magic!=expectedMagic || magic<=0) return false;
+      command.symbol=f[7]; command.side=f[8];
+      return true;
+   }
+   if(f[4]=="CLOSE_POSITION")
+   {
+      if(count!=11 || !YTExecV2Ticket(f[7],command.positionTicket) ||
+         !YTExecV2Ticket(f[8],command.positionIdentifier) ||
+         !YTExecV2Decimal(f[9],command.volume)) return false;
+      long magic=StringToInteger(f[10]);
+      if(magic!=expectedMagic || magic<=0) return false;
+      return true;
+   }
+   if(f[4]=="CANCEL_ORDER")
+   {
+      if(count!=9 || !YTExecV2Ticket(f[7],command.orderTicket)) return false;
+      long magic=StringToInteger(f[8]);
+      if(magic!=expectedMagic || magic<=0) return false;
+      return true;
+   }
+   if(f[4]=="MODIFY_PROTECTION")
+   {
+      if(count!=12 || !YTExecV2Ticket(f[7],command.positionTicket) ||
+         !YTExecV2Ticket(f[8],command.positionIdentifier) ||
+         !YTExecV2Decimal(f[9],command.stopLoss) ||
+         !YTExecV2Decimal(f[10],command.takeProfit)) return false;
+      long magic=StringToInteger(f[11]);
+      if(magic!=expectedMagic || magic<=0) return false;
+      return true;
+   }
+   return false;
+}
+#endif
