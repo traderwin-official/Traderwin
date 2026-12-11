@@ -837,10 +837,10 @@ string BuildRecentDealSnapshots()
    if(HistorySelect(fromTime, toTime))
    {
       int total = HistoryDealsTotal();
-      if(total > 500)
+      if(total > 100)
       {
          g_snapshot_inventory_complete = false;
-         Print("Young Tiger snapshot incomplete: recent broker deal history exceeds the 500-record safety bound.");
+         Print("Young Tiger snapshot incomplete: recent broker deal history exceeds the 100-record server evidence bound.");
          return json + "]";
       }
       for(int i = 0; i < total; i++)
