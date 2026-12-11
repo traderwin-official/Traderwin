@@ -1,0 +1,66 @@
+# MT5 DEMO entry admission and command enqueue
+
+This is a staged server-side release component. It does not enable website order
+submission and it does not change the STOP-only v1 terminal protocol.
+
+## Required server inputs
+
+The bridge service must construct all inputs internally:
+
+- `binding`: the authenticated, pre-paired terminal binding, including its
+  owner, account reference and `DEMO` mode.
+- `decision`: the result of the shared server-side scalping engine for this
+  exact account. A browser-provided direction, entry, stop or target is never
+  an executable decision.
+- `snapshot`: the most recent authenticated terminal snapshot for the same
+  account, including USD balance/equity, positions and broker symbol metadata.
+- `riskState`: the verified broker-day guard state for the same account.
+  Missing, stale or unverified daily-loss/open-risk state must block admission.
+- `config`: server-owned instrument approval, magic number, spread, position,
+  daily-loss and portfolio-risk limits.
+
+## Admission rules
+
+`admitMt5DemoEntry` returns either a reason-coded WAIT/rejection or an
+immutable `PLACE_MARKET_ORDER` payload. It checks DEMO binding identity,
+decision provenance/account identity, signal and broker quote freshness,
+approved instrument, spread, BUY/SELL protective geometry, recomputed reward
+to risk, open-position risk evidence, daily loss, concurrent position count,
+broker tick value/size and volume min/max/step. Volume is rounded down to the
+broker's step and may not exceed either the per-entry or remaining portfolio
+risk budget.
+
+The current policy intentionally caps configured risk at 1% per entry, 2%
+aggregate open risk, 2% daily loss policy configuration in the current setup,
+and 15 bot-owned concurrent positions. A broker symbol specification that
+cannot support a safe lot calculation blocks the entry.
+
+## Durable enqueue
+
+`enqueueAdmittedMarketOrder` accepts only the immutable result of the
+admission gate plus the paired DEMO binding. It calls the service-role-only
+`mt5_enqueue_broker_market_order` RPC. The database independently requires
+the exact account owner, DEMO mode, connected non-future heartbeat no older
+than five seconds, a strict seven-field market-order payload, valid protective
+geometry, short expiry and account-scoped idempotency. Reuse of an idempotency
+key with a different payload is rejected.
+
+The new RPC is separate from the existing STOP-only v1 claim function. The
+existing v2 delivery feature flag remains disabled until the terminal poll,
+execution, write-ahead recovery and broker-evidence lifecycle are complete.
+
+## Still required before any website execution release
+
+1. Connect the paired-account bridge snapshot and verified guard repository to
+   the server-side scalping engine and admission function.
+2. Add the authenticated website-to-bridge trigger; do not accept raw client
+   trade levels or let a user select another user's account reference.
+3. Complete the MQL5 v2 polling, idempotent execution, journal replay, broker
+   history recovery and partial-fill state machine.
+4. Refresh broker snapshots after mutations and independently verify every
+   APPLIED acknowledgement.
+5. Run PostgreSQL CI, Node tests, MetaEditor compilation and paired broker
+   DEMO acceptance.
+
+No REAL command, Production deployment, hosted migration or feature-flag
+enablement is authorized by this work.
