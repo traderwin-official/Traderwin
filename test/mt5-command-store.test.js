@@ -603,7 +603,7 @@ test("MT5 cancellation APPLIED remains blocked until broker history can prove ca
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "event-cancel-applied-0001",
     outcome: "APPLIED", evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true }
-  }), /not enabled for this command type/);
+  }), /command type is unsupported/);
   assert.equal(rpcCalls, 0);
 });
 
