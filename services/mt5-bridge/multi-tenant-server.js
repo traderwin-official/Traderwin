@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { buildMt5BrokerDayHistoryEvidence } from "../../lib/mt5-broker-day-history-evidence.js";
 import { createMt5DemoAccountGuardStateRepository } from "../../lib/mt5-demo-account-guard-state.js";
 import { createMt5CommandStore } from "./command-store.js";
+import { admitMt5DemoEntry } from "../../lib/mt5-demo-entry-admission.js";
+import { buildMt5DemoServerDecision } from "../../lib/mt5-demo-server-decision.js";
 import { decodeMt5AckRecord, encodeMt5CommandRecord, encodeMt5EmptyQueueRecord } from "./ascii-command-protocol.js";
 import { encodeMt5ExecutionCommandRecord } from "./execution-command-protocol.js";
 
@@ -342,8 +344,12 @@ export function createMultiTenantMt5BridgeHandler({
   commandQueueEnabled = false,
   terminalCommandProtocolEnabled = false,
   executionCommandProtocolV2Enabled = false,
+  demoAutonomousEntriesEnabled = false,
   botMagicNumber = 62026001,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  env = process.env,
+  now = () => Date.now(),
+  decisionBuilder = buildMt5DemoServerDecision
 } = {}) {
   if (!Number.isSafeInteger(botMagicNumber) || botMagicNumber <= 0) {
     throw new TypeError("MT5 multi-tenant bridge requires a positive bot magic number.");
@@ -361,6 +367,82 @@ export function createMultiTenantMt5BridgeHandler({
     }
   });
   const accounts = new Map();
+
+  async function maybeEnqueueDemoEntry(binding, accountState) {
+    if (demoAutonomousEntriesEnabled !== true || !commandQueueEnabled ||
+        !executionCommandProtocolV2Enabled || binding.accountMode !== "DEMO" ||
+        accountState.heartbeat?.eaExecutionMode !== "DEMO_EXECUTION_V2" ||
+        accountState.heartbeat.botEnabled !== true ||
+        accountState.heartbeat.killSwitchActive !== false ||
+        accountState.heartbeat.terminalTradeAllowed !== true ||
+        accountState.heartbeat.mqlTradeAllowed !== true ||
+        accountState.heartbeat.accountTradeAllowed !== true ||
+        accountState.heartbeat.expertTradeAllowed !== true ||
+        !accountIsCurrent(accountState, binding)) return null;
+
+    const snapshot = accountState.snapshot;
+    const guard = accountState.guardState;
+    if (!guard || guard.accountRef !== binding.accountRef ||
+        guard.lastSnapshotAt !== snapshot.timestamp ||
+        !Number.isFinite(guard.dayStartBalance) || guard.dayStartBalance <= 0) return null;
+
+    const botPositions = snapshot.positions.filter(position =>
+      Number(position.magic) === botMagicNumber
+    );
+    const botPending = snapshot.pendingOrders.filter(order =>
+      Number(order.magic) === botMagicNumber
+    );
+    const allExposures = [...botPositions, ...botPending];
+    if (allExposures.some(item => item.stopRiskStatus !== "VERIFIED" ||
+        !finite(item.stopRiskAccountCurrency) || item.stopRiskAccountCurrency < 0)) return null;
+
+    const openRiskCurrency = allExposures.reduce((sum, item) =>
+      sum + item.stopRiskAccountCurrency, 0);
+    const dailyLossPercent = Math.max(0,
+      (guard.dayStartBalance - snapshot.equity) / guard.dayStartBalance * 100);
+    if (!finite(openRiskCurrency) || !finite(dailyLossPercent)) return null;
+
+    const configuredSymbols = validText(env.MT5_DEMO_APPROVED_SYMBOLS)
+      ? env.MT5_DEMO_APPROVED_SYMBOLS.split(",").map(value => value.trim()).filter(Boolean)
+      : ["XAUUSD", "frxXAUUSD"];
+    const config = {
+      approvedSymbols: configuredSymbols,
+      magicNumber: botMagicNumber,
+      riskPercent: 0.5,
+      maxTotalRiskPercent: 2,
+      dailyLossLimitPercent: 2,
+      maxPositions: 15,
+      maxSpreadPoints: Number(env.MT5_DEMO_MAX_SPREAD_POINTS || 8)
+    };
+    const riskState = {
+      verified: true,
+      accountRef: binding.accountRef,
+      dailyLossPercent,
+      openRiskCurrency
+    };
+
+    for (const instrument of configuredSymbols) {
+      const decision = await decisionBuilder({
+        binding, snapshot, instrument, env, now
+      });
+      if (!decision || decision.status !== "DECISION" || decision.executionReady !== true) continue;
+      const admission = admitMt5DemoEntry({
+        binding, decision, snapshot, riskState, config, nowMs: now()
+      });
+      if (!admission.admitted) continue;
+      const idempotencyKey = "yt-entry:" + sha256Json({
+        accountRef: binding.accountRef,
+        instrument: decision.instrument,
+        direction: decision.direction,
+        signalAsOf: decision.signalAsOf,
+        strategyVersion: decision.strategyVersion
+      });
+      return store.enqueueAdmittedMarketOrder({
+        binding, admission, idempotencyKey, expiresInSeconds: 30
+      });
+    }
+    return null;
+  }
 
   async function authenticate(req, pathAccountRef = "") {
     const accountRef = String(req.headers["x-mt5-account-ref"] || pathAccountRef || "").trim();
@@ -628,6 +710,12 @@ export function createMultiTenantMt5BridgeHandler({
         return sendText(res, 503, "YTMT5ERROR2|HEARTBEAT_STALE_OR_DISCONNECTED\n");
       }
       try {
+        // Entry generation is a separate explicit DEMO-only flag. It remains
+        // off unless the paired terminal advertises the v2 executor and the
+        // user has started the bot with every broker trade permission enabled.
+        if (demoAutonomousEntriesEnabled === true) {
+          await maybeEnqueueDemoEntry(binding, accountState);
+        }
         const commands = await store.claimExecutionCommands(binding.accountRef, 5);
         if (!commands.length) return sendText(res, 200, "YTMT5EMPTY2|" + binding.accountRef + "|DEMO\n");
         return sendText(res, 200, commands.map(command =>
