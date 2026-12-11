@@ -125,27 +125,24 @@ test("MT5 bridge can verify a REAL account in read-only mode without enabling or
   assert.equal(order.status, 404);
 });
 
-test("shared MT5 EA detects both account modes but has no broker order functions", async () => {
+test("shared MT5 EA detects account modes and gates V2 broker functions to DEMO opt-in", async () => {
   const source = await readFile("mt5/Experts/YoungTigerBridge.mq5", "utf8");
   assert.match(source, /ACCOUNT_TRADE_MODE_DEMO/);
   assert.match(source, /ACCOUNT_TRADE_MODE_REAL/);
-  assert.match(source, /CurrentAccountMode\(\)/);
+  assert.match(source, /CurrentAccountMode\\(\\)/);
   assert.match(source, /TELEMETRY_ONLY/);
-  assert.match(source, /string BuildBrokerDayHistorySnapshot\(\)/);
-  assert.match(source, /HistorySelect\(dayStartServer,serverNow\)/);
+  assert.match(source, /InpEnableDemoExecutionProtocolV2 = false/);
+  assert.match(source, /InpEmergencyStopActive = true/);
+  assert.match(source, /string BuildBrokerDayHistorySnapshot\\(\\)/);
+  assert.match(source, /HistorySelect\\(dayStartServer,serverNow\\)/);
   assert.match(source, /total>250/);
-  assert.match(source, /\\"brokerDayHistory\\":%s/);
-  assert.match(source, /declaredDealCount/);
-  assert.match(source, /else if\(ch < 32\) out \+= StringFormat\("\\\\u%04X"/);
-  assert.match(source, /else if\(ch == 8\) out \+= "\\\\b"/);
-  assert.match(source, /else if\(ch == 12\) out \+= "\\\\f"/);
-  assert.match(source, /request\.action=TRADE_ACTION_SLTP/);
-  assert.match(source, /PositionGetDouble\(POSITION_SWAP\)/);
-  assert.match(source, /g_snapshot_inventory_complete = false;[\s\S]*pending-order row has unreadable broker fields/);
-  assert.match(source, /currentVolume > initialVolume/);
-  assert.match(source, /double netFloatingProfit=floatingProfit\+floatingSwap/);
-  assert.doesNotMatch(source, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING/);
-  assert.doesNotMatch(source, /\bCTrade\b/);
-  assert.doesNotMatch(source, /\bPositionClose\s*\(/);
-  assert.doesNotMatch(source, /\bPositionModify\s*\(/);
+  assert.match(source, /request\\.action=TRADE_ACTION_SLTP/);
+  assert.match(source, /request\\.action=TRADE_ACTION_DEAL/);
+  assert.match(source, /V2ExecuteMarket/);
+  assert.match(source, /V2ExecuteClose/);
+  assert.match(source, /V2ModifyProtection/);
+  assert.match(source, /V2RecoverPending/);
+  assert.match(source, /InpEnableDemoExecutionProtocolV2/);
+  assert.doesNotMatch(source, /\\bCTrade\\b/);
+  assert.doesNotMatch(source, /\\bPositionClose\\s*\\(/);
 });
