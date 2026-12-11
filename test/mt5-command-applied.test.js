@@ -29,7 +29,7 @@ test("command store refuses order APPLIED until broker executor is enabled", asy
       brokerOrderId: "987654321", brokerDealTickets: ["501"],
       filledVolume: 0.02, averageFillPrice: 2350.25
     }
-  }), /not enabled for this command type/);
+  }), /immutable DEMO intent and matching account snapshot/);
   assert.equal(rpcCalls, 0);
 });
 
@@ -67,10 +67,10 @@ test("command store rejects REAL or unexpected APPLIED RPC results", async () =>
   };
   await assert.rejects(() => store.acknowledgeCommand({
     accountRef, commandId, eventId: "terminal-applied-event-0001",
-    outcome: "APPLIED", commandType: "PLACE_MARKET_ORDER",
-    evidence: { terminalStatus: "CONFIRMED", brokerConfirmed: true, brokerOrderId: "987654321", brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.25 },
+    outcome: "APPLIED", commandType: "STOP_BOT",
+    evidence: { terminalStatus: "CONFIRMED", botState: "STOPPED", pendingOrdersCancelled: true },
     brokerSnapshot
-  }), /not enabled for this command type/);
+  }), /failed account\/state validation/);
 });
 
 test("command store rejects malformed APPLIED event payloads before calling the database", async () => {
