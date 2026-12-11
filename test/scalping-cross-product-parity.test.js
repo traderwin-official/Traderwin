@@ -24,9 +24,9 @@ test("website and standalone call the same canonical scalping engine with strict
 
 test("website and standalone retain identical DEMO risk and exposure defaults", () => {
   assert.ok(policy.includes("maxBotExposures: 15"));
-  assert.ok(policy.includes("riskPerEntryPct: 0.25"));
+  assert.ok(policy.includes("riskPerEntryPct: 0.5"));
   assert.ok(policy.includes("maxTotalOpenRiskPct: 2.0"));
-  assert.ok(policy.includes("dailyLossLimitPct: 20"));
+  assert.ok(policy.includes("dailyLossLimitPct: 2"));
   assert.ok(policy.includes("portfolioActivationUsd: 20"));
   assert.ok(policy.includes("portfolioGivebackPct: 20"));
   assert.ok(website.includes("const MAX_BOT_EXPOSURES = MT5_DEMO_SCALPING_POLICY.maxBotExposures"));
@@ -36,10 +36,11 @@ test("website and standalone retain identical DEMO risk and exposure defaults", 
   assert.ok(website.includes("portfolioActivationUsd: MT5_DEMO_SCALPING_POLICY.portfolioActivationUsd"));
   assert.ok(website.includes("portfolioGivebackPct: MT5_DEMO_SCALPING_POLICY.portfolioGivebackPct"));
 
-  assert.ok(standaloneEA.includes("InpRiskPercent = 0.25"));
+  assert.ok(standaloneEA.includes("InpRiskPercent = 0.50"));
   assert.ok(standaloneEA.includes("InpMaxTotalOpenRiskPercent = 2.0"));
-  assert.ok(standaloneEA.includes("InpDailyLossLimitPercent = 20.0"));
+  assert.ok(standaloneEA.includes("InpDailyLossLimitPercent = 2.0"));
   assert.ok(standaloneEA.includes("InpMaxConcurrentPositions = 15"));
+  assert.ok(standaloneEA.includes("InpMaxSpreadPoints = 8"));
   assert.ok(standaloneEA.includes("g_peakFloatingUsd>=20.0"));
   assert.ok(standaloneEA.includes("g_peakFloatingUsd*0.80"));
 });
