@@ -142,6 +142,11 @@ test("multi-tenant MT5 bridge authenticates per-account tokens, accepts telemetr
   assert.equal(authHealth.status, 200);
   assert.equal((await authHealth.json()).accountMode, "DEMO");
 
+  // The new broker-mutation endpoint must remain unreachable by default,
+  // even when the legacy STOP-only queue is enabled.
+  const disabledV2Delivery = await fetch(baseUrl + "/v2/terminal/execution-commands.txt", { headers });
+  assert.equal(disabledV2Delivery.status, 404);
+
   const malformedEncodedPath = await fetch(
     baseUrl + "/v1/accounts/" + accountRef + "%ZZ/portfolio",
     { headers }
