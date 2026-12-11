@@ -168,6 +168,7 @@ test("MT5 v2 execution claim rejects unsafe payloads and cross-account rows", as
   };
   for (const row of [
     { ...valid, account_mode: "REAL" },
+    { ...valid, delivery_attempts: 21 },
     { ...valid, account_ref: "87654321-1234-4234-8234-123456789012" },
     { ...valid, payload: { ...valid.payload, side: "SIDEWAYS" } },
     { ...valid, payload: { ...valid.payload, magicNumber: 62026002 } }
