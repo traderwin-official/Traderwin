@@ -75,6 +75,7 @@ test("an unmitigated three-candle bullish gap is bounded and reported active", (
     epoch: 1_800_000_000 + index * 900,
     open: 100, high: 101, low: 99, close: 100
   }));
+  data[37] = { epoch: 1_800_033_300, open: 100, high: 102.5, low: 99, close: 100 };
   data[38] = { epoch: 1_800_034_200, open: 102.3, high: 103, low: 102, close: 102.5 };
   data[39] = { epoch: 1_800_035_100, open: 102.4, high: 103.2, low: 102.1, close: 102.8 };
   const result = analyseMarketStructure(data);
