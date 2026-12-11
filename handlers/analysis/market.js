@@ -11,6 +11,7 @@ import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
+import { analyseMarketStructure } from "../../lib/analyst-market-structure.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -69,6 +70,8 @@ export default async function handler(req, res) {
       instrument
     });
     const higherResult = trendMarket ? analyseCandles(trendMarket.candles) : null;
+    const structureAnalysis = analyseMarketStructure(market.candles);
+    const higherStructureAnalysis = trendMarket ? analyseMarketStructure(trendMarket.candles) : null;
     const mtfAgrees = Boolean(higherResult &&
       ["BUY", "SELL"].includes(candidate.direction) &&
       higherResult.direction === candidate.direction);
@@ -78,6 +81,11 @@ export default async function handler(req, res) {
         ? "CONFLICT" : "NO_HIGHER_TIMEFRAME_SIGNAL";
     const result = {
       ...candidate,
+      indicators: {
+        ...(candidate.indicators || {}),
+        marketStructure: structureAnalysis,
+        higherTimeframeMarketStructure: higherStructureAnalysis
+      },
       direction: mtfAgrees ? candidate.direction : "WAIT",
       confidence: mtfAgrees ? Math.min(candidate.confidence, higherResult.confidence) : 0,
       multiTimeframe: {
@@ -171,6 +179,8 @@ export default async function handler(req, res) {
       timeframe: market.timeframe,
       candidate: result,
       tradePlan,
+      marketStructure: structureAnalysis,
+      higherTimeframeMarketStructure: higherStructureAnalysis,
       marketData,
       marketIntelligence,
       newsContext,
@@ -208,6 +218,8 @@ export default async function handler(req, res) {
       goldReference,
       goldReferenceComparison,
       marketData,
+      structureAnalysis,
+      higherStructureAnalysis,
       researchSummary,
       aiAnalysis,
       execution: "NONE",
