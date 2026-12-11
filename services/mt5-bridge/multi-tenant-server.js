@@ -620,21 +620,21 @@ export function createMultiTenantMt5BridgeHandler({
       if (!commandQueueEnabled || !executionCommandProtocolV2Enabled ||
           binding.accountMode !== "DEMO" ||
           accountState.heartbeat?.eaExecutionMode !== "DEMO_EXECUTION_V2") {
-        return sendText(res, 404, "YTMT5ERROR2|EXECUTION_PROTOCOL_DISABLED\\n");
+        return sendText(res, 404, "YTMT5ERROR2|EXECUTION_PROTOCOL_DISABLED\n");
       }
       if (!heartbeatIsCurrent(accountState, binding) ||
           accountState.heartbeat.terminalConnected !== true ||
           accountState.heartbeat.brokerConnected !== true) {
-        return sendText(res, 503, "YTMT5ERROR2|HEARTBEAT_STALE_OR_DISCONNECTED\\n");
+        return sendText(res, 503, "YTMT5ERROR2|HEARTBEAT_STALE_OR_DISCONNECTED\n");
       }
       try {
         const commands = await store.claimExecutionCommands(binding.accountRef, 5);
-        if (!commands.length) return sendText(res, 200, "YTMT5EMPTY2|" + binding.accountRef + "|DEMO\\n");
+        if (!commands.length) return sendText(res, 200, "YTMT5EMPTY2|" + binding.accountRef + "|DEMO\n");
         return sendText(res, 200, commands.map(command =>
           encodeMt5ExecutionCommandRecord(command)
         ).join(""));
       } catch {
-        return sendText(res, 503, "YTMT5ERROR2|EXECUTION_QUEUE_UNAVAILABLE\\n");
+        return sendText(res, 503, "YTMT5ERROR2|EXECUTION_QUEUE_UNAVAILABLE\n");
       }
     }
 
