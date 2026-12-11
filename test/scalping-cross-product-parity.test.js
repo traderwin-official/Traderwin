@@ -24,6 +24,7 @@ test("website and standalone call the same canonical scalping engine with strict
 
 test("website and standalone retain identical DEMO risk and exposure defaults", () => {
   assert.ok(policy.includes("maxBotExposures: 15"));
+  assert.ok(policy.includes("maxSpreadPoints: 8"));
   assert.ok(policy.includes("riskPerEntryPct: 0.5"));
   assert.ok(policy.includes("maxTotalOpenRiskPct: 2.0"));
   assert.ok(policy.includes("dailyLossLimitPct: 2"));
