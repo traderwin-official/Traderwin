@@ -112,3 +112,18 @@ test("the same account and signal produce the same idempotency key on repeated c
   await run({ enqueueAdmittedMarketOrder: async args => { second = args.idempotencyKey; return { state: "QUEUED" }; } });
   assert.equal(first, second);
 });
+
+
+test("server configuration cannot broaden the approved DEMO instrument universe", async () => {
+  assert.equal((await run({ env: { MT5_DEMO_APPROVED_SYMBOLS: "EURUSD,GBPUSD" } })).reason,
+    "NO_APPROVED_DEMO_INSTRUMENT_CONFIGURED");
+  const result = await run({
+    env: { MT5_DEMO_APPROVED_SYMBOLS: "frxXAUUSD,EURUSD" },
+    decisionBuilder: async ({ instrument }) => ({
+      ...decision, instrument,
+      entry: 2650.12, signalAsOf: new Date(nowMs).toISOString()
+    })
+  });
+  assert.equal(result.status, "QUEUED");
+  assert.equal(result.command.admission.command.symbol, "frxXAUUSD");
+});
