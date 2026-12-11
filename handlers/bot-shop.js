@@ -61,6 +61,9 @@ export default async function handler(req,res){
    if(originalOrderError)throw originalOrderError;
    if(!originalOrder||String(originalOrder.customer_email||"").trim().toLowerCase()!==email)return res.status(403).json({error:"Use the original purchase email to renew this license."});
    renewalLicenseId=license.id;
+   const {data:pendingRenewal,error:pendingRenewalError}=await db.from("bot_license_orders").select("id").eq("renewal_license_id",renewalLicenseId).in("status",["PENDING_PAYMENT","PAYMENT_PROCESSING","PAYMENT_REVIEW"]).limit(1).maybeSingle();
+   if(pendingRenewalError)throw pendingRenewalError;
+   if(pendingRenewal)return res.status(409).json({error:"A renewal payment for this license is already pending. Check its payment status before trying again."});
   }
   if(!Number.isFinite(Number(product.price_usd))||Number(product.price_usd)<=0)return res.status(409).json({error:"This product does not have a valid USD price."});
   let fx;
