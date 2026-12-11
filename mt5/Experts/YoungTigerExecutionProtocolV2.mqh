@@ -185,8 +185,9 @@ bool YTExecV2JournalAppend(const string fileName,const string commandId,
    if(YTExecV2JournalFind(fileName,commandId,oldKey,oldStatus))
    {
       if(oldKey=="CORRUPT" || oldKey!=idempotencyKey) return false;
-      if(oldStatus!="PENDING" || (status!="APPLIED" && status!="UNKNOWN" && status!="REJECTED"))
-         return oldStatus==status;
+      if(oldStatus!="PENDING") return false;
+      if(status=="PENDING") return true;
+      if(status!="APPLIED" && status!="UNKNOWN" && status!="REJECTED") return false;
    }
    int handle=FileOpen(fileName,FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ);
    if(handle==INVALID_HANDLE) return false;
