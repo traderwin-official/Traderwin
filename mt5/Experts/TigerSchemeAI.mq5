@@ -797,9 +797,9 @@ void EvaluateAndTrade()
 int OnInit()
 {
    if(InpMagicNumber!=62026002 ||
-      InpRiskPercent<=0 || InpRiskPercent>0.25 ||
+      InpRiskPercent<=0 || InpRiskPercent>0.50 ||
       InpMaxTotalOpenRiskPercent<=0 || InpMaxTotalOpenRiskPercent>2.0 ||
-      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>20 ||
+      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>2.0 ||
       InpMaxConcurrentPositions<1 || InpMaxConcurrentPositions>15 ||
       InpMaxSpreadPoints<1 || InpMaxSpreadPoints>500 ||
       InpLicenseRefreshSeconds<60 || InpLicenseRefreshSeconds>600 ||
