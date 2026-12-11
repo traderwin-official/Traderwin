@@ -292,6 +292,15 @@ export function createMt5CommandStore({
           botMagicNumber,
           nowMs: now()
         });
+        // APPLIED means the requested mutation is complete, not merely that
+        // the broker reported a partial fill/close. Partial execution remains
+        // unresolved and must be reconciled by a later broker snapshot.
+        if (valid && commandType === "PLACE_MARKET_ORDER") {
+          valid = evidence.filledVolume === immutablePayload.volume;
+        }
+        if (valid && commandType === "CLOSE_POSITION") {
+          valid = Math.abs(evidence.closedVolume - immutablePayload.volume) <= 1e-8;
+        }
         brokerEvidenceVerified = valid;
       }
       if (!valid) {
