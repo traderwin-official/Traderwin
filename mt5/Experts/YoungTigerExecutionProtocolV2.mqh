@@ -105,10 +105,27 @@ bool YTExecV2Symbol(const string value)
    for(int i=0;i<n;i++)
    {
       ushort c=StringGetCharacter(value,i);
+      // Keep byte-for-byte parity with the server SYMBOL_RE.
       if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||
-           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'||c==':')) return false;
+           (c>='0'&&c<='9')||c=='.'||c=='_'||c=='-')) return false;
    }
    return true;
+}
+
+bool YTExecV2Magic(const string value,const long expectedMagic)
+{
+   int n=StringLen(value);
+   if(n<1 || n>16 || StringGetCharacter(value,0)=='0' || expectedMagic<=0)
+      return false;
+   for(int i=0;i<n;i++)
+   {
+      ushort c=StringGetCharacter(value,i);
+      if(c<'0' || c>'9') return false;
+   }
+   // StringToInteger is signed; compare the canonical decimal round-trip too.
+   long parsed=StringToInteger(value);
+   return parsed==expectedMagic && parsed>0 &&
+          StringFormat("%I64d",parsed)==value;
 }
 
 
@@ -227,8 +244,10 @@ bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
       ushort c=StringGetCharacter(f[6],i);
       if(c<'0'||c>'9') return false;
    }
-   if(StringLen(f[6])<1 || StringLen(f[6])>11) return false;
+   if(StringLen(f[6])<1 || StringLen(f[6])>11 ||
+      StringGetCharacter(f[6],0)=='0') return false;
    long expiry=StringToInteger(f[6]);
+   if(StringFormat("%I64d",expiry)!=f[6]) return false;
    long now=(long)TimeGMT();
    if(expiry<=now || expiry-now>60) return false;
 
@@ -264,8 +283,7 @@ bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
          !YTExecV2Decimal(f[12],command.takeProfit)) return false;
       if((f[8]=="BUY" && !(command.stopLoss<command.expectedPrice && command.expectedPrice<command.takeProfit)) ||
          (f[8]=="SELL" && !(command.takeProfit<command.expectedPrice && command.expectedPrice<command.stopLoss))) return false;
-      long magic=StringToInteger(f[13]);
-      if(magic!=expectedMagic || magic<=0) return false;
+      if(!YTExecV2Magic(f[13],expectedMagic)) return false;
       command.symbol=f[7]; command.side=f[8];
       return true;
    }
@@ -274,15 +292,13 @@ bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
       if(count!=11 || !YTExecV2Ticket(f[7],command.positionTicket) ||
          !YTExecV2Ticket(f[8],command.positionIdentifier) ||
          !YTExecV2Decimal(f[9],command.volume)) return false;
-      long magic=StringToInteger(f[10]);
-      if(magic!=expectedMagic || magic<=0) return false;
+      if(!YTExecV2Magic(f[10],expectedMagic)) return false;
       return true;
    }
    if(f[4]=="CANCEL_ORDER")
    {
       if(count!=9 || !YTExecV2Ticket(f[7],command.orderTicket)) return false;
-      long magic=StringToInteger(f[8]);
-      if(magic!=expectedMagic || magic<=0) return false;
+      if(!YTExecV2Magic(f[8],expectedMagic)) return false;
       return true;
    }
    if(f[4]=="MODIFY_PROTECTION")
@@ -291,8 +307,7 @@ bool YTExecV2Parse(const string rawLine,const string expectedAccountRef,
          !YTExecV2Ticket(f[8],command.positionIdentifier) ||
          !YTExecV2Decimal(f[9],command.stopLoss) ||
          !YTExecV2Decimal(f[10],command.takeProfit)) return false;
-      long magic=StringToInteger(f[11]);
-      if(magic!=expectedMagic || magic<=0) return false;
+      if(!YTExecV2Magic(f[11],expectedMagic)) return false;
       return true;
    }
    return false;
