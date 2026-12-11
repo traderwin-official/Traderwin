@@ -366,6 +366,55 @@ export function createMt5CommandStore({
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
   }
 
+  async function enqueueAdmittedMarketOrder({ binding, admission, idempotencyKey, expiresInSeconds = 30 } = {}) {
+    if (!binding || binding.accountMode !== "DEMO" || !UUID_RE.test(binding.accountRef || "") ||
+        !validText(binding.userId) || !admission || admission.admitted !== true ||
+        admission.audit?.accountRef !== binding.accountRef || admission.audit?.accountMode !== "DEMO" ||
+        !IDEMPOTENCY_RE.test(idempotencyKey || "") ||
+        !Number.isInteger(expiresInSeconds) || expiresInSeconds < 5 || expiresInSeconds > 60) {
+      throw new TypeError("A server-admitted market intent and paired DEMO binding are required.");
+    }
+    const payload = admission.command;
+    const allowedKeys = ["expectedPrice", "magicNumber", "side", "stopLoss", "symbol", "takeProfit", "volume"];
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        Object.keys(payload).sort().join("|") !== allowedKeys.join("|") ||
+        !Number.isSafeInteger(payload.magicNumber) || payload.magicNumber !== botMagicNumber ||
+        !validText(payload.symbol) || !["BUY", "SELL"].includes(payload.side) ||
+        ![payload.volume, payload.expectedPrice, payload.stopLoss, payload.takeProfit].every(value =>
+          typeof value === "number" && Number.isFinite(value) && value > 0)) {
+      throw new TypeError("The admitted MT5 market intent failed the exact command contract.");
+    }
+    if ((payload.side === "BUY" && !(payload.stopLoss < payload.expectedPrice && payload.expectedPrice < payload.takeProfit)) ||
+        (payload.side === "SELL" && !(payload.takeProfit < payload.expectedPrice && payload.expectedPrice < payload.stopLoss))) {
+      throw new TypeError("The admitted MT5 market intent has invalid protective geometry.");
+    }
+    const expiresAt = new Date(now() + expiresInSeconds * 1000).toISOString();
+    const result = await request("/rest/v1/rpc/mt5_enqueue_broker_market_order", {
+      method: "POST",
+      body: {
+        p_account_ref: binding.accountRef,
+        p_user_id: binding.userId,
+        p_idempotency_key: idempotencyKey,
+        p_payload: payload,
+        p_expires_at: expiresAt
+      }
+    });
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row || !UUID_RE.test(row.id || "") || row.account_ref !== binding.accountRef ||
+        row.user_id !== binding.userId || row.account_mode !== "DEMO" ||
+        row.command_type !== "PLACE_MARKET_ORDER" ||
+        row.idempotency_key !== idempotencyKey ||
+        JSON.stringify(row.payload) !== JSON.stringify(payload) ||
+        !["QUEUED", "DELIVERED", "ACKNOWLEDGED", "APPLIED", "REJECTED", "UNKNOWN", "EXPIRED", "CANCELLED"].includes(row.state)) {
+      throw new Error("MT5 DEMO enqueue result failed immutable intent/account validation.");
+    }
+    return Object.freeze({
+      id: row.id, accountRef: row.account_ref, accountMode: row.account_mode,
+      commandType: row.command_type, idempotencyKey: row.idempotency_key,
+      state: row.state, expiresAt: row.expires_at
+    });
+  }
+
   async function updateDemoAccountGuardState(args) {
     if (!args || typeof args !== "object" || Array.isArray(args)) {
       throw new TypeError("MT5 DEMO guard-state RPC arguments are required.");
@@ -379,6 +428,6 @@ export function createMt5CommandStore({
 
   return Object.freeze({
     authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding,
-    claimCommands, claimExecutionCommands, acknowledgeCommand, updateDemoAccountGuardState
+    claimCommands, claimExecutionCommands, acknowledgeCommand, enqueueAdmittedMarketOrder, updateDemoAccountGuardState
   });
 }
