@@ -131,7 +131,7 @@ test("MT5 market enqueue RPC is service-role-only, DEMO-bound, heartbeat-fenced 
   assert.match(sql, /last_heartbeat_at >= v_now - interval '5 seconds'/i);
   assert.match(sql, /last_heartbeat_at <= v_now/i);
   assert.match(sql, /p_expires_at > v_now \+ interval '60 seconds'/i);
-  assert.match(sql, /command_type\s*\) values[\s\S]*'PLACE_MARKET_ORDER'/i);
+  assert.match(sql, /'DEMO', 'PLACE_MARKET_ORDER'/i);
   assert.match(sql, /on conflict \(account_ref, idempotency_key\) do nothing/i);
   assert.match(sql, /v_command\.payload is distinct from p_payload/i);
   assert.match(sql, /revoke all on function public\.mt5_enqueue_broker_market_order/i);
