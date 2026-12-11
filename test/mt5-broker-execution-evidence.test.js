@@ -52,6 +52,7 @@ test("market APPLIED requires the exact live position protections and a fresh tr
   for (const changed of [
     { positions: [{ ...base.positions[0], stopLoss: 2344 }] },
     { positions: [{ ...base.positions[0], takeProfit: 2361 }] },
+    { positions: [base.positions[0], { ...base.positions[0], ticket: "8002" }] },
     { symbols: [{ ...base.symbols[0], tradeAllowed: false }] },
     { symbols: [{ ...base.symbols[0], quoteTimeMsc: nowMs - 3001 }] },
     { symbols: [{ ...base.symbols[0], ask: 2350.0 }] }
@@ -105,6 +106,25 @@ test("protection modification must match the current broker position SL and unch
     accountRef: base.accountRef, commandType: "MODIFY_PROTECTION", snapshot, botMagicNumber, nowMs,
     evidence: { ...evidence, confirmedTakeProfit: 2371 }
   }));
+});
+
+test("protection acknowledgement rejects duplicate broker position identifiers", () => {
+  const position = {
+    ticket: "8001", positionIdentifier: "8101", direction: "BUY",
+    entryPrice: 2350, volume: 0.02, magic: botMagicNumber,
+    stopLoss: 2360, takeProfit: 2370
+  };
+  const snapshot = { ...base, positions: [position, { ...position, ticket: "8002" }] };
+  assert.throws(() => verifyMt5BrokerExecutionEvidence({
+    accountRef: base.accountRef, commandType: "MODIFY_PROTECTION",
+    snapshot, botMagicNumber, nowMs,
+    evidence: {
+      terminalStatus: "CONFIRMED", brokerConfirmed: true,
+      positionTicket: "8001", positionIdentifier: "8101",
+      direction: "BUY", entryPrice: 2350,
+      confirmedStopLoss: 2360, confirmedTakeProfit: 2370
+    }
+  }), /identity or SL\/TP/);
 });
 
 test("protection acknowledgement rejects stale position identity and stops outside the entry-to-target corridor", () => {
