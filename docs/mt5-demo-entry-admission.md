@@ -49,18 +49,34 @@ The new RPC is separate from the existing STOP-only v1 claim function. The
 existing v2 delivery feature flag remains disabled until the terminal poll,
 execution, write-ahead recovery and broker-evidence lifecycle are complete.
 
+## Completed server-side integration
+
+The paired-account bridge now assembles the authenticated binding, current
+terminal snapshot and verified broker-day guard state. During authenticated
+v2 terminal polling, it calls the shared server-side strategy decision builder,
+then the independent admission gate, and finally the service-role durable
+enqueue RPC. The browser cannot supply executable levels or choose an account
+reference. Each signal candle is idempotent across repeated polls.
+
+The entry-cycle is covered by Node tests for safe enqueue, disabled/stopped/
+REAL/stale/kill-switched accounts, broker permission failures, verified and
+unverified open risk, pending-order risk reservation, WAIT decisions, enqueue
+failure, repeated-signal idempotency and approved-symbol boundaries.
+
 ## Still required before any website execution release
 
-1. Connect the paired-account bridge snapshot and verified guard repository to
-   the server-side scalping engine and admission function.
-2. Add the authenticated website-to-bridge trigger; do not accept raw client
-   trade levels or let a user select another user's account reference.
-3. Complete the MQL5 v2 polling, idempotent execution, journal replay, broker
-   history recovery and partial-fill state machine.
-4. Refresh broker snapshots after mutations and independently verify every
-   APPLIED acknowledgement.
-5. Run PostgreSQL CI, Node tests, MetaEditor compilation and paired broker
-   DEMO acceptance.
+1. Complete MQL5 v2 polling and broker execution for market entry, close and
+   protection commands; the current EA is not yet a v2 executor.
+2. Complete write-ahead journal replay, ambiguous-send broker-history
+   recovery and partial-fill/partial-close state transitions. Never blindly
+   resubmit an order after a timeout or terminal restart.
+3. Refresh broker snapshots after mutations and independently verify every
+   APPLIED acknowledgement against broker deals and live positions.
+4. Compile the EA in MetaEditor and run paired broker DEMO acceptance,
+   including restart, disconnect, duplicate delivery, slippage, partial fills,
+   stop/target validation and risk-limit tests.
+5. Re-run all GitHub Actions checks on the final head. No Production deploy,
+   hosted migration or execution flag change is part of this staged work.
 
 No REAL command, Production deployment, hosted migration or feature-flag
 enablement is authorized by this work.
