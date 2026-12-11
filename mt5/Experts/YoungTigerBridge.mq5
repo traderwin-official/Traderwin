@@ -1384,7 +1384,9 @@ bool V2ExecuteMarket(const YTExecutionCommandV2 &cmd)
 bool V2ExecuteClose(const YTExecutionCommandV2 &cmd)
 {
    if(!IsBoundDemoAccountCurrent() || InpEmergencyStopActive ||
-      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||\n      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||\n      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || !PositionSelectByTicket(cmd.positionTicket) ||
+      !TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) || !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_EXPERT) || !PositionSelectByTicket(cmd.positionTicket) ||
       PositionGetInteger(POSITION_MAGIC)!=InpBotMagicNumber ||
       (ulong)PositionGetInteger(POSITION_IDENTIFIER)!=cmd.positionIdentifier ||
       cmd.volume>PositionGetDouble(POSITION_VOLUME)+1e-8) return false;
