@@ -1,6 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { verifyMt5BrokerExecutionEvidence } from "../../lib/mt5-broker-execution-evidence.js";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
+const VALID_ACK_COMMAND_TYPES = new Set([
+  "START_BOT", "STOP_BOT", "PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"
+]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
@@ -216,6 +219,7 @@ export function createMt5CommandStore({
   }
 
   async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, brokerSnapshot } = {}) {
+    let brokerEvidenceVerified = false;
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
         !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
         !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
@@ -233,7 +237,7 @@ export function createMt5CommandStore({
       });
       const commandRows = await request("/rest/v1/mt5_execution_commands?" + commandParams.toString());
       if (!Array.isArray(commandRows) || commandRows.length !== 1 ||
-          !VALID_COMMAND_TYPES.has(commandRows[0].command_type)) {
+          !VALID_ACK_COMMAND_TYPES.has(commandRows[0].command_type)) {
         // The current EA is control-only. Order/position commands must never
         // be marked APPLIED until a broker-order executor is deployed and
         // its end-to-end DEMO contract is enabled as one reviewed change.
@@ -288,6 +292,7 @@ export function createMt5CommandStore({
           botMagicNumber,
           nowMs: now()
         });
+        brokerEvidenceVerified = valid;
       }
       if (!valid) {
         throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
@@ -300,7 +305,7 @@ export function createMt5CommandStore({
         p_command_id: commandId,
         p_event_id: eventId,
         p_outcome: outcome,
-        p_evidence: evidence
+        p_evidence: brokerEvidenceVerified ? { ...evidence, brokerEvidenceVerified: true } : evidence
       }
     });
     const row = Array.isArray(result) ? result[0] : result;
