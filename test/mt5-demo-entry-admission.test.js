@@ -10,7 +10,7 @@ const decision = {
   executionReady: true, executionAuthorized: false, marketGateExpiresAtUnix: Math.floor(nowMs / 1000) + 5,
   instrument: "XAUUSD", entry: 2650.12, stopLoss: 2648.12,
   takeProfit: 2654.12, riskReward: 2,
-  signalAsOf: new Date(nowMs).toISOString()
+  signalAsOf: new Date(nowMs).toISOString(), signalCandleEpoch: Math.floor(nowMs / 1000) - 60
 };
 const snapshot = {
   accountRef, accountMode: "DEMO", accountCurrency: "USD",
