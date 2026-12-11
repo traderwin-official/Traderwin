@@ -1,6 +1,6 @@
 #property strict
 #property version   "1.09"
-#property description "Young Tiger FX MT5 DEMO telemetry bridge with broker-day history, broker-calculated bot stop-risk evidence, position protection and emergency-stop telemetry. Never places market entries."
+#property description "Young Tiger FX MT5 DEMO bridge with telemetry, guarded V1 controls and opt-in V2 broker execution."
 
 #include "YoungTigerExecutionProtocolV2.mqh"
 
