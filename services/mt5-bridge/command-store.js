@@ -307,6 +307,7 @@ export function createMt5CommandStore({
             symbol: immutablePayload.symbol,
             direction: immutablePayload.side,
             requestedVolume: immutablePayload.volume,
+            expectedPrice: immutablePayload.expectedPrice,
             stopLoss: immutablePayload.stopLoss,
             takeProfit: immutablePayload.takeProfit
           };
