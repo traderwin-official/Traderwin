@@ -881,9 +881,10 @@ export function startMultiTenantMt5Bridge({
   commandQueueEnabled = process.env.MT5_COMMAND_QUEUE_ENABLED === "true",
   terminalCommandProtocolEnabled = process.env.MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED === "true",
   executionCommandProtocolV2Enabled = process.env.MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED === "true",
+  demoAutonomousEntriesEnabled = process.env.MT5_DEMO_AUTONOMOUS_ENTRIES_ENABLED === "true",
   botMagicNumber = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001)
 } = {}) {
-  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, terminalCommandProtocolEnabled, executionCommandProtocolV2Enabled, botMagicNumber });
+  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, terminalCommandProtocolEnabled, executionCommandProtocolV2Enabled, demoAutonomousEntriesEnabled, botMagicNumber });
   const server = http.createServer((req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
