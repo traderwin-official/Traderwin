@@ -71,3 +71,15 @@ test("returns WAIT if independent market intelligence is unavailable or malforme
   assert.equal((await build({ evaluateGate: async () => ({ ...gate, expiresAtUnix: Math.floor(nowMs / 1000) + 90 }) })).reason,
     "MARKET_INTELLIGENCE_CLEARANCE_UNVERIFIED");
 });
+
+test("normalizes broker-prefixed gold symbols without deleting ordinary letters", async () => {
+  const brokerSymbol = { ...symbol, symbol: "frx.XAUUSD" };
+  const result = await build({
+    instrument: "frx.XAUUSD",
+    snapshot: { ...snapshot, symbols: [brokerSymbol] },
+    analyse: () => ({ ...analysis, instrument: "frx.XAUUSD" }),
+    evaluateGate: async () => ({ ...gate, instrument: "frx.XAUUSD" })
+  });
+  assert.equal(result.status, "DECISION");
+  assert.equal(result.direction, "BUY");
+});
