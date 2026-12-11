@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.09"
+#property version   "1.10"
 #property description "Young Tiger FX MT5 DEMO bridge with telemetry, guarded V1 controls and opt-in V2 broker execution."
 
 #include "YoungTigerExecutionProtocolV2.mqh"
@@ -17,8 +17,8 @@ input int    InpHttpTimeoutMs = 4000;
 // DEMO command control is opt-in and remains disabled by default until the
 // server-side queue is explicitly enabled after MetaEditor + terminal tests.
 input bool   InpEnableDemoCommandControl = false;
-// V2 handshake is separate from V1 controls and remains OFF until the complete
-// journalled broker executor and MetaEditor/DEMO acceptance tests are available.
+// V2 execution is separate from V1 controls and remains OFF until MetaEditor compile
+// and paired broker DEMO acceptance have passed.
 input bool   InpEnableDemoExecutionProtocolV2 = false;
 input int    InpCommandPollSeconds = 2;
 input int    InpCommandLedgerMaxBytes = 2097152;
@@ -1671,7 +1671,7 @@ int OnInit()
    g_mode_ready = true;
    g_ready = true;
    EventSetTimer(InpHeartbeatSeconds);
-   Print("Young Tiger MT5 " + CurrentAccountMode() + " bridge initialized. V1 control=", InpEnableDemoCommandControl, " V2 execution handshake=", InpEnableDemoExecutionProtocolV2, ". V2 broker execution remains unavailable until the journalled executor is installed and acceptance-tested.");
+   Print("Young Tiger MT5 " + CurrentAccountMode() + " bridge initialized. V1 control=", InpEnableDemoCommandControl, " V2 execution handshake=", InpEnableDemoExecutionProtocolV2, ". V2 broker execution is installed but remains disabled pending MetaEditor compile and paired DEMO acceptance.");
    PublishSnapshot();
    return INIT_SUCCEEDED;
 }
