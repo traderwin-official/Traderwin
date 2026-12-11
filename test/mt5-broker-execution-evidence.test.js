@@ -35,6 +35,35 @@ test("market fill is accepted only when exact broker deals match order, volume a
   }), true);
 });
 
+test("market APPLIED requires the exact live position protections and a fresh tradeable quote within 20 points", () => {
+  const snapshot = {
+    ...base,
+    recentDeals: [{
+      ticket: "501", orderTicket: "9001", positionId: "8001",
+      entryType: 0, dealType: 0, symbol: "XAUUSD.a",
+      magic: botMagicNumber, volume: 0.02, price: 2350.2
+    }]
+  };
+  const evidence = {
+    terminalStatus: "CONFIRMED", brokerConfirmed: true,
+    brokerOrderId: "9001", symbol: "XAUUSD.a", direction: "BUY",
+    brokerDealTickets: ["501"], filledVolume: 0.02, averageFillPrice: 2350.2
+  };
+  for (const changed of [
+    { positions: [{ ...base.positions[0], stopLoss: 2344 }] },
+    { positions: [{ ...base.positions[0], takeProfit: 2361 }] },
+    { symbols: [{ ...base.symbols[0], tradeAllowed: false }] },
+    { symbols: [{ ...base.symbols[0], quoteTimeMsc: nowMs - 3001 }] },
+    { symbols: [{ ...base.symbols[0], ask: 2350.3 }] }
+  ]) {
+    assert.throws(() => verifyMt5BrokerExecutionEvidence({
+      accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
+      intent: marketIntent, snapshot: { ...snapshot, ...changed },
+      botMagicNumber, nowMs, evidence
+    }));
+  }
+});
+
 test("market fill rejects unrelated, duplicate, incomplete or mismatched broker deals", () => {
   const snapshot = {
     ...base,
