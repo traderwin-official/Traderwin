@@ -1623,7 +1623,7 @@ void PollDemoExecutionCommandsV2()
       if(line==emptyRecord) continue;
       if(StringFind(line,"YTMT5CMD2|")==0)
       {
-         if(!ProcessV2CommandLine(line+"\\n"))
+         if(!ProcessV2CommandLine(line+"\n"))
             Print("Young Tiger V2 rejected or could not safely process a DEMO execution command.");
          continue;
       }
