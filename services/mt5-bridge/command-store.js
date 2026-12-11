@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { verifyMt5BrokerExecutionEvidence } from "../../lib/mt5-broker-execution-evidence.js";
+import { encodeMt5ExecutionCommandRecord } from "./execution-command-protocol.js";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
 const VALID_ACK_COMMAND_TYPES = new Set([
   "START_BOT", "STOP_BOT", "PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"
@@ -218,6 +219,45 @@ export function createMt5CommandStore({
     });
   }
 
+  async function claimExecutionCommands(accountRef, limit = 5) {
+    if (!ACCOUNT_REF_RE.test(accountRef || "")) throw new TypeError("Invalid MT5 DEMO account reference.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+      throw new TypeError("MT5 execution claim limit must be an integer between 1 and 10.");
+    }
+    const rows = await request("/rest/v1/rpc/mt5_claim_broker_execution_commands", {
+      method: "POST",
+      body: { p_account_ref: accountRef, p_limit: limit }
+    });
+    if (!Array.isArray(rows) || rows.length > 10) {
+      throw new Error("MT5 execution claim returned an invalid result or exceeded the delivery batch limit.");
+    }
+    const nowMs = now();
+    const seenIds = new Set();
+    const seenKeys = new Set();
+    return rows.map(row => {
+      const command = {
+        id: row.id, accountRef: row.account_ref, accountMode: row.account_mode,
+        commandType: row.command_type, idempotencyKey: row.idempotency_key,
+        payload: row.payload, expiresAt: row.expires_at
+      };
+      const expiresAt = Date.parse(command.expiresAt);
+      if (command.accountRef !== accountRef || command.accountMode !== "DEMO" ||
+          !["PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"].includes(command.commandType) ||
+          !UUID_RE.test(command.id || "") || !IDEMPOTENCY_RE.test(command.idempotencyKey || "") ||
+          !Number.isSafeInteger(row.delivery_attempts) || row.delivery_attempts < 1 ||
+          row.state !== "DELIVERED" || !Number.isFinite(expiresAt) ||
+          expiresAt <= nowMs || expiresAt - nowMs > 60_000 ||
+          seenIds.has(command.id) || seenKeys.has(command.idempotencyKey)) {
+        throw new Error("MT5 execution claim contained an invalid, expired, duplicated or cross-account command.");
+      }
+      // Validate the exact v2 payload before it can be serialized to a terminal.
+      encodeMt5ExecutionCommandRecord(command, { nowMs });
+      seenIds.add(command.id);
+      seenKeys.add(command.idempotencyKey);
+      return Object.freeze(command);
+    });
+  }
+
   async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, brokerSnapshot } = {}) {
     let brokerEvidenceVerified = false;
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
@@ -338,6 +378,6 @@ export function createMt5CommandStore({
 
   return Object.freeze({
     authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding,
-    claimCommands, acknowledgeCommand, updateDemoAccountGuardState
+    claimCommands, claimExecutionCommands, acknowledgeCommand, updateDemoAccountGuardState
   });
 }
