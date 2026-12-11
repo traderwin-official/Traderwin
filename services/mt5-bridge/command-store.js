@@ -278,10 +278,10 @@ export function createMt5CommandStore({
       const commandRows = await request("/rest/v1/mt5_execution_commands?" + commandParams.toString());
       if (!Array.isArray(commandRows) || commandRows.length !== 1 ||
           !VALID_ACK_COMMAND_TYPES.has(commandRows[0].command_type)) {
-        // The current EA is control-only. Order/position commands must never
-        // be marked APPLIED until a broker-order executor is deployed and
-        // its end-to-end DEMO contract is enabled as one reviewed change.
-        throw new Error("MT5 APPLIED acknowledgement is not enabled for this command type.");
+        // APPLIED is allowed only for supported commands with immutable DEMO
+        // intent and fresh broker evidence. Unsupported command types remain
+        // permanently fail-closed until their own reconciliation contract exists.
+        throw new Error("MT5 APPLIED acknowledgement command type is unsupported.");
       }
       const commandType = commandRows[0].command_type;
       const immutablePayload = commandRows[0].payload;
