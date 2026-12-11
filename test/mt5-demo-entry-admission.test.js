@@ -13,12 +13,12 @@ const decision = {
 };
 const snapshot = {
   accountRef, accountMode: "DEMO", accountCurrency: "USD",
-  balance: 10000, equity: 10000, positions: [],
-  symbols: [{
+  balance: 10000, equity: 10000, freeMargin: 10000, timestamp: new Date(nowMs).toISOString(),
+  positions: [], pendingOrders: [], symbols: [{
     symbol: "XAUUSD", bid: 2650.10, ask: 2650.12,
     point: 0.01, quoteTimeMsc: nowMs,
     tradeTickSize: 0.01, tradeTickValueLoss: 1,
-    volumeMin: 0.01, volumeMax: 100, volumeStep: 0.01
+    volumeMin: 0.01, volumeMax: 100, volumeStep: 0.01, tradeMode: 4, stopsLevelPoints: 0
   }]
 };
 const riskState = { verified: true, accountRef, dailyLossPercent: 0, openRiskCurrency: 0 };
@@ -70,7 +70,7 @@ test("blocks unverified risk state, daily loss, excessive positions and missing 
   }));
   assert.equal(run({ snapshot: { ...snapshot, positions } }).reason, "MAX_CONCURRENT_POSITIONS_REACHED");
   assert.equal(run({ snapshot: { ...snapshot, positions: [{ magic: 62026001, stopRiskStatus: "UNKNOWN" }] },
-    riskState: { ...riskState, openRiskCurrency: 0 } }).reason, "OPEN_POSITION_RISK_UNVERIFIED");
+    riskState: { ...riskState, openRiskCurrency: 0 } }).reason, "OPEN_OR_PENDING_RISK_UNVERIFIED");
 });
 
 test("sizes volume downward to broker steps and never exceeds the aggregate risk budget", () => {
@@ -85,4 +85,36 @@ test("sizes volume downward to broker steps and never exceeds the aggregate risk
 test("website DEMO policy cannot be loosened above the configured 0.50% entry and 2% daily-loss caps", () => {
   assert.equal(run({ config: { ...config, riskPercent: 0.51 } }).reason, "SAFE_DEMO_POLICY_REQUIRED");
   assert.equal(run({ config: { ...config, dailyLossLimitPercent: 2.01 } }).reason, "SAFE_DEMO_POLICY_REQUIRED");
+});
+
+
+test("pending bot orders reserve risk and consume an exposure slot", () => {
+  const pending = {
+    ticket: "9001", magic: 62026001,
+    stopRiskStatus: "VERIFIED", stopRiskAccountCurrency: 10
+  };
+  assert.equal(run({
+    snapshot: { ...snapshot, pendingOrders: [pending] },
+    riskState: { ...riskState, openRiskCurrency: 10 }
+  }).audit.pendingOrders, 1);
+  assert.equal(run({
+    snapshot: { ...snapshot, pendingOrders: [pending] },
+    riskState: { ...riskState, openRiskCurrency: 0 }
+  }).reason, "OPEN_RISK_SNAPSHOT_MISMATCH");
+  const full = Array.from({ length: 15 }, (_, i) => ({
+    ...pending, ticket: String(i + 1)
+  }));
+  assert.equal(run({
+    snapshot: { ...snapshot, pendingOrders: full },
+    riskState: { ...riskState, openRiskCurrency: 150 }
+  }).reason, "MAX_CONCURRENT_POSITIONS_REACHED");
+});
+
+test("stale snapshots, non-tradeable symbols and broker minimum stop distances fail closed", () => {
+  assert.equal(run({ snapshot: { ...snapshot, timestamp: new Date(nowMs - 6000).toISOString() } }).reason,
+    "FRESH_USD_DEMO_SNAPSHOT_REQUIRED");
+  assert.equal(run({ snapshot: { ...snapshot, symbols: [{ ...snapshot.symbols[0], tradeMode: 3 }] } }).reason,
+    "BROKER_SYMBOL_SPEC_UNAVAILABLE");
+  assert.equal(run({ snapshot: { ...snapshot, symbols: [{ ...snapshot.symbols[0], stopsLevelPoints: 300 }] } }).reason,
+    "BROKER_MINIMUM_STOPS_DISTANCE_NOT_MET");
 });
