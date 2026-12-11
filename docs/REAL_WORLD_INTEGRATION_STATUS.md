@@ -158,9 +158,13 @@ describe the pre-PR-#95 source state.
 
 - Commit `6144cd70748e937849186723d635857977fcb086` passed the Node.js test
   workflow and both push and pull-request Traderwin checks workflows.
-- The docs-only follow-up head `d7f3fc5bc7fd321c20cd0d70694543d336b739ed`
-  has fresh Node tests passing; the two full Traderwin checks workflows were
-  still running at the time of this edit and must be checked before release.
+- Commit `d7f3fc5bc7fd321c20cd0d70694543d336b739ed` completed all three
+  validation runs successfully: Node.js tests run #5862 and Traderwin checks
+  runs #7088 (push) and #7089 (pull request). The full checks passed 1,221
+  tests, JavaScript/inline syntax checks, simplified DEMO controls, worker
+  image build, disposable PostgreSQL migration/integration and legacy
+  M-Pesa compatibility. Later commits are documentation-only and have no
+  workflow runs; they do not alter executable code.
 - These checks do not compile MQL5. MetaEditor compilation of both EAs and
   paired USD DEMO broker acceptance remain outstanding.
 - The Railway deployment remains the older 2026-12-02 build, not this PR
