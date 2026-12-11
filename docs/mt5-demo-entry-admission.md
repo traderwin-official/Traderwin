@@ -97,3 +97,11 @@ switch also remains false in the deployed environment. The current
 does not poll/execute v2 orders; therefore this new entry cycle cannot run
 against the current terminal EA. It is a tested, disabled integration point,
 not a claim of live website broker execution.
+
+
+Entry idempotency is keyed to the completed M1 signal candle, instrument,
+direction and strategy version rather than the changing live quote timestamp.
+Repeated terminal polls therefore cannot create duplicate queue commands for
+the same completed signal candle. If a retry presents changed levels for the
+same signal key, the database rejects the changed payload instead of
+substituting a new order.
