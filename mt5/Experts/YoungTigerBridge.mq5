@@ -558,7 +558,7 @@ string BuildCandleSnapshots(const string symbol,const ENUM_TIMEFRAMES timeframe,
          rates[i].low<=0 || rates[i].open<rates[i].low ||
          rates[i].open>rates[i].high || rates[i].close<rates[i].low ||
          rates[i].close>rates[i].high ||
-         (i>0 && (long)rates[i-1].time>=epoch))
+         (i>0 && ((long)rates[i-1].time-(long)brokerUtcOffsetSeconds)>=epoch))
       {
          Print("Young Tiger candle history invalid or out of order; broker snapshot remains publishable. Symbol=",symbol,
                " timeframe=",EnumToString(timeframe)," index=",i);
