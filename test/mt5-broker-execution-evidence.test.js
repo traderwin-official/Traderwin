@@ -54,7 +54,7 @@ test("market APPLIED requires the exact live position protections and a fresh tr
     { positions: [{ ...base.positions[0], takeProfit: 2361 }] },
     { symbols: [{ ...base.symbols[0], tradeAllowed: false }] },
     { symbols: [{ ...base.symbols[0], quoteTimeMsc: nowMs - 3001 }] },
-    { symbols: [{ ...base.symbols[0], ask: 2350.3 }] }
+    { symbols: [{ ...base.symbols[0], ask: 2350.0 }] }
   ]) {
     assert.throws(() => verifyMt5BrokerExecutionEvidence({
       accountRef: base.accountRef, commandType: "PLACE_MARKET_ORDER",
