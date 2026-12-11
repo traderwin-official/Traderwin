@@ -125,7 +125,7 @@ test("latest MT5 acknowledgement repair allows APPLIED only for fully confirmed 
 
 test("MT5 market enqueue RPC is service-role-only, DEMO-bound, heartbeat-fenced and idempotent", async () => {
   const sql = await readFile("supabase/migrations/202612110002_mt5_demo_market_intent_enqueue.sql", "utf8");
-  assert.match(sql, /auth\.role\(\)\s*<>\s*'service_role'/i);
+  assert.match(sql, /coalesce\(auth\.role\(\), ''\) <> 'service_role'/i);
   assert.match(sql, /account_mode = 'DEMO'/i);
   assert.match(sql, /connection_status = 'CONNECTED'/i);
   assert.match(sql, /last_heartbeat_at >= v_now - interval '5 seconds'/i);
