@@ -67,7 +67,7 @@ test("a completed close beyond the latest confirmed swing is labeled as a break"
   data[35] = { epoch: 1_800_031_500, open: 100, high: 110, low: 99, close: 100.5 };
   data[59] = { epoch: 1_800_053_100, open: 111, high: 113, low: 110.5, close: 112.5 };
   const result = analyseMarketStructure(data);
-  assert.equal(result.currentSwingBreak, "BULLISH BOS");
+  assert.equal(result.currentSwingBreak, "BULLISH BREAK");
 });
 
 test("an unmitigated three-candle bullish gap is bounded and reported active", () => {
