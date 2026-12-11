@@ -25,6 +25,7 @@ input int    InpCommandLedgerMaxBytes = 2097152;
 
 bool g_bot_enabled = false;
 datetime g_last_command_poll = 0;
+datetime g_last_v2_command_poll = 0;
 string g_ledger_file = "";
 string g_v2_ledger_file = "";
 bool g_ready = false;
@@ -1599,8 +1600,8 @@ bool ProcessV2CommandLine(const string line)
 void PollDemoExecutionCommandsV2()
 {
    if(!InpEnableDemoExecutionProtocolV2 || !g_ready || !g_mode_ready ||
-      !IsBoundDemoAccountCurrent() || TimeCurrent()-g_last_command_poll<InpCommandPollSeconds) return;
-   g_last_command_poll=TimeCurrent();
+      !IsBoundDemoAccountCurrent() || TimeCurrent()-g_last_v2_command_poll<InpCommandPollSeconds) return;
+   g_last_v2_command_poll=TimeCurrent();
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)) return;
    string url=InpBridgeBaseUrl+"/v2/terminal/execution-commands.txt";
    string headers="Accept: text/plain\r\n"
@@ -1622,7 +1623,7 @@ void PollDemoExecutionCommandsV2()
       if(line==emptyRecord) continue;
       if(StringFind(line,"YTMT5CMD2|")==0)
       {
-         if(!ProcessV2CommandLine(line))
+         if(!ProcessV2CommandLine(line+"\\n"))
             Print("Young Tiger V2 rejected or could not safely process a DEMO execution command.");
          continue;
       }
