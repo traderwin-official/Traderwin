@@ -70,7 +70,7 @@ function makeAdapter({ positions = [], pendingOrders = [], includePendingOrders 
     async prepareScalpingMarketOrder(receivedScope, order) {
       calls.push("prepare");
       assert.equal(receivedScope.accountRef, scope.accountRef);
-      assert.equal(order.riskBudgetAccountCurrency, 25);
+      assert.equal(order.riskBudgetAccountCurrency, 50);
       assert.equal(order.requestedVolume, undefined, "automated scalping must use broker-derived risk sizing, not a manual lot input");
       return { broker: "MT5", accountMode: "DEMO", accountRef: scope.accountRef,
         symbol: order.symbol, side: order.side, volume: 0.01, requestedPrice: 2300,
@@ -123,7 +123,7 @@ test("qualified signal is tied to MT5 DEMO portfolio and remains non-executable"
   assert.equal(result.botOpenPositions, 1);
   assert.equal(result.executionAuthorized, false);
   assert.equal(result.intent.executionAuthorized, false);
-  assert.equal(result.riskBudgetAccountCurrency, 25);
+  assert.equal(result.riskBudgetAccountCurrency, 50);
   assert.deepEqual(adapter.calls, ["portfolio", "market", "gate", "prepare"]);
 });
 
