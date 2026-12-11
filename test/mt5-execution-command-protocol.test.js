@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   decodeMt5ExecutionCommandRecord,
   encodeMt5ExecutionCommandRecord
@@ -86,4 +87,20 @@ test("wire decoder rejects truncation, extra fields, non-ASCII and altered versi
     line.replace("XAUUSD","XAUUSDé"),
     line.replace("|DEMO|","|REAL|")
   ]) assert.throws(()=>decodeMt5ExecutionCommandRecord(bad,{expectedAccountRef:accountRef,nowMs}));
+});
+
+test("MQL5 terminal includes the matching strict v2 parser with the same command grammar", async () => {
+  const parser = await readFile(new URL("../mt5/Experts/YoungTigerExecutionProtocolV2.mqh", import.meta.url), "utf8");
+  const bridge = await readFile(new URL("../mt5/Experts/YoungTigerBridge.mq5", import.meta.url), "utf8");
+  assert.match(bridge, /#include "YoungTigerExecutionProtocolV2\.mqh"/);
+  assert.match(parser, /YTMT5CMD2/);
+  assert.match(parser, /PLACE_MARKET_ORDER/);
+  assert.match(parser, /CLOSE_POSITION/);
+  assert.match(parser, /CANCEL_ORDER/);
+  assert.match(parser, /MODIFY_PROTECTION/);
+  assert.match(parser, /YTExecV2Idempotency/);
+  assert.match(parser, /YTExecV2Ticket/);
+  assert.match(parser, /expectedMagic/);
+  assert.match(parser, /expiry-now>60/);
+  assert.match(parser, /DEMO/);
 });
