@@ -145,6 +145,27 @@ test("MT5 pairing revocation is scoped to the authenticated owner and clears the
   assert.equal(update.values.last_heartbeat_at, null);
 });
 
+test("MT5 pairing endpoint refuses REAL credentials even when the bridge is configured", async () => {
+  const fake = makeClient();
+  const handler = createMt5PairingHandler({
+    createClientImpl: () => fake.client,
+    env: {
+      SUPABASE_URL: "https://db.example.test",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role",
+      MT5_BRIDGE_PUBLIC_URL: "https://mt5-bridge.example.test",
+      MT5_MULTI_TENANT_BRIDGE_ENABLED: "true"
+    }
+  });
+  const res = makeResponse();
+  await handler({
+    method: "POST", headers: { authorization: "Bearer valid-user-token" },
+    body: { accountMode: "REAL", brokerLogin: "12345678", brokerServer: "Broker-Live" }
+  }, res);
+  assert.equal(res.statusCode, 403);
+  assert.match(res.body.error, /REAL MT5 pairing is locked/);
+  assert.equal(fake.calls.length, 0, "REAL requests must be rejected before any binding lookup or mutation");
+});
+
 test("MT5 pairing rejects unauthenticated callers and unsupported methods", async () => {
   const fake = makeClient();
   const handler = createMt5PairingHandler({

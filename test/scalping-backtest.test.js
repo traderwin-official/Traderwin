@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {runScalpingBacktest,runScalpingWalkForward,summarizeScalpingBacktest,parseM1Csv,scalpingExitFillPrice,scalpingStopFillPrice} from "../lib/scalping-backtest.js";
+import {runScalpingBacktest,runScalpingWalkForward,summarizeScalpingBacktest,parseM1Csv,scalpingExitFillPrice,scalpingStopFillPrice,scalpingBacktestLockStop} from "../lib/scalping-backtest.js";
 
 function flatHistory(count=220){
  const base=Math.floor(Date.now()/60000)*60-count*60;
@@ -25,7 +25,10 @@ test("backtest rejects unrealistic or missing cost assumptions",()=>{
 test("backtest reports a no-signal market honestly without inventing trades",()=>{
  const result=runScalpingBacktest({instrument:"XAUUSD",candles:flatHistory(),spreadPriceUnits:0.1,slippagePriceUnits:0.02,commissionPriceUnitsRoundTrip:0.01});
  assert.equal(result.instrument,"XAUUSD");
- assert.equal(result.method,"M1_NEXT_BAR_OPEN_M5_CONFIRMED");
+ assert.equal(result.method,"M1_NEXT_BAR_OPEN_M5_CONFIRMED_SWEEP_CONTINUATION");
+ assert.equal(result.assumptions.requireLiquiditySweepContinuation,true);
+ assert.equal(result.assumptions.singleFullPositionTarget,true);
+ assert.equal(result.assumptions.profitLockPct,70);
  assert.equal(result.totalTrades,0);
  assert.equal(result.winRatePct,0);
  assert.equal(result.expectancyR,0);
@@ -100,4 +103,13 @@ test("walk-forward evaluation rejects invalid ratios and undersized holdouts",()
  const rows=flatHistory(600);
  assert.throws(()=>runScalpingWalkForward({instrument:"XAUUSD",candles:rows,spreadPriceUnits:0.1,trainFraction:0.95}),/between 0.5 and 0.9/);
  assert.throws(()=>runScalpingWalkForward({instrument:"XAUUSD",candles:flatHistory(300),spreadPriceUnits:0.1}),/Both chronological/);
+});
+
+test("backtest 70 percent profit lock uses executable-side movement and only ratchets",()=>{
+ assert.equal(scalpingBacktestLockStop({direction:"BUY",entryPrice:100,favorableMarkPrice:110,currentStopLoss:95}),107);
+ assert.equal(scalpingBacktestLockStop({direction:"BUY",entryPrice:100,favorableMarkPrice:110,currentStopLoss:108}),108);
+ assert.equal(scalpingBacktestLockStop({direction:"BUY",entryPrice:100,favorableMarkPrice:99,currentStopLoss:95}),95);
+ assert.equal(scalpingBacktestLockStop({direction:"SELL",entryPrice:100,favorableMarkPrice:90,currentStopLoss:105}),93);
+ assert.equal(scalpingBacktestLockStop({direction:"SELL",entryPrice:100,favorableMarkPrice:90,currentStopLoss:92}),92);
+ assert.throws(()=>scalpingBacktestLockStop({direction:"BUY",entryPrice:100,favorableMarkPrice:110,currentStopLoss:95,lockPct:100}),/between 0 and 100/);
 });

@@ -66,6 +66,21 @@ test("uses the same non-executable lifecycle for REAL without unlocking REAL act
   assert.throws(() => makeRecord({ accountMode: "REAL" }), /validated/);
 });
 
+test("rejects corrupted persisted fill and broker-deal invariants", () => {
+  const record = makeRecord();
+  assert.throws(() => getMt5OrderRecoveryAction({
+    ...record, brokerDealIds: ["deal-1", "deal-1"]
+  }), /Invalid MT5 account-mode order lifecycle record/);
+  assert.throws(() => getMt5OrderRecoveryAction({
+    ...record, status: "FILLED", filledVolume: record.requestedVolume
+  }), /Invalid MT5 account-mode order lifecycle record/);
+  assert.throws(() => getMt5OrderRecoveryAction({
+    ...record, status: "PARTIALLY_FILLED", filledVolume: 0.04,
+    averageFillPrice: 2350.25, brokerOrderId: "broker-123",
+    brokerDealIds: []
+  }), /Invalid MT5 account-mode order lifecycle record/);
+});
+
 test("submission can start only once; timeout becomes UNKNOWN and requires reconciliation", () => {
   const prepared = makeRecord();
   const submitting = applyMt5OrderLifecycleEvent(prepared, event("SUBMISSION_STARTED"));
@@ -104,10 +119,12 @@ test("tracks partial fills monotonically and only marks FILLED at full requested
   assert.equal(partial.status, "PARTIALLY_FILLED");
   assert.equal(partial.filledVolume, 0.04);
   assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_PARTIAL_FILL", {
-    brokerOrderId: "broker-123", filledVolume: 0.03, averageFillPrice: 2350.24
-  })), /invalid/);
+    brokerOrderId: "broker-123", brokerDealId: "deal-older",
+    filledVolume: 0.03, averageFillPrice: 2350.24
+  })), /required/);
   assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
-    brokerOrderId: "broker-123", filledVolume: 0.08, averageFillPrice: 2350.25
+    brokerOrderId: "broker-123", brokerDealId: "deal-incomplete",
+    filledVolume: 0.08, averageFillPrice: 2350.25
   })), /entire requested/);
   const filled = applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
     brokerOrderId: "broker-123", brokerDealId: "deal-2",
@@ -116,6 +133,21 @@ test("tracks partial fills monotonically and only marks FILLED at full requested
   assert.equal(filled.status, "FILLED");
   assert.deepEqual(filled.brokerDealIds, ["deal-1", "deal-2"]);
   assert.equal(getMt5OrderRecoveryAction(filled), "NO_ACTION");
+});
+
+test("requires unique broker deal IDs for every incremental fill", () => {
+  const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
+  const partial = applyMt5OrderLifecycleEvent(submitting, event("BROKER_PARTIAL_FILL", {
+    brokerOrderId: "broker-123", brokerDealId: "deal-unique",
+    filledVolume: 0.04, averageFillPrice: 2350.25
+  }));
+  assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_PARTIAL_FILL", {
+    brokerOrderId: "broker-123", brokerDealId: "deal-unique",
+    filledVolume: 0.06, averageFillPrice: 2350.26
+  })), /cannot contribute fill volume more than once/);
+  assert.throws(() => applyMt5OrderLifecycleEvent(partial, event("BROKER_FILLED", {
+    brokerOrderId: "broker-123", filledVolume: 0.10, averageFillPrice: 2350.27
+  })), /deal ID are required/);
 });
 
 test("requires reconciliation before resolving a timed-out order as rejected or cancelled", () => {
@@ -174,7 +206,8 @@ test("freezes broker deal identity collections returned by lifecycle transitions
 test("terminal states cannot be rewritten and duplicate acknowledgement is harmless", () => {
   const submitting = applyMt5OrderLifecycleEvent(makeRecord(), event("SUBMISSION_STARTED"));
   const filled = applyMt5OrderLifecycleEvent(submitting, event("BROKER_FILLED", {
-    brokerOrderId: "broker-123", filledVolume: 0.10, averageFillPrice: 2350.25
+    brokerOrderId: "broker-123", brokerDealId: "deal-terminal",
+    filledVolume: 0.10, averageFillPrice: 2350.25
   }));
   assert.equal(applyMt5OrderLifecycleEvent(filled, event("DUPLICATE_ACK", {
     clientOrderId: filled.clientOrderId

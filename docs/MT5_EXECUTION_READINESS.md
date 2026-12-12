@@ -6,6 +6,15 @@ MetaTrader 5 is the primary broker execution target for Young Tiger FX. The MT5 
 
 The bridge must report the broker's exact symbol name. Do not assume that `XAUUSD`, `XAUUSD.a`, `XAUUSDm` or another suffix are interchangeable. Symbol mapping is explicit and account-specific.
 
+## Reconciliation telemetry added
+
+The DEMO terminal snapshot now includes bounded inventories of:
+- Open positions (including magic number and broker ticket)
+- Pending broker orders (ticket, type, remaining/initial volume, entry, SL/TP, magic and setup timestamp)
+- Recent deal history (deal/order/position identifiers, side/entry classification, volume, price, P/L, commission, swap, magic and broker timestamp)
+
+The bridge validates unique identifiers, bounded counts, numeric fields and future timestamps, then labels pending orders and deals as BOT or MANUAL using the configured magic number. These are read-only observations used to support restart/timeout reconciliation. They do not authorize order submission or make the current EA executable.
+
 ## Current repository boundary
 
 - `lib/mt5-bridge-adapter.js` is a server-only HTTPS client for portfolio snapshots and guarded close requests.
@@ -83,17 +92,17 @@ Require idempotency, account and mode revalidation, expected symbol/side/volume/
 7. Only after the above pass may separately approved DEMO order submission be enabled. REAL execution requires its own subscription, broker verification, risk acknowledgement and explicit per-account live authorization; DEMO approval never grants REAL permission.
 
 
-## Terminal telemetry implementation (DEMO only)
+## Terminal telemetry implementation (no execution)
 
 The repository now includes:
 
 - `mt5/Experts/YoungTigerBridge.mq5`: a MetaTrader 5 Expert Advisor that reports terminal/account heartbeat, account metrics, open positions and configured symbol specifications/quotes.
 - `services/mt5-bridge/server.js`: a small authenticated Node.js receiver and read-only API.
 - `services/mt5-bridge/Dockerfile`: a minimal Node 22 container for a separately hosted bridge.
-- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order endpoint.
-- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that do not explicitly declare the EA as telemetry-only with the kill switch active.
+- `test/mt5-bridge-service.test.js`: HTTP integration tests for authentication, account identity, DEMO-only telemetry, stale-data gating and the absence of an order-entry endpoint.
+- The telemetry receiver rejects future/stale timestamps, out-of-order heartbeat or snapshot updates, duplicate position tickets/symbol specifications, oversized collections, and heartbeat payloads that omit an explicit boolean emergency-stop state. `killSwitchActive` is reported from the EA's terminal-side input and is not inferred from `botEnabled`.
 
-The terminal EA is intentionally telemetry-only. It has no `OrderSend`, `CTrade`, modify, close or pending-order implementation. It refuses to initialize on a non-DEMO account. The bridge API has no order-submission route. It returns `killSwitchActive: true` in its portfolio snapshot, so it must not be treated as an execution-ready connection.
+The terminal EA remains entry-execution-disabled: it does not submit market entries or close positions. It does use broker trade requests for narrowly scoped pending-order cancellation on STOP and ticket-verified protective SL tightening on existing bot-owned positions. Those management actions do not authorize new entries. The bridge exposes the latest explicit terminal-reported emergency-stop state; neither `killSwitchActive: false` nor a fresh heartbeat authorizes trading. The legacy bridge API still has no market-order submission route.
 
 ### Required bridge environment
 
@@ -107,6 +116,16 @@ Set these secrets only on the bridge host; do not commit them:
 - `PORT`: service port (default `8080`).
 
 The service keeps the latest heartbeat and snapshot in memory. A restart safely returns the bridge to unavailable until the EA sends fresh telemetry. This is not a durable order ledger and must not be used as the sole record of positions.
+
+### Website DEMO pairing and connection status
+
+- The pairing API independently rejects `accountMode: REAL` with HTTP 403 before querying or mutating terminal bindings. The browser's DEMO-only form is not the security boundary; the server enforces it. No REAL terminal token can be issued through this flow.
+- `/mt5-connect.html` is the authenticated, DEMO-only account-pairing screen. It asks for the numeric MT5 login and exact broker server; it never asks for a broker password.
+- `POST /api/mt5/pairing` issues a one-time terminal bearer token only when the multi-tenant bridge feature gate and an HTTPS bridge origin are configured. Supabase stores only the token hash. The token is not written to browser storage.
+- `GET /api/mt5/status` is an owner-scoped, read-only status endpoint. It returns only the signed-in user's DEMO bindings, suppresses token hashes, and treats heartbeats older than five seconds, future-dated heartbeats, missing heartbeats and revoked bindings as not connected.
+- `/demo.html` polls that status endpoint and displays the terminal's latest connection state. The page exposes only Start Bot and Stop Bot controls; both remain disabled because the EA is still telemetry-only and no verified broker order lifecycle is available.
+- A pairing record is not proof that a terminal is connected. A fresh heartbeat is not proof that order execution is safe. Neither state grants permission to submit broker orders or unlock REAL execution.
+- If the bridge environment is not configured, pairing returns a service-unavailable response before creating a binding. Do not enable the pairing feature gate or set a bridge URL until the deployed service, TLS, terminal host, database migration and account-scoped authentication have been verified together.
 
 ### Installing the EA on an MT5 DEMO terminal
 
@@ -122,7 +141,7 @@ Do not paste the bearer token into chat, GitHub, screenshots or a public reposit
 
 ### Current limitations
 
-- The bridge is single-account and in-memory. It is suitable for isolated DEMO telemetry validation, not multi-user production.
+- The legacy telemetry receiver is single-account and in-memory. A separate multi-tenant bridge/command-queue path exists, but the EA has not yet been wired to poll or execute its commands. Neither path is an execution-ready broker lifecycle.
 - The current adapter requires verified USD P&L. Accounts denominated in another currency are deliberately rejected until a timestamped, independently verified account-currency-to-USD conversion path is implemented.
 - The EA's source classification uses a configured magic number; manual trade management remains disabled.
 - The EA uses MT5's WebRequest allowlist and requires an HTTPS endpoint reachable from the terminal.
@@ -157,7 +176,7 @@ This module is deliberately not connected to an order endpoint, durable ledger o
 
 ### Broker tick-value risk sizing (preflight only)
 
-`calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size/value, entry quote and stop distance to size volume against a hard USD risk budget. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
+`calculateMt5RiskSizedVolume` and `buildMt5RiskSizedMarketOrderIntent` use the exact MT5 terminal tick size and loss-side tick value (`SYMBOL_TRADE_TICK_VALUE_LOSS`), entry quote and stop distance to size volume against a hard USD risk budget. The generic/profit tick value is not substituted for loss-side value. Volume is rounded down, never up. The default 10% buffer reserves headroom for costs and execution variation; it does not guarantee the final loss cannot exceed the budget. The adapter exposes this through `prepareMarketOrder` when a `riskBudgetAccountCurrency` is supplied. This remains a non-executable preflight: no order is sent and the intent remains `executionAuthorized: false`.
 
 ### Shared DEMO + REAL engineering track
 
@@ -190,7 +209,7 @@ The current bridge process holds one terminal/account snapshot in memory. It is 
 ### What this does not enable
 
 - No broker order submission, modification or close is exposed by the telemetry bridge.
-- The EA contains no OrderSend, CTrade, PositionClose or PositionModify calls.
+- The EA has no market-entry or position-close execution path. Its only trade-server requests in this phase are STOP-time removal of bot-magic pending orders and ticket-verified protective SL/TP updates for existing bot-owned positions; both require broker confirmation.
 - The bridge health response reports orderSubmissionEnabled=false for both account modes.
 - REAL scalping execution remains locked. A connected REAL account is not permission to trade it.
 - DEMO scalping broker execution is not yet enabled; the next milestone is the signed command queue and terminal-side order lifecycle, followed by MetaEditor compilation and broker DEMO end-to-end acceptance.
@@ -237,7 +256,7 @@ This is storage and database RPC groundwork only. It does not yet provision term
 The MT5 bridge now has an optional Supabase-backed command transport layer, disabled by default:
 
 - When explicitly enabled, the bridge verifies the incoming heartbeat against one pre-provisioned `mt5_terminal_bindings` row (account reference, user-owned binding, account mode, broker login, broker server and optional company) before refreshing its server-side heartbeat.
-- The bridge polls `mt5_claim_execution_commands` only for a fresh, connected DEMO terminal and returns stable, unexpired, account-matched command envelopes. The initial poller returns `START_BOT` / `STOP_BOT` controls only; market-order, close and protection-modification rows remain unclaimable until the broker execution release is separately approved.
+- The bridge polls `mt5_claim_execution_commands` only for a fresh, connected DEMO terminal and returns stable, unexpired, account-matched command envelopes. The poller now returns `STOP_BOT` only. A follow-up migration cancels previously queued/delivered `START_BOT` rows and prevents any new START command from being claimed; market-order, close and protection-modification rows also remain unclaimable until the broker execution release is separately approved.
 - Terminal acknowledgements are passed to `mt5_ack_execution_command` with a unique event ID. Duplicate event IDs are idempotent; cross-account and REAL results are rejected.
 - The Supabase service-role key remains on the bridge host only. It is never returned to the terminal or browser.
 - Queue transport is opt-in via `MT5_COMMAND_QUEUE_ENABLED=true`; this setting is rejected for REAL bridge instances and requires `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY`. The existing telemetry-only deployment remains queue-disabled unless explicitly configured.
@@ -268,3 +287,126 @@ The bridge now has a separate opt-in multi-tenant mode intended for a single sec
 - The container health check uses a minimal `/healthz` endpoint that returns no account data or secrets.
 
 The multi-tenant bridge is deployed in Railway's `demo-test` environment at `https://mt5-multi-tenant-bridge-demo-test.up.railway.app` with a successful Railway health check. It uses 0.1 vCPU / 250 MB limits, one replica and no persistent volume. This verifies deployment and `/healthz`, not a real member-terminal connection. Keep `MT5_MULTI_TENANT_BRIDGE_ENABLED` false in the website environment and do not issue member pairing tokens yet. The EA now sends the account-reference header but still does not poll commands or submit orders. REAL remains telemetry-only; the command queue returns START_BOT/STOP_BOT controls only and never enables order submission.
+
+## Command transport semantics and additional fail-closed rules
+
+The current multi-tenant bridge has a DEMO-only durable command queue for `START_BOT` and `STOP_BOT`. The terminal EA has not yet integrated its poll/ack endpoints. The queue is therefore not an operational bot control path, and a queued or delivered command must never be displayed as an active bot.
+
+- A `RECEIVED` acknowledgement proves only that a terminal accepted the command message. It does not prove that the strategy started, stopped, or placed/closed a broker order.
+- The bridge refuses command polling and acknowledgements when the latest terminal heartbeat is stale or reports either terminal or broker disconnection.
+- A command acknowledgement is account-scoped and event-ID idempotent. Reusing an event ID with a different command, outcome or evidence is rejected.
+- A new acknowledgement arriving after command expiry is rejected. Exact replay of the original acknowledgement remains harmless.
+- Revoking a terminal or resetting a revoked binding to `PENDING` automatically cancels queued/delivered controls. Re-pairing cannot replay an old Start/Stop request.
+- REAL accounts cannot poll the DEMO command queue. Broker order commands remain unclaimable in the current release.
+- Before enabling the website Start/Stop controls, the EA must poll, validate and apply controls; report a distinct applied/rejected result; and the website must display the verified state rather than infer it from HTTP acceptance.
+
+
+## Loss-side tick-value requirement
+
+The terminal must report both `SYMBOL_TRADE_TICK_VALUE` and `SYMBOL_TRADE_TICK_VALUE_LOSS`. The execution preflight uses only the latter to estimate adverse loss per tick. If the broker/terminal does not provide a positive loss-side tick value, order-intent validation fails closed and no order intent is prepared. The account's read-only telemetry can still be accepted so a missing risk value does not hide account/position monitoring. The generic tick value remains telemetry/specification context; it is not a fallback for risk sizing.
+
+## Terminal trade-permission gate
+
+A fresh broker quote is marked tradeable only when the symbol itself allows trading and the terminal reports all of `terminalConnected`, `brokerConnected`, `terminalTradeAllowed`, `mqlTradeAllowed`, `accountTradeAllowed` and `expertTradeAllowed` as true. A healthy network/quote alone is not authorization to open an order. Disabling MT5 AutoTrading, account trading permission or Expert Advisor trading permission makes the quote non-tradeable and blocks order-intent preparation.
+
+## Dynamic MT5 position profit lock (70%)
+
+The new `lib/mt5-profit-lock.js` helper calculates a direction-aware stop for each position using MT5's broker-reported BUY/SELL direction and the executable close-side quote. Once price moves into profit, the target SL locks 70% of the favorable entry-to-market price movement. It ratchets forward as profit grows and never loosens on a retracement. It rounds conservatively to tick size and defers changes that violate broker stop-distance rules. Unit coverage is in `test/mt5-profit-lock.test.js`.
+
+The broker-confirmed position SL is intended to be the visible moving protection in MT5's chart and Trade/Positions panel. The helper calculates candidate stop updates, while the EA now applies a broker-side SLTP request only to verified bot-magic positions, checks quote age and stop/freeze distances, preserves TP, and re-reads the position to verify the broker-confirmed result. This protection path does not open or close positions. It still requires live paired-terminal DEMO acceptance testing before being treated as proven in the user's account; Start Bot remains disabled and REAL remains locked.
+
+## Independent DEMO position-protection planner (non-executing)
+
+`lib/mt5-demo-position-protection.js` now evaluates every supplied open position independently and delegates the 70% stop calculation to `lib/mt5-profit-lock.js`. It requires an explicitly verified DEMO account and exact account reference, excludes positions whose magic number is not the configured Young Tiger bot magic, and fails closed for cross-account snapshots, invalid position data, missing specifications and stale/future quotes. It does not truncate the set of already-open positions: the 15-position cap is an entry limit, while all existing bot-owned positions must remain eligible for protection.
+
+The planner returns per-ticket decisions and is tested for BUY/SELL calculations, manual-position exclusion, account/mode mismatch, stale/future quote rejection and portfolios larger than 15 positions. The EA protection manager now performs the constrained broker SLTP update and verifies the resulting ticket/SL/TP snapshot. This is implementation and automated-test evidence, not proof of operation on the user's paired broker terminal; live DEMO acceptance remains outstanding.
+
+## Durable command receipt versus broker application
+
+Migration `202612020007_mt5_applied_command_evidence.sql` adds a distinct `APPLIED` terminal command state. `RECEIVED` remains only proof that the EA received a command; it must never be displayed as a successful broker action. `APPLIED` is accepted only with command-specific evidence: RUNNING/STOPPED bot state for controls, broker order ID plus filled volume and average fill for a market order, confirmed SL/TP and position ticket for protection changes, or confirmed closed/remaining volume for a close. REAL command rows remain structurally prohibited and the claim RPC still exposes only START_BOT/STOP_BOT.
+
+This improves the durable protocol contract but does not make the EA execute commands. The EA currently sends `eaExecutionMode: TELEMETRY_ONLY`, has no command polling loop or CTrade calls, and does not emit APPLIED evidence. Order commands remain unclaimable until terminal execution code, broker integration tests and a separate review are complete.
+
+## Gated website Start/Stop command API
+
+`POST /api/mt5/control` now provides a server-side control-command creation boundary. It requires a valid signed-in user session, a binding owned by that user, an exact DEMO account mode, CONNECTED status and a heartbeat no older than five seconds. Only `START_BOT` and `STOP_BOT` are accepted. Commands expire after 30 seconds, and the bridge claim validator independently rejects any returned command with more than 60 seconds of remaining lifetime, payloads larger than 8 KB, duplicate command IDs/idempotency keys, or batches larger than 10. Account-scoped idempotency keys prevent duplicate actions, including concurrent retry races. A queued response explicitly reports `applied: false`; only a later terminal-confirmed `APPLIED` state can be displayed as applied.
+
+The route is deliberately disabled unless `MT5_COMMAND_API_ENABLED=true`. Do not enable this flag in production or the test environment until the EA polls commands, applies controls, sends matching APPLIED evidence and passes terminal reconnect/replay tests. This API does not submit broker orders, close positions, modify SL/TP or activate the strategy.
+
+## Verified implementation boundary — 2026-12-02
+
+This section supersedes any earlier single-account or readiness wording above where it conflicts with the current code:
+
+- The current EA source refuses to initialize unless the terminal is logged into a DEMO account and re-checks DEMO mode on every telemetry timer cycle. If the terminal account changes away from DEMO, telemetry is halted for that EA session. REAL account telemetry and REAL execution are excluded from this EA build. This is an additional terminal-side guard, not a substitute for server-side account binding or explicit live authorization.
+- The Railway-hosted multi-tenant bridge and Supabase command queue are separate from the EA's telemetry loop. The EA now polls the DEMO-only ASCII Start/Stop protocol when both feature flags are enabled, journals command IDs for replay protection, and applies STOP by persisting STOPPED and cancelling bot-magic pending orders with broker confirmation. Its protection sidecar continues ticket-verified SL tightening on existing bot positions. It still has no strategy-driven market-entry executor or position-close executor.
+- The command-store claim path is currently restricted to `START_BOT` and `STOP_BOT`. It validates account scope, DEMO mode, command state, UUID and idempotency-key uniqueness, delivery-attempt count, payload size, batch size and a short expiry window. This is queue-side validation only; it is not terminal-side execution or proof that a command was applied. The latest claim migration also requires the terminal heartbeat to fall between `clock_timestamp() - 5 seconds` and `clock_timestamp()` in both initial delivery and redelivery queries; a future-dated heartbeat cannot authorize command delivery. The disposable PostgreSQL CI job applies this migration before running the command-queue integration assertions.
+- An `APPLIED` acknowledgement is not accepted merely because a terminal reports receipt. The bridge requires explicit confirmed terminal status and a recognized running/stopped bot state; the eventual EA must additionally provide command-specific evidence tied to broker-confirmed state.
+- The 70% per-position profit-lock is implemented in the EA as a broker-side SLTP-only protection manager for verified bot-magic positions. It uses fresh Bid/Ask, stop/freeze constraints, preserves TP, and verifies the broker-reported result. This is not a market-entry or position-close executor and still requires acceptance testing on the user's paired DEMO terminal.
+- Therefore the MT5 DEMO page's Start/Stop controls must remain disabled. Do not represent the account as execution-ready, do not place simulated trades as a substitute, and keep REAL execution locked.
+
+### Remaining proof required
+
+A complete terminal implementation, successful MetaEditor compile, and broker DEMO end-to-end evidence are mandatory before enabling controls. Evidence must cover command delivery and idempotent restart recovery; actual broker-visible DEMO orders; per-position SL/TP preservation and 70% stop modification; the 15-position new-entry cap without abandoning management of existing positions; manual-position exclusion; stop behavior; disconnect/reconnect; and broker-confirmed outcomes. Unit tests of the bridge or queue do not satisfy these terminal and broker proof requirements.
+
+
+## Health reporting invariant
+
+Both single-account and multi-tenant bridge health responses expose terminal connection, broker connection and market-data freshness separately. Their health `connected` flag requires fresh market data as well as a current terminal/broker connection. In the multi-tenant portfolio response, `connected` instead means the broker account snapshot and terminal/broker connection are current; `emergency.marketDataConnected` separately reports whether executable symbol quotes are fresh. This lets the strategy evaluate account-level loss/profit protection from a fresh position snapshot during a quote gap while still blocking all new entries and stale-quote market requests. This is status reporting only; order submission remains disabled.
+
+
+## Account-protection priority during entry and quote gaps (2026-12-03)
+
+- The MT5 DEMO scalping decision cycle now reads the fresh owner-bound broker portfolio and evaluates the persisted day-start/peak-profit guards before requesting symbol candles, analysing an entry, checking lot size, applying the 15-exposure entry cap, or considering the bot's START/STOP state.
+- A daily-loss or protected-profit HALT therefore still produces exact non-executable close intents for bot-owned positions when there is no entry signal, no lot size is configured, the bot is stopped, the terminal emergency stop is active, or the symbol quote feed is unavailable. Manual positions remain excluded.
+- The multi-tenant bridge now distinguishes a fresh broker account/position snapshot from fresh executable market quotes. The portfolio remains readable for protection while its account snapshot and heartbeat are fresh; health and symbol quote/market endpoints still report/block stale market data. `emergency.marketDataConnected=false` blocks new entry admission.
+- This is a protection-priority and monitoring correction, not a liquidation implementation. The intents still carry `executionAuthorized:false`; broker-confirmed close execution, durable recovery and connected-terminal DEMO tests remain outstanding.
+## Broker-snapshot proof for APPLIED order lifecycle (2026-12-03)
+- The bridge no longer accepts a market-order APPLIED claim from terminal/broker flags and numeric fill fields alone. It also requires a fresh, same-account DEMO snapshot containing the exact broker deal tickets; those deals must match the reported order ticket, entry classification, aggregate fill volume and volume-weighted average fill price.
+- A protection-modification APPLIED claim must match the latest broker position snapshot's actual SL and TP for that exact position ticket. This prevents a terminal response from claiming a successful stop update while the broker still shows the old protection.
+- A close APPLIED claim must match the exact broker exit deal tickets, position identifier, aggregate closed volume and the remaining position volume in the latest snapshot.
+- Missing, stale, future-dated, wrong-account, REAL-mode, duplicate, truncated or mismatched evidence fails closed. The multi-tenant bridge passes only its in-memory owner-scoped snapshot into this verification; the terminal cannot submit a replacement snapshot inside the acknowledgement.
+- This is an additional server-side reconciliation gate and test coverage, not an order executor. Market-order, close and protection-modification commands remain unclaimable. The EA supports telemetry, durable STOP_BOT handling (including broker-confirmed bot-pending-order cancellation), and ticket-verified protective SL tightening for existing bot positions; it still has no new-entry or position-close executor. MetaEditor compilation and real broker DEMO terminal lifecycle tests remain required.
+
+- The broker-evidence verifier also requires the configured non-zero Young Tiger magic number on every fill/exit deal and on a currently open position being modified. A manual position or deal cannot be used to satisfy a bot command acknowledgement.
+
+
+- Protection APPLIED evidence is now bound to the exact broker position identifier as well as ticket and bot magic number. The verifier also compares the broker-reported direction and entry price, then independently proves the confirmed stop remains strictly between entry and the unchanged take-profit (BUY: entry < SL < TP; SELL: entry > SL > TP). A terminal echo, stale ticket reuse, wrong-direction stop or stop at/beyond TP cannot satisfy the acknowledgement.
+
+## Owner-bound DEMO scalping preferences (2026-12-03)
+- Added `mt5_demo_scalping_settings`, keyed to the exact owner/account/mode composite foreign key. The table stores the requested XAUUSD lot size only and structurally accepts DEMO mode only.
+- Added authenticated `GET/PUT /api/mt5/scalping-settings`. Both operations verify the signed-in user owns the exact paired DEMO binding; invalid account references, non-finite/out-of-range lot sizes and unowned accounts are rejected. Browser users have no direct table privileges; the server service role is the only table reader/writer.
+- The Trade DEMO page now loads the saved lot size for the selected paired account and persists changes automatically. A successful save explicitly does not enable execution.
+- Added focused API tests for ownership, invalid lot sizes, authentication and disabled execution semantics.
+- The settings table is now included in disposable PostgreSQL CI, with integration assertions for owner binding, DEMO-only mode, symbol and lot-size constraints, RLS and service-role-only access. The preference is not yet consumed by a continuous account-scoped strategy runner.
+- The EA reports its explicit terminal-side `InpEmergencyStopActive` setting (default `true`) as `killSwitchActive`; the bridge validates and exposes that fresh value separately from `botEnabled`. This is terminal configuration, not a remote web toggle, and it does not enable execution.
+- Account guard HALT decisions now include exact owner/account-scoped close-position intents for bot-owned positions only. These intents are non-executable and explicitly carry `executionAuthorized:false`; manual positions are excluded. A broker-confirmed close executor and restart-safe reconciliation are still required.
+
+
+## Explicit terminal emergency-stop state (2026-12-03)
+- The MT5 EA now reports the actual `InpEmergencyStopActive` input in each authenticated heartbeat as `killSwitchActive`; the bridge requires a boolean and exposes that exact fresh value in the owner-scoped portfolio.
+- The input defaults to `true` (stopped). A deliberate DEMO-terminal configuration change is required to report `false`; this signal is separate from `botEnabled` and does not itself start the bot or authorize orders.
+- Missing/malformed state is rejected at heartbeat ingestion, and stale heartbeat state remains unavailable. This closes the previous null-only emergency-state contract without hardcoding an inactive state in the bridge.
+- The setting is terminal-side configuration, not a remote web toggle. Do not describe it as an independently remotely operated kill switch. The continuous runner, market-order executor, restart recovery and broker E2E remain outstanding.
+
+
+## Website Start Bot fail-closed correction — 2026-12-08
+
+The authenticated website MT5 control API refuses new `START_BOT` requests with `MT5_START_EXECUTOR_NOT_READY` before any database lookup or command insertion. A database migration also cancels older queued/delivered START rows and changes the terminal poller to deliver `STOP_BOT` only. The deployed bridge EA still has no strategy-driven market-entry executor, so neither the API nor a stale queue row can start a bot falsely.
+
+This correction does not complete website execution. The next implementation phase must add the owner-bound strategy runner, a bounded and idempotent DEMO market-order command payload, terminal-side CTrade execution with broker revalidation, and broker-snapshot-backed APPLIED reconciliation. Start must remain blocked until those components compile and pass connected Exness DEMO acceptance tests.
+
+
+The STOP-only queue restriction is enforced at both the authenticated API and the Supabase claim function. Integration coverage now asserts that a queued START row is not returned by the terminal poller and remains unexecuted. This is a fail-closed interim safeguard, not a substitute for the planned strategy runner and broker-order executor.
+
+## Current-source correction — 11 December 2026
+
+Some earlier historical checkpoints above predate the current EA command-control implementation. For the current consolidated branch, use this source-verified status:
+
+- `YoungTigerBridge.mq5` has an opt-in timer-driven DEMO command poller, account-binding checks, expiry validation, a durable replay ledger and acknowledgement transport. The option remains disabled by default.
+- `STOP_BOT` is supported: the EA durably disables new entries, cancels and verifies bot-owned pending orders, and keeps existing bot positions protected. It does not liquidate existing positions.
+- `START_BOT` is intentionally rejected and cannot be represented as RUNNING. The website bridge has no enabled strategy-driven order executor.
+- The server/SQL claim path remains control-only. Market-entry, per-ticket close and protection mutation validators/coordinator code are not yet connected to a claimable terminal command lifecycle.
+- The standalone Tiger Scheme EA is a separate licensed product and does not close the website bridge gap.
+- Website MT5 DEMO remains not execution-ready. Do not enable the website Start Bot control or issue pairing tokens for unattended execution until the coordinated broker lifecycle and real DEMO acceptance pass. REAL remains locked.
+
+This correction supersedes the older statements above that the EA has no command poller at all; it does not change the no-order-execution boundary.

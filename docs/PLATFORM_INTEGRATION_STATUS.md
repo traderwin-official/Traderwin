@@ -1,5 +1,8 @@
 # Young Tiger FX — consolidated platform integration status
 
+> **Current status:** See [Repository Consolidation](REPOSITORY_CONSOLIDATION.md) for the 9 December 2026 branch stack and release blockers. The checkpoint below is historical (26 November 2026); its branch names, PR references and test counts must not be treated as the current release state.
+
+
 **Status date:** 2026-11-26  
 **Development branch:** `integration/portfolio-scalping-stack-20261126`  
 **Draft integration PR:** [#57](https://github.com/traderwin-official/Traderwin/pull/57)  

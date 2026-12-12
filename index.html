@@ -120,7 +120,6 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 .dashboard-panel>:not(.dashboard-neural-canvas){position:relative;z-index:1}
 .dashboard-action{background:linear-gradient(145deg,rgba(17,34,55,.91),rgba(8,18,33,.94))}
 @media(prefers-reduced-motion:reduce){.dashboard-neural-canvas{opacity:.35}}
-
 </style>
 </head>
 
@@ -145,7 +144,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 <div class="hero">
  <div class="tag">YOUR TRADING JOURNEY STARTS HERE</div>
  <h1>TRADE SMARTER.<br><span>WIN WITH STRATEGY.</span></h1>
- <p>Explore financial markets, study price movements, manage risk and practise your trading strategies with Young Tiger FX.</p>
+ <p>Explore financial markets, study price movements, manage risk and connect your broker DEMO terminal with Young Tiger FX.</p>
  <a href="#markets"><button>Explore Markets</button></a>
  <a href="#analysis"><button class="secondary">Open Dashboard</button></a>
 </div>
@@ -158,20 +157,19 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
    <span class="dashboard-mode">DEMO PRACTICE · REAL LOCKED</span>
   </div>
   <div class="dashboard-actions">
-   <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open the virtual trading terminal</small></a>
+   <a class="dashboard-action" href="#demoSimulator"><span class="dashboard-icon">📊</span><strong>Trade DEMO</strong><small>Open your website virtual trading terminal</small></a>
    <a class="dashboard-action" href="/demo-sandbox.html" target="_blank" rel="noopener"><span class="dashboard-icon">🧪</span><strong>Practice Sandbox</strong><small>Standalone virtual practice · illustrative prices</small></a>
-   <a class="dashboard-action" href="#strategyCentre"><span class="dashboard-icon">🧭</span><strong>Strategy Centre</strong><small>Explore independent trading approaches</small></a>
-   <a class="dashboard-action" href="#livePositionsMonitor"><span class="dashboard-icon">🗂️</span><strong>Portfolio</strong><small>Review open positions and exposure</small></a>
+   <a class="dashboard-action" href="#demoScalpingPanel"><span class="dashboard-icon">⚡</span><strong>Automated Scalping</strong><small>Open MT5 DEMO bot controls</small></a>
    <a class="dashboard-action" href="#analysis"><span class="dashboard-icon">📈</span><strong>Market Analysis</strong><small>Charts, live prices and analysis tools</small></a>
    <a class="dashboard-action" href="#signals"><span class="dashboard-icon">🔔</span><strong>Signals</strong><small>View signal-centre availability</small></a>
    <a class="dashboard-action" href="#academy"><span class="dashboard-icon">🎓</span><strong>Academy</strong><small>Trading education and learning</small></a>
    <a class="dashboard-action" href="#membership"><span class="dashboard-icon">👤</span><strong>Membership</strong><small>Plans and account eligibility</small></a>
    <a class="dashboard-action" href="#payments"><span class="dashboard-icon">💳</span><strong>Payments</strong><small>Secure service checkout</small></a>
    <a class="dashboard-action" href="/bot-shop.html"><span class="dashboard-icon">⚡</span><strong>Standalone Bot</strong><small>Explore separate bot products</small></a>
-   <a class="dashboard-action" href="#derivCard"><span class="dashboard-icon">🔗</span><strong>Broker Connections</strong><small>Manage supported account links</small></a>
+   <a class="dashboard-action" href="/demo.html"><span class="dashboard-icon">🔗</span><strong>MT5 DEMO Connection</strong><small>Connect your broker DEMO terminal</small></a>
    <a class="dashboard-action" href="/onboarding.html"><span class="dashboard-icon">🛡️</span><strong>Account &amp; Risk</strong><small>Review account mode and risk limits</small></a>
   </div>
-  <p class="dashboard-foot">Your key trading tools are gathered here. DEMO uses virtual funds; live broker execution remains locked and requires separate approval.</p>
+  <p class="dashboard-foot">MT5 EXECUTION GATED · Your key trading tools are gathered here. DEMO will use your connected broker account after secure pairing and testing; REAL execution remains locked.</p>
  </div>
 </section>
 
@@ -253,9 +251,9 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
 </section>
 
 <section id="smart-analyst">
- <h2 class="section-title">Smart Strategy <span>Analyst</span></h2>
+ <h2 class="section-title">AI Market <span>Analyst</span></h2>
  <div class="card">
-  <p class="muted">Analyses completed Deriv OHLC candles using EMA, RSI, ATR, momentum and breakout confirmation. This is a rule-based research tool, not an AI guarantee and not an order-execution bot.</p>
+  <p class="muted">Combines completed Deriv candles, higher-timeframe confirmation, live quote quality, news and calendar risk, official US macro releases, CFTC gold positioning, Federal Reserve meeting dates and Treasury yields where available. Deterministic evidence controls WAIT/BUY/SELL; optional AI commentary only explains the result. No analysis authorizes an order.</p>
   <div class="grid">
    <div class="field"><label for="smartInstrument">Instrument</label><input id="smartInstrument" value="XAUUSD" maxlength="24"></div>
    <div class="field"><label for="smartTimeframe">Signal timeframe</label><select id="smartTimeframe"><option>M15</option><option>M5</option><option>H1</option><option>H4</option></select></div>
@@ -265,6 +263,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.98)}
   <button type="button" id="runSmartAnalysis">Analyse Live Market</button>
   <p id="smartAnalysisStatus" class="muted" role="status" aria-live="polite">Ready to analyse fresh Deriv market data.</p>
   <div id="smartAnalysisResult" class="notice" hidden></div>
+  <div id="smartExternalFactors" class="card" hidden aria-live="polite"><h3>External Factors &amp; Source Audit</h3><p class="muted">Official macro observations are context-only. Missing or incomplete feeds remain UNKNOWN/UNAVAILABLE and cannot clear the trading gate.</p><ul id="smartExternalFactorsList"></ul></div>
  </div>
 </section>
 
@@ -817,6 +816,11 @@ smartButton.addEventListener("click",async()=>{
   const unifiedFund=unified.fundamental||{};
   const unifiedQuality=unified.marketQuality||{};
   const unifiedRisk=unified.risk||{};
+  const structure=unifiedTech.marketStructure||result.structureAnalysis||{};
+  const structureFrames=unifiedTech.allTimeframeMarketStructure||result.structureTimeframes||{};
+  const structureFvg=structure.fairValueGap||{};
+  const structureStackText=["M5","M15","H1","H4"].map(tf=>tf+" "+(structureFrames[tf]?.status==="AVAILABLE"?(structureFrames[tf].structuralDirection||"unknown"):"unavailable")+(structureFrames[tf]?.status==="AVAILABLE"?" ["+(structureFrames[tf].lastHistoricalEvent||"no event")+"]":"")).join(" | ");
+  const structureText=" · STRUCTURE INTELLIGENCE: "+(structure.structuralDirection||"UNAVAILABLE")+" · "+(structure.lastHistoricalEvent||"unknown")+" · Liquidity "+(structure.liquidity||"unknown")+" · Protected "+(structure.protectedLevelStatus||"unknown")+" · FVG "+(structureFvg.direction||"NONE")+" "+(structureFvg.status||"unknown")+(structureFvg.lower!=null?" ["+structureFvg.lower+"–"+structureFvg.upper+"]":"")+" · M5/M15/H1/H4: "+structureStackText+". Wick sweeps are proxies, not direct order-book data.";
   const unifiedEvents=(unifiedFund.upcomingAndBlackoutEvents||[]).slice(0,3).map(e=>e.name+" ["+e.category+"/"+(e.currency||"n/a")+" · "+e.timing+"]").join(" | ");
   const unifiedFlags=(unifiedRisk.flags||[]).slice(0,6).join(", ");
   const sourceAudit=(unified.sourceAudit||[]).map(s=>s.id+":"+s.status+"/"+s.freshness+(s.ageMs!=null?" "+Math.round(s.ageMs/1000)+"s":" age unverified")).join(" | ");
@@ -825,7 +829,37 @@ smartButton.addEventListener("click",async()=>{
   const aiCommentaryText=ai.status==="READY"?" · AI COMMENTARY (explanation only; gate unchanged): "+ai.narrative:" · AI commentary "+(ai.status||"UNAVAILABLE")+"; deterministic research remains authoritative.";
 
   output.hidden=false;
-  output.textContent=unifiedText+" Profile: "+document.getElementById("profileMode").value+" · Decision: "+r.direction+" · Technical score "+(r.candidateConfidence??r.confidence)+"/95 (not win probability) · "+r.strategy+(r.selectedStrategy?" · Auto-selected: "+r.selectedStrategy:"")+". "+r.explanation+" "+gateText+" "+newsText+" "+goldText+" "+planText+" "+sr+extra+aiCommentaryText+" Source: "+result.source+" "+result.providerSymbol+"; latest completed candle "+new Date(result.latestCandleAsOf).toLocaleString()+". Research only; no trade was executed.";
+  output.textContent=unifiedText+structureText+" Profile: "+document.getElementById("profileMode").value+" · Decision: "+r.direction+" · Technical score "+(r.candidateConfidence??r.confidence)+"/95 (not win probability) · "+r.strategy+(r.selectedStrategy?" · Auto-selected: "+r.selectedStrategy:"")+". "+r.explanation+" "+gateText+" "+newsText+" "+goldText+" "+planText+" "+sr+extra+aiCommentaryText+" Source: "+result.source+" "+result.providerSymbol+"; latest completed candle "+new Date(result.latestCandleAsOf).toLocaleString()+". Research only; no trade was executed.";
+  const externalPanel=document.getElementById("smartExternalFactors");
+  const externalList=document.getElementById("smartExternalFactorsList");
+  if(externalPanel&&externalList){
+    const latest=(items)=>Array.isArray(items)&&items.length?items[items.length-1]:null;
+    const blsRows=Array.isArray(unifiedFund.officialMacroObservations)?unifiedFund.officialMacroObservations:[];
+    const cpi=blsRows.find(item=>item.seriesId==="CUSR0000SA0");
+    const coreCpi=blsRows.find(item=>item.seriesId==="CUSR0000SA0L1E");
+    const unemployment=blsRows.find(item=>item.seriesId==="LNS14000000");
+    const payroll=blsRows.find(item=>item.seriesId==="CES0000000001");
+    const wages=blsRows.find(item=>item.seriesId==="CES0500000003");
+    const beaRows=Array.isArray(unifiedFund.officialBeaObservations)?unifiedFund.officialBeaObservations:[];
+    const pce=beaRows.find(item=>item.category==="PCE_MONTHLY_CHANGE");
+    const corePce=beaRows.find(item=>item.category==="CORE_PCE_MONTHLY_CHANGE");
+    const cot=unifiedFund.cftcGoldManagedMoneyNet;
+    const meetings=(unifiedFund.officialFomcMeetings||[]).slice(0,2).map(item=>item.startDate+" to "+item.endDate).join("; ");
+    const rows=[
+      ["News risk (GDELT)",unifiedFund.adverseNewsStatus||"UNKNOWN"],
+      ["Economic calendar (BiQuote)",unifiedFund.calendarStatus||"UNKNOWN"],
+      ["Independent signed evidence",(unifiedFund.independentEvidenceStatus||"UNAVAILABLE")+" · "+(unifiedFund.independentProviderCount||0)+" verified providers"],
+      ["BLS monthly CPI / labour",(unifiedFund.officialMacroStatus||"UNAVAILABLE")+(blsRows.length?" · CPI index "+(cpi?cpi.value:"n/a")+"; core CPI index "+(coreCpi?coreCpi.value:"n/a")+"; unemployment "+(unemployment?unemployment.value+"%":"n/a")+"; payroll "+(payroll?payroll.value+"k":"n/a")+"; hourly earnings "+(wages?"$"+wages.value:"n/a")+" · period "+(cpi?cpi.observationPeriod:"unknown"):" · no monthly observations returned")],
+      ["BEA PCE / core PCE",(unifiedFund.officialBeaStatus||"UNAVAILABLE")+((pce||corePce)?" · PCE "+(pce?pce.value+"%":"n/a")+"; core PCE "+(corePce?corePce.value+"%":"n/a")+" ("+((pce||corePce).observationPeriod||"period unknown")+")":" · API key required for official monthly table")],
+      ["CFTC COMEX Gold positioning",(unifiedFund.cftcGoldCotStatus||"UNAVAILABLE")+(cot!=null?" · managed-money net "+Number(cot).toLocaleString()+" contracts; report "+(unifiedFund.cftcGoldCotReportDate||"unknown"):" · weekly report unavailable")],
+      ["Federal Reserve FOMC",(unifiedFund.officialFomcStatus||"UNAVAILABLE")+(meetings?" · next meeting range(s): "+meetings:" · schedule unavailable")],
+      ["US Treasury 10Y yields",(unifiedFund.treasuryYieldStatus||"UNAVAILABLE")+(unifiedFund.treasuryNominal10YearPercent!=null?" · nominal "+unifiedFund.treasuryNominal10YearPercent+"%; real "+unifiedFund.treasuryReal10YearPercent+"% ("+unifiedFund.treasuryYieldObservationDate+")":" · matching nominal/real observations unavailable")]
+    ];
+    externalList.replaceChildren();
+    rows.forEach(([label,value])=>{const item=document.createElement("li");item.textContent=label+": "+value;externalList.appendChild(item);});
+    (unified.sourceAudit||[]).forEach(source=>{const item=document.createElement("li");item.textContent="Source audit · "+source.id+": "+source.provider+" / "+source.status+" / "+source.freshness;externalList.appendChild(item);});
+    externalPanel.hidden=false;
+  }
   status.textContent="Analysis completed at "+new Date(result.analysedAt).toLocaleString()+".";
  }catch(error){status.textContent=error.message||"Could not analyse the market.";}
  finally{smartButton.disabled=false;}

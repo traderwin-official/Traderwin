@@ -13,8 +13,8 @@ test("router registers every legacy and scalping API route", async () => {
   const imports = [...source.matchAll(/^import (h\d+) from ["']\.\.\/handlers\/([^"']+)["'];$/gm)];
   const routeBlock = source.match(/const ROUTES = \{([\s\S]*?)\n\};/)?.[1] || "";
   const routes = [...routeBlock.matchAll(/["'](\/api\/[^"']+)["']\s*:\s*(h\d+)/g)];
-  assert.equal(imports.length, 37, "all API handlers must be imported once");
-  assert.equal(routes.length, 37, "all API handlers must have one public route");
+  assert.equal(imports.length, 43, "all API handlers must be imported once");
+  assert.equal(routes.length, 43, "all API handlers must have one public route");
   assert.deepEqual(routes.map(match => match[2]).sort(), imports.map(match => match[1]).sort());
   const handlerFiles = (await readdir(new URL("../handlers/", import.meta.url), {recursive:true}))
     .filter(path => path.endsWith(".js") && path !== "demo/identity-sync.js")

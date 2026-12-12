@@ -11,6 +11,13 @@ import { getBiQuoteCalendarRiskStatus } from "../../lib/biquote-calendar-risk.js
 import { getXausGoldReference, compareGoldReference } from "../../lib/xaus-gold-reference.js";
 import { buildAnalystResearchSummary } from "../../lib/analyst-research-summary.js";
 import { generateAiMarketCommentary } from "../../lib/ai-market-commentary.js";
+import { loadAnalystIndependentEvidence } from "../../lib/analyst-independent-evidence.js";
+import { loadBlsMacroObservations } from "../../lib/analyst-bls-macro.js";
+import { loadBeaPceMacroObservations } from "../../lib/analyst-bea-macro.js";
+import { loadCftcGoldCotContext } from "../../lib/analyst-cftc-cot.js";
+import { loadOfficialFomcSchedule, getFomcDateRangeRisk } from "../../lib/analyst-fomc-schedule.js";
+import { loadTreasuryYieldContext } from "../../lib/analyst-treasury-yields.js";
+import { analyseMarketStructure } from "../../lib/analyst-market-structure.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -58,17 +65,55 @@ export default async function handler(req, res) {
     const newsRiskPromise = getGdeltNewsRiskStatus({ instrument });
     const calendarRiskPromise = getBiQuoteCalendarRiskStatus({ instrument });
     const goldReferencePromise = instrument === "XAUUSD" ? getXausGoldReference() : Promise.resolve(null);
-    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference] = await Promise.all([
-      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise
+    const independentEvidencePromise = loadAnalystIndependentEvidence({ instrument, timeframe });
+    const officialMacroPromise = loadBlsMacroObservations();
+    const beaMacroPromise = loadBeaPceMacroObservations();
+    const cftcCotPromise = instrument === "XAUUSD" ? loadCftcGoldCotContext() : Promise.resolve(null);
+    const fomcSchedulePromise = instrument === "XAUUSD" ? loadOfficialFomcSchedule() : Promise.resolve(null);
+    const treasuryYieldPromise = instrument === "XAUUSD" ? loadTreasuryYieldContext() : Promise.resolve(null);
+    const additionalTimeframes = ["M5", "M15", "H1", "H4"].filter(frame => frame !== timeframe && frame !== higherTimeframe);
+    const contextPromise = Promise.all(additionalTimeframes.map(async frame => {
+      try { return [frame, await getDerivCandles(instrument, frame, { timeoutMs: 6000 })]; }
+      catch { return [frame, null]; }
+    }));
+    const [market, trendMarket, quote, newsContext, newsRisk, calendarRisk, goldReference, independentEvidenceBundle, officialMacro, beaMacro, cftcCot, fomcSchedule, treasuryYields, contextMarkets] = await Promise.all([
+      marketPromise, trendPromise, quotePromise, newsPromise, newsRiskPromise, calendarRiskPromise, goldReferencePromise, independentEvidencePromise, officialMacroPromise, beaMacroPromise, cftcCotPromise, fomcSchedulePromise, treasuryYieldPromise, contextPromise
     ]);
-    const combinedNewsStatus = newsRisk.status === "BLACKOUT" || calendarRisk.status === "BLACKOUT"
-      ? "BLACKOUT" : "UNKNOWN";
+    const effectiveNewsRisk = newsRisk?.status === "BLACKOUT" ? newsRisk
+      : independentEvidenceBundle.newsRisk?.status === "BLACKOUT" ? independentEvidenceBundle.newsRisk
+      : newsRisk?.status === "CLEAR" ? newsRisk
+      : independentEvidenceBundle.newsRisk?.status === "CLEAR" ? independentEvidenceBundle.newsRisk : newsRisk;
+    const fomcDateRangeRisk = getFomcDateRangeRisk({ schedule: fomcSchedule });
+    const effectiveCalendarRisk = calendarRisk?.status === "BLACKOUT" ? calendarRisk
+      : independentEvidenceBundle.calendarRisk?.status === "BLACKOUT" ? independentEvidenceBundle.calendarRisk
+      : fomcDateRangeRisk?.status === "BLACKOUT" ? fomcDateRangeRisk
+      : calendarRisk?.status === "CLEAR" ? calendarRisk
+      : independentEvidenceBundle.calendarRisk?.status === "CLEAR" ? independentEvidenceBundle.calendarRisk : calendarRisk;
+    const combinedNewsStatus = effectiveNewsRisk?.status === "CLEAR" && effectiveCalendarRisk?.status === "CLEAR"
+      ? "CLEAR" : effectiveNewsRisk?.status === "BLACKOUT" || effectiveCalendarRisk?.status === "BLACKOUT"
+        ? "BLACKOUT" : "UNKNOWN";
     const candidate = analyseStrategy(market.candles, strategy, {
       trendCandles: trendMarket?.candles || market.candles,
       trendTimeframe: higherTimeframe || timeframe,
       instrument
     });
     const higherResult = trendMarket ? analyseCandles(trendMarket.candles) : null;
+    const structureAnalysis = analyseMarketStructure(market.candles);
+    const higherStructureAnalysis = trendMarket ? analyseMarketStructure(trendMarket.candles) : null;
+    const structureByTimeframe = {
+      [timeframe]: { status: "AVAILABLE", ...structureAnalysis },
+      ...(higherTimeframe ? { [higherTimeframe]: higherStructureAnalysis
+        ? { status: "AVAILABLE", ...higherStructureAnalysis }
+        : { status: "UNAVAILABLE" } } : {})
+    };
+    for (const [frame, data] of contextMarkets) {
+      structureByTimeframe[frame] = data
+        ? { status: "AVAILABLE", ...analyseMarketStructure(data.candles) }
+        : { status: "UNAVAILABLE" };
+    }
+    const structureTimeframes = Object.fromEntries(
+      ["M5", "M15", "H1", "H4"].map(frame => [frame, structureByTimeframe[frame] || { status: "UNAVAILABLE" }])
+    );
     const mtfAgrees = Boolean(higherResult &&
       ["BUY", "SELL"].includes(candidate.direction) &&
       higherResult.direction === candidate.direction);
@@ -78,6 +123,12 @@ export default async function handler(req, res) {
         ? "CONFLICT" : "NO_HIGHER_TIMEFRAME_SIGNAL";
     const result = {
       ...candidate,
+      indicators: {
+        ...(candidate.indicators || {}),
+        marketStructure: structureAnalysis,
+        higherTimeframeMarketStructure: higherStructureAnalysis,
+        allTimeframeMarketStructure: structureTimeframes
+      },
       direction: mtfAgrees ? candidate.direction : "WAIT",
       confidence: mtfAgrees ? Math.min(candidate.confidence, higherResult.confidence) : 0,
       multiTimeframe: {
@@ -123,6 +174,7 @@ export default async function handler(req, res) {
       confidence: result.confidence,
       source: market.source,
       asOf: market.latestCandleAsOf,
+      evidence: independentEvidenceBundle.evidence,
       market: {
         tradable: approval.approved === true,
         quoteFresh,
@@ -171,11 +223,22 @@ export default async function handler(req, res) {
       timeframe: market.timeframe,
       candidate: result,
       tradePlan,
+      marketStructure: structureAnalysis,
+      higherTimeframeMarketStructure: higherStructureAnalysis,
+      allTimeframeMarketStructure: structureTimeframes,
       marketData,
       marketIntelligence,
       newsContext,
-      newsRisk,
-      calendarRisk,
+      newsRisk: effectiveNewsRisk,
+      newsSourceRisk: newsRisk,
+      calendarRisk: effectiveCalendarRisk,
+      calendarSourceRisk: calendarRisk,
+      independentEvidence: independentEvidenceBundle,
+      officialMacro,
+      beaMacro,
+      cftcCot,
+      fomcSchedule,
+      treasuryYields,
       goldReference,
       goldReferenceComparison,
       analysedAt
@@ -203,11 +266,15 @@ export default async function handler(req, res) {
       candidate: result,
       marketIntelligence,
       newsContext,
-      newsRisk,
-      calendarRisk,
+      newsRisk: effectiveNewsRisk,
+      calendarRisk: effectiveCalendarRisk,
+      independentEvidence: independentEvidenceBundle,
       goldReference,
       goldReferenceComparison,
       marketData,
+      structureAnalysis,
+      higherStructureAnalysis,
+      structureTimeframes,
       researchSummary,
       aiAnalysis,
       execution: "NONE",

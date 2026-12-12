@@ -53,6 +53,20 @@ declare
 begin
   perform set_config('request.jwt.claim.role', 'service_role', true);
 
+  -- A future-dated heartbeat must not authorize delivery, even if it is
+  -- within the five-second lower-bound window when interpreted incorrectly.
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp() + interval '1 minute'
+   where account_ref = 'mt5-demo-account-074';
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_count <> 0 then
+    raise exception 'future-dated heartbeat unexpectedly authorized MT5 command delivery';
+  end if;
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp()
+   where account_ref = 'mt5-demo-account-074';
+
   select * into v_command
     from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
   if v_command.id is null or v_command.state <> 'DELIVERED'
@@ -103,6 +117,258 @@ begin
   if v_count <> 1 then
     raise exception 'duplicate terminal event was not deduplicated';
   end if;
+
+  -- A future heartbeat must also suppress an already-delivered command in
+  -- the return query; otherwise an old delivery could leak through the second
+  -- half of the claim RPC even when no new command is eligible.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state, delivered_at, delivery_attempts
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-future-heartbeat-redelivery-074',
+    '{"reason":"future-heartbeat-redelivery-test"}'::jsonb,
+    clock_timestamp() + interval '2 minutes',
+    'DELIVERED', clock_timestamp(), 1
+  );
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp() + interval '1 minute'
+   where account_ref = 'mt5-demo-account-074';
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_count <> 0 then
+    raise exception 'future-dated heartbeat leaked an already-delivered MT5 command';
+  end if;
+  update public.mt5_terminal_bindings
+     set last_heartbeat_at = clock_timestamp()
+   where account_ref = 'mt5-demo-account-074';
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074',
+    (select id from public.mt5_execution_commands
+      where account_ref = 'mt5-demo-account-074'
+        and idempotency_key = 'idem-future-heartbeat-redelivery-074'),
+    'event-future-heartbeat-ack-074', 'RECEIVED',
+    '{"terminal":"accepted-after-heartbeat-recovery"}'::jsonb
+  );
+
+  -- START_BOT is not deliverable until a real strategy and broker-order
+  -- executor are deployed. A queued row must remain untouched by the poller.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'START_BOT', 'idem-start-bot-account-074',
+    '{"reason":"executor-not-ready"}'::jsonb,
+    clock_timestamp() + interval '2 minutes'
+  ) returning * into v_again;
+
+  select count(*) into v_count
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5)
+   where id = v_again.id;
+  if v_count <> 0 then
+    raise exception 'START_BOT was delivered without a broker-order executor';
+  end if;
+  select * into v_again
+    from public.mt5_execution_commands where id = v_again.id;
+  if v_again.state <> 'QUEUED' then
+    raise exception 'unsupported START_BOT row changed state during polling';
+  end if;
+
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-stop-bot-second-074',
+    '{"reason":"verify-stop-evidence"}'::jsonb,
+    clock_timestamp() + interval '2 minutes'
+  );
+
+  select * into v_command
+    from public.mt5_claim_execution_commands('mt5-demo-account-074', 5);
+  if v_command.command_type <> 'STOP_BOT' or v_command.state <> 'DELIVERED' then
+    raise exception 'STOP_BOT command was not delivered for APPLIED evidence test';
+  end if;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-stop-wrong-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","botState":"RUNNING"}'::jsonb
+    );
+    raise exception 'STOP_BOT accepted a RUNNING state';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-applied-stop-no-cancel-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","botState":"STOPPED"}'::jsonb
+    );
+    raise exception 'STOP_BOT accepted missing pending-order cancellation evidence';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.mt5_ack_execution_command(
+    'mt5-demo-account-074', v_command.id,
+    'event-applied-stop-0001', 'APPLIED',
+    '{"terminalStatus":"CONFIRMED","botState":"STOPPED","pendingOrdersCancelled":true}'::jsonb
+  );
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-received-account-074', 'RECEIVED', '{"terminal":"accepted"}'::jsonb
+    );
+    raise exception 'terminal event ID reuse across commands unexpectedly accepted';
+  exception when unique_violation then
+    null;
+  end;
+
+  -- Future order/position command types are not claimable by the current
+  -- bridge release and cannot be marked APPLIED through this database RPC.
+  -- A terminal's own JSON acknowledgement is not independent broker evidence.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'PLACE_MARKET_ORDER', 'idem-place-order-evidence-074',
+    '{"symbol":"XAUUSD","side":"BUY"}'::jsonb,
+    clock_timestamp() + interval '2 minutes', 'DELIVERED'
+  ) returning * into v_command;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-order-no-fill-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"brokerOrderId":"10001"}'::jsonb
+    );
+    raise exception 'PLACE_MARKET_ORDER accepted without fill evidence';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-order-fill-000001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"brokerOrderId":"10001","filledVolume":0.01,"averageFillPrice":2300.50}'::jsonb
+    );
+    raise exception 'PLACE_MARKET_ORDER accepted terminal-supplied evidence without server-side broker reconciliation';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  select * into v_again from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked market-order acknowledgement changed durable command state';
+  end if;
+
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'MODIFY_PROTECTION', 'idem-modify-protection-074',
+    '{"positionTicket":"10001"}'::jsonb,
+    clock_timestamp() + interval '2 minutes', 'DELIVERED'
+  ) returning * into v_command;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-protection-no-sl-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","confirmedTakeProfit":2400}'::jsonb
+    );
+    raise exception 'MODIFY_PROTECTION accepted without confirmed stop loss';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-protection-confirm-01', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","confirmedStopLoss":2290.25,"confirmedTakeProfit":2400}'::jsonb
+    );
+    raise exception 'MODIFY_PROTECTION accepted terminal-supplied evidence without server-side broker reconciliation';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  select * into v_again from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked protection acknowledgement changed durable command state';
+  end if;
+
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, expires_at, state
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'CLOSE_POSITION', 'idem-close-position-074',
+    '{"positionTicket":"10001"}'::jsonb,
+    clock_timestamp() + interval '2 minutes', 'DELIVERED'
+  ) returning * into v_command;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-close-no-volume-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","remainingVolume":0}'::jsonb
+    );
+    raise exception 'CLOSE_POSITION accepted without closed volume evidence';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_command.id,
+      'event-close-confirm-0001', 'APPLIED',
+      '{"terminalStatus":"CONFIRMED","brokerConfirmed":true,"positionTicket":"10001","closedVolume":0.01,"remainingVolume":0}'::jsonb
+    );
+    raise exception 'CLOSE_POSITION accepted terminal-supplied evidence without server-side broker reconciliation';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  select * into v_again from public.mt5_execution_commands where id = v_command.id;
+  if v_again.state <> 'DELIVERED' then
+    raise exception 'blocked close acknowledgement changed durable command state';
+  end if;
+
+  -- Expired commands cannot be acknowledged even if they were delivered earlier.
+  insert into public.mt5_execution_commands(
+    account_ref, user_id, account_mode, command_type,
+    idempotency_key, payload, created_at, expires_at, state, delivered_at
+  ) values (
+    'mt5-demo-account-074',
+    '00000000-0000-4000-8000-000000000074',
+    'DEMO', 'STOP_BOT', 'idem-expired-stop-account-074',
+    '{}'::jsonb,
+    clock_timestamp() - interval '2 minutes',
+    clock_timestamp() - interval '1 minute',
+    'DELIVERED',
+    clock_timestamp() - interval '90 seconds'
+  ) returning * into v_again;
+
+  begin
+    perform public.mt5_ack_execution_command(
+      'mt5-demo-account-074', v_again.id,
+      'event-expired-command-0001', 'RECEIVED', '{"terminal":"late"}'::jsonb
+    );
+    raise exception 'expired command acknowledgement unexpectedly accepted';
+  exception when object_not_in_prerequisite_state then
+    null;
+  end;
 
   -- An event cannot be attached to a different terminal account.
   begin
@@ -215,5 +481,24 @@ begin
   if v_count <> 1 then
     raise exception 'terminal token revocation did not clear its stored hash';
   end if;
-end;
-$$;
+
+  select count(*) into v_count
+    from public.mt5_execution_commands
+   where account_ref = 'mt5-demo-account-075'
+     and state = 'CANCELLED';
+  if v_count <> 1 then
+    raise exception 'terminal revocation did not cancel its queued command';
+  end if;
+
+  -- Re-pairing a revoked account must not revive a stale command.
+  update public.mt5_terminal_bindings
+     set connection_status = 'PENDING'
+   where account_ref = 'mt5-demo-account-075';
+  select count(*) into v_count
+    from public.mt5_execution_commands
+   where account_ref = 'mt5-demo-account-075'
+     and state = 'CANCELLED';
+  if v_count <> 1 then
+    raise exception 'terminal re-pair unexpectedly revived a cancelled command';
+  end if;
+end;$$;

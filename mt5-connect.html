@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Connect MT5 DEMO | Young Tiger FX</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#102139;--line:#263c56;--gold:#e8b84d;--muted:#aab8c9;--green:#45c58a;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#142c48 0,#07111f 58%);color:#f4f7fb;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px max(20px,calc((100% - 820px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:14px;align-items:center}
+.brand{font-weight:900;letter-spacing:.08em}.brand span{color:var(--gold)}a{color:var(--gold);text-decoration:none}.wrap{max-width:820px;margin:32px auto;padding:0 18px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.12;margin:8px 0 12px}.muted{color:var(--muted)}.eyebrow{color:var(--gold);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:12px}
+.card{background:linear-gradient(145deg,rgba(18,39,64,.96),rgba(10,24,42,.98));border:1px solid var(--line);border-radius:18px;padding:22px;margin:18px 0;box-shadow:0 16px 42px #0003}
+label{display:block;font-weight:700;margin:14px 0 6px}input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid #3a536f;background:#071827;color:#fff;font:inherit}
+button{border:0;border-radius:10px;padding:12px 16px;font-weight:800;background:var(--gold);color:#1b1608;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.notice{border-left:3px solid var(--gold);padding:10px 14px;background:#182b40;border-radius:0 10px 10px 0}
+.status{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#0b1b2d;margin:14px 0;white-space:pre-wrap}
+.status.error{border-color:#874b4b;color:var(--red)}.status.success{border-color:#326d56;color:var(--green)}
+.result{display:none}.secret{display:block;overflow-wrap:anywhere;background:#071827;padding:12px;border-radius:8px;border:1px solid var(--line);font-family:ui-monospace,monospace}
+small{color:var(--muted)}footer{padding:20px 0;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="brand">YOUNG TIGER <span>FX</span></div><nav><a href="/demo.html">Back to Trade DEMO</a></nav></header>
+<main class="wrap">
+ <div class="eyebrow">Secure broker pairing</div>
+ <h1>Connect your MT5 DEMO account</h1>
+ <p class="muted">Pair your own MetaTrader 5 DEMO terminal with Young Tiger FX. This setup verifies account identity; it does not place trades or enable the bot.</p>
+ <section class="card">
+  <h2>Broker account details</h2>
+  <p class="notice">Use the exact login and server shown inside your official MT5 terminal. Never enter your MT5 password here. This form accepts DEMO accounts only.</p>
+  <form id="pairingForm">
+   <input type="hidden" name="accountMode" value="DEMO">
+   <label for="brokerLogin">MT5 account login</label>
+   <input id="brokerLogin" name="brokerLogin" inputmode="numeric" autocomplete="off" pattern="[0-9]{3,24}" maxlength="24" required placeholder="Your numeric MT5 login">
+   <label for="brokerServer">Exact broker server name</label>
+   <input id="brokerServer" name="brokerServer" autocomplete="off" maxlength="160" required placeholder="For example: BrokerName-Demo">
+   <label for="brokerCompany">Broker company (optional)</label>
+   <input id="brokerCompany" name="brokerCompany" autocomplete="off" maxlength="160" placeholder="Company name shown in MT5">
+   <div class="actions"><button id="pairButton" type="submit">Create secure pairing</button></div>
+  </form>
+  <div id="pairStatus" class="status" role="status" aria-live="polite">Checking your Young Tiger FX sign-in…</div>
+ </section>
+ <section class="card" id="existingBindings" aria-live="polite">
+  <h2>Your paired DEMO terminals</h2>
+  <p class="muted">Review the DEMO accounts already paired to your signed-in profile. You can revoke a pairing you no longer use; revocation invalidates its terminal token.</p>
+  <div id="bindingList" class="status">Loading your paired DEMO accounts…</div>
+ </section>
+ <section id="pairResult" class="card result" aria-live="polite">
+  <h2>One-time terminal credentials</h2>
+  <p class="notice">The terminal token is shown only in this page session. Copy it now and keep it private. It is not saved in browser storage or sent to analytics.</p>
+  <label>Bridge URL</label><code id="bridgeUrl" class="secret"></code>
+  <div class="actions"><button type="button" data-copy="bridgeUrl">Copy bridge URL</button></div>
+  <label>Account reference</label><code id="accountRef" class="secret"></code>
+  <div class="actions"><button type="button" data-copy="accountRef">Copy account reference</button></div>
+  <label>Terminal token — secret</label><code id="terminalToken" class="secret"></code>
+  <div class="actions"><button type="button" data-copy="terminalToken">Copy terminal token</button></div>
+  <p class="notice">Add these values to the Young Tiger MT5 Bridge EA inputs on your computer. Keep the EA in telemetry-only mode. Pairing verifies the terminal connection but does not enable Start Bot or order execution.</p>
+  <p><strong>Next:</strong> Return to <a href="/demo.html">Trade DEMO</a> after the EA reports a fresh heartbeat. Start Bot remains locked until the broker order lifecycle has been separately compiled and tested.</p>
+ </section>
+ <footer>Young Tiger FX · DEMO-only pairing · No broker password requested</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async function(){
+ const SUPABASE_URL="https://whcmrzdvaiqfmgvlfqxo.supabase.co";
+ const SUPABASE_KEY="sb_publishable_EsWQFeqMpYC6ZVexRkCV7Q_qC1tvKJI";
+ const status=document.getElementById("pairStatus");
+ const form=document.getElementById("pairingForm");
+ const button=document.getElementById("pairButton");
+ let client=null,accessToken=null;
+ function showError(message){status.className="status error";status.textContent=message;}
+ try{
+  if(!window.supabase)throw new Error("Secure sign-in service did not load. Refresh and try again.");
+  client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const {data,error}=await client.auth.getSession();
+  if(error||!data.session){window.location.replace("/auth.html");return;}
+  accessToken=data.session.access_token;
+  status.textContent="Signed in. Enter the exact MT5 DEMO login and broker server shown in your terminal.";
+  await refreshBindings();
+ }catch(error){showError(error.message||"Could not verify your sign-in.");return;}
+ async function refreshBindings(){
+  const list=document.getElementById("bindingList");
+  try{
+   const response=await fetch("/api/mt5/status",{headers:{Authorization:"Bearer "+accessToken},credentials:"same-origin",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"Could not load paired accounts.");
+   list.replaceChildren();
+   if(!Array.isArray(result.accounts)||result.accounts.length===0){
+    list.textContent="No MT5 DEMO accounts are paired to this profile yet.";
+    return;
+   }
+   for(const account of result.accounts){
+    const item=document.createElement("div");
+    item.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #263c56";
+    const details=document.createElement("span");
+    details.textContent=account.brokerServer+" · "+account.brokerLogin+" · "+account.connectionStatus;
+    const revoke=document.createElement("button");
+    revoke.type="button";
+    revoke.textContent="Revoke pairing";
+    revoke.addEventListener("click",async()=>{
+     if(!window.confirm("Revoke this MT5 DEMO terminal token? The terminal will stop authenticating."))return;
+     revoke.disabled=true;
+     try{
+      const revoked=await fetch("/api/mt5/pairing",{method:"POST",credentials:"same-origin",cache:"no-store",
+       headers:{"Content-Type":"application/json",Authorization:"Bearer "+accessToken},
+       body:JSON.stringify({action:"REVOKE",accountRef:account.accountRef})});
+      const body=await revoked.json().catch(()=>({}));
+      if(!revoked.ok)throw new Error(body.error||"Could not revoke this pairing.");
+      status.className="status success";
+      status.textContent="MT5 terminal token revoked. The old EA token is no longer valid.";
+      await refreshBindings();
+     }catch(error){
+      status.className="status error";status.textContent=error.message||"Revocation failed.";
+      revoke.disabled=false;
+     }
+    });
+    item.append(details,revoke);list.append(item);
+   }
+  }catch(error){list.className="status error";list.textContent=error.message||"Paired account status unavailable.";}
+ }
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!accessToken){showError("Your sign-in session is unavailable. Sign in again.");return;}
+  const brokerLogin=document.getElementById("brokerLogin").value.trim();
+  const brokerServer=document.getElementById("brokerServer").value.trim();
+  const brokerCompany=document.getElementById("brokerCompany").value.trim();
+  if(!/^[0-9]{3,24}$/.test(brokerLogin)||brokerServer.length<2||brokerServer.length>160){
+   showError("Enter a valid numeric MT5 login and exact broker server name.");return;
+  }
+  button.disabled=true;
+  status.className="status";
+  status.textContent="Creating DEMO-only pairing…";
+  document.getElementById("pairResult").style.display="none";
+  try{
+   const response=await fetch("/api/mt5/pairing",{
+    method:"POST",credentials:"same-origin",cache:"no-store",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},
+    body:JSON.stringify({action:"START",accountMode:"DEMO",brokerLogin,brokerServer,brokerCompany})
+   });
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.message||result.error||"Secure MT5 pairing is not available yet.");
+   if(result.accountMode!=="DEMO"||result.orderSubmissionEnabled!==false||
+      result.tokenShownOnce!==true||typeof result.terminalToken!=="string"||
+      typeof result.bridgeUrl!=="string"||typeof result.accountRef!=="string"){
+    throw new Error("The pairing response did not satisfy the DEMO-only credential contract.");
+   }
+   document.getElementById("bridgeUrl").textContent=result.bridgeUrl;
+   document.getElementById("accountRef").textContent=result.accountRef;
+   document.getElementById("terminalToken").textContent=result.terminalToken;
+   document.getElementById("pairResult").style.display="block";
+   status.className="status success";
+   status.textContent="DEMO pairing created. Copy the one-time token now. The terminal must still connect and report a fresh heartbeat.";
+   form.reset();
+   await refreshBindings();
+  }catch(error){
+   showError(error.message||"Pairing could not be completed safely.");
+  }finally{button.disabled=false;}
+ });
+ document.querySelectorAll("[data-copy]").forEach(button=>{
+  button.addEventListener("click",async()=>{
+   const value=document.getElementById(button.dataset.copy).textContent;
+   try{await navigator.clipboard.writeText(value);button.textContent="Copied";}
+   catch{button.textContent="Copy unavailable — select the value above";}
+  });
+ });
+})();
+</script>
+</body>
+</html>

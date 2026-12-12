@@ -113,3 +113,104 @@ test("source audit preserves provider status, timestamps, age and incomplete-fee
   assert.ok(calendar.limitations[0].includes("completeness watermark"));
   assert.equal(summary.execution.authorized, false);
 });
+
+
+test("official monthly BLS macro is shown as context-only, never falsely marked fresh by retrieval time", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD", analysedAt: "2026-12-09T12:00:00.000Z",
+    officialMacro: {
+      provider: "US_BUREAU_OF_LABOR_STATISTICS", status: "AVAILABLE",
+      retrievedAt: "2026-12-09T11:59:59.000Z",
+      observations: [
+        { seriesId: "CUSR0000SA0", name: "US CPI", value: 325, unit: "index", observationPeriod: "2026-M10" }
+      ],
+      limitation: "Monthly observations are context only."
+    }
+  });
+  const source = summary.sourceAudit.find(item => item.id === "official_bls_macro");
+  assert.equal(source.status, "AVAILABLE");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.equal(source.ageMs, null);
+  assert.deepEqual(source.dataPeriods, ["2026-M10"]);
+  assert.equal(summary.fundamental.officialMacroObservations[0].observationPeriod, "2026-M10");
+});
+
+
+test("CFTC gold positioning is shown as weekly context-only and never as live order flow", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD", analysedAt: "2026-12-09T12:00:00.000Z",
+    cftcCot: {
+      status: "AVAILABLE", provider: "US_COMMODITY_FUTURES_TRADING_COMMISSION",
+      retrievedAt: "2026-12-09T11:59:00.000Z", reportDate: "2026-12-01",
+      ageDays: 8.5, weeklyNetChange: -3000,
+      observations: [{ reportDate: "2026-12-01", openInterest: 400000,
+        managedMoneyLong: 90000, managedMoneyShort: 30000, managedMoneyNet: 60000 }],
+      limitation: "Weekly positioning only."
+    }
+  });
+  const source = summary.sourceAudit.find(item => item.id === "cftc_gold_cot");
+  assert.equal(source.status, "AVAILABLE");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.equal(source.ageMs, null);
+  assert.deepEqual(source.dataPeriods, ["2026-12-01"]);
+  assert.equal(summary.fundamental.cftcGoldManagedMoneyNet, 60000);
+  assert.equal(summary.execution.authorized, false);
+});
+
+
+test("official FOMC schedule appears as date-only context and cannot certify calendar clearance", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    fomcSchedule: {
+      status: "AVAILABLE", provider: "FEDERAL_RESERVE_FOMC", checkedAt: "2026-12-09T12:00:00.000Z",
+      meetings: [{ id: "FOMC-2027-01-26", name: "Federal Open Market Committee meeting",
+        startDate: "2027-01-26", endDate: "2027-01-27", timeMode: "DATE_RANGE",
+        tentative: true, currency: "USD", source: "Federal Reserve Board",
+        sourceUrl: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }]
+    }
+  });
+  assert.equal(summary.fundamental.officialFomcStatus, "AVAILABLE");
+  assert.equal(summary.fundamental.officialFomcMeetings[0].timeMode, "DATE_RANGE");
+  assert.ok(summary.fundamental.upcomingAndBlackoutEvents.some(item => item.category === "FOMC_MEETING"));
+  const source = summary.sourceAudit.find(item => item.id === "official_fomc_schedule");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.equal(summary.fundamental.calendarStatus, "UNKNOWN");
+  assert.equal(summary.execution.authorized, false);
+});
+
+
+test("Treasury nominal and real yields are exposed only as daily context", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    treasuryYields: {
+      status: "AVAILABLE", provider: "US_DEPARTMENT_OF_THE_TREASURY",
+      retrievedAt: "2026-12-09T12:00:00.000Z", observationDate: "2026-12-08",
+      observations: [{ observationDate: "2026-12-08", nominal10YearPercent: 4.2, real10YearPercent: 2.7 }],
+      limitation: "Daily yields are context-only."
+    }
+  });
+  const source = summary.sourceAudit.find(item => item.id === "treasury_yield_curve");
+  assert.equal(source.status, "AVAILABLE");
+  assert.equal(source.freshness, "CONTEXT_ONLY");
+  assert.deepEqual(source.dataPeriods, ["2026-12-08"]);
+  assert.equal(summary.fundamental.treasuryNominal10YearPercent, 4.2);
+  assert.equal(summary.fundamental.treasuryReal10YearPercent, 2.7);
+  assert.equal(summary.execution.authorized, false);
+});
+
+
+test("effective FOMC blackout does not overwrite original BiQuote source audit", () => {
+  const summary = buildAnalystResearchSummary({
+    instrument: "XAUUSD",
+    calendarRisk: { status: "BLACKOUT", provider: "FEDERAL_RESERVE_FOMC", checkedAt: "2026-12-09T12:00:00.000Z",
+      events: [{ name: "Federal Open Market Committee meeting", currency: "USD", time: "2026-12-08/2026-12-09", timeMode: "DATE_RANGE" }] },
+    calendarSourceRisk: { status: "CLEAR", provider: "BIQUOTE", checkedAt: "2026-12-09T11:59:00.000Z" },
+    newsRisk: { status: "BLACKOUT", provider: "SIGNED_EVIDENCE" },
+    newsSourceRisk: { status: "UNKNOWN", provider: "GDELT_DOC_2_0", checkedAt: "2026-12-09T11:58:00.000Z" }
+  });
+  assert.equal(summary.fundamental.calendarStatus, "BLACKOUT");
+  assert.equal(summary.sourceAudit.find(item => item.id === "biquote_calendar").provider, "BIQUOTE");
+  assert.equal(summary.sourceAudit.find(item => item.id === "biquote_calendar").status, "CLEAR");
+  assert.equal(summary.sourceAudit.find(item => item.id === "gdelt_risk").provider, "GDELT_DOC_2_0");
+  assert.equal(summary.sourceAudit.find(item => item.id === "gdelt_risk").status, "UNKNOWN");
+});

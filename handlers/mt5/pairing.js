@@ -86,6 +86,14 @@ export function createMt5PairingHandler({
         return res.status(400).json({ error: "Unsupported MT5 pairing action." });
       }
 
+      // Enforce the REAL lock before validation, binding lookup or mutation.
+      // The validator independently accepts only DEMO as defence in depth.
+      const requestedMode = String(body.accountMode || "DEMO").trim().toUpperCase();
+      if (requestedMode !== "DEMO") {
+        return res.status(403).json({
+          error: "REAL MT5 pairing is locked. Only an explicitly approved DEMO workflow is available."
+        });
+      }
       let pairing;
       try { pairing = validateMt5PairingRequest(body); }
       catch (error) { return res.status(400).json({ error: error.message }); }

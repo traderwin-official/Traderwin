@@ -7,7 +7,7 @@ import {
   validateMt5PairingRequest
 } from "../lib/mt5-terminal-pairing.js";
 
-test("MT5 pairing validates exact broker login, server and supported account modes", () => {
+test("MT5 pairing validates exact broker login and DEMO-only account mode", () => {
   assert.deepEqual(validateMt5PairingRequest({
     brokerLogin: "12345678",
     brokerServer: "Broker-Demo",
@@ -18,9 +18,9 @@ test("MT5 pairing validates exact broker login, server and supported account mod
     brokerServer: "Broker-Demo",
     brokerCompany: "Example Broker"
   });
-  assert.equal(validateMt5PairingRequest({
+  assert.throws(() => validateMt5PairingRequest({
     accountMode: "real", brokerLogin: "12345678", brokerServer: "Broker-Live"
-  }).accountMode, "REAL");
+  }), /valid MT5 account mode/);
 });
 
 test("MT5 pairing rejects malformed broker identity and control characters", () => {
