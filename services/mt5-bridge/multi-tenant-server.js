@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import { buildMt5BrokerDayHistoryEvidence } from "../../lib/mt5-broker-day-history-evidence.js";
 import { createMt5DemoAccountGuardStateRepository } from "../../lib/mt5-demo-account-guard-state.js";
 import { createMt5CommandStore } from "./command-store.js";
+import { buildMt5DemoServerDecision } from "../../lib/mt5-demo-server-decision.js";
+import { runMt5DemoEntryCycle } from "../../lib/mt5-demo-entry-cycle.js";
 import { decodeMt5AckRecord, encodeMt5CommandRecord, encodeMt5EmptyQueueRecord } from "./ascii-command-protocol.js";
+import { encodeMt5ExecutionCommandRecord } from "./execution-command-protocol.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_HEARTBEAT_AGE_MS = 5000;
@@ -340,8 +343,13 @@ export function createMultiTenantMt5BridgeHandler({
   serviceRoleKey,
   commandQueueEnabled = false,
   terminalCommandProtocolEnabled = false,
+  executionCommandProtocolV2Enabled = false,
+  demoAutonomousEntriesEnabled = false,
   botMagicNumber = 62026001,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  env = process.env,
+  now = () => Date.now(),
+  decisionBuilder = buildMt5DemoServerDecision
 } = {}) {
   if (!Number.isSafeInteger(botMagicNumber) || botMagicNumber <= 0) {
     throw new TypeError("MT5 multi-tenant bridge requires a positive bot magic number.");
@@ -359,6 +367,21 @@ export function createMultiTenantMt5BridgeHandler({
     }
   });
   const accounts = new Map();
+
+  async function maybeEnqueueDemoEntry(binding, accountState) {
+    return runMt5DemoEntryCycle({
+      enabled: demoAutonomousEntriesEnabled,
+      binding,
+      heartbeat: accountState.heartbeat,
+      snapshot: accountState.snapshot,
+      guardState: accountState.guardState,
+      botMagicNumber,
+      decisionBuilder,
+      enqueueAdmittedMarketOrder: args => store.enqueueAdmittedMarketOrder(args),
+      env,
+      now
+    });
+  }
 
   async function authenticate(req, pathAccountRef = "") {
     const accountRef = String(req.headers["x-mt5-account-ref"] || pathAccountRef || "").trim();
@@ -411,6 +434,7 @@ export function createMultiTenantMt5BridgeHandler({
         marketDataFresh: marketDataIsCurrent(accountState),
         commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
         terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
+        executionCommandProtocolV2Enabled: executionCommandProtocolV2Enabled && commandQueueEnabled && binding.accountMode === "DEMO" && accountState.heartbeat?.eaExecutionMode === "DEMO_EXECUTION_V2",
         orderSubmissionEnabled: false,
         asOf: new Date().toISOString()
       });
@@ -437,7 +461,8 @@ export function createMultiTenantMt5BridgeHandler({
           typeof body.killSwitchActive !== "boolean" ||
           body.killSwitchSupported !== true ||
           (body.eaExecutionMode !== "TELEMETRY_ONLY" &&
-           !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1"))) {
+           !(terminalCommandProtocolEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_CONTROL_V1") &&
+           !(executionCommandProtocolV2Enabled && commandQueueEnabled && binding.accountMode === "DEMO" && body.eaExecutionMode === "DEMO_EXECUTION_V2"))) {
         return send(res, 403, { error: "MT5_TERMINAL_HEARTBEAT_IDENTITY_INVALID" });
       }
       try { await store.touchAuthenticatedBinding(binding, body); }
@@ -449,6 +474,7 @@ export function createMultiTenantMt5BridgeHandler({
         accountMode: binding.accountMode,
         commandQueueEnabled: commandQueueEnabled && binding.accountMode === "DEMO" && terminalCommandProtocolEnabled,
         terminalCommandProtocolEnabled: terminalCommandProtocolEnabled && binding.accountMode === "DEMO",
+        executionCommandProtocolV2Enabled: executionCommandProtocolV2Enabled && commandQueueEnabled && binding.accountMode === "DEMO" && accountState.heartbeat?.eaExecutionMode === "DEMO_EXECUTION_V2",
         orderSubmissionEnabled: false
       });
     }
@@ -609,6 +635,64 @@ export function createMultiTenantMt5BridgeHandler({
         positions: body.positions.length,
         symbols: body.symbols.length
       });
+    }
+
+    if (req.method === "GET" && path === "/v2/terminal/execution-commands.txt") {
+      if (!commandQueueEnabled || !executionCommandProtocolV2Enabled ||
+          binding.accountMode !== "DEMO" ||
+          accountState.heartbeat?.eaExecutionMode !== "DEMO_EXECUTION_V2") {
+        return sendText(res, 404, "YTMT5ERROR2|EXECUTION_PROTOCOL_DISABLED\n");
+      }
+      if (!heartbeatIsCurrent(accountState, binding) ||
+          accountState.heartbeat.terminalConnected !== true ||
+          accountState.heartbeat.brokerConnected !== true) {
+        return sendText(res, 503, "YTMT5ERROR2|HEARTBEAT_STALE_OR_DISCONNECTED\n");
+      }
+      try {
+        // Entry generation is a separate explicit DEMO-only flag. It remains
+        // off unless the paired terminal advertises the v2 executor and the
+        // user has started the bot with every broker trade permission enabled.
+        if (demoAutonomousEntriesEnabled === true) {
+          await maybeEnqueueDemoEntry(binding, accountState);
+        }
+        const commands = await store.claimExecutionCommands(binding.accountRef, 5);
+        if (!commands.length) return sendText(res, 200, "YTMT5EMPTY2|" + binding.accountRef + "|DEMO\n");
+        return sendText(res, 200, commands.map(command =>
+          encodeMt5ExecutionCommandRecord(command)
+        ).join(""));
+      } catch {
+        return sendText(res, 503, "YTMT5ERROR2|EXECUTION_QUEUE_UNAVAILABLE\n");
+      }
+    }
+
+    const executionAckMatch = path.match(/^\/v2\/terminal\/execution-commands\/([0-9a-f-]{36})\/ack$/i);
+    if (req.method === "POST" && executionAckMatch) {
+      if (!commandQueueEnabled || !executionCommandProtocolV2Enabled ||
+          binding.accountMode !== "DEMO" ||
+          accountState.heartbeat?.eaExecutionMode !== "DEMO_EXECUTION_V2") {
+        return send(res, 404, { error: "MT5_EXECUTION_PROTOCOL_V2_DISABLED" });
+      }
+      if (!heartbeatIsCurrent(accountState, binding) ||
+          accountState.heartbeat.terminalConnected !== true ||
+          accountState.heartbeat.brokerConnected !== true) {
+        return send(res, 503, { error: "MT5_TERMINAL_HEARTBEAT_STALE_OR_DISCONNECTED" });
+      }
+      let body;
+      try { body = await readJson(req); }
+      catch (error) { return send(res, error.message === "BODY_TOO_LARGE" ? 413 : 400, { error: error.message }); }
+      try {
+        const acknowledgement = await store.acknowledgeCommand({
+          accountRef: binding.accountRef,
+          commandId: executionAckMatch[1],
+          eventId: body?.eventId,
+          outcome: body?.outcome,
+          evidence: body?.evidence || {},
+          brokerSnapshot: accountState.snapshot
+        });
+        return send(res, 200, { accepted: true, acknowledgement });
+      } catch {
+        return send(res, 400, { error: "MT5_EXECUTION_ACKNOWLEDGEMENT_INVALID_OR_UNAVAILABLE" });
+      }
     }
 
     if (req.method === "GET" && path === "/v1/terminal/commands.txt") {
@@ -796,9 +880,11 @@ export function startMultiTenantMt5Bridge({
   serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "",
   commandQueueEnabled = process.env.MT5_COMMAND_QUEUE_ENABLED === "true",
   terminalCommandProtocolEnabled = process.env.MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED === "true",
+  executionCommandProtocolV2Enabled = process.env.MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED === "true",
+  demoAutonomousEntriesEnabled = process.env.MT5_DEMO_AUTONOMOUS_ENTRIES_ENABLED === "true",
   botMagicNumber = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001)
 } = {}) {
-  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, terminalCommandProtocolEnabled, botMagicNumber });
+  const handler = createMultiTenantMt5BridgeHandler({ supabaseUrl, serviceRoleKey, commandQueueEnabled, terminalCommandProtocolEnabled, executionCommandProtocolV2Enabled, demoAutonomousEntriesEnabled, botMagicNumber });
   const server = http.createServer((req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) send(res, 500, { error: "INTERNAL_ERROR" });
