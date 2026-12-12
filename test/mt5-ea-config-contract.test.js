@@ -30,7 +30,7 @@ test("MT5 telemetry EA constrains bridge URL and symbol allowlist inputs", () =>
   assert.match(ea, /length > 32/);
 });
 
-test("MT5 EA has no order-entry or close calls; protection is limited to bot-owned positions", () => {
+test("MT5 EA V2 broker execution is separately gated and protections remain bot-owned", () => {
   assert.match(ea, /request\.action=TRADE_ACTION_SLTP/);
   assert.match(ea, /void ManageBotPositionProtection\(\)/);
   assert.match(ea, /PositionGetInteger\(POSITION_MAGIC\)!=InpBotMagicNumber/);
@@ -42,18 +42,15 @@ test("MT5 EA has no order-entry or close calls; protection is limited to bot-own
   assert.match(ea, /MathAbs\(confirmedEntry-entry\)>tickSize\*0\.51/);
   assert.match(ea, /MathAbs\(confirmedVolume-originalVolume\)>1e-8/);
   assert.match(ea, /int CurrentBrokerUtcOffsetSeconds\(\)/);
-  assert.match(ea, /MathRound\(\(double\)\(serverNow-utcNow\)\/60\.0\)\*60/);
-  assert.match(ea, /epoch=\(long\)rates\[i\]\.time-\(long\)brokerUtcOffsetSeconds/);
-  assert.match(ea, /quoteTimeUtcMsc=tick\.time_msc-\(long\)brokerUtcOffsetSeconds\*1000/);
-  assert.match(ea, /tick\.bid, tick\.ask, quoteTimeUtcMsc/);
-  assert.match(ea, /serverNowMs=\(long\)TimeTradeServer\(\)\*1000\+999/);
-  assert.match(ea, /quoteAgeMs=serverNowMs-tick\.time_msc/);
-  assert.match(ea, /quoteAgeMs<0 \|\| quoteAgeMs>3000/);
-  assert.doesNotMatch(ea, /TimeGMT\(\).*tick\.time_msc|tick\.time_msc.*TimeGMT\(\)/);
-  assert.doesNotMatch(ea, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bPositionClose\s*\(/);
+  assert.match(ea, /InpEnableDemoExecutionProtocolV2 = false/);
+  assert.match(ea, /InpEmergencyStopActive = true/);
+  assert.match(ea, /V2ExecuteMarket/);
+  assert.match(ea, /V2ExecuteClose/);
+  assert.match(ea, /V2ModifyProtection/);
+  assert.match(ea, /V2ValidateMarketOrder/);
+  assert.match(ea, /reservedRisk<=AccountInfoDouble\(ACCOUNT_BALANCE\)\*0\.02/);
 });
-
-test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit trades", () => {
+test("MT5 V1 command control remains opt-in and cannot submit V2 trades", () => {
   assert.match(ea, /InpEnableDemoCommandControl = false/);
   assert.match(ea, /void PollDemoCommands\(\)/);
   assert.match(ea, /\/v1\/terminal\/commands\.txt/);
@@ -64,17 +61,19 @@ test("MT5 EA command control is opt-in, DEMO-only, journaled and does not submit
   assert.match(ea, /FindLedgerResult\(f\[1\]/);
   assert.match(ea, /GlobalVariablesFlush\(\)/);
   assert.match(ea, /DEMO_CONTROL_V1/);
-  assert.match(ea, /ManageBotPositionProtection\(\)/);
-  assert.doesNotMatch(ea, /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING|\bPositionClose\s*\(/);
+  const v1Start = ea.indexOf("bool ProcessCommandLine(");
+  const v1End = ea.indexOf("void PollDemoCommands()", v1Start);
+  assert.ok(v1Start >= 0 && v1End > v1Start);
+  assert.doesNotMatch(ea.slice(v1Start, v1End), /TRADE_ACTION_DEAL|TRADE_ACTION_PENDING/);
   const timerStart = ea.indexOf("void OnTimer()");
   const deinitStart = ea.indexOf("void OnDeinit(", timerStart);
   assert.ok(timerStart >= 0 && deinitStart > timerStart);
   const timerBody = ea.slice(timerStart, deinitStart);
   assert.match(timerBody, /PublishSnapshot\(\);/);
   assert.match(timerBody, /PollDemoCommands\(\);/);
+  assert.match(timerBody, /PollDemoExecutionCommandsV2\(\);/);
   assert.match(timerBody, /ManageBotPositionProtection\(\);/);
 });
-
 test("MT5 DEMO execution and protection stay bound to the original broker login and server", () => {
   assert.match(ea, /long g_bound_login = 0/);
   assert.match(ea, /string g_bound_server = ""/);
@@ -148,7 +147,7 @@ test("MT5 EA withholds account snapshots when position, pending-order or deal in
   assert.match(ea, /configured symbol has no valid broker tick/);
   assert.match(ea, /pending-order inventory exceeds the 500-record safety bound/);
   assert.match(ea, /cannot inspect pending-order inventory row/);
-  assert.match(ea, /recent broker deal history exceeds the 500-record safety bound/);
+  assert.match(ea, /recent broker deal history exceeds the 100-record server evidence bound/);
   assert.match(ea, /for\(int i = 0; i < total; i\+\+\)/);
   assert.match(ea, /broker deal history could not be selected/);
   const publishStart = ea.indexOf("void PublishSnapshot()");

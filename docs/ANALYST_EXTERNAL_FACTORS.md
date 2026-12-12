@@ -1,6 +1,6 @@
 # Young Tiger FX — external market factors
 
-Status: design and source qualification only. This document does not claim that any new external provider is connected. Runtime remains fail-closed until adapters, credentials (where required), source permissions and live acceptance tests are complete.
+Status: core context adapters and consolidated Analyst presentation implemented; external provider licensing, credentials and live acceptance remain open. No new commercial provider is claimed connected. Runtime remains fail-closed until source permissions, verified coverage and live acceptance tests are complete.
 
 ## 1. Purpose
 
@@ -106,7 +106,9 @@ Already wired in the Analyst: GDELT headline discovery, GDELT adverse-headline t
 
 Wired in research-only mode: an optional official BLS API v2 adapter retrieves five fixed monthly CPI/core CPI, unemployment, nonfarm payroll and wage series when `MARKET_ANALYST_BLS_API_KEY` is configured. An optional BEA adapter retrieves monthly NIPA Table T20807 PCE and PCE-ex-food-and-energy monthly price-change observations when `MARKET_ANALYST_BEA_API_KEY` is configured. An optional CFTC adapter retrieves the latest two weekly COMEX Gold futures-only disaggregated positioning reports from the public CFTC API; it uses contract code `088691`, rejects stale/future records, and labels all data as delayed context only. The CFTC adapter needs no API key. An official U.S. Treasury XML adapter joins daily nominal `BC_10YEAR` and TIPS real `TC_10YEAR` yields by matching observation date; it requests only the current month, rejects future/stale observations, and remains end-of-day context rather than live pricing. BLS and BEA observations are displayed with their monthly observation periods and source attribution; they are explicitly classified CONTEXT_ONLY, never used as intraday triggers or event-calendar clearance, and future-dated observations are rejected. Without each key its adapter reports UNAVAILABLE. These are not live release-alert feeds.
 
-Not yet wired/verified: BLS release-calendar/actual-versus-consensus event adapter, BEA publication-time/actual-versus-consensus release adapter, Federal Reserve release-time/actual policy-decision adapter, a licensed event calendar with complete coverage, broad USD index, ETF flows, a verified geopolitical-event corroboration layer, and the external signed aggregator service.
+Consolidated into the research summary: official BLS/BEA monthly observations, Treasury nominal/real yield movement, CFTC weekly positioning and headline topic counts are now presented together by `lib/analyst-macro-context.js`. The output is explicitly CONTEXT_ONLY, exposes unavailable factors, never computes a gold directional bias, never clears the event gate, and never authorizes execution. Automated unit and summary-integration tests cover available and missing data.
+
+Still not connected or production-verifiable: BLS release-calendar/actual-versus-consensus event adapter, BEA publication-time/actual-versus-consensus release adapter, Federal Reserve release-time/actual policy-decision adapter, a licensed event calendar with complete coverage, broad USD index, ETF flows, a verified geopolitical-event corroboration layer, and the external signed aggregator service. These require confirmed public-source semantics or commercial credentials/licensing; they cannot be truthfully completed by inventing provider identities, buying subscriptions, or inserting dummy credentials.
 
 Do not set provider credentials, buy subscriptions, weaken the three-source rule, merge PRs or enable production execution as part of this documentation work. The Analyst remains fail-closed until operational evidence and explicit release approval are available.
 
