@@ -1,5 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { verifyMt5BrokerExecutionEvidence } from "../../lib/mt5-broker-execution-evidence.js";
+import { encodeMt5ExecutionCommandRecord } from "./execution-command-protocol.js";
 const VALID_COMMAND_TYPES = new Set(["START_BOT", "STOP_BOT"]);
+const VALID_ACK_COMMAND_TYPES = new Set([
+  "START_BOT", "STOP_BOT", "PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"
+]);
 const VALID_ACK_OUTCOMES = new Set(["RECEIVED", "APPLIED", "REJECTED", "UNKNOWN"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
@@ -214,7 +219,47 @@ export function createMt5CommandStore({
     });
   }
 
+  async function claimExecutionCommands(accountRef, limit = 5) {
+    if (!ACCOUNT_REF_RE.test(accountRef || "")) throw new TypeError("Invalid MT5 DEMO account reference.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+      throw new TypeError("MT5 execution claim limit must be an integer between 1 and 10.");
+    }
+    const rows = await request("/rest/v1/rpc/mt5_claim_broker_execution_commands", {
+      method: "POST",
+      body: { p_account_ref: accountRef, p_limit: limit }
+    });
+    if (!Array.isArray(rows) || rows.length > 10) {
+      throw new Error("MT5 execution claim returned an invalid result or exceeded the delivery batch limit.");
+    }
+    const nowMs = now();
+    const seenIds = new Set();
+    const seenKeys = new Set();
+    return rows.map(row => {
+      const command = {
+        id: row.id, accountRef: row.account_ref, accountMode: row.account_mode,
+        commandType: row.command_type, idempotencyKey: row.idempotency_key,
+        payload: row.payload, expiresAt: row.expires_at
+      };
+      const expiresAt = Date.parse(command.expiresAt);
+      if (command.accountRef !== accountRef || command.accountMode !== "DEMO" ||
+          !["PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"].includes(command.commandType) ||
+          !UUID_RE.test(command.id || "") || !IDEMPOTENCY_RE.test(command.idempotencyKey || "") ||
+          !Number.isSafeInteger(row.delivery_attempts) || row.delivery_attempts < 1 || row.delivery_attempts > 20 ||
+          row.state !== "DELIVERED" || row.payload?.magicNumber !== botMagicNumber || !Number.isFinite(expiresAt) ||
+          expiresAt <= nowMs || expiresAt - nowMs > 60_000 ||
+          seenIds.has(command.id) || seenKeys.has(command.idempotencyKey)) {
+        throw new Error("MT5 execution claim contained an invalid, expired, duplicated or cross-account command.");
+      }
+      // Validate the exact v2 payload before it can be serialized to a terminal.
+      encodeMt5ExecutionCommandRecord(command, { nowMs });
+      seenIds.add(command.id);
+      seenKeys.add(command.idempotencyKey);
+      return Object.freeze(command);
+    });
+  }
+
   async function acknowledgeCommand({ accountRef, commandId, eventId, outcome, evidence = {}, brokerSnapshot } = {}) {
+    let brokerEvidenceVerified = false;
     if (!validText(accountRef) || !UUID_RE.test(commandId || "") ||
         !validText(eventId) || eventId.length < 16 || eventId.length > 128 ||
         !VALID_ACK_OUTCOMES.has(outcome) || !evidence || typeof evidence !== "object" ||
@@ -228,24 +273,76 @@ export function createMt5CommandStore({
         id: "eq." + commandId,
         account_ref: "eq." + accountRef,
         account_mode: "eq.DEMO",
-        select: "command_type"
+        select: "command_type,payload"
       });
       const commandRows = await request("/rest/v1/mt5_execution_commands?" + commandParams.toString());
       if (!Array.isArray(commandRows) || commandRows.length !== 1 ||
-          !VALID_COMMAND_TYPES.has(commandRows[0].command_type)) {
-        // The current EA is control-only. Order/position commands must never
-        // be marked APPLIED until a broker-order executor is deployed and
-        // its end-to-end DEMO contract is enabled as one reviewed change.
-        throw new Error("MT5 APPLIED acknowledgement is not enabled for this command type.");
+          !VALID_ACK_COMMAND_TYPES.has(commandRows[0].command_type)) {
+        // APPLIED is allowed only for supported commands with immutable DEMO
+        // intent and fresh broker evidence. Unsupported command types remain
+        // permanently fail-closed until their own reconciliation contract exists.
+        throw new Error("MT5 APPLIED acknowledgement command type is unsupported.");
       }
       const commandType = commandRows[0].command_type;
+      const immutablePayload = commandRows[0].payload;
       const confirmed = evidence.terminalStatus === "CONFIRMED";
       let valid = false;
       if (commandType === "STOP_BOT") {
         // STOP is the only currently executable control: it persists the
-        // disabled desired state. START remains rejected until a real strategy
-        // and broker executor can prove that RUNNING means trading is active.
+        // disabled desired state and proves bot-owned pending orders are gone.
         valid = confirmed && evidence.botState === "STOPPED" && evidence.pendingOrdersCancelled === true;
+      } else if (["PLACE_MARKET_ORDER", "CLOSE_POSITION", "MODIFY_PROTECTION"].includes(commandType)) {
+        // The terminal's acknowledgement is not independent proof. Verify its
+        // claim against the immutable queue payload and a fresh, authenticated
+        // broker snapshot collected by this bridge for the same DEMO account.
+        if (!immutablePayload || typeof immutablePayload !== "object" ||
+            Array.isArray(immutablePayload) || immutablePayload.magicNumber !== botMagicNumber ||
+            !brokerSnapshot || brokerSnapshot.accountRef !== accountRef ||
+            brokerSnapshot.accountMode !== "DEMO") {
+          throw new TypeError("MT5 broker reconciliation requires the immutable DEMO intent and matching account snapshot.");
+        }
+        let intent;
+        if (commandType === "PLACE_MARKET_ORDER") {
+          intent = {
+            symbol: immutablePayload.symbol,
+            direction: immutablePayload.side,
+            requestedVolume: immutablePayload.volume,
+            expectedPrice: immutablePayload.expectedPrice,
+            stopLoss: immutablePayload.stopLoss,
+            takeProfit: immutablePayload.takeProfit
+          };
+        } else if (commandType === "MODIFY_PROTECTION") {
+          valid = String(evidence.positionTicket || "") === String(immutablePayload.positionTicket || "") &&
+            String(evidence.positionIdentifier || "") === String(immutablePayload.positionIdentifier || "") &&
+            evidence.confirmedStopLoss === immutablePayload.stopLoss &&
+            evidence.confirmedTakeProfit === immutablePayload.takeProfit;
+        } else if (commandType === "CLOSE_POSITION") {
+          valid = String(evidence.positionTicket || "") === String(immutablePayload.positionTicket || "") &&
+            String(evidence.positionIdentifier || "") === String(immutablePayload.positionIdentifier || "") &&
+            typeof evidence.closedVolume === "number" && evidence.closedVolume > 0 &&
+            evidence.closedVolume <= immutablePayload.volume;
+        }
+        const payloadMatches = commandType === "PLACE_MARKET_ORDER" ||
+          (commandType === "MODIFY_PROTECTION" || commandType === "CLOSE_POSITION") && valid;
+        valid = payloadMatches && verifyMt5BrokerExecutionEvidence({
+          accountRef,
+          commandType,
+          evidence,
+          intent,
+          snapshot: brokerSnapshot,
+          botMagicNumber,
+          nowMs: now()
+        });
+        // APPLIED means the requested mutation is complete, not merely that
+        // the broker reported a partial fill/close. Partial execution remains
+        // unresolved and must be reconciled by a later broker snapshot.
+        if (valid && commandType === "PLACE_MARKET_ORDER") {
+          valid = evidence.filledVolume === immutablePayload.volume;
+        }
+        if (valid && commandType === "CLOSE_POSITION") {
+          valid = Math.abs(evidence.closedVolume - immutablePayload.volume) <= 1e-8;
+        }
+        brokerEvidenceVerified = valid;
       }
       if (!valid) {
         throw new TypeError("APPLIED MT5 acknowledgement requires command-specific terminal and broker evidence.");
@@ -258,7 +355,7 @@ export function createMt5CommandStore({
         p_command_id: commandId,
         p_event_id: eventId,
         p_outcome: outcome,
-        p_evidence: evidence
+        p_evidence: brokerEvidenceVerified ? { ...evidence, brokerEvidenceVerified: true } : evidence
       }
     });
     const row = Array.isArray(result) ? result[0] : result;
@@ -267,6 +364,55 @@ export function createMt5CommandStore({
       throw new Error("MT5 command acknowledgement result failed account/state validation.");
     }
     return { id: row.id, accountRef: row.account_ref, state: row.state, eventId: row.terminal_event_id };
+  }
+
+  async function enqueueAdmittedMarketOrder({ binding, admission, idempotencyKey, expiresInSeconds = 30 } = {}) {
+    if (!binding || binding.accountMode !== "DEMO" || !UUID_RE.test(binding.accountRef || "") ||
+        !validText(binding.userId) || !admission || admission.admitted !== true ||
+        admission.audit?.accountRef !== binding.accountRef || admission.audit?.accountMode !== "DEMO" ||
+        !IDEMPOTENCY_RE.test(idempotencyKey || "") ||
+        !Number.isInteger(expiresInSeconds) || expiresInSeconds < 5 || expiresInSeconds > 60) {
+      throw new TypeError("A server-admitted market intent and paired DEMO binding are required.");
+    }
+    const payload = admission.command;
+    const allowedKeys = ["expectedPrice", "magicNumber", "side", "stopLoss", "symbol", "takeProfit", "volume"];
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        Object.keys(payload).sort().join("|") !== allowedKeys.join("|") ||
+        !Number.isSafeInteger(payload.magicNumber) || payload.magicNumber !== botMagicNumber ||
+        !validText(payload.symbol) || !["BUY", "SELL"].includes(payload.side) ||
+        ![payload.volume, payload.expectedPrice, payload.stopLoss, payload.takeProfit].every(value =>
+          typeof value === "number" && Number.isFinite(value) && value > 0)) {
+      throw new TypeError("The admitted MT5 market intent failed the exact command contract.");
+    }
+    if ((payload.side === "BUY" && !(payload.stopLoss < payload.expectedPrice && payload.expectedPrice < payload.takeProfit)) ||
+        (payload.side === "SELL" && !(payload.takeProfit < payload.expectedPrice && payload.expectedPrice < payload.stopLoss))) {
+      throw new TypeError("The admitted MT5 market intent has invalid protective geometry.");
+    }
+    const expiresAt = new Date(now() + expiresInSeconds * 1000).toISOString();
+    const result = await request("/rest/v1/rpc/mt5_enqueue_broker_market_order", {
+      method: "POST",
+      body: {
+        p_account_ref: binding.accountRef,
+        p_user_id: binding.userId,
+        p_idempotency_key: idempotencyKey,
+        p_payload: payload,
+        p_expires_at: expiresAt
+      }
+    });
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row || !UUID_RE.test(row.id || "") || row.account_ref !== binding.accountRef ||
+        row.user_id !== binding.userId || row.account_mode !== "DEMO" ||
+        row.command_type !== "PLACE_MARKET_ORDER" ||
+        row.idempotency_key !== idempotencyKey ||
+        Object.keys(row.payload || {}).length !== allowedKeys.length || allowedKeys.some(key => row.payload[key] !== payload[key]) ||
+        !["QUEUED", "DELIVERED", "ACKNOWLEDGED", "APPLIED", "REJECTED", "UNKNOWN", "EXPIRED", "CANCELLED"].includes(row.state)) {
+      throw new Error("MT5 DEMO enqueue result failed immutable intent/account validation.");
+    }
+    return Object.freeze({
+      id: row.id, accountRef: row.account_ref, accountMode: row.account_mode,
+      commandType: row.command_type, idempotencyKey: row.idempotency_key,
+      state: row.state, expiresAt: row.expires_at
+    });
   }
 
   async function updateDemoAccountGuardState(args) {
@@ -282,6 +428,6 @@ export function createMt5CommandStore({
 
   return Object.freeze({
     authenticateTerminal, touchAuthenticatedBinding, verifyAndTouchBinding,
-    claimCommands, acknowledgeCommand, updateDemoAccountGuardState
+    claimCommands, claimExecutionCommands, acknowledgeCommand, enqueueAdmittedMarketOrder, updateDemoAccountGuardState
   });
 }

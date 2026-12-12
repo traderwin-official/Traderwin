@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   decodeMt5ExecutionCommandRecord,
   encodeMt5ExecutionCommandRecord
@@ -66,6 +67,23 @@ test("market-order record rejects unsafe protective geometry and malformed numer
   ]) assert.throws(()=>encodeMt5ExecutionCommandRecord({...common,commandType,payload:changed},{nowMs}));
 });
 
+test("v2 broker tickets stay within the signed 64-bit range supported by the MQL5 parser", () => {
+  const payload = {
+    positionTicket: "9223372036854775807",
+    positionIdentifier: "9223372036854775807",
+    volume: 0.01, magicNumber: 62026001
+  };
+  assert.doesNotThrow(() => encodeMt5ExecutionCommandRecord({
+    ...common, commandType: "CLOSE_POSITION", payload
+  }, { nowMs }));
+  for (const key of ["positionTicket", "positionIdentifier"]) {
+    assert.throws(() => encodeMt5ExecutionCommandRecord({
+      ...common, commandType: "CLOSE_POSITION",
+      payload: { ...payload, [key]: "9223372036854775808" }
+    }, { nowMs }));
+  }
+});
+
 test("position mutations require exact positive broker ticket identities and magic number", () => {
   for (const [commandType,payload] of cases.slice(1)) {
     const keys=Object.keys(payload);
@@ -86,4 +104,36 @@ test("wire decoder rejects truncation, extra fields, non-ASCII and altered versi
     line.replace("XAUUSD","XAUUSDé"),
     line.replace("|DEMO|","|REAL|")
   ]) assert.throws(()=>decodeMt5ExecutionCommandRecord(bad,{expectedAccountRef:accountRef,nowMs}));
+});
+
+test("MQL5 terminal includes the matching strict v2 parser with the same command grammar", async () => {
+  const parser = await readFile(new URL("../mt5/Experts/YoungTigerExecutionProtocolV2.mqh", import.meta.url), "utf8");
+  const bridge = await readFile(new URL("../mt5/Experts/YoungTigerBridge.mq5", import.meta.url), "utf8");
+  assert.match(bridge, /#include "YoungTigerExecutionProtocolV2\.mqh"/);
+  assert.match(parser, /YTMT5CMD2/);
+  assert.match(parser, /PLACE_MARKET_ORDER/);
+  assert.match(parser, /CLOSE_POSITION/);
+  assert.match(parser, /CANCEL_ORDER/);
+  assert.match(parser, /MODIFY_PROTECTION/);
+  assert.match(parser, /YTExecV2Idempotency/);
+  assert.ok(parser.includes("c==':'"), "MQL5 idempotency grammar accepts server colon separators");
+  assert.ok(!parser.includes("c=='~'"), "MQL5 rejects characters the server encoder cannot emit");
+  assert.ok(parser.includes("n>19"), "MQL5 ticket parser enforces signed 64-bit ticket bounds");
+  assert.match(parser, /YTExecV2Ticket/);
+  assert.match(parser, /expectedMagic/);
+  assert.match(parser, /YTExecV2Magic/);
+  assert.match(parser, /StringFormat\("%I64d",parsed\)==value/);
+  assert.match(parser, /expiry-now>60/);
+  assert.match(parser, /StringGetCharacter\(f\[6\],0\)=='0'/);
+  assert.doesNotMatch(parser, /c==':'\) return false;/,
+    "symbol grammar must not accept colon when the server encoder rejects it");
+  assert.match(parser, /DEMO/);
+  assert.match(parser, /YTExecV2JournalAppend/);
+  assert.match(parser, /YTExecV2JournalFind/);
+  assert.match(parser, /FileFlush\(handle\)/);
+  assert.match(parser, /status=="PENDING"/);
+  assert.match(parser, /if\(oldStatus!="PENDING"\) return false/);
+  assert.match(parser, /n>19/);
+  assert.doesNotMatch(parser, /OrderSend\s*\(/,
+    "protocol parsing and journaling must not execute broker orders");
 });

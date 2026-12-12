@@ -121,3 +121,67 @@ A second source-level audit traced the actual multi-tenant Railway entry point a
 - The website bridge's current health contract explicitly reports `orderSubmissionEnabled: false`. Keep that truthful until a separately versioned MQL5 executor, durable journal, server-side outbox/claim/ack, broker deal/position reconciliation, and paired DEMO acceptance all pass.
 
 This audit changes no execution flags and introduces no order-capable migration. The next safe code milestone is a coordinated v2 release across SQL, command store, multi-tenant server, terminal parser/executor, and CI—not a partial toggle of the serializer.
+
+## Superseding coordinated execution recheck — 2026-12-11 21:00 EAT
+
+This section supersedes earlier statements in this historical audit that the
+website V2 terminal parser/executor is not connected. Those statements
+describe the pre-PR-#95 source state.
+
+### Current repository source state
+
+- Current coordinated branch: `feature/mt5-broker-execution-release-20261211`.
+- PR #94 remains the draft Analyst/base branch. PR #95 is stacked on PR #94,
+  remains draft/open/unmerged, and contains the coordinated website execution
+  work.
+- PR #95 head at this recheck: `d7f3fc5bc7fd321c20cd0d70694543d336b739ed`.
+- Website bridge source now imports the V2 execution protocol, polls the
+  authenticated V2 command endpoint, parses market-entry/close/protection
+  records, applies DEMO/account/symbol/quote/spread/volume/stops/margin/risk
+  checks, writes durable PENDING journal records, and attempts broker-history
+  reconciliation before any replay. The server-side outbox, claim, delivery,
+  acknowledgement and broker-evidence verification paths are also connected
+  in source.
+- The authenticated server-side strategy cycle reuses the shared scalping
+  engine and independent market-risk gate, then performs admission and
+  idempotent durable enqueue. All execution feature switches remain false by
+  default and the emergency stop remains active by default.
+- The standalone EA retains its native broker order path and has the same
+  configured 0.50% per-entry, 2.00% aggregate risk, 2.00% daily-loss and
+  15-exposure ceilings. It remains a single-chart-symbol EA, not a proven
+  multi-symbol manager.
+- Broker-prefixed gold symbol normalization received a regression fix.
+- Historical paragraphs above are retained as audit history, not as the
+  current implementation status.
+
+### Automated validation and real-world limits
+
+- Commit `6144cd70748e937849186723d635857977fcb086` passed the Node.js test
+  workflow and both push and pull-request Traderwin checks workflows.
+- Commit `d7f3fc5bc7fd321c20cd0d70694543d336b739ed` completed all three
+  validation runs successfully: Node.js tests run #5862 and Traderwin checks
+  runs #7088 (push) and #7089 (pull request). The full checks passed 1,221
+  tests, JavaScript/inline syntax checks, simplified DEMO controls, worker
+  image build, disposable PostgreSQL migration/integration and legacy
+  M-Pesa compatibility. Later commits are documentation-only and have no
+  workflow runs; they do not alter executable code.
+- These checks do not compile MQL5. MetaEditor compilation of both EAs and
+  paired USD DEMO broker acceptance remain outstanding.
+- The Railway deployment remains the older 2026-12-02 build, not this PR
+  head. No deployment or resource change was made.
+- External signed evidence-provider credentials/responses are not configured
+  or verified. Missing/stale evidence must continue to produce WAIT.
+- Partial fills/closes, exact pending-order cancellation, and ambiguous broker
+  outcomes remain fail-closed and require broker-side acceptance. No blind
+  resubmission is permitted.
+- Vercel Preview/production status is not a broker acceptance result. No
+  Production deployment, hosted migration, paid upgrade, REAL unlock or live
+  order is authorized or performed.
+
+### Current user-side completion dependency
+
+The remaining tests that cannot be truthfully completed remotely require the
+Windows laptop with MetaEditor and a paired USD MT5 DEMO account. The text-only
+acceptance steps are consolidated in
+`docs/mt5-website-demo-acceptance.md`. Do not ask the user for screenshots
+or secrets; exact non-sensitive MetaEditor/Experts/Journal text is sufficient.

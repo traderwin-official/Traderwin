@@ -13,6 +13,8 @@ const EXPECTED_MODE = process.env.MT5_EXPECTED_ACCOUNT_MODE || "DEMO";
 const BOT_MAGIC = Number(process.env.MT5_BOT_MAGIC_NUMBER || 62026001);
 const COMMAND_QUEUE_ENABLED = process.env.MT5_COMMAND_QUEUE_ENABLED === "true";
 const TERMINAL_COMMAND_PROTOCOL_ENABLED = process.env.MT5_TERMINAL_COMMAND_PROTOCOL_ENABLED === "true";
+const EXECUTION_COMMAND_PROTOCOL_V2_ENABLED = process.env.MT5_EXECUTION_COMMAND_PROTOCOL_V2_ENABLED === "true";
+const DEMO_AUTONOMOUS_ENTRIES_ENABLED = process.env.MT5_DEMO_AUTONOMOUS_ENTRIES_ENABLED === "true";
 const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const commandStore = COMMAND_QUEUE_ENABLED && !MULTI_TENANT_MODE ? createMt5CommandStore({
@@ -586,6 +588,8 @@ if (MULTI_TENANT_MODE) {
     serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
     commandQueueEnabled: COMMAND_QUEUE_ENABLED,
     terminalCommandProtocolEnabled: TERMINAL_COMMAND_PROTOCOL_ENABLED,
+    executionCommandProtocolV2Enabled: EXECUTION_COMMAND_PROTOCOL_V2_ENABLED,
+    demoAutonomousEntriesEnabled: DEMO_AUTONOMOUS_ENTRIES_ENABLED,
     botMagicNumber: BOT_MAGIC
   });
 } else {

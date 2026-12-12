@@ -24,8 +24,8 @@ test("Tiger Scheme is a separate, license-bound MT5 DEMO Expert Advisor", () => 
 
 test("Tiger Scheme uses multi-timeframe sweep continuation and bounded risk", () => {
   for (const token of ["PERIOD_M1", "PERIOD_M5", "PERIOD_M15", "PERIOD_H1", "PERIOD_H4",
-    "GetSharedScalpingDecision", "BuildCandleArrayJson", "InpRiskPercent>0.25", "InpMaxConcurrentPositions>15",
-    "InpDailyLossLimitPercent>20", "OrderCalcProfit", "OrderCalcMargin", "GlobalVariableSetOnCondition", "GlobalVariableTemp", "AcquireEntryLock", "GlobalVariableSet(signalKey"]) {
+    "GetSharedScalpingDecision", "BuildCandleArrayJson", "InpRiskPercent>0.50", "InpMaxConcurrentPositions>15",
+    "InpDailyLossLimitPercent>2.0", "OrderCalcProfit", "OrderCalcMargin", "GlobalVariableSetOnCondition", "GlobalVariableTemp", "AcquireEntryLock", "GlobalVariableSet(signalKey"]) {
     assert.ok(ea.includes(token), "missing required safety/strategy token: " + token);
   }
   assert.match(ea, /SendBotMarketOrder\(/);
@@ -162,9 +162,9 @@ test("Tiger Scheme persists the daily loss halt across restarts until the next b
 
 test("Tiger Scheme cannot bypass portfolio guards by changing its magic or loosening execution parameters", () => {
   assert.ok(ea.includes("InpMagicNumber!=62026002"));
-  assert.ok(ea.includes("InpRiskPercent>0.25"));
+  assert.ok(ea.includes("InpRiskPercent>0.50"));
   assert.ok(ea.includes("InpMaxTotalOpenRiskPercent>2.0"));
-  assert.ok(ea.includes("InpDailyLossLimitPercent>20"));
+  assert.ok(ea.includes("InpDailyLossLimitPercent>2.0"));
   assert.ok(ea.includes("InpMaxConcurrentPositions>15"));
   assert.ok(ea.includes("InpLicenseRefreshSeconds>600"));
 });
