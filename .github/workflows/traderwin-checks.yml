@@ -41,6 +41,28 @@ jobs:
         run: node --test test/mt5-demo-scalping-ui.test.js
       - name: Build continuous scalping worker image (no deployment)
         run: docker build --file services/scalping-worker/Dockerfile --tag traderwin-scalping-worker:ci .
+      - name: Build and smoke-test multi-tenant MT5 bridge image (no deployment)
+        run: |
+          docker build --file services/mt5-bridge/Dockerfile --tag traderwin-mt5-bridge:ci .
+          docker run --detach --name traderwin-mt5-bridge-ci \
+            --publish 127.0.0.1:8080:8080 \
+            --env MT5_MULTI_TENANT_MODE=true \
+            --env SUPABASE_URL=https://example.supabase.co \
+            --env SUPABASE_SERVICE_ROLE_KEY=ci-placeholder \
+            traderwin-mt5-bridge:ci
+          cleanup() {
+            docker logs traderwin-mt5-bridge-ci || true
+            docker rm -f traderwin-mt5-bridge-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/healthz >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "MT5 bridge container failed to become healthy"
+          exit 1
       - name: Validate isolated DEMO and portfolio migrations on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
